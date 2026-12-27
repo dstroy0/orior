@@ -164,12 +164,12 @@ void skeleton_work_choose_ended(const SkeletonWorkCfg *args);
 R2dSkeletonChooseRead skeleton_work_choose_read_begun(const SkeletonWorkCfg *args);
 // Images and Bones on until the change ends, for the Create tool on a bone that the skeleton has
 void skeleton_work_compensate_forced(const SkeletonWorkCfg *args);
-// the kept text given back, and nothing kept of the press
+// the skeleton and the lines of the press given back, and nothing kept of it
 void skeleton_work_compensate_dropped(const SkeletonWorkCfg *args);
-// the change ended, with its kept text given back
+// the change ended, with what it kept of the press given back
 void skeleton_work_compensate_released(const SkeletonWorkCfg *args);
-// The run of `read` put into the view `key`. Each run of a drag starts at the same line, and it takes the place of the
-// run before it. 1 where the text changed
+// The run of `read` put into the view `key`. Each run of a drag changes the lines of the press, and it takes the place
+// of the run before it. 1 where the text changed
 int skeleton_work_compensate_run_put(const SkeletonWorkCfg *args);
 // 1 where a constraint has a change that no key holds, and those changes lost
 void skeleton_work_constraint_cleared(const SkeletonWorkCfg *args);

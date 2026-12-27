@@ -398,9 +398,10 @@ EMBED_TABLE_STORAGE Reddo2dEditImageNs reddo2d_edit_image EMBED_UNUSED = {
 // `changed_out` has the bits of the values of each of REDDO2D_BONES that change, and takes those of the child bones
 // too. The answer is `options`, or 0 where no changed bone has a matrix with an inverse (edit_compensate.c)
 unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
-// The text of that Compensation onto `out`, from the first statement that it takes to the last. `poses`, `vertex_picks`
-// and `changed_read` are those of the call before, and `options` has the bits of the user. `vertices_out` is room for
-// the vertices of an attachment.
+// The statements of that Compensation onto `out`, each as a piece in `pieces_out`. `poses`, `vertex_picks` and
+// `changed_read` are those of the call before, and `options` has the bits of the user. `vertices_out` is room for the
+// vertices of an attachment. `lines` gives the lines of each statement, and those of the body of an attachment with
+// vertices.
 //
 // The `count` attachments of `items_read` take their own change first, in the order of the table. An attachment with
 // vertices moves them, and a mesh takes the rotation and the scale in its statement too.
@@ -409,9 +410,8 @@ unsigned int reddo2d_edit_compensation_posed(const Reddo2dEditCfg *args);
 // that bone to the bone of its `slot` in the second pose. An attachment that stays on a bone with no change keeps its
 // statement then.
 //
-// The first line goes into `places_out`, and then the line after the last, 0 for the end of the text. They stay the
-// same for each value of the bones. Where `lines_out` is not NULL, it takes the line that the statement at `line` has
-// after the write. 1, or 0 where a statement does not read or `out` is full (edit_compensate.c)
+// The pieces take the same lines for each value of the bones. The first line goes into `lines_out`. 1, or 0 where a
+// statement does not read or `out` is full (edit_compensate.c)
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args);
 // The vertices of the attachment `attachment` after that Compensation into `vertices_out`, for a deform in animate
 // mode. The other fields are those of the call before. A linked mesh takes the change that `items_read` has for its

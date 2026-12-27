@@ -223,11 +223,8 @@ void skeleton_work_compensate_forced(const SkeletonWorkCfg *args)
 
 void skeleton_work_compensate_dropped(const SkeletonWorkCfg *args)
 {
-    if (args->owns->compensate->cell != NULL)
-    {
-        (void)g_platform_guard->movable_buf_release(args->owns->compensate->cell, g_skeleton_owner);
-        args->owns->compensate->cell = NULL;
-    }
+    skeleton_text_copy_ended(&args->owns->compensate->copy);
+    skeleton_press_ended();
     args->owns->compensate->held = 0;
     args->owns->compensate->applied = 0u;
 }
@@ -241,21 +238,11 @@ void skeleton_work_compensate_released(const SkeletonWorkCfg *args)
 int skeleton_work_compensate_run_put(const SkeletonWorkCfg *args)
 {
     R2dSkeletonRun *const run = &args->read_out_out->run;
-    if ((run->cell == NULL) || (run->line == 0u))
-    {
-        return (int)skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = run});
-    }
-    run->ends[1] = args->owns->compensate->put ? args->owns->compensate->end : run->ends[1];
-    // the end of the run counts from its first line, which it takes from column 0
-    Position end = {0ULL, 0ULL};
-    end.line = EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = run->cell, .length = run->bytes,
-                          .units_out = &end.col);
-    end.line += run->ends[0].line;
+    const int turned = (run->cell != NULL) && (run->line != 0u) && skeleton_press_turned(run);
     const int put = skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->key, .run = run}) != 0u;
-    args->owns->compensate->end = put ? end : args->owns->compensate->end;
-    args->owns->compensate->put = args->owns->compensate->put || put;
-    if (put)
+    if (turned && put)
     {
+        skeleton_press_followed();
         // the cursor goes back to the statement of the bone, and the bone stays the selection
         skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = args->key, .line_u64 = run->line});
     }
@@ -267,8 +254,10 @@ const float *skeleton_work_handles(const SkeletonWorkCfg *args)
     const SkeletonEditor *const editor = args->state->editor;
     unsigned int attached = 0u;
     const int edits = (args->state->shape->path_editing && (editor->mode == R2D_SKELETON_EDITOR_SETUP)) ||
-                      (skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) != 0u) || args->state->play->playing;
-    const int tooled = (args->state->tools->tool > REDDO2D_TOOL_ROTATE) && (args->state->tools->tool <= REDDO2D_TOOL_SHEAR);
+                      (skeleton_read_mesh_editing(&(SkeletonReadCfg){.state = args->state}) != 0u) ||
+                      args->state->play->playing;
+    const int tooled =
+        (args->state->tools->tool > REDDO2D_TOOL_ROTATE) && (args->state->tools->tool <= REDDO2D_TOOL_SHEAR);
     const Reddo2dEditDrag *const kept =
         (tooled && !edits) ? skeleton_read_values_drag(&(SkeletonReadCfg){.state = args->state, .attached = &attached})
                            : NULL;

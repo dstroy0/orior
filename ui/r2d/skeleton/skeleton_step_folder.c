@@ -99,7 +99,7 @@ unsigned int skeleton_step_parent_slots_put_called(const SkeletonStepCfg *args)
             .context = &(SkeletonTextUse){skeleton_call_slot_parent_placed_used,
                                           &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, &read},
             .run = &read.run,
-            .setup = 1});
+            .lined = 1});
         const unsigned int placed =
             skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
         line = (placed != 0u) ? placed : line;

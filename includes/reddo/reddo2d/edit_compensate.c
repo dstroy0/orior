@@ -19,6 +19,8 @@
 
 // the least determinant of a bone that gives its things back
 #define COMPENSATE_SMALL 0.0001f
+// the bytes that the rotation and the scale add to the statement of a mesh at most
+#define COMPENSATE_ADDS 256u
 // the values that the statement of a region has, without the shear
 #define COMPENSATE_REGION                                                                                              \
     (REDDO2D_EDIT_BIT(REDDO2D_BONE_X) | REDDO2D_EDIT_BIT(REDDO2D_BONE_Y) | REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) |   \
@@ -309,46 +311,57 @@ static unsigned int compensate_attachment_next(const Reddo2dEditCfg *args, unsig
     return next;
 }
 
-// the count of the line ends in the `bytes` bytes at `text`
-static unsigned int compensate_ends(const char *text, size_t bytes)
+// The block of a mesh, the text of `args`, into `cell` with the rotation and the scale of `item` in its statement. The
+// cell has `room` bytes. The answer is the length of the block there, 0 where the statement stays as it is
+static size_t compensate_headed(const Reddo2dEditCfg *args, const Reddo2dEditItem *item, char *cell, size_t room)
 {
-    const char *const end = text + bytes;
-    unsigned int count = 0u;
-    // the walk jumps from each line end to the next
-    const char *at = EMBED_CALL(memor.chr, MemoriaCfg, .src = text, .val = '\n', .bytes = bytes);
-    while (at != NULL)
-    {
-        count += 1u;
-        at = EMBED_CALL(memor.chr, MemoriaCfg, .src = at + 1, .val = '\n', .bytes = (size_t)(end - (at + 1)));
-    }
-    return count;
-}
-
-// The statement of a mesh at the walk onto `out` with the rotation and the scale of `item`. The bytes of the statement
-// in the text are the answer, 0 where the statement stays as it is
-static size_t compensate_headed(const Reddo2dEditCfg *args, const EditWalk *walk, const Reddo2dEditItem *item)
-{
-    const unsigned int turns = REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) |
-                               REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y);
-    if ((item == NULL) || ((item->changed & turns) == 0u) || (args->vertices_out->type != REDDO2D_ATTACHMENT_MESH))
+    const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = args->text, .val = '\n', .bytes = args->length);
+    const size_t bytes = (next != NULL) ? (size_t)(next - args->text) : args->length;
+    const float wrapped = pose_wrapped(item->to.rotation);
+    const float transform[3] = {wrapped, item->to.scale_x, item->to.scale_y};
+    VerbaLinea made = mmgr_line_over(cell, room);
+    // a statement of a text under REDDO2D_FILE_BYTES fits an unsigned int
+    if (!EMBED_CALL(reddo2d_edit_mesh.transformed, Reddo2dEditCfg, .text = args->text, .length = (unsigned int)bytes,
+                    .transform_read = transform, .out = &made))
     {
         return 0u;
     }
-    const char *const from = args->text + walk->at;
-    const size_t left = (size_t)args->length - walk->at;
-    const char *const next = EMBED_CALL(memor.chr, MemoriaCfg, .src = from, .val = '\n', .bytes = left);
-    const size_t bytes = (next != NULL) ? (size_t)(next - from) : left;
-    const float wrapped = pose_wrapped(item->to.rotation);
-    const float transform[3] = {wrapped, item->to.scale_x, item->to.scale_y};
-    // a statement of a text under REDDO2D_FILE_BYTES fits an unsigned int
-    return EMBED_CALL(reddo2d_edit_mesh.transformed, Reddo2dEditCfg, .text = from, .length = (unsigned int)bytes,
-                      .transform_read = transform, .out = args->out)
-               ? bytes
-               : 0u;
+    (void)mmgr_line_put_n(&made, args->text + bytes, args->length - bytes);
+    return (mmgr_line_ok(&made) != EMBED_FALSE) ? made.at : 0u;
 }
 
-// The attachment `at` onto `out` from its statement at the walk on. An attachment that stays the same keeps its text
-static int compensate_attachment(const Reddo2dEditCfg *args, EditWalk *walk, unsigned int at)
+// The block of an attachment with vertices, the text of `args`, onto `out` with the vertices of `vertices_out`. A mesh
+// takes the rotation and the scale of `item` too, NULL for no change of its own. 1, or 0 for no room
+static int compensate_block(const Reddo2dEditCfg *args, const Reddo2dEditItem *item)
+{
+    const unsigned int turns = REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) | REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) |
+                               REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y);
+    const int heads =
+        (item != NULL) && ((item->changed & turns) != 0u) && (args->vertices_out->type == REDDO2D_ATTACHMENT_MESH);
+    const size_t room = (size_t)args->length + COMPENSATE_ADDS;
+    char *const cell = heads ? g_platform_guard->temporary_buf_alloc(room, args->owner) : NULL;
+    if (heads && (cell == NULL))
+    {
+        return 0;
+    }
+    const size_t headed = heads ? compensate_headed(args, item, cell, room) : 0u;
+    unsigned int lines = 0u;
+    const int written =
+        EMBED_CALL(reddo2d_edit_vertices_written, Reddo2dEditCfg, .text = (headed != 0u) ? cell : args->text,
+                   // a block of a text under REDDO2D_FILE_BYTES fits an unsigned int
+                   .length = (headed != 0u) ? (unsigned int)headed : args->length, .line = 1u,
+                   .skeleton_read = args->poses[0].skeleton, .vertices_read = args->vertices_out, .out = args->out,
+                   .lines_out = &lines);
+    if (cell != NULL)
+    {
+        g_platform_guard->buf_release(cell, args->owner);
+    }
+    mmgr_line_ch(args->out, '\n');
+    return written;
+}
+
+// The attachment `at` onto `out` from its lines, the text of `args`. An attachment that stays the same keeps its text
+static int compensate_attachment(const Reddo2dEditCfg *args, unsigned int at)
 {
     const Reddo2dPose *const from = &args->poses[0];
     const Reddo2dPose *const to = &args->poses[1];
@@ -378,42 +391,17 @@ static int compensate_attachment(const Reddo2dEditCfg *args, EditWalk *walk, uns
             carries ? compensate_carried(compensate_matrix(&from->bones[rode]), compensate_matrix(&to->bones[bone]),
                                          world, &drag.local, COMPENSATE_REGION, &values)
                     : 0u;
-        return edit_walk_statement(args, walk, &values, carried | ((item != NULL) ? item->changed : 0u));
+        EditWalk walk = {.line = 1u};
+        return edit_walk_statement(args, &walk, &values, carried | ((item != NULL) ? item->changed : 0u));
     }
     // the vertices of a linked mesh stand in the block of its parent
     if ((from->skeleton->attachments[at].type == REDDO2D_ATTACHMENT_LINKEDMESH) ||
         !compensate_vertices(args, at, carries))
     {
-        edit_walked(args, walk, walk->line + 1u, 1);
+        (void)mmgr_line_put_n(args->out, args->text, args->length);
         return 1;
     }
-    unsigned int lines = 0u;
-    const unsigned int line = walk->line;
-    const size_t begun = args->out->at;
-    const size_t statement = compensate_headed(args, walk, item);
-    const size_t headed = args->out->at;
-    const int written = EMBED_CALL(reddo2d_edit_vertices_written, Reddo2dEditCfg, .text = args->text,
-                                   .length = args->length, .line = walk->line, .skeleton_read = from->skeleton,
-                                   .vertices_read = args->vertices_out, .out = args->out, .lines_out = &lines);
-    if (!written)
-    {
-        return 0;
-    }
-    if (statement != 0u)
-    {
-        // the block begins with the statement of the text, and the new one before it takes its place
-        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = args->out->out + headed,
-                   .src = args->out->out + headed + statement, .bytes = args->out->at - headed - statement);
-        args->out->at -= statement;
-    }
-    if ((args->lines_out != NULL) && (line < args->line))
-    {
-        *args->lines_out += compensate_ends(args->out->out + begun, args->out->at - begun) + 1u;
-        *args->lines_out -= lines;
-    }
-    edit_walked(args, walk, walk->line + lines, 0);
-    compensate_ended(args, walk);
-    return 1;
+    return compensate_block(args, item);
 }
 
 int reddo2d_edit_compensation_deformed(const Reddo2dEditCfg *args)
@@ -431,40 +419,90 @@ int reddo2d_edit_compensation_deformed(const Reddo2dEditCfg *args)
            compensate_vertices(args, at, carries);
 }
 
+// The things of the write in the order of the text: the bones and the attachments, each table from its next one on
+typedef struct
+{
+    unsigned int bone;
+    unsigned int attachment;
+} CompensateNext;
+
+// The next thing of the write into `bone_out` or `attachment_out`, REDDO2D_NONE in the other one. Its lines are the
+// answer, from 0 to 0 after the last. The body of an attachment with vertices goes with its statement
+static TreeSpan compensate_next(const Reddo2dEditCfg *args, CompensateNext *next, unsigned int *bone_out,
+                                unsigned int *attachment_out)
+{
+    const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
+    next->bone = compensate_bone_next(args, next->bone);
+    next->attachment = compensate_attachment_next(args, next->attachment);
+    const int bone = next->bone < skeleton->count.bones;
+    const Reddo2dAttachment *const attachment =
+        (next->attachment < skeleton->count.attachments) ? &skeleton->attachments[next->attachment] : NULL;
+    *bone_out = REDDO2D_NONE;
+    *attachment_out = REDDO2D_NONE;
+    if (bone && ((attachment == NULL) || (skeleton->bones[next->bone].line < attachment->line)))
+    {
+        const unsigned int line = skeleton->bones[next->bone].line;
+        *bone_out = next->bone;
+        next->bone += 1u;
+        return (TreeSpan){.line = line, .last = line};
+    }
+    if (attachment == NULL)
+    {
+        return (TreeSpan){.line = 0u, .last = 0u};
+    }
+    *attachment_out = next->attachment;
+    next->attachment += 1u;
+    // the shapes of a region stay
+    return (TreeSpan){.line = attachment->line,
+                      .last =
+                          (attachment->type == REDDO2D_ATTACHMENT_REGION) ? attachment->line : attachment->end_line};
+}
+
 int reddo2d_edit_compensation_written(const Reddo2dEditCfg *args)
 {
     const Reddo2dSkeleton *const skeleton = args->poses[0].skeleton;
-    EditWalk walk = {.line = 1u};
-    if (args->lines_out != NULL)
+    const size_t most = (size_t)skeleton->count.bones + skeleton->count.attachments;
+    TreeSpans spans = {.span = g_platform_guard->temporary_buf_alloc((most + 1u) * sizeof(TreeSpan), args->owner)};
+    if (spans.span == NULL)
     {
-        *args->lines_out = args->line;
+        return 0;
     }
-    unsigned int bone = compensate_bone_next(args, 0u);
-    unsigned int attachment = compensate_attachment_next(args, 0u);
-    int written = 1;
-    int begun = 0;
-    // the bones stand in the order of the text, and so do the attachments, and one walk takes both in that order
-    while (written && ((bone < skeleton->count.bones) || (attachment < skeleton->count.attachments)))
+    unsigned int bone = REDDO2D_NONE;
+    unsigned int attachment = REDDO2D_NONE;
+    CompensateNext next = {0u, 0u};
+    for (TreeSpan span = compensate_next(args, &next, &bone, &attachment); span.line != 0u;
+         span = compensate_next(args, &next, &bone, &attachment))
     {
-        const unsigned int bone_line = (bone < skeleton->count.bones) ? skeleton->bones[bone].line : REDDO2D_NONE;
-        const unsigned int attachment_line =
-            (attachment < skeleton->count.attachments) ? skeleton->attachments[attachment].line : REDDO2D_NONE;
-        const int bones = bone_line < attachment_line;
-        const unsigned int line = bones ? bone_line : attachment_line;
-        edit_walked(args, &walk, line, begun);
-        args->places_out[0] = begun ? args->places_out[0] : line;
-        begun = 1;
-        if (bones)
-        {
-            written = edit_walk_statement(args, &walk, &args->poses[1].bones[bone].local, args->changed_read[bone]);
-            bone = compensate_bone_next(args, bone + 1u);
-        }
-        else
-        {
-            written = compensate_attachment(args, &walk, attachment);
-            attachment = compensate_attachment_next(args, attachment + 1u);
-        }
+        spans.span[spans.count] = span;
+        spans.count += 1u;
     }
-    args->places_out[1] = (walk.at < args->length) ? walk.line : 0u;
-    return written && begun && mmgr_line_ok(args->out);
+    int written = (spans.count != 0u) && tree_spans_read(args, &spans);
+    next = (CompensateNext){0u, 0u};
+    for (unsigned int at = 0u; written && (at < spans.count); at += 1u)
+    {
+        const TreeSpan span = spans.span[at];
+        Reddo2dSkeletonPiece piece = {.line = span.line, .out = (span.last - span.line) + 1u, .from = args->out->at};
+        Reddo2dEditCfg own = *args;
+        own.text = spans.text + span.at;
+        own.length = span.end - span.at;
+        (void)compensate_next(args, &next, &bone, &attachment);
+        EditWalk walk = {.line = 1u};
+        written = (bone != REDDO2D_NONE)
+                      ? edit_walk_statement(&own, &walk, &args->poses[1].bones[bone].local, args->changed_read[bone])
+                      : compensate_attachment(&own, attachment);
+        piece.bytes = args->out->at - piece.from;
+        written = written && platform_array_appended(args->pieces_out, &piece);
+    }
+    if (written)
+    {
+        *args->lines_out = spans.span[0].line;
+        args->places_out[0] = spans.span[0].line;
+        args->places_out[1] = spans.span[spans.count - 1u].last + 1u;
+    }
+    if (spans.text != NULL)
+    {
+        g_platform_guard->buf_release(spans.text, args->owner);
+    }
+    g_platform_guard->buf_release(spans.span, args->owner);
+    return written && (mmgr_line_ok(args->out) != EMBED_FALSE);
 }

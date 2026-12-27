@@ -487,14 +487,6 @@ void skeleton_step_compensate_moved(const SkeletonStepCfg *args)
     g_platform_guard->buf_release(poses, g_skeleton_owner);
 }
 
-void skeleton_step_compensate_moved_used(const void *call, const Reddo2dSkeleton *skeleton, void *context)
-{
-    SkeletonStepCfg own = *(const SkeletonStepCfg *)call;
-    own.skeleton = skeleton;
-    own.context = context;
-    skeleton_step_compensate_moved(&own);
-}
-
 int skeleton_step_editor_compensate_moved(const SkeletonStepCfg *args)
 {
     if ((skeleton_read_compensate_options(&(SkeletonReadCfg){.state = args->state}) == 0u) && (args->set->items == 0u))
@@ -505,37 +497,31 @@ int skeleton_step_editor_compensate_moved(const SkeletonStepCfg *args)
     if (!args->owns->compensate->held)
     {
         skeleton_work_compensate_dropped(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-        args->owns->compensate->put = 0;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->compensate->touched, .val = 0,
                    .bytes = sizeof(args->owns->compensate->touched));
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = args->key,
-                         .each = skeleton_call_compensate_text_kept_used,
-                         .context = &(SkeletonTextUse){
-                             .call = &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, .context = NULL});
+        skeleton_text_used(&(SkeletonTextCfg){
+            .key = args->key,
+            .use = skeleton_text_use,
+            .context = &(SkeletonTextUse){skeleton_call_compensate_posed_used,
+                                          &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, NULL}});
+        // each move works from the skeleton of the press, and the one that r2d keeps takes the moves
+        args->owns->compensate->held =
+            args->owns->compensate->held && skeleton_text_copied(args->key, &args->owns->compensate->copy);
+        skeleton_press_begun();
     }
-    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t bytes = (size_t)args->owns->compensate->length;
-    char *const text =
-        args->owns->compensate->held ? g_platform_guard->temporary_buf_alloc(bytes, g_skeleton_owner) : NULL;
-    if (text == NULL)
+    if (!args->owns->compensate->held)
     {
+        skeleton_work_compensate_dropped(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
         return 0;
     }
-    CompensateRead read = {.set = args->set, .drag = args->drag};
-    read.run.text = text;
-    read.run.length = args->owns->compensate->length;
-    read.run.drag = args->drag;
-    read.run.owner = g_skeleton_owner;
-    if (g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = args->owns->compensate->cell, .offset = 0u, .dst = text, .bytes = bytes}))
-    {
-        (void)EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = text,
-                         .length = args->owns->compensate->length, .use = skeleton_text_use,
-                         .context =
-                             &(SkeletonTextUse){skeleton_step_compensate_moved_used,
-                                                &(SkeletonStepCfg){.state = args->state, .owns = args->owns}, &read},
-                         .owner = g_skeleton_owner);
-    }
+    CompensateRead read = {
+        .set = args->set,
+        .drag = args->drag,
+        .run = {.drag = args->drag, .owner = g_skeleton_owner, .key = args->key, .lines = skeleton_press_lines}};
+    skeleton_step_compensate_moved(&(SkeletonStepCfg){.state = args->state,
+                                                      .owns = args->owns,
+                                                      .skeleton = &args->owns->compensate->copy.skeleton,
+                                                      .context = &read});
     if (read.made)
     {
         const int animate = args->state->editor->mode == R2D_SKELETON_EDITOR_ANIMATE;
@@ -549,7 +535,6 @@ int skeleton_step_editor_compensate_moved(const SkeletonStepCfg *args)
             args->owns->picks->pick_cursor = skeleton_read_cursor_line(&(SkeletonReadCfg){.state = args->state}) - 1ULL;
         }
     }
-    g_platform_guard->buf_release(text, g_skeleton_owner);
     return read.made;
 }
 

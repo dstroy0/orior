@@ -14,10 +14,6 @@
 #define BONE_CHANGE_ADDS 256u
 // the bytes that a new bone of a split adds past its name: its numbers, its color, its icon and its checks
 #define BONE_CHANGE_SPLIT_ADDS 640u
-// The bytes that a write adds at most: for each statement its keys with their numbers, and for each number of a vertex
-// its digits. A line of vertices adds its own word and its blanks
-#define BONE_CHANGE_KEYS_ADDS 256u
-#define BONE_CHANGE_NUMBER_ADDS 24u
 
 // the cell of `run` of `room` bytes, and the line `out` over it. 1, or 0 where the pool has no room
 static int bone_change_begun(R2dSkeletonRun *run, size_t room, VerbaLinea *out)
@@ -282,28 +278,36 @@ void r2d_skeleton_bone_change_split(const R2dSkeletonBoneChangeCfg *args)
 
 void r2d_skeleton_bone_change_compensated(const R2dSkeletonBoneChangeCfg *args)
 {
-    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
     const R2dSkeletonBonesSet *const set = args->set_read;
-    const size_t statements = (size_t)skeleton->count.bones + skeleton->count.attachments;
-    const size_t numbers = (size_t)skeleton->count.numbers + skeleton->count.links;
-    // a changed mesh has its statement twice until the write takes the old one out
-    const size_t heads = (set->items != 0u) ? (size_t)args->run->length : 0u;
-    VerbaLinea out;
-    if (!bone_change_begun(args->run,
-                           (size_t)args->run->length + heads + (statements * BONE_CHANGE_KEYS_ADDS) +
-                               (numbers * BONE_CHANGE_NUMBER_ADDS),
-                           &out))
+    R2dSkeletonRun *const run = args->run;
+    const Reddo2dEditCfg values = {.poses = args->pose,
+                                   .vertex_picks = args->picks_read,
+                                   .changed_read = args->changed_read,
+                                   .items_read = set->item,
+                                   .count = set->items,
+                                   .bones = set->rode,
+                                   .options = args->options,
+                                   .attachment = args->attachment,
+                                   .vertices_out = args->vertices_out};
+    if (!EMBED_CALL(r2d_skeleton_run.edited, R2dSkeletonRunCfg, .run = run, .way = REDDO2D_PIECES_RENAME,
+                    .edit = reddo2d_edit_compensation.written, .values_read = &values))
     {
         return;
     }
-    unsigned int places[2] = {0u, 0u};
-    unsigned int line = 0u;
-    const int made =
-        EMBED_CALL(reddo2d_edit_compensation.written, Reddo2dEditCfg, .text = args->run->text,
-                   .length = bone_change_length(args->run), .poses = args->pose, .vertex_picks = args->picks_read,
-                   .changed_read = args->changed_read, .items_read = set->item, .count = set->items, .line = set->line,
-                   .bones = set->rode, .lines_out = &line, .options = args->options, .attachment = args->attachment,
-                   .vertices_out = args->vertices_out, .out = &out, .places_out = places);
-    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = args->run, .places_read = places, .bytes = out.at,
-               .line = made ? line : 0u);
+    // the cursor stays with its statement, and a piece before it can have another count of lines
+    unsigned int line = set->line;
+    for (unsigned long long at = 0ULL; at < run->pieces.count; at += 1ULL)
+    {
+        Reddo2dSkeletonPiece piece = {0u, 0u, 0u, 0u};
+        unsigned long long units = 0ULL;
+        const int before = platform_array_read(&run->pieces, at, &piece) && (piece.line < set->line);
+        // each line of a piece has its line end, and the lines of a text fit an unsigned int
+        const unsigned int come =
+            before ? (unsigned int)EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = run->cell + piece.from,
+                                              .length = piece.bytes, .units_out = &units)
+                   : piece.out;
+        // the sum wraps back where the count goes down
+        line += come - piece.out;
+    }
+    run->line = line;
 }

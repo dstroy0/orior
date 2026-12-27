@@ -120,9 +120,6 @@ unsigned int skeleton_call_compensated(const SkeletonCallCfg *args);
 // the values of each bone in the pose on show, and the deforms there, kept as those of the press
 void skeleton_call_compensate_posed(const SkeletonCallCfg *args);
 void skeleton_call_compensate_posed_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
-// the text of the view kept in a cell of the movable tier, which outlasts the call until the release
-void skeleton_call_compensate_text_kept(const SkeletonCallCfg *args);
-void skeleton_call_compensate_text_kept_used(const EachTextLengthCfg *args);
 // the picked constraint of `skeleton` into the read `context`, at the frame on show
 void skeleton_call_constraint_read(const SkeletonCallCfg *args);
 void skeleton_call_constraint_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);

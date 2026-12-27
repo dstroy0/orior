@@ -261,37 +261,6 @@ void skeleton_call_compensate_posed_used(const void *call, const Reddo2dSkeleton
     skeleton_call_compensate_posed(&own);
 }
 
-void skeleton_call_compensate_text_kept(const SkeletonCallCfg *args)
-{
-    // a text is under REDDO2D_FILE_BYTES, and so the bytes are far inside a size
-    const size_t bytes = (size_t)args->args->length;
-    args->owns->compensate->cell = g_platform_guard->movable_buf_alloc(bytes, g_skeleton_owner);
-    args->owns->compensate->length = args->args->length;
-    if ((args->owns->compensate->cell != NULL) &&
-        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = args->owns->compensate->cell, .offset = 0u, .src = args->args->text, .bytes = bytes}))
-    {
-        skeleton_text_read(&(SkeletonTextCfg){
-            .key = args->state->editor->key,
-            .text = args->args->text,
-            .length = args->args->length,
-            .use = skeleton_text_use,
-            .context =
-                &(SkeletonTextUse){skeleton_call_compensate_posed_used,
-                                   &(SkeletonCallCfg){.state = args->state, .owns = args->owns}, args->args->context}});
-    }
-}
-
-void skeleton_call_compensate_text_kept_used(const EachTextLengthCfg *args)
-{
-    const SkeletonTextUse *const held = (const SkeletonTextUse *)args->context;
-    EachTextLengthCfg text = *args;
-    text.context = held->context;
-    SkeletonCallCfg own = *(const SkeletonCallCfg *)held->call;
-    own.args = &text;
-    skeleton_call_compensate_text_kept(&own);
-}
-
 void skeleton_call_drag_skeleton_posed(const SkeletonCallCfg *args)
 {
     SkeletonDragRead *const read = (SkeletonDragRead *)args->context;

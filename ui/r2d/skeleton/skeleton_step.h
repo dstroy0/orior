@@ -195,7 +195,6 @@ int skeleton_step_clip_pasted_called(const SkeletonStepCfg *args);
 void skeleton_step_compensate_keyed(const SkeletonStepCfg *args);
 // the move of the read worked out from the press, in the skeleton of the text of the press
 void skeleton_step_compensate_moved(const SkeletonStepCfg *args);
-void skeleton_step_compensate_moved_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
 // The change `set` in the view `key` with Compensation, as the step of undo `drag`. `changes` takes 1 where the text
 // changed. 1, or 0 where Compensation is off, and the caller then writes the bones alone
 int skeleton_step_editor_compensate_moved(const SkeletonStepCfg *args);

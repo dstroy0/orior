@@ -66,6 +66,7 @@
 #include "skeleton_pins.h"
 #include "skeleton_play.h"
 #include "skeleton_plot.h"
+#include "skeleton_press.h"
 #include "skeleton_preview_name.h"
 #include "skeleton_reach.h"
 #include "skeleton_row_set.h"
@@ -668,18 +669,15 @@ typedef struct
     unsigned int count;
 } ClipPasteRead;
 
-// The press of a change. It holds whether one is kept, the cell of its text and the length, and the values of each
-// bone. Then come the bits of the child values that a move changed. Whether a write went to the view and its end
-// there follow, and then the options that the last move applied. Last come the options that the change forces
+// The press of a change. It holds whether one is kept, the skeleton of its text, and the values of each bone. Then come
+// the bits of the child values that a move changed, and the options that the last move applied. Last come the options
+// that the change forces. The lines of the press are in skeleton_press.c
 typedef struct
 {
     int held;
-    const CarcerMovableEntry *cell;
-    unsigned long long length;
+    SkeletonTextCopy copy;
     Reddo2dPoseValues local[REDDO2D_BONES];
     unsigned int touched[REDDO2D_BONES];
-    int put;
-    Position end;
     unsigned int applied;
     unsigned int forced;
 } SkeletonCompensate;
