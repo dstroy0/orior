@@ -35,7 +35,7 @@ fi
 # found". Ninja needs no integration, and the script uses it wherever it is there.
 #
 # And nvcc is often not on PATH, even where the toolkit is there. The imp of this tree finds it in the
-# folders that ui/cli/toolchains.json names, and that folder goes on PATH for the configure. Without
+# folders that includes/develop/toolchains/toolchains.json names, and that folder goes on PATH for the configure. Without
 # this, the build silently leaves out the device arm, and the renderer falls back to the host on a
 # machine that has a card.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/ui/cli/toolchain_where.sh"

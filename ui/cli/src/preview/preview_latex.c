@@ -21,12 +21,12 @@
 // Every place is in the layout's unit until an item takes it: a thousandth of a hundredth of a point. An item's places
 // and sizes are in hundredths of a point
 #include "preview_latex.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/graphics/font/font_families.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/program/plugins/plugins.h"
 #include "../../../../includes/text/text.h"
 #include "../../../../includes/text/utf8/utf8.h"
-#include "../text/sort.h"
 #include "latex_faces.h"
 #include "latex_metrics.h"
 #include "latex_pictures.h"
@@ -12130,7 +12130,8 @@ static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned 
         {
             tops[block] = (LayTopOrder){laid->block[block].top, laid->block[block].item, block};
         }
-        EMBED_CALL(cli_sort, CliSortCfg, .base = tops, .count = count, .size = sizeof(LayTopOrder), .order = top_order);
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = tops, .count = count, .size = sizeof(LayTopOrder),
+                   .order = top_order);
         memor.cpy(&(MemoriaCfg){.dst = blocks, .src = laid->block, .bytes = block_bytes});
         for (unsigned int rank = 0u; rank < count; rank += 1u)
         {
@@ -12152,7 +12153,8 @@ static int layout_ordered(LayLaid *laid, const CliPreviewItems *pages, unsigned 
     {
         lines[block] = (LayLineOrder){laid->block[block].line, laid->block[block].top, block};
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = lines, .count = count, .size = sizeof(LayLineOrder), .order = line_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = lines, .count = count, .size = sizeof(LayLineOrder),
+               .order = line_order);
     for (unsigned int rank = 0u; rank < count; rank += 1u)
     {
         order[rank] = lines[rank].block;
@@ -12423,9 +12425,9 @@ static void rules_loaded(void)
     s_environment_count = 0u;
     (void)latex_rows_read(&(LatexRowsCfg){.table = "commands", .each = command_row_put, .context = NULL});
     (void)latex_rows_read(&(LatexRowsCfg){.table = "environments", .each = environment_row_put, .context = NULL});
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_commands, .count = s_command_count, .size = sizeof(s_commands[0]),
-               .order = row_name_order);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_environments, .count = s_environment_count,
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_commands, .count = s_command_count,
+               .size = sizeof(s_commands[0]), .order = row_name_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_environments, .count = s_environment_count,
                .size = sizeof(s_environments[0]), .order = row_name_order);
 }
 
@@ -12615,7 +12617,7 @@ int cli_preview_latex_layout(const CliPreviewLatexCfg *args)
     pass_begun(&recorded, 0, args->first_line);
     pass_run();
     s_cli_latex.recording = 0;
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_cli_latex.label, .count = s_cli_latex.labels,
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_cli_latex.label, .count = s_cli_latex.labels,
                .size = sizeof(s_cli_latex.label[0]), .order = label_order);
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < s_cli_latex.labels; at += 1u)
@@ -13703,8 +13705,8 @@ static void latex_hyphens_loaded(void)
     }
     if (!sorted)
     {
-        EMBED_CALL(cli_sort, CliSortCfg, .base = s_patterns, .count = s_pattern_count, .size = sizeof(s_patterns[0]),
-                   .order = pattern_order);
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = s_patterns, .count = s_pattern_count,
+                   .size = sizeof(s_patterns[0]), .order = pattern_order);
     }
 }
 
@@ -13750,7 +13752,7 @@ static const HyphenException *exception_of(const char *word, unsigned int length
 {
     if (!s_exceptions_sorted)
     {
-        EMBED_CALL(cli_sort, CliSortCfg, .base = s_exceptions, .count = s_exception_count,
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = s_exceptions, .count = s_exception_count,
                    .size = sizeof(s_exceptions[0]), .order = exception_order);
         s_exceptions_sorted = 1;
     }
@@ -14685,7 +14687,7 @@ static unsigned int expand_process(const ExpandCtx *args, unsigned int name_end)
             count += 1u;
         }
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = found, .count = count, .size = sizeof(found[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = found, .count = count, .size = sizeof(found[0]),
                .order = expand_option_order);
     for (unsigned int option = 0u; option < count; option += 1u)
     {
@@ -15139,7 +15141,7 @@ static void latex_definitions_read(const char *text, unsigned int length)
     s_sorted = 0;
     expand_options_cleared();
     definitions_walked(0u, length);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_macros, .count = s_macro_count, .size = sizeof(s_macros[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_macros, .count = s_macro_count, .size = sizeof(s_macros[0]),
                .order = expand_macro_order);
     s_sorted = 1;
     // of two definitions of a name, the later stays

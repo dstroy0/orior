@@ -5,8 +5,8 @@
 // It writes those of one span in the order that the caller gave them
 #include "../../../../includes/text/edits.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
-#include "sort.h"
 
 // One place of an edit in the order that the call takes them in. It holds its place among the places, and the keys
 // that the sorts compare. Those are its line, and the bytes of its edit's from and to
@@ -127,7 +127,7 @@ EMBED_INLINE void edits_bytes(const EditsCtx *args)
     {
         args->order[at] = (EditsOrdered){at, args->position[at].line, 0ULL, 0ULL};
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = args->order, .count = args->count, .size = sizeof(args->order[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = args->order, .count = args->count, .size = sizeof(args->order[0]),
                .order = edits_by_line);
     unsigned int line = 0u;
     unsigned long long start = 0ULL;
@@ -194,7 +194,7 @@ int text_text_apply(const EditsOutCfg *args)
     {
         order[at] = (EditsOrdered){at, 0u, byte[2u * at], byte[(2u * at) + 1u]};
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = order, .count = args->count, .size = sizeof(order[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = order, .count = args->count, .size = sizeof(order[0]),
                .order = edits_by_span);
     unsigned long long cursor = 0ULL;
     for (unsigned int at = 0u; at < args->count; at += 1u)

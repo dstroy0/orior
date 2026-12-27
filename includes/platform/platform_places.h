@@ -27,6 +27,7 @@
     owner_(g_checks_owner, "checks")                                                \
     owner_(g_checks_grown_owner, "checks_grown")                                    \
     owner_(g_command_line_owner, "command_line")                                    \
+    owner_(g_bundle_owner, "bundle")                                                \
     owner_(g_comms_owner, "comms")                                                  \
     owner_(g_debug_owner, "debug")                                                  \
     owner_(g_debug_processes_owner, "debug_processes")                              \

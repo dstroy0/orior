@@ -8,9 +8,9 @@
 // The call notes a batch that the watch takes among the tree's runs, and walks it into the tree's branches. It passes
 // it to the servers on the watch's own thread, which takes the next batch once they finish. A file that git leaves out,
 // as it does a build's output, shows in the tree, and the check passes over it.
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
-#include "../text/sort.h"
 #include "save_commands.h"
 
 #include "../../../../includes/base/pool/pool.h"
@@ -155,7 +155,8 @@ static void window_watch_take(const CliWatchBatchCfg *args)
         path[at] = text + used;
         used += cellul.len(&(CatenaFinitaCfg){.src = text + used, .cap = PATH_MAX_LEN}) + 1ULL;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = path, .count = files, .size = sizeof(path[0]), .order = window_path_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = path, .count = files, .size = sizeof(path[0]),
+               .order = window_path_order);
     unsigned int unique = 0u;
     for (unsigned int at = 0u; at < files; at += 1u)
     {

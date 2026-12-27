@@ -5,10 +5,10 @@
 // ui/cli/src/deploy/deploy_send.c
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "includes/base/pool/pool.h"
+#include "includes/base/sort/sort.h"
 #include "includes/text/messages/messages.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
-#include "ui/cli/src/text/sort.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The lines that the test's machines ran, each ended. Then the run that fails, counted from 1, 0 for none, and the runs

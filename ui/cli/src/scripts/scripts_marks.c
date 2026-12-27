@@ -9,8 +9,8 @@
 // for each frame
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/messages/messages.h"
-#include "../text/sort.h"
 #include "scripts_internal.h"
 
 // One set: the plugin's id, the file's path from the tree's top, the cell of its marks and their count
@@ -160,8 +160,8 @@ int cli_scripts_marks_set(const CliScriptsMarksCfg *args)
             mmgr_line_put(args->err_msg, command_line_message("scripts-calls.no-memory-call"));
             return 0;
         }
-        EMBED_CALL(cli_sort, CliSortCfg, .base = args->marks, .count = args->count, .size = sizeof(CliScriptsMark),
-                   .order = marks_order);
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = args->marks, .count = args->count,
+                   .size = sizeof(CliScriptsMark), .order = marks_order);
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = job.cell, .offset = 0ULL, .src = args->marks, .bytes = CLI_SCRIPTS_MARK_AT(args->count)});
     }
@@ -229,8 +229,8 @@ unsigned int cli_scripts_marks_read(const CliScriptsMarksCfg *args)
                                       .capacity = args->capacity};
     ScriptsMarksJob job = {&asked, NULL, NULL, 0u};
     job_ring_run(&s_marks_jobs, marks_lines_job, &job);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = args->marks_out, .count = job.result, .size = sizeof(CliScriptsMark),
-               .order = marks_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = args->marks_out, .count = job.result,
+               .size = sizeof(CliScriptsMark), .order = marks_order);
     return job.result;
 }
 

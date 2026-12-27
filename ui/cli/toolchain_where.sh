@@ -4,7 +4,7 @@
 
 # toolchain_where.sh, sourced by a script. `toolchain_where <tool> [program]` prints the path of a tool's program as
 # this tree's imp finds it, with `imp file toolchains where`. That is by the folder that the reader chose for the tool,
-# the PATH, then the folders that ui/cli/toolchains.json names. A script so runs a toolchain that is on the machine
+# the PATH, then the folders that includes/develop/toolchains/toolchains.json names. A script so runs a toolchain that is on the machine
 # and not on the PATH, as CUDA is in /usr/local/cuda. Where imp finds none, the call says how to give the folder and
 # returns 1. Where this tree has no imp built, the call says how to build it and returns 1
 #

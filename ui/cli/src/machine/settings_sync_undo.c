@@ -3,8 +3,8 @@
 // settings_sync_undo.c: the imports saved, read back and written, and an import undone
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/messages/messages.h"
-#include "../text/sort.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "settings_sync_internal.h"
@@ -239,7 +239,7 @@ EMBED_INLINE void cli_allocations_read(const SettingsSyncUndoCtx *args)
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = synced,
                .each = cli_allocating_each, .context_bytess = args->allocations);
     // the saved imports by when the call took them, the last first, by one sort of the whole list
-    EMBED_CALL(cli_sort, CliSortCfg, .base = args->allocations->saved, .count = args->allocations->count,
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = args->allocations->saved, .count = args->allocations->count,
                .size = sizeof(args->allocations->saved[0]), .order = allocation_order);
 }
 

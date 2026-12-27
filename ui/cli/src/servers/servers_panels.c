@@ -9,6 +9,7 @@
 // the panels.
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
@@ -20,7 +21,6 @@
 #include "../code/references.h"
 #include "../editor/document_internal.h"
 #include "../remote/remote_symbols.h"
-#include "../text/sort.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -1064,7 +1064,7 @@ static void panels_completion_rank(const PanelsCtx *args)
         }
     }
     s_ranking = list;
-    EMBED_CALL(cli_sort, CliSortCfg, .base = ranked, .count = head.count, .size = sizeof(ranked[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = ranked, .count = head.count, .size = sizeof(ranked[0]),
                .order = panels_item_order);
     s_ranking = NULL;
     head.chosen = 0u;

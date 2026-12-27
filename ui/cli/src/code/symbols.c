@@ -11,6 +11,7 @@
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/job_ring/job_workers.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/text/edits.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
@@ -19,7 +20,6 @@
 #include "../../../../includes/text/text.h"
 #include "../builds/compile_db.h"
 #include "../editor/files.h"
-#include "../text/sort.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
 
@@ -3660,7 +3660,7 @@ static int cli_symbols_hints_run(const SymbolsPathTextSizeContextCfg *args)
         }
     }
     // the names sorted once, and each name kept once
-    EMBED_CALL(cli_sort, CliSortCfg, .base = names, .count = count, .size = sizeof(HintsName),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = names, .count = count, .size = sizeof(HintsName),
                .order = symbols_hints_name_order);
     unsigned int distinct = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)

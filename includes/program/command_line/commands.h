@@ -273,10 +273,10 @@ int menus_chord_first(const MenusCfg *args);
 // the item of any menu whose command is `name`, into `item`: 1, or 0 where none is (commands.c)
 int menus_named(const MenusCfg *args);
 
-// the bytes of commands.json in the program (plugins_bundled.c, which the build writes)
+// the bytes of commands.json in the program (library_bundle.c writes them)
 const unsigned char *bundled_commands_json(void);
 unsigned long long bundled_commands_json_size(void);
-// the bytes of release_notes.md in the program, the notes of this release (plugins_bundled.c, which the build writes)
+// the bytes of release_notes.md in the program, the notes of this release (library_bundle.c writes them)
 const unsigned char *bundled_release_notes(void);
 unsigned long long bundled_release_notes_size(void);
 

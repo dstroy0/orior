@@ -2,8 +2,10 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # build.sh: builds impero from the tree's C for the target given, or the machine's own where the call names none, into
-# build/cli/<target>/imp. First it builds the bundler for this machine, which writes plugins_bundled.c from the plugins,
-# toolchains.json and commands.json. Then it compiles every source for the target, JOBS at once. Where JOBS has no
+# build/cli/<target>/imp. First it builds the bundlers for this machine. One writes library_bundled.c from the
+# toolchains, the commands and the messages, and one writes plugins_bundled.c from the plugins.
+#
+# Then it compiles every source for the target, JOBS at once. Where JOBS has no
 # value, that is one for each processor. It compiles a source only where the source, or a header that it includes, is
 # newer than its object. Where build.sh is newer than the objects' folder, it compiles every source.
 #
@@ -28,6 +30,7 @@ TOP="$(cd "$HERE/../.." && pwd)"
 source "$TOP/includes/program/build_parts/library.sh"
 CLI_NAME="$(bin_named cli)"
 BUNDLE_NAME="$(bin_named plugins_bundle)"
+LIBRARY_BUNDLE_NAME="$(bin_named library_bundle)"
 CC="${CC:-clang}"
 # the copier of objects that splits off the debug information of a program. It is LLVM's where the machine has it.
 # Else it is the objcopy of the system, which takes the same words
@@ -225,7 +228,7 @@ debug_split() {
 OUT="$TOP/build/cli/$TARGET$BUILD_SUFFIX"
 mkdir -p "$OUT"
 
-# the bundler, built for this machine from the library it shares, run to write what comes with orior
+# the bundlers, built for this machine from the library that they share, which write what comes with orior
 BUNDLE="$TOP/build/cli/$HOST$BUILD_SUFFIX/bundle"
 compiled "$HOST" "$TOP/build/cli/$HOST$BUILD_SUFFIX/objects" "${SOURCES[@]}"
 mmgr_built "$HOST"
@@ -235,20 +238,16 @@ HOST_OBJECTS+=(${GCOV_OBJECTS[@]+"${GCOV_OBJECTS[@]}"})
 words_of "$HOST"
 mkdir -p "$BUNDLE"
 archived "$BUNDLE/library.a" "${HOST_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }
-# the bundler stays where it is newer than the library, its source and this script
+# the bundler of what the code of includes reads, and the bundler of the plugins and of the host of their scripts
+LIBRARY_BUNDLER="$BUNDLE/$LIBRARY_BUNDLE_NAME$SUFFIX"
 BUNDLER="$BUNDLE/$BUNDLE_NAME$SUFFIX"
-if [[ ! -f "$BUNDLER" ]] || [[ "$BUNDLE/library.a" -nt "$BUNDLER" ]] || [[ "${BASH_SOURCE[0]}" -nt "$BUNDLER" ]] ||
-    [[ "$HERE/src/bundle/plugins_bundle.c" -nt "$BUNDLER" ]]; then
-    "${WORDS[@]}" -o "$BUNDLE/plugins_bundle.o" "$HERE/src/bundle/plugins_bundle.c" || exit 1
-    "$CC" "--target=$HOST" "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} -o "$BUNDLER" \
-        "$BUNDLE/plugins_bundle.o" "$BUNDLE/library.a" \
-        "${LIBRARIES[@]}" || { echo "  build failed: the bundler did not link"; exit 1; }
-fi
-# the file of the bundle keeps its time where the bundler writes the same bytes again
-"$BUNDLER" "$TOP/ui/plugins" "$HERE/toolchains.json" "$HERE/commands.json" \
-    "$HERE/src/scripts/host.js" "$HERE/release_notes.md" "$TOP/includes/reddo/reddo2d/rulesets" "$HERE/messages" "$OUT/plugins_bundled.now" || { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }
-cmp -s "$OUT/plugins_bundled.now" "$OUT/plugins_bundled.c" ||
-    cp "$OUT/plugins_bundled.now" "$OUT/plugins_bundled.c" || exit 1
+bundler_linked "$LIBRARY_BUNDLER" "$BUNDLE/library.a" "$TOP/includes/program/bundle/library_bundle.c" &&
+    bundler_linked "$BUNDLER" "$BUNDLE/library.a" "$HERE/src/bundle/plugins_bundle.c" ||
+    { echo "  build failed: a bundler did not link"; exit 1; }
+library_bundled "$LIBRARY_BUNDLER" "$OUT/library_bundled.c" "$HERE/commands.json" "$HERE/release_notes.md" "$HERE/messages" ||
+    { echo "  build failed: the bundler did not write library_bundled.c"; exit 1; }
+bundled_into "$BUNDLER" "$OUT/plugins_bundled.c" "$TOP/ui/plugins" "$HERE/src/scripts/host.js" ||
+    { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }
 
 # the program, for the target
 if [[ "$TARGET" = "$HOST" ]]; then
@@ -261,13 +260,14 @@ else
     TARGET_OBJECTS+=(${GCOV_OBJECTS[@]+"${GCOV_OBJECTS[@]}"})
 fi
 FOLDER_WORDS=(-I "$TOP/ui/cli/src" -I "$TOP/includes")
-compiled "$TARGET" "$OUT/program_objects" "$OUT/plugins_bundled.c" "$TOP/ui/cli/src/command_line/impero.c"
+compiled "$TARGET" "$OUT/program_objects" "$OUT/library_bundled.c" "$OUT/plugins_bundled.c" \
+    "$TOP/ui/cli/src/command_line/impero.c"
 FOLDER_WORDS=()
-BUNDLED_OBJECT="${OBJECTS[0]}"
-ENTRY_OBJECT="${OBJECTS[1]}"
+BUNDLED_OBJECTS=("${OBJECTS[0]}" "${OBJECTS[1]}")
+ENTRY_OBJECT="${OBJECTS[2]}"
 # the library comes with the program too, from the same objects
 if [[ "$LIBRARY" = 1 ]] || [[ "$WINDOW" != 1 ]]; then
-    archived "$OUT/lib$CLI_NAME.a" "$BUNDLED_OBJECT" "${TARGET_OBJECTS[@]}" \
+    archived "$OUT/lib$CLI_NAME.a" "${BUNDLED_OBJECTS[@]}" "${TARGET_OBJECTS[@]}" \
         || { echo "  build failed: the library was not archived"; exit 1; }
     case "$TARGET" in
         *msvc*) [[ ! "$OUT/lib$CLI_NAME.a" -nt "$OUT/$CLI_NAME.lib" ]] || cp "$OUT/lib$CLI_NAME.a" "$OUT/$CLI_NAME.lib" ;;
@@ -319,7 +319,7 @@ if [[ "$WINDOW" = 1 ]]; then
             RESOURCES=("$OUT/$GUI_NAME.res") ;;
         *) ;;
     esac
-    listed_into "$OUT/$GUI_NAME.objects" "${OBJECTS[@]}" "$BUNDLED_OBJECT" "${TARGET_OBJECTS[@]}" ${RESOURCES[@]+"${RESOURCES[@]}"}
+    listed_into "$OUT/$GUI_NAME.objects" "${OBJECTS[@]}" "${BUNDLED_OBJECTS[@]}" "${TARGET_OBJECTS[@]}" ${RESOURCES[@]+"${RESOURCES[@]}"}
     ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} \
         -o "${OUT#"$TOP/"}/$GUI_NAME$SUFFIX" \
         "@${OUT#"$TOP/"}/$GUI_NAME.objects" "${LIBRARIES[@]}" ${GUI_LIBRARIES[@]+"${GUI_LIBRARIES[@]}"} ) \
@@ -328,7 +328,7 @@ if [[ "$WINDOW" = 1 ]]; then
     echo "  built ${OUT#"$TOP/"}/$GUI_NAME$SUFFIX"
     exit 0
 fi
-listed_into "$OUT/$CLI_NAME.objects" "$ENTRY_OBJECT" "$BUNDLED_OBJECT" "${TARGET_OBJECTS[@]}"
+listed_into "$OUT/$CLI_NAME.objects" "$ENTRY_OBJECT" "${BUNDLED_OBJECTS[@]}" "${TARGET_OBJECTS[@]}"
 ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} \
     -o "${OUT#"$TOP/"}/$CLI_NAME$SUFFIX" "@${OUT#"$TOP/"}/$CLI_NAME.objects" \
     "${LIBRARIES[@]}" ) || { echo "  build failed: $CLI_NAME did not link"; exit 1; }

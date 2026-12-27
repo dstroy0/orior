@@ -4,8 +4,8 @@
 // declares, and the folder of the build that a file belongs to. Also the program that runs it, and the catalogs of its
 // `gradle` folder, at max CLI_GRADLE_CATALOGS of them
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
-#include "../text/sort.h"
 #include "gradle_internal.h"
 
 #include "../../../../includes/text/text.h"
@@ -207,8 +207,8 @@ static void cli_gradle_catalogs_with(const CliGradleFolderCtx *args, CliGradleCa
         s_pairs[at][0] = args->catalogs->name[at];
         s_pairs[at][1] = args->catalogs->path[at];
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_pairs, .count = args->catalogs->count, .size = sizeof(s_pairs[0]),
-               .order = gradle_catalog_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_pairs, .count = args->catalogs->count,
+               .size = sizeof(s_pairs[0]), .order = gradle_catalog_order);
     for (unsigned int at = 0u; at < args->catalogs->count; at += 1u)
     {
         EMBED_CALL(gradle_copy, GradleBuildCtx, .from = s_pairs[at][0], .out = cell->sorted.name[at]);

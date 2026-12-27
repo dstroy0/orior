@@ -34,7 +34,7 @@
 #include "embed_dispatch_layout.h"
 #include "toolchains_calls.h"
 
-// the bytes of toolchains.json in the program (plugins_bundled.c, which the build writes)
+// the bytes of toolchains.json in the program (library_bundle.c writes them)
 const unsigned char *bundled_toolchains_json(void);
 unsigned long long bundled_toolchains_json_size(void);
 

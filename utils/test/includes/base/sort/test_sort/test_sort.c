@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sort.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// ui/cli/src/text/sort.c
+// includes/base/sort/sort.c
 //
 // Its cases come from the first suite test_sort.
 //
-// test_sort.c: the sort: no records and one record are, two records swap, a short run goes by insertion, a long run
-// by the quicksort and a run of one value by the heap's fallback, records of an odd size move whole, every record
-// stays present, and the order given is the order the records end in
-#include "ui/cli/src/text/sort.h"
+// test_sort.c: the sort. No record and one record stay as they are, and two records swap. A short run goes by
+// insertion, a long run by the quicksort, and a run of one value by the fallback to the heap. Records of an odd size
+// move whole, and every record stays present. The records end in the order that the call gives
+#include "includes/base/sort/sort.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define SORT_MANY 5000u
@@ -57,7 +57,7 @@ static void values_drawn(unsigned int count, unsigned int seed)
     }
 }
 
-// whether `count` values are in rising order
+// whether no value of the first `count` is less than the value before it
 static int values_rise(unsigned int count)
 {
     for (unsigned int at = 1u; at < count; at += 1u)
@@ -82,8 +82,10 @@ void tearDown(void)
 void test_no_records_and_one_record_are(void)
 {
     s_values[0] = 7u;
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 0ULL, .size = sizeof(s_values[0]), .order = order_up);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 1ULL, .size = sizeof(s_values[0]), .order = order_up);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 0ULL, .size = sizeof(s_values[0]),
+               .order = order_up);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1ULL, .size = sizeof(s_values[0]),
+               .order = order_up);
     TEST_ASSERT_EQUAL_UINT(7u, s_values[0]);
 }
 
@@ -91,7 +93,8 @@ void test_two_records_swap(void)
 {
     s_values[0] = 9u;
     s_values[1] = 3u;
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 2ULL, .size = sizeof(s_values[0]), .order = order_up);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 2ULL, .size = sizeof(s_values[0]),
+               .order = order_up);
     TEST_ASSERT_EQUAL_UINT(3u, s_values[0]);
     TEST_ASSERT_EQUAL_UINT(9u, s_values[1]);
 }
@@ -99,7 +102,8 @@ void test_two_records_swap(void)
 void test_a_short_run_is_put_in_order(void)
 {
     values_drawn(15u, 11u);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 15ULL, .size = sizeof(s_values[0]), .order = order_up);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 15ULL, .size = sizeof(s_values[0]),
+               .order = order_up);
     TEST_ASSERT_TRUE(values_rise(15u));
 }
 
@@ -111,7 +115,7 @@ void test_a_long_run_is_put_in_order_and_retains_every_record(void)
     {
         before += s_values[at];
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = SORT_MANY, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = SORT_MANY, .size = sizeof(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(SORT_MANY));
     unsigned long long after = 0ULL;
@@ -128,16 +132,16 @@ void test_a_run_already_in_order_and_one_reversed_are_put_in_order(void)
     {
         s_values[at] = at;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(1000u));
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
                .order = order_down);
     for (unsigned int at = 0u; at < 1000u; at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT(999u - at, s_values[at]);
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 1000ULL, .size = sizeof(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(1000u));
 }
@@ -148,14 +152,14 @@ void test_a_run_of_one_value_and_of_few_values_is_put_in_order(void)
     {
         s_values[at] = 5u;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 3000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 3000ULL, .size = sizeof(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(3000u));
     for (unsigned int at = 0u; at < 3000u; at += 1u)
     {
         s_values[at] = at % 3u;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = 3000ULL, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = 3000ULL, .size = sizeof(s_values[0]),
                .order = order_up);
     TEST_ASSERT_TRUE(values_rise(3000u));
     TEST_ASSERT_EQUAL_UINT(0u, s_values[0]);
@@ -173,7 +177,8 @@ void test_records_of_an_odd_size_move_whole(void)
             s_odd[at].tail[byte] = (unsigned char)((s_odd[at].key + byte) & 0xFFu);
         }
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_odd, .count = 257ULL, .size = sizeof(s_odd[0]), .order = order_odd);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_odd, .count = 257ULL, .size = sizeof(s_odd[0]),
+               .order = order_odd);
     for (unsigned int at = 0u; at < 257u; at += 1u)
     {
         TEST_ASSERT_EQUAL_UINT(at, s_odd[at].key);
@@ -191,7 +196,7 @@ void test_every_record_is_present_once_after_a_sort(void)
         s_values[at] = (at * 2654435761u) % SORT_MANY;
         s_seen[at] = 0u;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_values, .count = SORT_MANY, .size = sizeof(s_values[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_values, .count = SORT_MANY, .size = sizeof(s_values[0]),
                .order = order_up);
     for (unsigned int at = 0u; at < SORT_MANY; at += 1u)
     {

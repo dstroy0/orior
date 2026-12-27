@@ -5,10 +5,10 @@
 // call sorts each list by path
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/digest.h"
-#include "../text/sort.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
@@ -287,9 +287,9 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
                                                .count = 1u});
         return 0;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = run->sent, .count = run->sents, .size = sizeof(run->sent[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = run->sent, .count = run->sents, .size = sizeof(run->sent[0]),
                .order = walk_sent_order);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = run->out, .count = run->outs, .size = sizeof(run->out[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = run->out, .count = run->outs, .size = sizeof(run->out[0]),
                .order = walk_out_order);
     for (unsigned int at = 0u; at < run->sents; at += 1u)
     {

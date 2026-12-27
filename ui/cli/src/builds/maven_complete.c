@@ -6,7 +6,7 @@
 // takes, the local repository's groups, artifacts and versions among them. The call offers no more folders of the
 // repository than CLI_MAVEN_FOLDERS
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../text/sort.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "maven_internal.h"
 
 #include "../../../../includes/text/messages/messages.h"
@@ -265,8 +265,8 @@ EMBED_INLINE void complete_repository(const MavenCompleteCtx *args)
     folders->base_size = base_size;
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                      .each = complete_folder_visit, .context_bytess = folders);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = folders->at, .count = folders->count, .size = sizeof(folders->at[0]),
-               .order = complete_folder_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = folders->at, .count = folders->count,
+               .size = sizeof(folders->at[0]), .order = complete_folder_order);
     for (unsigned int at = 0u; at < folders->count; at += 1u)
     {
         const char *const value = folders->at[at];

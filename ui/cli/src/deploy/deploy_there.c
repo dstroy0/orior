@@ -4,10 +4,10 @@
 // own folder has them
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../text/digest.h"
-#include "../text/sort.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -212,7 +212,8 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
                                        .json_read = &args->work->record, .node = member, .length_pointer = NULL)};
         at += 1u;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = last, .count = members, .size = sizeof(last[0]), .order = there_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = last, .count = members, .size = sizeof(last[0]),
+               .order = there_order);
     args->work->last = last;
     args->work->last_count = members;
 }
@@ -356,8 +357,8 @@ int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
     // no pairs is no array to order, and qsort takes no null
     if (there != NULL)
     {
-        EMBED_CALL(cli_sort, CliSortCfg, .base = there, .count = args->work->there_count, .size = sizeof(there[0]),
-                   .order = there_order);
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = there, .count = args->work->there_count,
+                   .size = sizeof(there[0]), .order = there_order);
     }
     args->work->there = there;
     return 1;

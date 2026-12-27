@@ -4,9 +4,9 @@
 // folders that Jupyter stores its data in. Then a kernel for each Python that impero finds that has no spec of its own
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/develop/jupyter/jupyter_internal.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../text/sort.h"
 
 #include "../../../../includes/text/text.h"
 
@@ -252,7 +252,7 @@ EMBED_INLINE int jupyter_folder_specs(const JupyterSpecsCtx *args)
     args->listing->entry_count = 0u;
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = kernels,
                      .each = jupyter_entry, .context_bytess = args->listing);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = args->listing->entries, .count = args->listing->entry_count,
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = args->listing->entries, .count = args->listing->entry_count,
                .size = CLI_KERNEL_ENTRY, .order = jupyter_entry_order);
     for (unsigned int entry = 0u; entry < args->listing->entry_count; entry += 1u)
     {

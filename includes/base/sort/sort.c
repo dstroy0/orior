@@ -8,10 +8,10 @@
 #include "embed_dispatch_layout.h"
 
 // the quicksort's stack: two bounds a level, a level for each bit of a count
-#define CLI_SORT_LEVELS (sizeof(unsigned long long) * 8u)
+#define SORT_LEVELS (sizeof(unsigned long long) * 8u)
 
 // a word read and written at any alignment, the type the record moves go through
-typedef embed_word EMBED_RAW CliSortWord;
+typedef embed_word EMBED_RAW SortWord;
 
 typedef struct
 {
@@ -23,16 +23,16 @@ typedef struct
     unsigned char *one;
     unsigned char *other;
     unsigned long long count;
-} CliSortCtx;
+} SortCtx;
 
 // the records at `one` and `other`, `size` bytes each, exchanged a word at a time, then a byte at a time
-EMBED_INLINE void sort_swapped(const CliSortCtx *args)
+EMBED_INLINE void sort_swapped(const SortCtx *args)
 {
     unsigned long long at = 0ULL;
     while (at + sizeof(embed_word) <= args->size)
     {
-        CliSortWord *const one_word = (CliSortWord *)(void *)(args->one + at);
-        CliSortWord *const other_word = (CliSortWord *)(void *)(args->other + at);
+        SortWord *const one_word = (SortWord *)(void *)(args->one + at);
+        SortWord *const other_word = (SortWord *)(void *)(args->other + at);
         const embed_word retained = *one_word;
         *one_word = *other_word;
         *other_word = retained;
@@ -48,29 +48,29 @@ EMBED_INLINE void sort_swapped(const CliSortCtx *args)
 }
 
 // the record at `at`
-EMBED_INLINE unsigned char *sort_record(const CliSortCtx *args, unsigned long long at)
+EMBED_INLINE unsigned char *sort_record(const SortCtx *args, unsigned long long at)
 {
     return args->base + (at * args->size);
 }
 
 // the records from `first` through `last` put in order by insertion: each record moved back past the records that
 // come after it
-EMBED_INLINE void sort_inserted(const CliSortCtx *args)
+EMBED_INLINE void sort_inserted(const SortCtx *args)
 {
     for (unsigned long long at = args->first + 1ULL; at <= args->last; at += 1ULL)
     {
         unsigned long long place = at;
         while ((place > args->first) && (args->order(sort_record(args, place - 1ULL), sort_record(args, place)) > 0))
         {
-            EMBED_CALL(sort_swapped, CliSortCtx, .one = sort_record(args, place - 1ULL),
-                       .other = sort_record(args, place), .size = args->size);
+            EMBED_CALL(sort_swapped, SortCtx, .one = sort_record(args, place - 1ULL), .other = sort_record(args, place),
+                       .size = args->size);
             place -= 1ULL;
         }
     }
 }
 
 // the record at `at` of the heap over `first` through `last` sunk below its children until both come after it
-EMBED_INLINE void sort_sunk(const CliSortCtx *args, unsigned long long at)
+EMBED_INLINE void sort_sunk(const SortCtx *args, unsigned long long at)
 {
     const unsigned long long count = args->last - args->first + 1ULL;
     unsigned long long place = at;
@@ -88,7 +88,7 @@ EMBED_INLINE void sort_sunk(const CliSortCtx *args, unsigned long long at)
         {
             return;
         }
-        EMBED_CALL(sort_swapped, CliSortCtx, .one = sort_record(args, args->first + place),
+        EMBED_CALL(sort_swapped, SortCtx, .one = sort_record(args, args->first + place),
                    .other = sort_record(args, args->first + larger), .size = args->size);
         place = larger;
     }
@@ -96,9 +96,9 @@ EMBED_INLINE void sort_sunk(const CliSortCtx *args, unsigned long long at)
 
 // the records from `first` through `last`, put in order by a heap. The call builds the heap from the last parent down.
 // Then it moves its top to the end and shortens the heap, until one record remains
-EMBED_INLINE void sort_heaped(const CliSortCtx *args)
+EMBED_INLINE void sort_heaped(const SortCtx *args)
 {
-    CliSortCtx heap = *args;
+    SortCtx heap = *args;
     const unsigned long long count = heap.last - heap.first + 1ULL;
     for (unsigned long long parent = count / 2ULL; parent > 0ULL; parent -= 1ULL)
     {
@@ -106,8 +106,8 @@ EMBED_INLINE void sort_heaped(const CliSortCtx *args)
     }
     while (heap.last > heap.first)
     {
-        EMBED_CALL(sort_swapped, CliSortCtx, .one = sort_record(&heap, heap.first),
-                   .other = sort_record(&heap, heap.last), .size = heap.size);
+        EMBED_CALL(sort_swapped, SortCtx, .one = sort_record(&heap, heap.first), .other = sort_record(&heap, heap.last),
+                   .size = heap.size);
         heap.last -= 1ULL;
         sort_sunk(&heap, 0ULL);
     }
@@ -116,7 +116,7 @@ EMBED_INLINE void sort_heaped(const CliSortCtx *args)
 // the records from `first` through `last`, split about the middle of their first, middle and last records. The place
 // that the pivot ends at. Every record before it is at or before the pivot in the order, and every record after it at
 // or after
-EMBED_INLINE unsigned long long sort_split(const CliSortCtx *args)
+EMBED_INLINE unsigned long long sort_split(const SortCtx *args)
 {
     const unsigned long long middle = args->first + ((args->last - args->first) / 2ULL);
     unsigned char *const first = sort_record(args, args->first);
@@ -125,17 +125,17 @@ EMBED_INLINE unsigned long long sort_split(const CliSortCtx *args)
     // the three ordered among themselves, which leaves their middle at the first place
     if (args->order(center, first) < 0)
     {
-        EMBED_CALL(sort_swapped, CliSortCtx, .one = center, .other = first, .size = args->size);
+        EMBED_CALL(sort_swapped, SortCtx, .one = center, .other = first, .size = args->size);
     }
     if (args->order(last, first) < 0)
     {
-        EMBED_CALL(sort_swapped, CliSortCtx, .one = last, .other = first, .size = args->size);
+        EMBED_CALL(sort_swapped, SortCtx, .one = last, .other = first, .size = args->size);
     }
     if (args->order(center, last) < 0)
     {
-        EMBED_CALL(sort_swapped, CliSortCtx, .one = center, .other = last, .size = args->size);
+        EMBED_CALL(sort_swapped, SortCtx, .one = center, .other = last, .size = args->size);
     }
-    EMBED_CALL(sort_swapped, CliSortCtx, .one = center, .other = first, .size = args->size);
+    EMBED_CALL(sort_swapped, SortCtx, .one = center, .other = first, .size = args->size);
     unsigned long long low = args->first + 1ULL;
     unsigned long long high = args->last;
     while (1)
@@ -152,12 +152,12 @@ EMBED_INLINE unsigned long long sort_split(const CliSortCtx *args)
         {
             break;
         }
-        EMBED_CALL(sort_swapped, CliSortCtx, .one = sort_record(args, low), .other = sort_record(args, high),
+        EMBED_CALL(sort_swapped, SortCtx, .one = sort_record(args, low), .other = sort_record(args, high),
                    .size = args->size);
         low += 1ULL;
         high -= 1ULL;
     }
-    EMBED_CALL(sort_swapped, CliSortCtx, .one = first, .other = sort_record(args, high), .size = args->size);
+    EMBED_CALL(sort_swapped, SortCtx, .one = first, .other = sort_record(args, high), .size = args->size);
     return high;
 }
 
@@ -167,10 +167,10 @@ typedef struct
     unsigned long long first;
     unsigned long long last;
     unsigned int level;
-} CliSortRun;
+} SortRun;
 
 // the levels a run goes through before a heap finishes it: twice the bits the count takes
-EMBED_INLINE unsigned int sort_levels_max(const CliSortCtx *args)
+EMBED_INLINE unsigned int sort_levels_max(const SortCtx *args)
 {
     unsigned int bits = 0u;
     unsigned long long count = args->count;
@@ -182,24 +182,24 @@ EMBED_INLINE unsigned int sort_levels_max(const CliSortCtx *args)
     return 2u * bits;
 }
 
-void cli_sort(const CliSortCfg *args)
+void sort_records(const SortRecordsCfg *args)
 {
     if (args->count < 2ULL)
     {
         return;
     }
-    CliSortRun stack[CLI_SORT_LEVELS];
-    stack[0] = (CliSortRun){0ULL, args->count - 1ULL, 0u};
+    SortRun stack[SORT_LEVELS];
+    stack[0] = (SortRun){0ULL, args->count - 1ULL, 0u};
     unsigned int held = 1u;
-    const unsigned int levels_max = EMBED_CALL(sort_levels_max, CliSortCtx, .count = args->count);
+    const unsigned int levels_max = EMBED_CALL(sort_levels_max, SortCtx, .count = args->count);
     while (held > 0u)
     {
         held -= 1u;
-        CliSortRun run = stack[held];
-        CliSortCtx bounds = {(unsigned char *)args->base, args->size, run.first, run.last, args->order};
+        SortRun run = stack[held];
+        SortCtx bounds = {(unsigned char *)args->base, args->size, run.first, run.last, args->order};
         while (bounds.last > bounds.first)
         {
-            if ((bounds.last - bounds.first) < CLI_SORT_SHORT)
+            if ((bounds.last - bounds.first) < SORT_SHORT)
             {
                 sort_inserted(&bounds);
                 break;
@@ -216,7 +216,7 @@ void cli_sort(const CliSortCfg *args)
             const unsigned long long after = bounds.last - pivot;
             if (before < after)
             {
-                stack[held] = (CliSortRun){pivot + 1ULL, bounds.last, run.level};
+                stack[held] = (SortRun){pivot + 1ULL, bounds.last, run.level};
                 held += 1u;
                 bounds.last = (pivot > bounds.first) ? pivot - 1ULL : bounds.first;
             }
@@ -224,7 +224,7 @@ void cli_sort(const CliSortCfg *args)
             {
                 if (pivot > bounds.first)
                 {
-                    stack[held] = (CliSortRun){bounds.first, pivot - 1ULL, run.level};
+                    stack[held] = (SortRun){bounds.first, pivot - 1ULL, run.level};
                     held += 1u;
                 }
                 bounds.first = pivot + 1ULL;

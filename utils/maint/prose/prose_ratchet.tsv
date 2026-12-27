@@ -739,7 +739,6 @@ utils/test/examples/python/cell_tracking/score_metric_test.py	4
 utils/test/harness_evidence.py	2
 utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
-utils/test/harness_window_host.py	10
 utils/test/harness_window_test.py	5
 utils/test/harness_wsl.py	16
 utils/test/includes/codecs/ed25519/ed25519_check.c	3
@@ -982,11 +981,9 @@ utils/test/ui/cli/src/machine/test_root/test_root.c	2
 utils/test/ui/cli/src/machine/test_settings_sync/test_settings_sync.c	4
 utils/test/ui/cli/src/machine/test_settings_sync_export/test_settings_sync_export.c	4
 utils/test/ui/cli/src/machine/test_settings_sync_import/test_settings_sync_import.c	4
-utils/test/ui/cli/src/machine/test_settings_sync_undo/test_settings_sync_undo.c	4
 utils/test/ui/cli/src/machine/test_state/test_state.c	3
 utils/test/ui/cli/src/machine/test_trust/test_trust.c	2
 utils/test/ui/cli/src/machine/test_trust_code/test_trust_code.c	3
-utils/test/ui/cli/src/notebooks/test_jupyter_specs/test_jupyter_specs.c	12
 utils/test/ui/cli/src/notebooks/test_jupyter_wire/test_jupyter_wire.c	4
 utils/test/ui/cli/src/notebooks/test_notebook_merge/test_notebook_merge.c	1
 utils/test/ui/cli/src/notebooks/test_notebook_write/test_notebook_write.c	1

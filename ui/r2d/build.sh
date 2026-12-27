@@ -49,6 +49,7 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/i
     -DMMGR_CARCER_OWNERS=1024u -include "$TOP/ui/cli/src/cli_owners.h" -include "$TOP/ui/r2d/r2d_owners.h"
     "${REDDO_REGION_WORDS[@]}")
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)part_(THEME_IMAGE,1u)part_(PREFERENCES,1u)part_(PREFERENCES_GROUND,2u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)')
+source "$TOP/includes/program/build_parts/library.sh"
 source "$TOP/includes/program/build_parts/lto_words.sh"
 source "$TOP/includes/program/build_parts/compile_objects.sh"
 
@@ -57,7 +58,7 @@ bash "$TOP/ui/cli/build.sh" window-library "$TARGET" || exit 1
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
 GUI_NAME="$(awk -F'\t' '$1 == "gui" { print $2 }' "$TOP/bin_names.tsv")"
 NAME="$(awk -F'\t' '$1 == "r2d" { print $2 }' "$TOP/bin_names.tsv")"
-BUNDLE_NAME="$(awk -F'\t' '$1 == "plugins_bundle" { print $2 }' "$TOP/bin_names.tsv")"
+BUNDLE_NAME="$(bin_named library_bundle)"
 OUT="$TOP/build/cli/$TARGET"
 # What comes with r2d, which the bundler of ui/cli/build.sh for this machine writes. It holds the catalog of the
 # commands of r2d, and the messages of the library joined with those of r2d. Its object links before the library, and
@@ -65,12 +66,9 @@ OUT="$TOP/build/cli/$TARGET"
 HOST_SUFFIX=""
 case "$HOST" in *windows*) HOST_SUFFIX=".exe" ;; *) ;; esac
 CLI="$TOP/ui/cli"
-"$TOP/build/cli/$HOST/bundle/$BUNDLE_NAME$HOST_SUFFIX" "$TOP/ui/plugins" "$CLI/toolchains.json" "$HERE/commands.json" \
-    "$CLI/src/scripts/host.js" "$CLI/release_notes.md" "$TOP/includes/reddo/reddo2d/rulesets" "$CLI/messages" \
-    "$HERE/messages" "$OUT/r2d_bundled.now" ||
+library_bundled "$TOP/build/cli/$HOST/bundle/$BUNDLE_NAME$HOST_SUFFIX" "$OUT/r2d_bundled.c" "$HERE/commands.json" \
+    "$CLI/release_notes.md" "$CLI/messages" "$HERE/messages" ||
     { echo "  build failed: the bundler did not write r2d_bundled.c"; exit 1; }
-# the file keeps its time where the bundler writes the same bytes again
-cmp -s "$OUT/r2d_bundled.now" "$OUT/r2d_bundled.c" || cp "$OUT/r2d_bundled.now" "$OUT/r2d_bundled.c" || exit 1
 # on Windows the program holds the icon of reddo, which the shell shows for its file and in the taskbar
 case "$TARGET" in
     *windows*)

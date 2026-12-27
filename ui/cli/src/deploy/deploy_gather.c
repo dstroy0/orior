@@ -3,8 +3,8 @@
 // deploy_gather.c: whether a deployment's patterns leave out a file, and the mode that git's index gives a file, else
 // the one that it has here. Also a release's name by the time that the call makes it
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/text.h"
-#include "../text/sort.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -280,7 +280,7 @@ void cli_deploy_modes_read(const CliDeployPoolCtx *args)
         }
     }
     EMBED_CALL(words_internal.run_result_free, WordsCtx, .run_result = run_result);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = args->run->gather_modes, .count = args->run->gather_mode_count,
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = args->run->gather_modes, .count = args->run->gather_mode_count,
                .size = sizeof(args->run->gather_modes[0]), .order = gather_order);
 }
 

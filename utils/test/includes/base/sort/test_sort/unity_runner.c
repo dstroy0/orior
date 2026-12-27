@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/text/sort.h"
+#include "includes/base/sort/sort.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -82,7 +82,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/ui/cli/src/text/test_sort/test_sort.");
+      UnityPrint("utils/test/includes/base/sort/test_sort/test_sort.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_no_records_and_one_record_are");
       UNITY_PRINT_EOL();
@@ -105,15 +105,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/ui/cli/src/text/test_sort/test_sort.c");
+  UnityBegin("utils/test/includes/base/sort/test_sort/test_sort.c");
   run_test(test_no_records_and_one_record_are, "test_no_records_and_one_record_are", 82);
-  run_test(test_two_records_swap, "test_two_records_swap", 90);
-  run_test(test_a_short_run_is_put_in_order, "test_a_short_run_is_put_in_order", 99);
-  run_test(test_a_long_run_is_put_in_order_and_retains_every_record, "test_a_long_run_is_put_in_order_and_retains_every_record", 106);
-  run_test(test_a_run_already_in_order_and_one_reversed_are_put_in_order, "test_a_run_already_in_order_and_one_reversed_are_put_in_order", 125);
-  run_test(test_a_run_of_one_value_and_of_few_values_is_put_in_order, "test_a_run_of_one_value_and_of_few_values_is_put_in_order", 145);
-  run_test(test_records_of_an_odd_size_move_whole, "test_records_of_an_odd_size_move_whole", 165);
-  run_test(test_every_record_is_present_once_after_a_sort, "test_every_record_is_present_once_after_a_sort", 187);
+  run_test(test_two_records_swap, "test_two_records_swap", 92);
+  run_test(test_a_short_run_is_put_in_order, "test_a_short_run_is_put_in_order", 102);
+  run_test(test_a_long_run_is_put_in_order_and_retains_every_record, "test_a_long_run_is_put_in_order_and_retains_every_record", 110);
+  run_test(test_a_run_already_in_order_and_one_reversed_are_put_in_order, "test_a_run_already_in_order_and_one_reversed_are_put_in_order", 129);
+  run_test(test_a_run_of_one_value_and_of_few_values_is_put_in_order, "test_a_run_of_one_value_and_of_few_values_is_put_in_order", 149);
+  run_test(test_records_of_an_odd_size_move_whole, "test_records_of_an_odd_size_move_whole", 169);
+  run_test(test_every_record_is_present_once_after_a_sort, "test_every_record_is_present_once_after_a_sort", 192);
 
   return UNITY_END();
 }

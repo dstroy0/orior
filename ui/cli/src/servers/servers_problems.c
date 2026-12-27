@@ -13,9 +13,9 @@
 //
 // A press on a row closes a file's rows, or points to the file and the place of a diagnostic. The tree's check starts
 // and stops here.
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
-#include "../text/sort.h"
 
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
@@ -192,7 +192,7 @@ static void problems_file_built(const ProblemsCtx *args)
     }
     if (items != NULL)
     {
-        EMBED_CALL(cli_sort, CliSortCfg, .base = items, .count = head.count, .size = sizeof(items[0]),
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = items, .count = head.count, .size = sizeof(items[0]),
                    .order = problems_order);
         for (unsigned int at = 0u; at < head.count; at += 1u)
         {

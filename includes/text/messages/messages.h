@@ -24,7 +24,7 @@ typedef struct MessageCfg MessageCfg;
 #define MESSAGE_WHOLE (~0ULL)
 
 // A catalog that comes with the program: its locale's tag, and its text, `size` bytes. The table holds the catalogs in
-// the order of their tags (plugins_bundled.c, which the build writes)
+// the order of their tags (library_bundle.c writes them)
 typedef struct
 {
     const char *tag;

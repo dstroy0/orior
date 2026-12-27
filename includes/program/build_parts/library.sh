@@ -36,7 +36,7 @@ library_sources_found() {
     LIBRARY_SOURCES=()
     while IFS= read -r source; do
         LIBRARY_SOURCES+=("$source")
-    done < <(find "$TOP/includes/base/arith" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" \
+    done < <(find "$TOP/includes/base/arith" "$TOP/includes/base/sort" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" \
                   "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" "$TOP/includes/graphics/glass" \
                   "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" \
                   "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" \
@@ -204,4 +204,43 @@ archived() {
         Darwin) ( cd "$TOP" && xargs "$AR" rcs "${archive#"$TOP/"}" < "${archive#"$TOP/"}.objects" ) ;;
         *) ( cd "$TOP" && "$AR" rcs "${archive#"$TOP/"}" "@${archive#"$TOP/"}.objects" ) ;;
     esac
+}
+
+# The bundler `bundler` of this machine linked from the sources after `archive`, bundle.c and the library `archive`. It
+# stays where it is newer than each of them. The caller sets HOST, WORDS, LINK_WORDS, ENTRY_WORDS and LIBRARIES
+bundler_linked() {
+    local bundler="$1" archive="$2" source object newer=""
+    local objects=()
+    shift 2
+    for source in "$archive" "$@" "$TOP/includes/program/bundle/bundle.c" "$TOP/includes/program/bundle/bundle.h" \
+        "${BASH_SOURCE[0]}"; do
+        [[ -f "$bundler" ]] && [[ ! "$source" -nt "$bundler" ]] || newer=1
+    done
+    [[ -n "$newer" ]] || return 0
+    for source in "$@" "$TOP/includes/program/bundle/bundle.c"; do
+        object="$(dirname "$bundler")/$(basename "$source" .c).o"
+        "${WORDS[@]}" -o "$object" "$source" || return 1
+        objects+=("$object")
+    done
+    "$CC" "--target=$HOST" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} -o "$bundler" \
+        "${objects[@]}" "$archive" "${LIBRARIES[@]}"
+}
+
+# The file `into` that the bundler `bundler` writes from the words after `into`. The file keeps its time where the
+# bundler writes the same bytes again
+bundled_into() {
+    local bundler="$1" into="$2"
+    shift 2
+    "$bundler" "$@" "$into.now" || return 1
+    cmp -s "$into.now" "$into" || cp "$into.now" "$into"
+}
+
+# What the code of includes reads from a program, into the C file `into`. That is the catalog `commands` of its
+# commands, the notes `notes` of its release, and the messages of each folder after them. The bundler `bundler` is
+# that of library_bundle.c
+library_bundled() {
+    local bundler="$1" into="$2" commands="$3" notes="$4"
+    shift 4
+    bundled_into "$bundler" "$into" "$TOP/includes/develop/toolchains/toolchains.json" "$commands" "$notes" \
+        "$TOP/includes/reddo/reddo2d/rulesets" "$@"
 }

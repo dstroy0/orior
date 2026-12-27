@@ -5,11 +5,11 @@
 // braces of regions and the ends of statements. Last, the tests and the modules that it contains
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../code/symbols_internal.h"
 #include "../editor/files.h"
-#include "../text/sort.h"
 #include "cargo_tests.h"
 
 #include "embed_dispatch_layout.h"
@@ -688,7 +688,7 @@ EMBED_INLINE void found_auto(const CargoTargetsCtx *args)
     s_targets.entry_count = 0u;
     (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = found_entry,
                      .context_bytess = NULL);
-    EMBED_CALL(cli_sort, CliSortCfg, .base = s_targets.entries, .count = s_targets.entry_count,
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_targets.entries, .count = s_targets.entry_count,
                .size = sizeof(s_targets.entries[0]), .order = found_entry_order);
     for (unsigned int at = 0u; at < s_targets.entry_count; at += 1u)
     {

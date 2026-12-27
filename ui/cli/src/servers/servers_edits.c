@@ -4,8 +4,8 @@
 // files and edits before the call reads them. An edit of a file that its server gets as a slice is an edit of the file
 // that its lines came from. One on a bracket that the slice closes is none
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
-#include "../text/sort.h"
 
 // One edit of a workspace edit: the file it changes, its span, the node of its text, and its place among the edits
 typedef struct
@@ -265,8 +265,8 @@ void servers_workspace_edit_get(const ServersJsonTreeOutCtx *args)
         editing.edit = (CliServersEdit *)(void *)cell;
         editing.edited = (char (*)[PATH_MAX_LEN])(void *)(cell + edit_bytes);
         EMBED_CALL(edits_walk, ServersEditsCtx, .editing = &editing, .json = args->json, .edit = edit);
-        EMBED_CALL(cli_sort, CliSortCfg, .base = editing.edit, .count = editing.edits, .size = sizeof(editing.edit[0]),
-                   .order = edits_order);
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = editing.edit, .count = editing.edits,
+                   .size = sizeof(editing.edit[0]), .order = edits_order);
     }
     mmgr_line_ch(args->out, '[');
     unsigned int at = 0u;

@@ -1,0 +1,354 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// library_bundle.c: the program that builds into a program what the code of includes reads. It writes one C file. That
+// is first the list of the toolchains, the bytes of toolchains.json as bundled_toolchains_json. Then come the menus and
+// the words of the program, the bytes of its commands.json as bundled_commands_json. Then come the notes of the
+// release, the bytes of release_notes.md as bundled_release_notes. Then come the rulesets of reddo, the bytes of each
+// `.rrs` file of their folder, with the table bundled_rulesets of their names.
+//
+// Last come the message catalogs, one for each locale's file in the first messages' folder, with the table
+// bundled_messages of their tags. A later messages' folder, as the folder of a program of its own, joins its members to
+// the catalog of each locale.
+//
+// Run it as `library_bundle <toolchains.json> <commands.json> <release_notes.md> <rulesets> <messages>... <out.c>`
+#include "../../base/callback_cfg/callback_cfg.h"
+#include "../../base/sort/sort.h"
+#include "../../reddo/reddo2d/rules.h"
+#include "../../text/messages/messages.h"
+#include "../../text/text.h"
+#include "../command_line/command_line_base.h"
+#include "bundle.h"
+
+typedef struct
+{
+    const char *folder;
+    const char *id;
+    const char *name;
+    const char *written;
+    char *const *folders;
+    unsigned int folders_count;
+    unsigned long long *size_out;
+} LibraryBundleCtx;
+
+// The message catalogs found: the tag of each, the name of its file without .json, and how many. The bound is the
+// locales that the program reads at max
+#define BUNDLE_LOCALES 32u
+typedef struct
+{
+    char tag[BUNDLE_LOCALES][MESSAGES_TAG];
+    unsigned int count;
+    int refused;
+} BundleLocales;
+
+// Each file of the messages' folder that ends in .json taken as a locale's catalog. A tag past its bound, or a locale
+// past the table's, stops the build
+static void bundle_locale_each(const EachNameIsFolderCfg *args)
+{
+    BundleLocales *const locales = args->context;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    if (args->is_folder || (length <= 5ULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 5ULL, .other = ".json", .cap = 6ULL}))
+    {
+        return;
+    }
+    if (((length - 5ULL) >= MESSAGES_TAG) || (locales->count >= BUNDLE_LOCALES))
+    {
+        locales->refused = 1;
+        return;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = locales->tag[locales->count], .src = args->name, .bytes = length - 5ULL});
+    locales->tag[locales->count][length - 5ULL] = '\0';
+    locales->count += 1u;
+}
+
+static int bundle_locale_order(const void *one, const void *other)
+{
+    return EMBED_CALL(text_size_one.order, TextSizeOneCfg, .one = (const char *)one,
+                      .other_pointer = (const char *)other);
+}
+
+// The rulesets of reddo found: the name of the file of each without .rrs, and how many. The bound is the rulesets that
+// one bundle holds at max
+#define BUNDLE_RULESETS 64u
+typedef struct
+{
+    char name[BUNDLE_RULESETS][REDDO2D_RULE_BYTES];
+    unsigned int count;
+    int refused;
+} BundleRulesets;
+
+// Each file of the folder of the rulesets that ends in .rrs taken as a ruleset. A name past its bound, or a ruleset
+// past the table's, stops the build
+static void bundle_ruleset_each(const EachNameIsFolderCfg *args)
+{
+    BundleRulesets *const rulesets = args->context;
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = POOL_BYTES});
+    if (args->is_folder || (length <= 4ULL) ||
+        !cellul.eq(&(CatenaFinitaCfg){.src = args->name + length - 4ULL, .other = ".rrs", .cap = 5ULL}))
+    {
+        return;
+    }
+    if (((length - 4ULL) >= REDDO2D_RULE_BYTES) || (rulesets->count >= BUNDLE_RULESETS))
+    {
+        rulesets->refused = 1;
+        return;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = rulesets->name[rulesets->count], .src = args->name, .bytes = length - 4ULL});
+    rulesets->name[rulesets->count][length - 4ULL] = '\0';
+    rulesets->count += 1u;
+}
+
+// Each ruleset of the folder `folder` bundled on the end of the file at `written`, as the array bundled_ruleset_ and
+// its place. Then the table bundled_rulesets of their names, in the order of the names, and its count. 1, or 0 where a
+// ruleset does not read or does not fit, or the folder holds none
+EMBED_INLINE int bundle_rulesets(const LibraryBundleCtx *args)
+{
+    static BundleRulesets s_rulesets;
+    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
+               .each = bundle_ruleset_each, .context_bytess = &s_rulesets);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_rulesets.name, .count = s_rulesets.count,
+               .size = REDDO2D_RULE_BYTES, .order = bundle_locale_order);
+    if (s_rulesets.refused || (s_rulesets.count == 0u))
+    {
+        return 0;
+    }
+    char table[(BUNDLE_RULESETS + 4u) * (REDDO2D_RULE_BYTES + BUNDLE_ARRAY_MORE)];
+    VerbaLinea out = mmgr_line_over(table, sizeof(table));
+    mmgr_line_put(&out, "\nstatic const Reddo2dRulesetBundled s_rulesets[] = {\n");
+    for (unsigned int at = 0u; at < s_rulesets.count; at += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        VerbaLinea path_line = mmgr_line_over(path, sizeof(path));
+        mmgr_line_put(&path_line, args->folder);
+        mmgr_line_ch(&path_line, '/');
+        mmgr_line_put(&path_line, s_rulesets.name[at]);
+        mmgr_line_put(&path_line, ".rrs");
+        char name[NAME_MAX_LEN];
+        VerbaLinea name_line = mmgr_line_over(name, sizeof(name));
+        mmgr_line_put(&name_line, "bundled_ruleset_");
+        mmgr_line_decimal(&name_line, at, 1u);
+        unsigned long long size = 0ULL;
+        const unsigned char *const bytes =
+            ((mmgr_line_finish(&path_line) != 0ULL) && (mmgr_line_finish(&name_line) != 0ULL))
+                ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path, .size_pointer = &size,
+                             .owner = g_bundle_owner)
+                : NULL;
+        const int bundled = (bytes != NULL) && EMBED_CALL(bundle_bytes, BundleCfg, .bytes = bytes, .size = size,
+                                                          .name = name, .written = args->written);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_bundle_owner);
+        if (!bundled)
+        {
+            return 0;
+        }
+        mmgr_line_put(&out, "    {\"");
+        mmgr_line_put(&out, s_rulesets.name[at]);
+        mmgr_line_put(&out, "\", s_");
+        mmgr_line_put(&out, name);
+        mmgr_line_put(&out, ", ");
+        mmgr_line_decimal(&out, size, 1u);
+        mmgr_line_put(&out, "ull},\n");
+    }
+    mmgr_line_put(&out, "};\n\nconst Reddo2dRulesetBundled *bundled_rulesets(void)\n{\n    return s_rulesets;\n}\n\n"
+                        "unsigned int bundled_rulesets_count(void)\n{\n    return ");
+    mmgr_line_decimal(&out, s_rulesets.count, 1u);
+    mmgr_line_put(&out, "u;\n}\n\n");
+    return EMBED_CALL(bundle_appended, BundleCfg, .out = &out, .written = args->written, .fresh = 0);
+}
+
+// the message folders that one bundle joins at max: the folder of the library, and the folder of a program of its own
+#define BUNDLE_FOLDERS 4u
+
+// The members of the object "messages" of the catalog `bytes`, `size` bytes, between the braces of the object. Their
+// first byte goes into `from_out` and their count into `length_out`. Each catalog of orior ends with that object. 1, or
+// 0 where the catalog holds no such object
+static int bundle_members_found(const unsigned char *bytes, unsigned long long size, unsigned long long *from_out,
+                                unsigned long long *length_out)
+{
+    // Explicit cast reads the bytes of the catalog as its text
+    const char *const text = (const char *)bytes;
+    const char *const named = cellul.find(&(CatenaFinitaCfg){
+        .src = text, .cap = size, .other = "\"messages\"", .other_len = sizeof("\"messages\"") - 1u});
+    // the name is inside the text, at or after its start
+    const char *const open = (named != NULL)
+                                 ? cellul.chr(&(CatenaFinitaCfg){
+                                       .src = named, .cap = size - (unsigned long long)(named - text), .byte = '{'})
+                                 : NULL;
+    const char *const outer = cellul.chr_last(&(CatenaFinitaCfg){.src = text, .cap = size, .byte = '}'});
+    // the brace of the object is before the brace that ends the catalog, as tested
+    const char *const close =
+        ((open != NULL) && (outer != NULL) && (outer > open))
+            ? cellul.chr_last(&(CatenaFinitaCfg){.src = open, .cap = (unsigned long long)(outer - open), .byte = '}'})
+            : NULL;
+    if ((close == NULL) || (close <= open))
+    {
+        return 0;
+    }
+    // both braces are inside the text, the close after the open, as tested
+    *from_out = (unsigned long long)(open - text) + 1ULL;
+    *length_out = (unsigned long long)(close - open) - 1ULL;
+    return 1;
+}
+
+// The catalog of the locale `id` in each of the `folders_count` folders `folders`, bundled as the array `name` on the
+// end of the file at `written`. Its size goes into `size_out`. The first folder holds the catalog, and a later folder
+// that holds none adds nothing. One catalog goes as its file is. More go as one catalog that holds the members of each,
+// in the order of the folders. 1, or 0 where a catalog does not read or has no object "messages"
+EMBED_INLINE int bundle_catalog_joined(const LibraryBundleCtx *args)
+{
+    const unsigned char *bytes[BUNDLE_FOLDERS] = {NULL};
+    unsigned long long sizes[BUNDLE_FOLDERS] = {0ULL};
+    unsigned long long froms[BUNDLE_FOLDERS] = {0ULL};
+    unsigned long long lengths[BUNDLE_FOLDERS] = {0ULL};
+    unsigned long long total = 64ULL;
+    int read = 1;
+    for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
+    {
+        char path[PATH_MAX_LEN];
+        VerbaLinea path_line = {path, sizeof(path), 0ULL};
+        mmgr_line_put(&path_line, args->folders[folder]);
+        mmgr_line_ch(&path_line, '/');
+        mmgr_line_put(&path_line, args->id);
+        mmgr_line_put(&path_line, ".json");
+        bytes[folder] = (mmgr_line_finish(&path_line) != 0ULL)
+                            ? EMBED_CALL(path_internal.file_alloc, CommandLinePathCtx, .path = path,
+                                         .size_pointer = &sizes[folder], .owner = g_bundle_owner)
+                            : NULL;
+        read = read && ((folder != 0u) || (bytes[0] != NULL)) &&
+               ((bytes[folder] == NULL) ||
+                bundle_members_found(bytes[folder], sizes[folder], &froms[folder], &lengths[folder]));
+        total += lengths[folder] + 1ULL;
+    }
+    int bundled = 0;
+    if (read && (args->folders_count == 1u))
+    {
+        *args->size_out = sizes[0];
+        bundled = EMBED_CALL(bundle_bytes, BundleCfg, .bytes = bytes[0], .size = sizes[0], .name = args->name,
+                             .written = args->written);
+    }
+    else if (read)
+    {
+        char *const joined = g_platform_guard->temporary_buf_alloc(total, g_bundle_owner);
+        VerbaLinea out = {joined, (joined != NULL) ? total : 0ULL, 0ULL};
+        mmgr_line_put(&out, "{\"messages\": {");
+        int members = 0;
+        for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
+        {
+            // Explicit cast reads the bytes of the catalog as its text
+            const char *const inside = (const char *)bytes[folder] + froms[folder];
+            // a catalog with no member holds no quote between its braces, and adds nothing
+            if ((bytes[folder] != NULL) &&
+                (cellul.chr(&(CatenaFinitaCfg){.src = inside, .cap = lengths[folder], .byte = '"'}) != NULL))
+            {
+                mmgr_line_put(&out, members ? "," : "");
+                (void)mmgr_line_put_n(&out, inside, (size_t)lengths[folder]);
+                members = 1;
+            }
+        }
+        mmgr_line_put(&out, "}}");
+        *args->size_out = out.at;
+        // Explicit cast reads the joined text as the bytes of the array
+        bundled = mmgr_line_ok(&out) && (joined != NULL) &&
+                  EMBED_CALL(bundle_bytes, BundleCfg, .bytes = (const unsigned char *)joined, .size = out.at,
+                             .name = args->name, .written = args->written);
+        g_platform_guard->buf_release(joined, g_bundle_owner);
+    }
+    for (unsigned int folder = 0u; folder < args->folders_count; folder += 1u)
+    {
+        g_platform_guard->buf_release((void *)(embed_word)bytes[folder], g_bundle_owner);
+    }
+    return bundled;
+}
+
+// The catalog of each locale of the first folder of `folders` bundled on the end of the file at `written`, as the
+// array messages_text_ and its place. The catalog of a locale joins its catalogs in each folder. Then the table
+// bundled_messages of each one's tag, in the order of the tags, and its count. 1, or 0 where a catalog does not read, a
+// tag does not fit, or the first folder holds no en.json
+EMBED_INLINE int bundle_messages(const LibraryBundleCtx *args)
+{
+    static BundleLocales s_locales;
+    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folders[0],
+               .each = bundle_locale_each, .context_bytess = &s_locales);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = s_locales.tag, .count = s_locales.count, .size = MESSAGES_TAG,
+               .order = bundle_locale_order);
+    int english = 0;
+    for (unsigned int at = 0u; at < s_locales.count; at += 1u)
+    {
+        english = english || cellul.eq(&(CatenaFinitaCfg){.src = s_locales.tag[at], .other = "en", .cap = 3ULL});
+    }
+    if (s_locales.refused || !english)
+    {
+        return 0;
+    }
+    char name[NAME_MAX_LEN];
+    unsigned long long sizes[BUNDLE_LOCALES] = {0ULL};
+    for (unsigned int at = 0u; at < s_locales.count; at += 1u)
+    {
+        VerbaLinea name_line = {name, sizeof(name), 0ULL};
+        mmgr_line_put(&name_line, "messages_text_");
+        mmgr_line_decimal(&name_line, at, 1u);
+        if ((mmgr_line_finish(&name_line) == 0ULL) ||
+            !EMBED_CALL(bundle_catalog_joined, LibraryBundleCtx, .folders = args->folders,
+                        .folders_count = args->folders_count, .id = s_locales.tag[at], .name = name,
+                        .written = args->written, .size_out = &sizes[at]) ||
+            !EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = args->written, .bytes = "\n",
+                        .size = 1ULL, .fresh = 0))
+        {
+            return 0;
+        }
+    }
+    char table[(BUNDLE_LOCALES + 4u) * (MESSAGES_TAG + BUNDLE_ARRAY_MORE)];
+    VerbaLinea out = {table, sizeof(table), 0ULL};
+    mmgr_line_put(&out, "static const MessagesBundled s_messages[] = {\n");
+    for (unsigned int at = 0u; at < s_locales.count; at += 1u)
+    {
+        // the size as a number, since an initializer of the table takes no other object
+        const unsigned long long size = sizes[at];
+        mmgr_line_put(&out, "    {\"");
+        mmgr_line_put(&out, s_locales.tag[at]);
+        mmgr_line_put(&out, "\", s_messages_text_");
+        mmgr_line_decimal(&out, at, 1u);
+        mmgr_line_put(&out, ", ");
+        mmgr_line_decimal(&out, size, 1u);
+        mmgr_line_put(&out, "ull},\n");
+    }
+    mmgr_line_put(&out, "};\n\nconst MessagesBundled *bundled_messages(void)\n{\n    return s_messages;\n}\n\n"
+                        "unsigned int bundled_messages_count(void)\n{\n    return ");
+    mmgr_line_decimal(&out, s_locales.count, 1u);
+    mmgr_line_put(&out, "u;\n}\n");
+    return EMBED_CALL(bundle_appended, BundleCfg, .out = &out, .written = args->written, .fresh = 0);
+}
+
+int program_main(int count, char **words)
+{
+    static const char s_head[] =
+        "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR "
+        "LicenseRef-Educational\n"
+        "// what the code of includes reads from the program that holds it: the toolchains, the commands, the notes of "
+        "the\n// release, the rulesets and the messages. program/bundle/library_bundle.c writes it as the program is "
+        "built\n"
+        "#include \"../../../includes/develop/toolchains/toolchains.h\"\n"
+        "#include \"../../../includes/program/command_line/commands.h\"\n"
+        "#include \"../../../includes/reddo/reddo2d/rules.h\"\n"
+        "#include \"../../../includes/text/messages/messages.h\"\n\n";
+    (void)pool_made(POOL_BYTES);
+    // the words of the folders of the messages, one or more, are between the folder of the rulesets and the output
+    if ((count < 7) || (count > (int)(6u + BUNDLE_FOLDERS)))
+    {
+        return 2;
+    }
+    // the count of the words is at least 7, as tested
+    const unsigned int folders_count = (unsigned int)count - 6u;
+    const char *const written = words[count - 1];
+    const int done = EMBED_CALL(path_bytes_internal.file_append, PathBytesCtx, .path = written, .bytes = s_head,
+                                .size = sizeof(s_head) - 1ULL, .fresh = 1) &&
+                     EMBED_CALL(bundle_file, BundleCfg, .path_read = words[1], .name = "bundled_toolchains_json",
+                                .written = written) &&
+                     EMBED_CALL(bundle_file, BundleCfg, .path_read = words[2], .name = "bundled_commands_json",
+                                .written = written) &&
+                     EMBED_CALL(bundle_file, BundleCfg, .path_read = words[3], .name = "bundled_release_notes",
+                                .written = written) &&
+                     EMBED_CALL(bundle_rulesets, LibraryBundleCtx, .folder = words[4], .written = written) &&
+                     EMBED_CALL(bundle_messages, LibraryBundleCtx, .folders = words + 5, .folders_count = folders_count,
+                                .written = written);
+    return done ? 0 : 1;
+}

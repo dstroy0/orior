@@ -358,7 +358,7 @@ static int bench_grammar_cached(void)
 }
 
 // the JSON files of the tree that the passes over JSON read: the C plugin and the toolchains
-static const char *const s_json_files[2] = {"ui/plugins/c/plugin.json", "ui/cli/toolchains.json"};
+static const char *const s_json_files[2] = {"ui/plugins/c/plugin.json", "includes/develop/toolchains/toolchains.json"};
 
 // The tokens of the JSON files counted, as a read of a tree counts them for its cell. Each file goes 200 times in a
 // repeat, and the sum of the counts goes into `sum`. The answer is the measure

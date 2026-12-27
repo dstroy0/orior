@@ -98,16 +98,13 @@ mkdir -p "$RUN"
 PROGRAM_BUNDLE=()
 BUNDLED_PROGRAM="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-}"
 if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]; then
-    BUNDLE_NAME="$(awk -F'\t' '$1 == "plugins_bundle" { print $2 }' "$TOP/bin_names.tsv")"
+    source "$TOP/includes/program/build_parts/library.sh"
     CLI="$TOP/ui/cli"
-    "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$BUNDLE_NAME$SUFFIX" "$TOP/ui/plugins" \
-        "$CLI/toolchains.json" "$BUNDLED_PROGRAM/commands.json" "$CLI/src/scripts/host.js" "$CLI/release_notes.md" \
-        "$TOP/includes/reddo/reddo2d/rulesets" "$CLI/messages" "$BUNDLED_PROGRAM/messages" "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" ||
-        { echo "  build failed: the bundler did not write ${ORIOR_CHECKS_PROGRAM}_bundled.c"; echo "test exit 1"; exit 1; }
     PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")
-    # the file keeps its time where the bundler writes the same bytes again
-    cmp -s "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" "${PROGRAM_BUNDLE[0]}" ||
-        cp "$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.now" "${PROGRAM_BUNDLE[0]}" || exit 1
+    library_bundled "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$(bin_named library_bundle)$SUFFIX" \
+        "${PROGRAM_BUNDLE[0]}" "$BUNDLED_PROGRAM/commands.json" "$CLI/release_notes.md" "$CLI/messages" \
+        "$BUNDLED_PROGRAM/messages" ||
+        { echo "  build failed: the bundler did not write ${ORIOR_CHECKS_PROGRAM}_bundled.c"; echo "test exit 1"; exit 1; }
 fi
 sanitized_checks_begin
 # Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check

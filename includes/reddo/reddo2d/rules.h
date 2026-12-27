@@ -215,7 +215,7 @@ typedef struct
 } Reddo2dRules;
 
 // A ruleset that comes with the program: the name of its file without `.rrs`, and its text of `size` bytes. The table
-// holds them in the order of their names (plugins_bundled.c, which the build writes)
+// holds them in the order of their names (library_bundle.c writes them)
 typedef struct
 {
     const char *name;

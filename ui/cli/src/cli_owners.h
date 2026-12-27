@@ -9,7 +9,6 @@
 // clang-format off
 #define PLATFORM_OWNERS_LIBRARY(owner_)                                             \
     owner_(g_build_owner, "builds")                                                 \
-    owner_(g_bundle_owner, "bundle")                                                \
     owner_(g_cargo_owner, "cargo_tests")                                            \
     owner_(g_catalog_owner, "catalog")                                              \
     owner_(g_code_owner, "code")                                                    \

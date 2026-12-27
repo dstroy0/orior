@@ -3,10 +3,10 @@
 // remote_tree.c: the far host's tree in the remote mode. The far end lists and sends it, and the near end keeps it and
 // gives the children of a folder from it (remote_tree.h)
 #include "remote_tree.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files.h"
-#include "../text/sort.h"
 #include "remote_internal.h"
 #include "remote_programs.h"
 
@@ -236,7 +236,7 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
         used += length;
         listed += 1u;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = (void *)paths, .count = listed, .size = sizeof(paths[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = (void *)paths, .count = listed, .size = sizeof(paths[0]),
                .order = tree_path_order);
     message[0] = (unsigned char)TREE_PATHS;
     remote_number_put(&message[1], listed, 4u);

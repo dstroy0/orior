@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // highlight.c: a grammar read from its JSON into a work state, its patterns, tokens, states and words
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../text/sort.h"
 #include "highlight_internal.h"
 
 // the max states an include reads through
@@ -581,7 +581,7 @@ EMBED_INLINE int cli_words_sorted(const HighlightCtx *args)
         words[at].place = args->grammar->word_text[list->first + at];
         words[at].text = args->grammar->text + words[at].place;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = words, .count = list->count, .size = sizeof(words[0]),
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = words, .count = list->count, .size = sizeof(words[0]),
                .order = cli_word_order);
     unsigned int kept = 0u;
     for (unsigned int at = 0u; at < list->count; at += 1u)

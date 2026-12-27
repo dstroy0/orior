@@ -7,10 +7,10 @@
 // Also a machine's `current` turned to a release, and its old releases let go of. Last, each place turned back to the
 // release before the one that it runs
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/program/command_line/command_line_base_calls.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../text/sort.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
@@ -355,7 +355,7 @@ static int send_releases(const DeploySendCtx *args)
         }
         at = more ? (end + 1) : end;
     }
-    EMBED_CALL(cli_sort, CliSortCfg, .base = (void *)args->work->releases, .count = args->work->release_count,
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = (void *)args->work->releases, .count = args->work->release_count,
                .size = sizeof(args->work->releases[0]), .order = send_order);
     while ((after != NULL) && cellul.ws(&(CatenaFinitaCfg){.src = after}))
     {

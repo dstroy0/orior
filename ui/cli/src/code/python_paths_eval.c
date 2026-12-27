@@ -3,8 +3,8 @@
 // python_paths_eval.c: what an expression read from a script can be, as lists of paths. That is `__file__`, strings,
 // the names set before it, and the folder above. Also a join, and the calls of `os.path` and `pathlib` that give a path
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/text.h"
-#include "../text/sort.h"
 #include "python_paths_internal.h"
 
 // the max folders one folder contains that a loop over its entries takes
@@ -507,8 +507,8 @@ Values cli_py_folders_in(const CliPythonPathsCtx *args)
         return cli_none(args->py);
     }
     // the paths sort as their folder's names do, the folder before them the same, by one sort of the whole list
-    EMBED_CALL(cli_sort, CliSortCfg, .base = folders->name, .count = folders->count, .size = sizeof(folders->name[0]),
-               .order = cli_folder_order);
+    EMBED_CALL(sort_records, SortRecordsCfg, .base = folders->name, .count = folders->count,
+               .size = sizeof(folders->name[0]), .order = cli_folder_order);
     for (unsigned int at = 0u; at < folders->count; at += 1u)
     {
         VerbaLinea line = {path_text, sizeof(path_text), 0ULL};

@@ -6,14 +6,14 @@
 //
 // Its cases come from the first suite test_settings_sync.
 //
-// test_settings_sync.c: settings travel by a file, are compared before they are applied, and an application is undone;
-// and settings travel by a folder that is a repository and are committed
+// test_settings_sync.c: settings travel by a file. The code compares them before it applies them, and it can undo what
+// it applied. Settings also travel by a folder that is a repository, and the code commits them there
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/base/pool/pool.h"
+#include "includes/base/sort/sort.h"
 #include "includes/text/messages/messages.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
-#include "ui/cli/src/text/sort.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the source compiled here, to reach the read of a saved import

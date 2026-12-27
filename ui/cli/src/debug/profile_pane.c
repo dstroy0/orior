@@ -5,11 +5,11 @@
 // report in order on the view's thread. A report of counts takes the place of the last one, and the table comes again
 // from it
 #include "profile_pane.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
 #include "../../../../includes/program/command_line/commands.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
-#include "../text/sort.h"
 
 // the bytes of a count with its word, in the status line of a profile
 #define PROFILE_PANE_COUNT_TEXT 64u
@@ -406,7 +406,7 @@ static void profile_table_build(void)
                    .on = 1, .functions = functions, .capacity = capacity, .count_out = &filled);
         if (functions != NULL)
         {
-            cli_sort(&(CliSortCfg){
+            sort_records(&(SortRecordsCfg){
                 .base = functions, .count = filled, .size = sizeof(ProfileFunction), .order = profile_by_label});
             unsigned int joined = 0u;
             for (unsigned int at = 0u; at < filled; at += 1u)
@@ -424,7 +424,7 @@ static void profile_table_build(void)
                 }
                 joined += 1u;
             }
-            cli_sort(&(CliSortCfg){
+            sort_records(&(SortRecordsCfg){
                 .base = functions, .count = joined, .size = sizeof(ProfileFunction), .order = profile_by_time});
             const unsigned long long bytes = (unsigned long long)joined * sizeof(ProfileFunction);
             const CarcerMovableEntry *const cell =

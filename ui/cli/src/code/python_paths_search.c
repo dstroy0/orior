@@ -4,10 +4,10 @@
 // name in the tree, the most used first, and keeps the reading for thirty seconds
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/files_internal.h"
-#include "../text/sort.h"
 #include "python_paths_internal.h"
 
 // The bytes past which the search reads no file, and how long a tree's read stays fresh, in milliseconds. Then the
@@ -380,7 +380,7 @@ static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
                                                                      .offset = 0ULL,
                                                                      .dst = records,
                                                                      .bytes = (embed_word)counts * sizeof(CliPyCount)});
-        EMBED_CALL(cli_sort, CliSortCfg, .base = records, .count = counts, .size = sizeof(records[0]),
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = records, .count = counts, .size = sizeof(records[0]),
                    .order = cli_py_count_order);
     }
     (void)g_platform_guard->movable_buf_release(search.counted.cell, g_python_owner);

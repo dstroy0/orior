@@ -8,7 +8,7 @@
 // overseer.txt for its lessons. The call reads a run opened in the pane through the run's records, and copies its
 // panics' and conferences' texts into the pane's own cell. It lists every other record by its name and size alone. All
 // of it is in one cell taken at the first list.
-#include "../text/sort.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "qry.h"
 
 #include "../../../../includes/base/pool/pool.h"
@@ -577,7 +577,7 @@ EMBED_INLINE void runs_list(const QryListedCtx *args)
         QryListedCtx listing = {.root = args->root, .folder = at};
         (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = full, .each = runs_entry,
                          .context_bytess = &listing);
-        EMBED_CALL(cli_sort, CliSortCfg, .base = runs->run + folder->first, .count = folder->count,
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = runs->run + folder->first, .count = folder->count,
                    .size = sizeof(RunsRun), .order = runs_order);
     }
     runs->live = 0u;

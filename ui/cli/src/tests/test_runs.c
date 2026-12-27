@@ -7,6 +7,7 @@
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/base/job_ring/job_ring.h"
 #include "../../../../includes/base/pool/pool.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/develop/executables/executables.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
 #include "../../../../includes/program/command_line/command_line_base.h"
@@ -15,7 +16,6 @@
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "../machine/cores.h"
-#include "../text/sort.h"
 #include "cargo_report.h"
 #include "cargo_tests.h"
 
@@ -2854,13 +2854,13 @@ static void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
     VerbaLinea out = mmgr_line_over(out_cell, out_capacity);
     if (out_cell != NULL)
     {
-        EMBED_CALL(cli_sort, CliSortCfg, .base = s_cover->lines, .count = s_cover->line_count,
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = s_cover->lines, .count = s_cover->line_count,
                    .size = sizeof(s_cover->lines[0]), .order = cover_line_order);
         for (unsigned int file = 0u; file < s_cover->files; file += 1u)
         {
             s_cover->order[file] = file;
         }
-        EMBED_CALL(cli_sort, CliSortCfg, .base = s_cover->order, .count = s_cover->files,
+        EMBED_CALL(sort_records, SortRecordsCfg, .base = s_cover->order, .count = s_cover->files,
                    .size = sizeof(s_cover->order[0]), .order = cover_file_order);
         mmgr_line_put(&out, "{\"type\":\"coverage\",\"run\":");
         mmgr_line_decimal(&out, args->run->number, 1u);

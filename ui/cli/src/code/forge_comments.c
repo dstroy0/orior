@@ -9,12 +9,12 @@
 //
 // The shape is the Containers pane's (containers_pane.c)
 #include "forge_comments.h"
+#include "../../../../includes/base/sort/sort.h"
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/command_line/commands.h"
 #include "../../../../includes/text/json_tree/json_tree.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
-#include "../text/sort.h"
 
 // the max time of a run of gh, and the places of the ring of the reports as a shift
 #define FORGE_COMMENTS_WAIT_MS 30000ULL
@@ -363,10 +363,10 @@ EMBED_INLINE int forge_comments_parsed(const ForgeCommentsCtx *args)
     }
     if (records != NULL)
     {
-        cli_sort(&(CliSortCfg){.base = records,
-                               .count = run->report.count,
-                               .size = sizeof(CliForgeComment),
-                               .order = forge_comments_order});
+        sort_records(&(SortRecordsCfg){.base = records,
+                                       .count = run->report.count,
+                                       .size = sizeof(CliForgeComment),
+                                       .order = forge_comments_order});
         run->cell = g_platform_guard->movable_buf_alloc(FORGE_COMMENTS_AT(run->report.count), g_forge_comments_owner);
         read = run->cell != NULL;
         for (unsigned int at = 0u; read && (at < run->report.count); at += 1u)

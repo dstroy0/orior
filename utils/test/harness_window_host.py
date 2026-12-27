@@ -1,24 +1,31 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py window check --on HOST | --docker: the window's checks run on a Linux host.
-    harness.py window check --on user@host [NAME...] [--only ...]   the host reached over ssh, as the window's own link
-                                                                   reaches one: the host and leave to reach it are the
-                                                                   only things the reader gives, no path is kept, and
-                                                                   the host's own PATH resolves each program
-    harness.py window check --on [NAME...]                         the host the preference checks.host names, set in
-                                                                   Preferences or at install with --checks-host
-    harness.py window check --docker [NAME...]                     the host that is the image, the container
-                                                                   orior-ui-linux, started and synced as harness.py
-                                                                   container does
-The host is read first, against window_programs.tsv and toolchains.json by workflow, and the answer comes in three
-parts: what a workflow needs and the host lacks, which stops that workflow; what would help it; and, for a host that is
-not the image, the steps that set the bare machine up to the sheet, said for that host's package manager through
-window_packages.tsv. A host the checks workflow cannot run on ends the run there, with the steps printed.
-Then the tree's parts the window's build reads come over as the Linux image takes them, with rsync where this machine
-has one that reaches ssh and as a tar stream over ssh elsewhere, into ~/orior_checks/tree on the host; the window and
-its checks are built there and run under xvfb-run, X's display in memory, each line coming back as it is printed. The
-report goes to build/ui_test/runs/<time>/report.md: the host's reading, the checks' summary and the checks' own lines.
-WSL is a host like any other: its sshd reached by the distro's address."""
+"""harness.py window check --on HOST | --docker: the window's checks on a Linux host.
+
+    harness.py window check --on user@host [NAME...] [--only ...]
+        The host is at the other end of ssh, as the link of the window reaches one. The reader gives only the host
+        and the leave to reach it. The command keeps no path. The PATH of the host finds each program.
+
+    harness.py window check --on [NAME...]
+        The host is that of the preference checks.host, from Preferences or from --checks-host at install.
+
+    harness.py window check --docker [NAME...]
+        The host is the image, in the container orior-ui-linux, which harness.py container starts and syncs.
+
+First the command reads the host against window_programs.tsv and toolchains.json, by workflow. The answer has three
+parts. The first is what a workflow needs and the host lacks, which stops that workflow. The second is what would help
+it.
+
+The third is for a host that is not the image. It gives the steps that set the bare machine up to the sheet, for
+the package manager of that host through window_packages.tsv. The run ends there where the host cannot run the checks.
+
+Then the parts of the tree that the build of the window reads go to the host, as the Linux image takes them. They go
+with rsync where this machine has one that reaches ssh. Else they go as a tar stream over ssh. Their folder on the host
+is ~/orior_checks/tree. The host builds the window and its checks, and runs them under xvfb-run, the display of X in
+memory. Each line comes back as the host prints it.
+
+The report goes to build/ui_test/runs/<time>/report.md. It holds the read of the host, the summary of the checks and
+the lines of the checks. WSL is a host as any other: its sshd answers at the address of the distro."""
 import json
 import os
 import shutil
@@ -32,7 +39,7 @@ RUNS = findroot.at("build", "ui_test", "runs")
 PROGRAMS_TABLE = findroot.at("utils", "test", "window_programs.tsv")
 PACKAGES_TABLE = findroot.at("utils", "test", "window_packages.tsv")
 MANAGERS_TABLE = findroot.at("utils", "test", "window_managers.tsv")
-TOOLCHAINS = findroot.at("ui", "cli", "toolchains.json")
+TOOLCHAINS = findroot.at("includes", "develop", "toolchains", "toolchains.json")
 PROBE = findroot.at("utils", "test", "window_host_probe.sh")
 # the parts of the tree the window's build reads, as the Linux image copies them in
 PARTS = ["ui", "utils", "src/cu", "includes", "LICENSES", "LICENSE", "bin_names.tsv"]
@@ -196,8 +203,8 @@ def probe_read(text):
 
 
 def packages_for(manager, names):
-    """The packages `manager` installs for the programs and headers `names`, by window_packages.tsv; a name the sheet
-    does not hold is given as itself."""
+    """The packages that `manager` installs for the programs and headers `names`, by window_packages.tsv. A name that
+    the sheet does not hold stays as it is."""
     rows = {row["program"]: row for row in table(PACKAGES_TABLE)}
     packages = []
     for name in names:
@@ -216,8 +223,8 @@ INSTALL_LINE = {row["manager"]: row["install"] for row in table(MANAGERS_TABLE)}
 
 def answered(read, is_image):
     """The three parts: (stops, helps, steps). `stops` names what the checks workflow and the needed tools lack, which
-    ends the run; `helps` names what the other workflows lack, each with the workflow it stops; `steps` is the line that
-    sets the host up, empty for the image."""
+    ends the run. `helps` names what the other workflows lack, each with the workflow that it stops. `steps` is the line
+    that sets the host up, with no text for the image."""
     stops = []
     helps = []
     missing = []
@@ -310,8 +317,8 @@ def report_written(run, host, read, stops, helps, steps, lines, code):
 
 
 def checks_on_host(a):
-    """The window's checks on the host --on names, the preference's where it names none, or the image with --docker:
-    the host read and answered in three parts, then the tree copied and the checks run and reported."""
+    """The window's checks on the host that --on names, else on that of the preference, or on the image with --docker.
+    The command reads the host and answers in three parts. Then it copies the tree, and runs and reports the checks."""
     if a.docker:
         host = ImageHost()
     else:
@@ -322,7 +329,7 @@ def checks_on_host(a):
         host = SshHost(named)
     run = os.path.join(RUNS, time.strftime("%Y%m%d_%H%M%S"))
     if host.is_image:
-        # the image's container must run before it is read
+        # the container of the image must run before the command reads it
         code = host.copied()
         if code != 0:
             return code
