@@ -165,6 +165,23 @@ void test_a_project_name_that_escapes_its_folder_is_refused(void)
     TEST_ASSERT_FALSE(created("script", "a/b"));
 }
 
+void test_a_project_that_cannot_copy_leaves_no_folder(void)
+{
+    // the name of the project goes eight times into the name of a file, which is then longer than a path
+    char name[151];
+    char path[PATH_MAX_LEN];
+    memor.set(&(MemoriaCfg){.dst = name, .val = 'n', .bytes = sizeof(name) - 1u});
+    name[sizeof(name) - 1u] = '\0';
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_home,
+               .relative = "templates/app/{{name}}{{name}}{{name}}{{name}}{{name}}{{name}}{{name}}{{name}}",
+               .joined = path);
+    TEST_ASSERT_TRUE(platform_file_written(path, "x\n", 2ULL));
+    TEST_ASSERT_FALSE(created("app", name));
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = s_created));
+    // a name that fits makes the project
+    TEST_ASSERT_TRUE_MESSAGE(created("app", "n"), s_error);
+}
+
 void test_a_tree_saved_as_a_template_has_its_files_there(void)
 {
     TEST_ASSERT_TRUE_MESSAGE(saved("tree"), s_error);

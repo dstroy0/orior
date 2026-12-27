@@ -13,6 +13,7 @@ extern void test_a_binary_file_copies_unchanged(void);
 extern void test_an_existing_folder_is_not_overwritten(void);
 extern void test_a_template_name_that_escapes_its_folder_is_refused(void);
 extern void test_a_project_name_that_escapes_its_folder_is_refused(void);
+extern void test_a_project_that_cannot_copy_leaves_no_folder(void);
 extern void test_a_tree_saved_as_a_template_has_its_files_there(void);
 extern void test_a_file_gone_after_the_list_is_not_in_the_template(void);
 extern void test_a_save_that_cannot_copy_leaves_no_template(void);
@@ -97,6 +98,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_project_name_that_escapes_its_folder_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_project_that_cannot_copy_leaves_no_folder");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_tree_saved_as_a_template_has_its_files_there");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_gone_after_the_list_is_not_in_the_template");
@@ -118,11 +121,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_existing_folder_is_not_overwritten, "test_an_existing_folder_is_not_overwritten", 152);
   run_test(test_a_template_name_that_escapes_its_folder_is_refused, "test_a_template_name_that_escapes_its_folder_is_refused", 158);
   run_test(test_a_project_name_that_escapes_its_folder_is_refused, "test_a_project_name_that_escapes_its_folder_is_refused", 163);
-  run_test(test_a_tree_saved_as_a_template_has_its_files_there, "test_a_tree_saved_as_a_template_has_its_files_there", 168);
-  run_test(test_a_file_gone_after_the_list_is_not_in_the_template, "test_a_file_gone_after_the_list_is_not_in_the_template", 176);
-  run_test(test_a_save_that_cannot_copy_leaves_no_template, "test_a_save_that_cannot_copy_leaves_no_template", 184);
-  run_test(test_a_save_with_no_list_of_the_tree_is_refused, "test_a_save_with_no_list_of_the_tree_is_refused", 193);
-  run_test(test_every_allocation_is_released, "test_every_allocation_is_released", 200);
+  run_test(test_a_project_that_cannot_copy_leaves_no_folder, "test_a_project_that_cannot_copy_leaves_no_folder", 168);
+  run_test(test_a_tree_saved_as_a_template_has_its_files_there, "test_a_tree_saved_as_a_template_has_its_files_there", 185);
+  run_test(test_a_file_gone_after_the_list_is_not_in_the_template, "test_a_file_gone_after_the_list_is_not_in_the_template", 193);
+  run_test(test_a_save_that_cannot_copy_leaves_no_template, "test_a_save_that_cannot_copy_leaves_no_template", 201);
+  run_test(test_a_save_with_no_list_of_the_tree_is_refused, "test_a_save_with_no_list_of_the_tree_is_refused", 210);
+  run_test(test_every_allocation_is_released, "test_every_allocation_is_released", 217);
 
   return UNITY_END();
 }
