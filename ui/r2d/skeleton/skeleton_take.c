@@ -198,9 +198,50 @@ int r2d_skeleton_take_adjusted(const R2dSkeletonTakeCfg *args)
     return adjusted;
 }
 
+// The place of the key before the one selected key of `take`, where that key is the last of its timeline. REDDO2D_NONE
+// for another selection, and for a timeline with one key
+static unsigned int take_before_last(const R2dSkeletonTake *take)
+{
+    unsigned int selected = 0u;
+    unsigned int last = 0u;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        const int held = take->entries[at].selected != 0u;
+        // a selected key adds 1, and each other key 0
+        selected += (unsigned int)held;
+        last = held ? at : last;
+    }
+    if (selected != 1u)
+    {
+        return REDDO2D_NONE;
+    }
+    const Reddo2dDopesheetEntry *const key = &take->entries[last];
+    unsigned int before = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < take->count; at += 1u)
+    {
+        const Reddo2dDopesheetEntry *const other = &take->entries[at];
+        if ((other->group != key->group) || (at == last))
+        {
+            continue;
+        }
+        if (other->time > key->time)
+        {
+            return REDDO2D_NONE;
+        }
+        before = ((before == REDDO2D_NONE) || (other->time > take->entries[before].time)) ? at : before;
+    }
+    return before;
+}
+
 int r2d_skeleton_take_curved(const R2dSkeletonTakeCfg *args)
 {
     R2dSkeletonTake *const take = args->take;
+    const unsigned int before = take_before_last(take);
+    if (before != REDDO2D_NONE)
+    {
+        return EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = take->entries,
+                          .entries_count = take->count, .entry = before, .curve = args->curve);
+    }
     unsigned int curved = 0u;
     for (unsigned int at = 0u; at < take->count; at += 1u)
     {

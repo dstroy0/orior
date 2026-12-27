@@ -684,6 +684,11 @@ static void curve_buttons_checked(Work *work, const WindowFrame *frame, const ch
     text_undone(key);
     cli_check(undone(work, frame, key), "three undos take back the three curves");
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first + 1u);
+    cli_check(
+        curve_buttoned(work, frame, key, REDDO2D_CURVE_STEPPED, "time 0\nroot.rotate(deg 0) curve stepped\ntime 1\n"),
+        "with the last key as the selection, a curve button changes the curve before it");
+    cli_check(undone(work, frame, key), "one undo takes back the curve before the last key");
+    (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first + 1u);
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
 }
 

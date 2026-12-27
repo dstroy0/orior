@@ -50,6 +50,26 @@ static void curves_made(unsigned int picks)
     EMBED_CALL(r2d_skeleton_plot.entry_, R2dSkeletonPlotCfg, .rows = s_rows, .rows_count = 4u, .keys = s_keys,         \
                __VA_ARGS__)
 
+// the curve of the curve buttons with the keys at `picks` selected. The key at the frame 10 of the first curve has a
+// bezier, and each other key is linear
+static unsigned int curve_of(unsigned int picks)
+{
+    curves_made(picks);
+    s_keys[1].curve = REDDO2D_CURVE_BEZIER;
+    return EMBED_CALL(r2d_skeleton_plot.curve, R2dSkeletonPlotCfg, .rows = s_rows, .rows_count = 4u, .keys = s_keys);
+}
+
+static void curve_checked(void)
+{
+    cli_check(curve_of(0u) == REDDO2D_NONE, "with no selected key the curve buttons have no curve");
+    cli_check((curve_of(1u) == REDDO2D_CURVE_LINEAR) && (curve_of(2u) == REDDO2D_CURVE_BEZIER),
+              "a selected key gives its own curve");
+    cli_check(curve_of(4u) == REDDO2D_CURVE_BEZIER, "the last key alone gives the curve of the key before it");
+    cli_check(curve_of(5u) == REDDO2D_CURVE_LINEAR, "the last key with another one gives its own curve");
+    cli_check(curve_of(3u) == (REDDO2D_CURVE_BEZIER + 1u), "two curves are no one curve");
+    cli_check(curve_of(8u) == REDDO2D_CURVE_LINEAR, "the one key of a curve gives its own curve");
+}
+
 static void searches_checked(void)
 {
     curves_made(0u);
@@ -127,6 +147,7 @@ int program_main(int word_count, char **words)
     (void)word_count;
     (void)words;
     searches_checked();
+    curve_checked();
     measures_checked();
     views_checked();
     return cli_on_check();

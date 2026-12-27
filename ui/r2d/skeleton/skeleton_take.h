@@ -81,7 +81,8 @@ int r2d_skeleton_take_offset(const R2dSkeletonTakeCfg *args);
 // Adjust of Spine: the selected keys of the timeline of the tool `tool` on each bone of `set` take the change of the
 // bone. 1 where a key took one
 int r2d_skeleton_take_adjusted(const R2dSkeletonTakeCfg *args);
-// each selected key with a curve given the curve `curve`, 1 where one took it
+// Each selected key with a curve given the curve `curve`, 1 where one took it. The last key of a timeline has no curve
+// to a next key. Where the selection holds that key alone, the key before it takes the curve, as in Spine 4.3
 int r2d_skeleton_take_curved(const R2dSkeletonTakeCfg *args);
 // the handles of each selected key with a curve given the shape `preset`, 1 where one took it
 int r2d_skeleton_take_shaped(const R2dSkeletonTakeCfg *args);

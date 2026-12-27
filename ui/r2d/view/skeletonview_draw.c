@@ -4,6 +4,7 @@
 // the toolbar, the Dopesheet or the Graph, and the tree. The draw reads the cursor of the text once, and lights the
 // bone and the row of its statement
 #include "../r2d_text.h"
+#include "../skeleton/skeleton_plot.h"
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
@@ -402,17 +403,16 @@ EMBED_INLINE void skeletonview_sheet_draw(const SkeletonviewCtx *args)
                    .text = r2d_skeletonview_plot_words[at],
                    .lit = (unsigned long long)((at == 1u) && shown->graph_auto));
     }
-    // A curve button stands lit where each selected key of the Graph has its curve. A curve past bezier marks keys of
-    // more than one curve
-    unsigned int curve = REDDO2D_NONE;
+    // a curve button stands lit where it has the curve that the buttons change
+    const unsigned int curve = plotted ? EMBED_CALL(r2d_skeleton_plot.curve, R2dSkeletonPlotCfg, .rows = shown->graph,
+                                                    .rows_count = shown->graph_rows, .keys = shown->graph_keys)
+                                       : REDDO2D_NONE;
     // Automatic and Separate stand lit where each selected key has the state, and a selection lights them
     unsigned int states[2] = {1u, 1u};
     unsigned int selected = 0u;
     for (unsigned int at = 0u; plotted && (at < shown->graph_key_count); at += 1u)
     {
         const R2dSkeletonGraphKey *const key = &shown->graph_keys[at];
-        const unsigned int first = (curve == REDDO2D_NONE) ? key->curve : curve;
-        curve = (key->selected == 0u) ? curve : ((key->curve == first) ? first : (REDDO2D_CURVE_BEZIER + 1u));
         states[0] &= (key->selected == 0u) || (key->automatic != 0u);
         states[1] &= (key->selected == 0u) || (key->separate != 0u);
         selected |= key->selected;

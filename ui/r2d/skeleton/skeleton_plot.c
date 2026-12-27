@@ -100,6 +100,46 @@ unsigned int r2d_skeleton_plot_lines(const R2dSkeletonPlotCfg *args)
     return count;
 }
 
+// 1 where the selected keys of the rows have one line, and each is the last key of a row with a key before it
+static int plot_last_alone(const R2dSkeletonPlotCfg *args)
+{
+    unsigned int line = 0u;
+    int alone = 1;
+    for (unsigned int row = 0u; row < args->rows_count; row += 1u)
+    {
+        const R2dSkeletonGraphKey *const keys = args->keys + args->rows[row].first_key;
+        const unsigned int count = args->rows[row].keys;
+        for (unsigned int key = 0u; key < count; key += 1u)
+        {
+            const int held = keys[key].selected != 0u;
+            const int fits = (key != 0u) && ((key + 1u) == count) && ((line == 0u) || (keys[key].line == line));
+            alone = alone && (!held || fits);
+            line = held ? keys[key].line : line;
+        }
+    }
+    return alone && (line != 0u);
+}
+
+unsigned int r2d_skeleton_plot_curve(const R2dSkeletonPlotCfg *args)
+{
+    // the curve before the last key is that of the key one place before it
+    const unsigned int back = plot_last_alone(args) ? 1u : 0u;
+    unsigned int curve = REDDO2D_NONE;
+    for (unsigned int row = 0u; row < args->rows_count; row += 1u)
+    {
+        const R2dSkeletonGraphKey *const keys = args->keys + args->rows[row].first_key;
+        for (unsigned int key = 0u; key < args->rows[row].keys; key += 1u)
+        {
+            if (keys[key].selected != 0u)
+            {
+                const unsigned int own = keys[key - back].curve;
+                curve = ((curve == REDDO2D_NONE) || (curve == own)) ? own : (REDDO2D_CURVE_BEZIER + 1u);
+            }
+        }
+    }
+    return curve;
+}
+
 unsigned int r2d_skeleton_plot_all(const R2dSkeletonPlotCfg *args)
 {
     const unsigned int own = (args->at < args->rows_count) ? plot_keys(&args->rows[args->at]) : 0u;

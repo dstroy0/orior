@@ -183,6 +183,19 @@ static void curve_checked(void)
         EMBED_CALL(r2d_skeleton_take.curved, R2dSkeletonTakeCfg, .take = &s_take, .curve = REDDO2D_CURVE_STEPPED) &&
             (s_take.entries[1].own == REDDO2D_CURVE_STEPPED) && (s_take.entries[0].own != REDDO2D_CURVE_STEPPED),
         "a curve goes onto the selected key alone");
+    const unsigned int last[1] = {13u};
+    (void)filled(last, 1u);
+    cli_check(
+        EMBED_CALL(r2d_skeleton_take.curved, R2dSkeletonTakeCfg, .take = &s_take, .curve = REDDO2D_CURVE_STEPPED) &&
+            (s_take.entries[1].own == REDDO2D_CURVE_STEPPED) && (s_take.entries[3].own != REDDO2D_CURVE_STEPPED),
+        "with the last key as the selection, the key before it takes the curve");
+    const unsigned int both[2] = {8u, 13u};
+    (void)filled(both, 2u);
+    cli_check(
+        EMBED_CALL(r2d_skeleton_take.curved, R2dSkeletonTakeCfg, .take = &s_take, .curve = REDDO2D_CURVE_STEPPED) &&
+            (s_take.entries[0].own == REDDO2D_CURVE_STEPPED) && (s_take.entries[1].own != REDDO2D_CURVE_STEPPED) &&
+            (s_take.entries[3].own == REDDO2D_CURVE_STEPPED),
+        "with more than one selected key, each of them takes the curve itself");
     TakeUse use = {lines, 1u, 0, 1, 0};
     cli_check(EMBED_CALL(r2d_skeleton_run.read, R2dSkeletonRunCfg, .text = s_text, .length = EMBED_SIZEOF(s_text) - 1u,
                          .use = take_used, .context = &use, .owner = g_view_owner) &&

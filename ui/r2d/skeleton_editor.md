@@ -986,6 +986,9 @@ selected key that curve of its own, as one step of undo. Bezier gives the handle
 into the step, and Bezier on a bezier resets them so. A key with no curve of its own takes none for the curve of its
 `time`. The button of the curve that each selected key has stands lit.
 
+The last key of a timeline has no curve after it. Where the selection holds that key alone, the curve buttons change
+the curve of the key before it, as in Spine 4.3. The lit button is then that of the same curve.
+
 The preset buttons of Spine follow the curve buttons. Each gives each selected key a bezier of its own, as one step of
 undo. The handle into a key is in the curve of the key before it, and a preset moves it where that curve is a bezier.
 
