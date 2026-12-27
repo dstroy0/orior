@@ -37,6 +37,45 @@ void skeleton_act_keys_under_chosen(const SkeletonActCfg *args)
                                                      .adds = args->adds});
 }
 
+// 1 where the selection of the state at `context` holds the line of `key`
+static int key_line_selected(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    (void)skeleton;
+    return skeleton_read_key_selected(&(SkeletonReadCfg){.state = (const SkeletonState *)context, .line = key->line});
+}
+
+// the lines of the keys before the selected keys of `skeleton` into `keys_under`, with their count at `context`
+static void keys_previous_read(const void *call, const Reddo2dSkeleton *skeleton, void *context)
+{
+    const SkeletonActCfg *const args = (const SkeletonActCfg *)call;
+    const unsigned int animation =
+        skeleton_read_animation_found(&(SkeletonReadCfg){.state = args->state, .skeleton = skeleton});
+    if (animation != REDDO2D_NONE)
+    {
+        *(unsigned int *)context =
+            EMBED_CALL(reddo2d_dopesheet.previous, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                       .animation = animation, .key_kept = key_line_selected, .kept_context = args->state,
+                       .lines_out = args->owns->keys_under, .keys_room = R2D_SKELETON_EDITOR_SHEET_KEYS);
+    }
+}
+
+void skeleton_act_keys_previous_chosen(const SkeletonActCfg *args)
+{
+    unsigned int count = 0u;
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key,
+                                          .use = skeleton_text_use,
+                                          .context = &(SkeletonTextUse){keys_previous_read, args, &count}});
+    if (count == 0u)
+    {
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->key_picks->selection, .src = args->owns->keys_under,
+               .bytes = (embed_word)count * EMBED_SIZEOF(unsigned int));
+    args->owns->key_picks->selections = count;
+    args->owns->dopesheet->sheet_box_count = 0u;
+    job_ring_run(args->state->jobs->ring, args->state->jobs->selection_sorted, EMBED_NULL);
+}
+
 void skeleton_act_graph_dotted_called(const SkeletonActCfg *args)
 {
     if (args->args->at >= args->owns->graph->graph_rows)

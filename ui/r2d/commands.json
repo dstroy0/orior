@@ -229,6 +229,8 @@
         { "label": "menu.skeleton.simulate", "command": "simulate" },
         { "label": "menu.skeleton.deterministic", "command": "deterministic" },
         "-",
+        { "label": "menu.skeleton.select-previous-keys", "command": "select-previous-keys" },
+        "-",
         { "label": "menu.skeleton.filter-rotate", "command": "filter-rotate" },
         { "label": "menu.skeleton.filter-translate", "command": "filter-translate" },
         { "label": "menu.skeleton.filter-translate-x", "command": "filter-translate-x" },

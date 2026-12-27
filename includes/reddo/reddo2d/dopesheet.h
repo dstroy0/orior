@@ -365,6 +365,13 @@ int reddo2d_dopesheet_offset(const Reddo2dDopesheetCfg *args);
 // The new length goes into `length_out`. The answer is 1 where a key took the change. It is 0 where no key did, or
 // where the text has no room
 int reddo2d_dopesheet_adjusted(const Reddo2dDopesheetCfg *args);
+// The lines of the keys that stand just before the named keys of the animation `animation` of `skeleton_read`, each on
+// the timeline of its named key. `key_kept` gives 1 for a named key, and it gets `kept_context` first. The first key
+// of a timeline has no key before it. A named key of the draw order gives each key of the time before.
+//
+// The lines go into `lines_out`, at most `keys_room`, in the order of the table of keys. The answer is their count
+// (dopesheet_previous.c)
+unsigned int reddo2d_dopesheet_previous(const Reddo2dDopesheetCfg *args);
 
 struct Reddo2dDopesheetCfg
 {
@@ -472,10 +479,11 @@ typedef struct
     int (*ordered)(const Reddo2dDopesheetCfg *args);
     int (*foldered)(const Reddo2dDopesheetCfg *args);
     int (*evented)(const Reddo2dDopesheetCfg *args);
+    unsigned int (*previous)(const Reddo2dDopesheetCfg *args);
 } Reddo2dDopesheetNs;
 EMBED_TABLE_LAYOUT(Reddo2dDopesheetNs, made, taken, written, tool, keyed, valued, handled, curved, shaped, pasted, onto,
                    offset, adjusted, deformed, attached, inherited, separated, colored, faded, tinted, ordered,
-                   foldered, evented);
+                   foldered, evented, previous);
 EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .made = reddo2d_dopesheet_made,
 
@@ -501,6 +509,7 @@ EMBED_TABLE_STORAGE Reddo2dDopesheetNs reddo2d_dopesheet EMBED_UNUSED = {
     .ordered = reddo2d_dopesheet_ordered,
     .foldered = reddo2d_dopesheet_foldered,
     .evented = reddo2d_dopesheet_evented,
+    .previous = reddo2d_dopesheet_previous,
 };
 
 // A key of the constraint `constraint` on the timeline `timeline`, put among the `entries_count` keys at `entries` of a

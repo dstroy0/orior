@@ -2326,6 +2326,18 @@ static unsigned int bone_dragged(Work *work, const WindowFrame *frame, Rect box)
     return moved_to(work, frame, box.x + 112, box.y + 66, 0u);
 }
 
+// 1 where the selection holds each key of the Dopesheet at the frame `frame`, and no other key
+static int keys_selected_at(unsigned int frame)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    int same = shown.key_count != 0u;
+    for (unsigned int at = 0u; at < shown.key_count; at += 1u)
+    {
+        same = same && ((shown.keys[at].selected != 0u) == (shown.keys[at].frame == frame));
+    }
+    return same;
+}
+
 // Adjust with Translate, with keys of translate at 0 and 1 seconds and each key selected. A drag of the bone four units
 // across adds 4 to each key of translate, and the keys of rotate stay. The text keeps no change that no key holds. One
 // undo takes back the drag, and two more the keys of translate
@@ -2340,6 +2352,12 @@ static void adjust_checked(Work *work, const WindowFrame *frame, const char *key
         .key = key, .text = s_first, .length = EMBED_SIZEOF(s_first) - 1u, .from = {15ULL, 0ULL}, .to = {15ULL, 0ULL}};
     text_replaced(&first);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = key);
+    EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = key);
+    EMBED_CALL(r2d_skeleton_sheet.previous, R2dSkeletonEditorCfg, .key = key);
+    cli_check(keys_selected_at(0u), "Select Previous Keys selects the key before each selected key");
+    EMBED_CALL(r2d_skeleton_sheet.previous, R2dSkeletonEditorCfg, .key = key);
+    cli_check(keys_selected_at(0u), "with no key before the selected keys, the selection stays");
     EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = key);
     EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = key);
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_SHIFTING + 2u) == (int)WORK_TAKEN) && shown_read().sheet_adjust,

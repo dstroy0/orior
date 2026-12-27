@@ -135,6 +135,8 @@ void skeleton_act_hide_turned_called(const SkeletonActCfg *args);
 void skeleton_act_keys_lines_chosen(const SkeletonActCfg *args);
 // the keys under the key `at` chosen
 void skeleton_act_keys_under_chosen(const SkeletonActCfg *args);
+// the work of `r2d_skeleton_sheet_previous` (skeleton_editor.h)
+void skeleton_act_keys_previous_chosen(const SkeletonActCfg *args);
 // The key whose statement is at `line` chosen. Without `adds`, a key outside the selection becomes the whole selection.
 // With `adds`, the key joins the selection, or leaves it where the selection holds it
 void skeleton_act_line_chosen(const SkeletonActCfg *args);

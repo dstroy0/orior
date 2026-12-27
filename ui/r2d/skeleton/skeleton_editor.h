@@ -105,6 +105,9 @@ void r2d_skeleton_sheet_scrolled(const R2dSkeletonEditorCfg *args);
 // The selection takes each key of the row of the last press on a key. Where the selection holds each of them, or no
 // row has a press, the selection takes each key on show
 void r2d_skeleton_sheet_all(const R2dSkeletonEditorCfg *args);
+// The selection takes the key before each selected key on its timeline, in place of the selected keys. With no such key
+// the selection stays
+void r2d_skeleton_sheet_previous(const R2dSkeletonEditorCfg *args);
 // The drag of the selected keys begun at the frame `place`, and their copies where `copies`. The drag reads the body
 // of the active animation from the text of the view. 1, or 0 where the selection is empty or the body does not read
 int r2d_skeleton_sheet_held(const R2dSkeletonEditorCfg *args);

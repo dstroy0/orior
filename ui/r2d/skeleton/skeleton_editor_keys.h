@@ -31,10 +31,11 @@ typedef struct
     void (*setting_set)(const R2dSkeletonEditorCfg *args);
     int (*setting)(const R2dSkeletonEditorCfg *args);
     int (*edged)(const R2dSkeletonEditorCfg *args);
+    void (*previous)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonSheetNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonSheetNs, framed, expanded, keyed, scrolled, all, held, boxed, swept, deleted,
                    shift_turned, offset_turned, adjust_turned, zoomed, pan_held, panned, stretched, current_turned,
-                   setting_turned, setting_set, setting, edged);
+                   setting_turned, setting_set, setting, edged, previous);
 EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .framed = r2d_skeleton_sheet_framed,
     .expanded = r2d_skeleton_sheet_expanded,
@@ -57,6 +58,7 @@ EMBED_TABLE_STORAGE R2dSkeletonSheetNs r2d_skeleton_sheet EMBED_UNUSED = {
     .setting_set = r2d_skeleton_sheet_setting_set,
     .setting = r2d_skeleton_sheet_setting,
     .edged = r2d_skeleton_sheet_edged,
+    .previous = r2d_skeleton_sheet_previous,
 };
 
 // Auto Key turned on where it is off, and off where it is on

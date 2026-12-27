@@ -1736,6 +1736,12 @@ void r2d_skeleton_sheet_all(const R2dSkeletonEditorCfg *args)
     skeleton_editor_selection_sorted();
 }
 
+void r2d_skeleton_sheet_previous(const R2dSkeletonEditorCfg *args)
+{
+    (void)args;
+    skeleton_act_keys_previous_chosen(&(SkeletonActCfg){.state = &s_state, .owns = &s_own});
+}
+
 void r2d_skeleton_sheet_boxed(const R2dSkeletonEditorCfg *args)
 {
     skeleton_step_sheet_boxed_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});

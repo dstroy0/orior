@@ -827,6 +827,9 @@ the last press on a key. Where the selection holds each of them, Ctrl+A selects 
 draws a box, and the box selects each key whose frame and row it holds. With Ctrl the box adds its keys to the
 selection. With Ctrl down before the press, a drag that starts on a key draws a box too.
 
+Select Previous Keys selects the key before each selected key on its timeline, in place of the selected keys. A selected
+key with no key before it leaves the selection. Where no selected key has one, the selection stays.
+
 A click in empty room of the Dopesheet shows its frame, and so does a press on a key. The settings Jump to frame and Jump
 to key turn each of them off.
 
@@ -1072,8 +1075,8 @@ the names of its tools beside their icons, or hides them. Automatic hides them w
 With Interface animations off, the buttons, the panes and the ground of the window do not move. It is on at the start.
 
 Keyboard Shortcuts in Preferences lists the hotkeys of the skeleton view with the other commands, and a person gives each
-its own keys there (`r2d_hotkeys.c`). Simulate, Deterministic and each filter of the Dopesheet and the Graph have a
-command with no keys at the start. That of a filter turns it in the view on show. Cut, Copy,
+its own keys there (`r2d_hotkeys.c`). Simulate, Deterministic, Select Previous Keys and each filter of the Dopesheet
+and the Graph have a command with no keys at the start. That of a filter turns it in the view on show. Cut, Copy,
 Paste, Select All, Rename, Duplicate and Delete in the menu Edit act on a skeleton too. At the command line,
 `imp r2d <command>` runs each of them.
 

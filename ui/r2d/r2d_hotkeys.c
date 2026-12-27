@@ -80,6 +80,13 @@ static void act_filtered(unsigned int at)
     EMBED_CALL(r2d_skeleton_filter.picked, R2dSkeletonEditorCfg, .at = at, .adds = 1);
 }
 
+// the key before each selected key selected in its place
+static void act_previous_selected(unsigned int at)
+{
+    (void)at;
+    EMBED_CALL(r2d_skeleton_sheet.previous, R2dSkeletonEditorCfg, .key = EMBED_NULL);
+}
+
 // the visibility dot of each row of the tree in the selection turned
 static void act_hidden(unsigned int at)
 {
@@ -170,6 +177,7 @@ static const Hotkey s_hotkeys[] = {
     {.command = "next-key", .act = act_key_shown, .at = HOTKEY_FORWARD, .animates = 1},
     {.command = "previous-key", .act = act_key_shown, .at = HOTKEY_BACKWARD, .animates = 1},
     {.command = "last-key", .act = act_key_shown, .at = HOTKEY_END, .animates = 1},
+    {.command = "select-previous-keys", .act = act_previous_selected, .animates = 1},
     {.command = "filter-rotate", .act = act_filtered, .at = R2D_SKELETON_FILTER_ROTATE, .animates = 1},
     {.command = "filter-translate", .act = act_filtered, .at = R2D_SKELETON_FILTER_TRANSLATE, .animates = 1},
     {.command = "filter-translate-x", .act = act_filtered, .at = R2D_SKELETON_FILTER_TRANSLATE_X, .animates = 1},
