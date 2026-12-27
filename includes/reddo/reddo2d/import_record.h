@@ -78,7 +78,8 @@ unsigned int reddo2d_import_record_renamed(const Reddo2dImportRecordCfg *args);
 // - REDDO2D_UNREAD where the file that is there does not read, REDDO2D_UNWRITTEN, and REDDO2D_NO_CELL.
 unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args);
 // Each file of the last record whose path begins with `path`, and that the new import did not put, deleted with its
-// line. A file that a person changed stays, and so does its line
+// line. A file that a person changed stays, and so does its line. A folder that the delete leaves empty goes too, up to
+// the folder `path` itself
 void reddo2d_import_record_cleared(const Reddo2dImportRecordCfg *args);
 // The new record written to the whole path `path`, and each cell of the record given back. A `path` of EMBED_NULL
 // writes nothing, for an import that stopped. The answer is REDDO2D_READ, REDDO2D_UNWRITTEN, or REDDO2D_NO_CELL where

@@ -438,6 +438,26 @@ unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args)
     return answer;
 }
 
+// Each folder of the file `file` that has no entry left removed, from its own folder up. The last one is the folder
+// `top`, a path from the folder of the record with a slash at its end
+static void record_folders_cleared(const Reddo2dImportRecord *record, const char *file, const char *top)
+{
+    const embed_word least = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = top, .cap = REDDO2D_ART_PATH);
+    char own[REDDO2D_ART_PATH];
+    embed_word length = EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = own, .src = file, .cap = EMBED_SIZEOF(own));
+    int removed = 1;
+    while (removed)
+    {
+        char path[REDDO2D_ART_PATH];
+        length = record_name_at(own, length);
+        // the folder has its name with no slash at its end
+        const int inside = (length > 1u) && (length >= least);
+        length -= inside ? 1u : 0u;
+        own[length] = '\0';
+        removed = inside && record_joined(path, record->folder, own, "") && platform_folder_removed(path);
+    }
+}
+
 void reddo2d_import_record_cleared(const Reddo2dImportRecordCfg *args)
 {
     Reddo2dImportRecord *const record = args->record;
@@ -459,6 +479,7 @@ void reddo2d_import_record_cleared(const Reddo2dImportRecordCfg *args)
             // the line goes out, also where the disk has no such file
             (void)platform_file_removed(path);
             file->put = 1u;
+            record_folders_cleared(record, file->path, args->path);
         }
     }
 }

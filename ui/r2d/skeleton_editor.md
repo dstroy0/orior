@@ -1142,7 +1142,7 @@ With `New project` off, the import goes into the open skeleton, as one step of u
 it has stays too, and `Replace attachments` puts the new one in its place. A mesh with deform keys or a linked mesh stays.
 
 The images go into the folder that the skeleton names. `Delete previous PNG files` deletes each image of the last import
-that this one does not write, but not an image that you changed.
+that this one does not write, but not an image that you changed. A folder that this leaves empty goes too.
 
 An import puts the statement `psd` into the skeleton, with the path of the file and the settings (`skeleton_format.md`).
 The Inspector of the node Images then has a line for each PSD file. Its button `Sync` imports the file again with those

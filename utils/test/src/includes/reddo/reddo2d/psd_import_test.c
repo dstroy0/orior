@@ -568,6 +568,18 @@ static void again_checked(void)
                   platform_file_size(path_of("images/own.png"), &size) &&
                   platform_file_size(path_of("images/last.png"), &size),
               "with the delete, an image that no layer gives goes, and that of a person stays");
+    FILE_MADE(20u, 20u, {"a [path:/deep/one/a]", 0, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL},
+              {"b [path:/deep/b]", 8, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL});
+    cli_check((file_imported() == REDDO2D_READ) && platform_folder_is(path_of("images/deep/one")),
+              "an import makes the folders of its images");
+    FILE_MADE(20u, 20u, {"b [path:/deep/b]", 8, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL});
+    cli_check((file_imported() == REDDO2D_READ) && !platform_folder_is(path_of("images/deep/one")) &&
+                  platform_file_size(path_of("images/deep/b.png"), &size),
+              "a folder that the delete empties goes, and one with an image stays");
+    FILE_MADE(20u, 20u, {"last", 0, 0, 4, 4, 0xff00ff00u, 0, EMBED_NULL});
+    cli_check((file_imported() == REDDO2D_READ) && !platform_folder_is(path_of("images/deep")) &&
+                  platform_folder_is(path_of("images")),
+              "the folder of the images stays while it has one");
 }
 
 static void page_passed(void *context, unsigned int page, const Raster *raster)
