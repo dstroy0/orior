@@ -41,6 +41,8 @@ const char *cli_notebook_kernel_label(const CliNotebookKernelStateCfg *args);
 // the mask of the bar's tools that can act now. Run All and Restart and Run All can act with a code cell, and
 // Interrupt, Restart and Stop while a kernel runs. Stop can also act while a kernel starts
 unsigned int cli_notebook_kernel_tools(const CliNotebookKernelStateCfg *args);
+// the language of the notebook under `key`, which colors its code cells, empty where the key has no notebook
+const char *cli_notebook_kernel_language(const CliNotebookKernelStateCfg *args);
 // the count of the machine's kernels, read once
 unsigned int cli_notebook_kernels(const CliNotebookKernelPickCfg *args);
 // the kernel `at` into `row`. 1, or 0 past the last
@@ -102,11 +104,13 @@ typedef struct
 {
     const char *(*label)(const CliNotebookKernelStateCfg *args);
     unsigned int (*tools)(const CliNotebookKernelStateCfg *args);
+    const char *(*language)(const CliNotebookKernelStateCfg *args);
 } CliNotebookKernelStateNs;
-EMBED_TABLE_LAYOUT(CliNotebookKernelStateNs, label, tools);
+EMBED_TABLE_LAYOUT(CliNotebookKernelStateNs, label, tools, language);
 EMBED_TABLE_STORAGE CliNotebookKernelStateNs cli_notebook_kernel_state EMBED_UNUSED = {
     .label = cli_notebook_kernel_label,
     .tools = cli_notebook_kernel_tools,
+    .language = cli_notebook_kernel_language,
 };
 
 typedef struct

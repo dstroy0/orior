@@ -45,6 +45,7 @@
 #include "../../../../../ui/cli/src/editor/quick.h"
 #include "../../../../../ui/cli/src/machine/settings_sync.h"
 #include "../../../../../ui/cli/src/machine/trust.h"
+#include "../../../../../ui/cli/src/notebooks/notebook_cells.h"
 #include "../../../../../ui/cli/src/plugins/templates.h"
 #include "../../../../../ui/cli/src/preview/preview.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
@@ -1355,6 +1356,59 @@ static void languages_colored_checked(void)
     {
         language_sample_checked(&s_language_samples[at]);
     }
+}
+
+// 1 where the first run of the text under `key` has a color of its own, and not that of plain text. The call waits
+// for the colors for 5 s at most
+static int first_run_colored(const char *key)
+{
+    const unsigned long long until = clock_milliseconds() + 5000ULL;
+    const Palette *const palette = &gui_palette.own()->colors;
+    int colored = 0;
+    while (!colored && (clock_milliseconds() < until))
+    {
+        unsigned int column = 0u;
+        unsigned int name = 0u;
+        char text[NAME_MAX_LEN];
+        VerbaLinea line = {text, sizeof(text), 0ULL};
+        if (EMBED_CALL(document_line_run_table.read, DocumentLineRunCfg, .key = key, .line = 0ULL, .mirrored = 0,
+                       .run = 0u, .column = &column, .name = &name) &&
+            EMBED_CALL(document_names.read, DocumentNamesCfg, .key = key, .name = name, .out = &line))
+        {
+            const unsigned long long length = mmgr_line_finish(&line);
+            colored = EMBED_CALL(palette_length.token, PaletteLengthCfg, .palette = palette, .name_read = text,
+                                 .length = length) != palette->editor_text;
+        }
+        stepped_for(20ULL);
+    }
+    return colored;
+}
+
+// A notebook opens as its text, with the colors of JSON. The same key then shows the notebook, and its code cells
+// have the colors of the language of its kernel. As text again it has the colors of JSON again
+static void notebook_colored_checked(void)
+{
+    tabs_closed("cells.ipynb",
+                "{\"cells\":[{\"cell_type\":\"code\",\"execution_count\":null,\"metadata\":{},\"outputs\":[],"
+                "\"source\":[\"import os\"]}],\"metadata\":{\"kernelspec\":{\"display_name\":\"Python 3\","
+                "\"language\":\"python\",\"name\":\"python3\"}},\"nbformat\":4,\"nbformat_minor\":5}\n",
+                NULL, NULL);
+    cli_check(tab_opened("cells.ipynb"), "cells.ipynb opens as text");
+    char key[NAME_MAX_LEN] = "";
+    const int displayed = editor_view_displayed();
+    (void)((displayed >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)displayed, .key_out = key}));
+    cli_check(first_run_colored(key), "the text of a notebook has the colors of JSON");
+    const char *const as_notebook[2] = {key, "notebook"};
+    const char *const as_text[2] = {key, "text"};
+    char cell[PATH_MAX_LEN];
+    cli_check(asked_words("tab-open-as", as_notebook, 2u) &&
+                  EMBED_CALL(cli_notebook_cells_row.text_key, CliNotebookCellsRowCfg, .key = key, .at = 0u,
+                             .output = CLI_NOTEBOOK_NONE, .key_out = cell) &&
+                  first_run_colored(cell),
+              "a code cell has the colors of the language of its kernel");
+    cli_check(asked_words("tab-open-as", as_text, 2u) && first_run_colored(key),
+              "the notebook as text again has the colors of JSON again");
+    (void)asked("close-all", NULL);
 }
 
 static void reduce_motion_checked(void)
@@ -5560,6 +5614,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"idle_pages", idle_pages_checked},
                                        {"retyped_colored", retyped_colored_checked},
                                        {"languages_colored", languages_colored_checked},
+                                       {"notebook_colored", notebook_colored_checked},
                                        {"reduce_motion", reduce_motion_checked},
                                        {"place", place_checked},
                                        {"table", table_checked},

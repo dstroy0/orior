@@ -3,16 +3,21 @@
 // gui_palette.c: the palette of the program (gui_palette.h)
 #include "gui_palette.h"
 #include "gui_preferences.h"
+
+#include "../../cli/src/notebooks/notebook_kernel.h"
+
 #include "theme_image.h"
 #include "window_texts.h"
 
 // The palette. Then the id of the plugin whose tokens it holds, empty where it holds none, and the key of the view
-// that they are for. Last, the accent of the last script plugin that set one, empty for none (scripts.h)
+// that they are for. Also the language of the notebook of that view, empty where the view shows its text. Last, the
+// accent of the last script plugin that set one, empty for none (scripts.h)
 static struct
 {
     PaletteOwn own;
     char tokens_id[NAME_MAX_LEN];
     char tokens_key[PATH_MAX_LEN];
+    char tokens_notebook[NAME_MAX_LEN];
     char accent[CLI_SCRIPTS_ACCENT];
 } s_palette;
 
@@ -21,6 +26,7 @@ const Palette *gui_palette_begin(void)
     EMBED_CALL(palette_scheme.own_init, PaletteCfg, .own = &s_palette.own, .scheme = SCHEME_DARK);
     s_palette.tokens_id[0] = '\0';
     s_palette.tokens_key[0] = '\0';
+    s_palette.tokens_notebook[0] = '\0';
     s_palette.accent[0] = '\0';
     return &s_palette.own.colors;
 }
@@ -33,10 +39,14 @@ PaletteOwn *gui_palette_own(void)
 void gui_palette_tokens_load(const GuiPaletteCfg *args)
 {
     const char *const key = (args->key != NULL) ? args->key : "";
-    if (cellul.eq(&(CatenaFinitaCfg){.src = s_palette.tokens_key, .other = key, .cap = sizeof(s_palette.tokens_key)}))
+    // a tab can turn from the text of a file into its notebook under one key, and back
+    const char *const notebook = EMBED_CALL(cli_notebook_kernel_state.language, CliNotebookKernelStateCfg, .key = key);
+    if (cellul.eq(&(CatenaFinitaCfg){.src = s_palette.tokens_key, .other = key, .cap = sizeof(s_palette.tokens_key)}) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_palette.tokens_notebook, .other = notebook, .cap = NAME_MAX_LEN}))
     {
         return;
     }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_palette.tokens_notebook, .src = notebook, .cap = NAME_MAX_LEN});
     memor.cpy(
         &(MemoriaCfg){.dst = s_palette.tokens_key,
                       .src = key,
@@ -49,8 +59,10 @@ void gui_palette_tokens_load(const GuiPaletteCfg *args)
     {
         return;
     }
-    const int known = EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg, .path = path,
-                                 .id_out = s_palette.tokens_id);
+    // the cells of a notebook have the colors of its kernel's language, and any other view those of its file's
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_palette.tokens_id, .src = notebook, .cap = NAME_MAX_LEN});
+    const int known = (notebook[0] != '\0') || EMBED_CALL(plugins_languages_path.language_for, PluginsLanguagesPathCfg,
+                                                          .path = path, .id_out = s_palette.tokens_id);
     if (known)
     {
         (void)EMBED_CALL(plugins_id_each.palette_each, PluginsIdEachCfg, .id = s_palette.tokens_id,

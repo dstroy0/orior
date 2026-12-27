@@ -3,7 +3,7 @@
   "name": "JSON",
   "version": "1.0.0",
   "type": "language",
-  "extensions": ["json","cfg"],
+  "extensions": ["json","cfg","ipynb"],
   "comments": {"line":"//"},
   "pairs": ["()","[]","{}"],
   "quotes": ["\""],

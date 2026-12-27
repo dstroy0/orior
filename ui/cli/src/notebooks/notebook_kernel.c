@@ -630,6 +630,13 @@ unsigned int cli_notebook_kernel_tools(const CliNotebookKernelStateCfg *args)
     return (code ? (CLI_NOTEBOOK_TOOL_RUN_ALL | CLI_NOTEBOOK_TOOL_RESTART_RUN_ALL) : 0u) | running;
 }
 
+const char *cli_notebook_kernel_language(const CliNotebookKernelStateCfg *args)
+{
+    const CliNotebookModel *const model =
+        EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
+    return (model != NULL) ? model->kernel_language : "";
+}
+
 unsigned int cli_notebook_kernels(const CliNotebookKernelPickCfg *args)
 {
     EMBED_CALL(kernels_read, NotebookKernelCtx, .name = args->key);
