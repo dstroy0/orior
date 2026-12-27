@@ -4311,7 +4311,9 @@ static void status_checked(void)
 static int sql_run_ended(void)
 {
     const unsigned long long until = clock_milliseconds() + 10000ULL;
-    while (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u) && (clock_milliseconds() < until))
+    while ((EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u) ||
+            EMBED_CALL(cli_db_pane.reading, CliDbPaneCfg, .at = 0u)) &&
+           (clock_milliseconds() < until))
     {
         stepped_for(50ULL);
     }

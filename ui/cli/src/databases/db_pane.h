@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_pane.h: the Database tool's left column as the window reads it (db_pane.c). That is the connections that the
 // tree's databases.json lists, the one chosen, and the ones open. Under the chosen one, when it is open, its schema
-// shows as rows, a node a row. The code reads each level from the connection's schema link as its node first opens, and
-// keeps it until it reads it again. The connection form shows in place of the schema while it is open. The one ask
-// shows in place of either while the pane asks.
+// shows as rows, a node a row. A thread reads each level from the connection's schema link as its node first opens, and
+// the pane keeps it until it reads it again. The connection form shows in place of
+// the schema while it is open. The one ask shows in place of either while the pane asks.
 //
 // Over the rows is the head. That is the connection that the pane works on, and the bar of tools with their labels and
 // whether each can act. A statement runs on a thread of its own. Its answer goes to the view's thread through a wake,
@@ -100,10 +100,12 @@ int cli_db_pane_row(const CliDbPaneCfg *args);
 // transaction's state, and opens its ask where it confirms first
 int cli_db_pane_step(const CliDbPaneCfg *args);
 // a statement of `size` bytes of `statement` run on the chosen connection, a job of the jobs' ring: 1 where it started.
-// The code connects first where the connection is not open, with `answered` where its ask already has an answer. The
-// call gives 0 where no connection is open or a run is
+// Where the connection is not open, the statement waits for a thread that opens it. `answered` is 1 where its ask
+// already has an answer. The call gives 0 where the pane has no chosen connection or a run is on
 int cli_db_pane_run(const CliDbPaneCfg *args);
-// the run that is out waited for, at once where none is out. The step then adopts it
+// the run and the readings that are out waited for, at once where none is out. The step then adopts each
+// whether a connection opens or a level of the schema reads on a thread, until the step takes it
+int cli_db_pane_reading(const CliDbPaneCfg *args);
 void cli_db_pane_waited(const CliDbPaneCfg *args);
 // whether a run is on
 int cli_db_pane_running(const CliDbPaneCfg *args);
@@ -131,8 +133,9 @@ typedef struct
     int (*run)(const CliDbPaneCfg *args);
     int (*running)(const CliDbPaneCfg *args);
     void (*waited)(const CliDbPaneCfg *args);
+    int (*reading)(const CliDbPaneCfg *args);
 } CliDbPaneNs;
-EMBED_TABLE_LAYOUT(CliDbPaneNs, begin, read, title, rows, row, step, run, running, waited);
+EMBED_TABLE_LAYOUT(CliDbPaneNs, begin, read, title, rows, row, step, run, running, waited, reading);
 EMBED_TABLE_STORAGE CliDbPaneNs cli_db_pane EMBED_UNUSED = {
     .begin = cli_db_pane_begin,
     .read = cli_db_pane_read,
@@ -143,6 +146,7 @@ EMBED_TABLE_STORAGE CliDbPaneNs cli_db_pane EMBED_UNUSED = {
     .run = cli_db_pane_run,
     .running = cli_db_pane_running,
     .waited = cli_db_pane_waited,
+    .reading = cli_db_pane_reading,
 };
 
 // how many rows the head has

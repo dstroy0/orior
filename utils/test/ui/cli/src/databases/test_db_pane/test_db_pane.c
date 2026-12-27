@@ -61,11 +61,18 @@ static void tree_ready(void)
     }
 }
 
-// the run that is out waited for on its ticket, and the step taken: 1 where the step adopted it
+// the run and the readings waited for on their tickets, and the steps taken until none is out. 1 where a step adopted
+// one
 static int run_ended(void)
 {
-    EMBED_CALL(cli_db_pane.waited, CliDbPaneCfg, .root = s_root);
-    return EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .root = s_root, .now_ms = clock_milliseconds());
+    int adopted = 0;
+    while (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u) ||
+           EMBED_CALL(cli_db_pane.reading, CliDbPaneCfg, .at = 0u))
+    {
+        EMBED_CALL(cli_db_pane.waited, CliDbPaneCfg, .root = s_root);
+        adopted = EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .root = s_root, .now_ms = clock_milliseconds()) || adopted;
+    }
+    return adopted;
 }
 
 // `statement` run on the chosen connection and its run waited for
@@ -159,6 +166,12 @@ void test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema(
     const char *label = tool_label(CLI_DB_PANE_CONNECT, &length);
     CLI_TEST_ASSERT_TEXT("Connect", label, length);
     EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+    // a thread opens the connection, and the pane stays as it is until the step takes the end
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.reading, CliDbPaneCfg, .at = 0u));
+    TEST_ASSERT_FALSE(tool_enabled(CLI_DB_PANE_CONNECT));
+    row = row_at(0u);
+    CLI_TEST_ASSERT_TEXT("lite is not connected: Connect reads its schema.", row->text, row->text_length);
+    TEST_ASSERT_TRUE(run_ended());
     label = tool_label(CLI_DB_PANE_CONNECT, &length);
     CLI_TEST_ASSERT_TEXT("Disconnect", label, length);
     row = row_at(0u);
@@ -175,13 +188,22 @@ void test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it(void)
     ran("CREATE TABLE t (n INTEGER PRIMARY KEY, name TEXT)");
     ran("INSERT INTO t (n, name) VALUES (1, 'one'), (2, 'two'), (3, NULL)");
     EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_READ, .root = s_root);
+    (void)run_ended();
     const unsigned int main_row = row_of("main");
     TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, main_row);
+    TEST_ASSERT_FALSE(tool_enabled(CLI_DB_PANE_STOP_READING));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = main_row, .root = s_root));
+    // the node opens at once, and its rows come as the step takes the level
+    TEST_ASSERT_TRUE(tool_enabled(CLI_DB_PANE_STOP_READING));
+    TEST_ASSERT_TRUE(row_at(main_row)->open);
+    TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("t"));
+    TEST_ASSERT_TRUE(run_ended());
+    TEST_ASSERT_FALSE(tool_enabled(CLI_DB_PANE_STOP_READING));
     const unsigned int table_row = row_of("t");
     TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, table_row);
     TEST_ASSERT_EQUAL_UINT(1u, row_at(table_row)->depth);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = table_row, .root = s_root));
+    TEST_ASSERT_TRUE(run_ended());
     const unsigned int column_row = row_of("name");
     TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, column_row);
     const CliDbPaneRow *const column = row_at(column_row);
@@ -245,6 +267,7 @@ void test_a_refused_connection_is_as_its_failure(void)
     tree_ready();
     chosen("broken");
     EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+    TEST_ASSERT_TRUE(run_ended());
     const CliDbPaneRow *const row = row_at(0u);
     TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_ROW_NOTE, row->type);
     TEST_ASSERT_TRUE(row->failed);
@@ -350,4 +373,74 @@ void test_disconnect_closes_the_connection_and_lets_its_result_go(void)
     label = tool_label(CLI_DB_PANE_CONNECT, &length);
     CLI_TEST_ASSERT_TEXT("Connect", label, length);
     TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_ROW_NOTE, row_at(0u)->type);
+}
+
+// how many connections open and close one after the other in a case, more than the places for them
+#define PANE_ROUNDS 6u
+
+void test_a_statement_waits_for_the_connection_that_it_opens(void)
+{
+    tree_ready();
+    chosen("lite");
+    static const char s_statement[] = "SELECT count(*) FROM t";
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
+                                .size = sizeof(s_statement) - 1u, .answered = 0));
+    // the statement waits. The pane refuses a second one, and Stop can act
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
+                                 .size = sizeof(s_statement) - 1u, .answered = 0));
+    TEST_ASSERT_TRUE(tool_enabled(CLI_DB_PANE_STOP));
+    TEST_ASSERT_TRUE(run_ended());
+    CliDbGridCell cell;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.cell, CliDbGridCfg, .at = 0ULL, .column_at = 0u, .cell = &cell));
+    CLI_TEST_ASSERT_TEXT("3", cell.text, cell.length);
+    TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("main"));
+}
+
+void test_a_statement_let_go_before_its_connection_opens_does_not_run(void)
+{
+    tree_ready();
+    EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+    static const char s_statement[] = "DELETE FROM t WHERE n = 1";
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
+                                .size = sizeof(s_statement) - 1u, .answered = 1));
+    EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_STOP, .root = s_root);
+    TEST_ASSERT_FALSE(tool_enabled(CLI_DB_PANE_STOP));
+    TEST_ASSERT_TRUE(run_ended());
+    ran("SELECT count(*) FROM t");
+    CliDbGridCell cell;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.cell, CliDbGridCfg, .at = 0ULL, .column_at = 0u, .cell = &cell));
+    CLI_TEST_ASSERT_TEXT("3", cell.text, cell.length);
+}
+
+void test_a_disconnect_in_the_read_of_a_level_gives_each_place_back(void)
+{
+    tree_ready();
+    for (unsigned int round = 0u; round < PANE_ROUNDS; round += 1u)
+    {
+        const unsigned int main_row = row_of("main");
+        TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, main_row);
+        (void)EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = main_row, .root = s_root);
+        EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+        TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_ROW_NOTE, row_at(0u)->type);
+        // the connection opens again at once, beside the reading of the closed one
+        EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+        TEST_ASSERT_TRUE(run_ended());
+        TEST_ASSERT_FALSE(row_at(row_of("main"))->open);
+    }
+}
+
+void test_a_choice_of_another_connection_keeps_the_one_that_opens(void)
+{
+    tree_ready();
+    EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+    EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+    chosen("broken");
+    TEST_ASSERT_TRUE(run_ended());
+    const CliDbPaneRow *const row = row_at(0u);
+    TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_ROW_NOTE, row->type);
+    TEST_ASSERT_FALSE(row->failed);
+    chosen("lite");
+    TEST_ASSERT_TRUE(run_ended());
+    TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("main"));
 }

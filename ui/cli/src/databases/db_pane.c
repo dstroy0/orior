@@ -94,7 +94,8 @@ typedef struct
 
 // The run, a job of the jobs' ring of threads.c: its record of the ring, and the connection it runs on. Also the
 // statement in a cell sized to it, and whether its ask got an answer. Then its answer's cell and line, its failure,
-// whether it ran, and whether it is out until the step takes it
+// whether it ran, and whether it is out until the step takes it. Last, whether it waits for a reading that opens its
+// connection, and the name of that connection
 typedef struct
 {
     Thread thread;
@@ -108,7 +109,38 @@ typedef struct
     CliDbFailure failure;
     int ran;
     int located;
+    int waits;
+    char name[NAME_MAX_LEN];
 } CliDbPaneRunning;
+
+// the readings that are out at a time, one for each connection that opens
+#define CLI_DB_PANE_READINGS CLI_DB_OPENS
+
+// One reading, a job of the jobs' ring as the run is. With `connects`, it opens the connection `config` of the tree at
+// `root` into `open`, with `password` where the user typed one. Else it reads the level under `parent`, whose path is
+// `names`, from the schema link of `open` into `answer`. `tree` is the serial of the pane's tree at its begin.
+//
+// The job alone reads and writes the record until the step takes it, except for `lets_go`. That is 1 where the pane let
+// `open` go, and the step then closes it
+typedef struct
+{
+    Thread thread;
+    int located;
+    int connects;
+    int lets_go;
+    CliDbConnection config;
+    char root[PATH_MAX_LEN];
+    char password[NAME_MAX_LEN + 1u];
+    int typed;
+    CliDbOpen *open;
+    unsigned int parent;
+    char names[CLI_DB_PANE_PATH][CLI_DB_FIELD];
+    unsigned int path_count;
+    unsigned long long tree;
+    PlatformText answer;
+    int read;
+    CliDbFailure failure;
+} CliDbPaneReading;
 
 // The schema tree of a connection as the pane last showed it: its nodes and their text, each in a movable cell of its
 // own. Also the rows on show, as places among the nodes in a movable cell of their own. The tree of the
@@ -141,9 +173,11 @@ typedef struct
 // The label last read out of it, the chosen label, CLI_DB_PANE_NONE for none, and its name. The nodes of the schema and
 // their text, each in a movable cell with room for them. The rows on show, as places among the nodes in a movable cell.
 //
+// The serial of the tree, which moves as the pane shows another tree, and whether the pane read the top level of it.
+//
 // Whether a sentence row is there, the sentence, and whether it is a failure. The form. Whether the ask is for the
-// pane, the retried password and the statement that the ask confirms. The node that the menu is for, the run, and what
-// wakes the view's thread
+// pane, the retried password and the statement that the ask confirms. The node that the menu is for, the run, the
+// readings, and what wakes the view's thread
 typedef struct
 {
     const CarcerMovableEntry *connections_cell;
@@ -162,6 +196,8 @@ typedef struct
     const CarcerMovableEntry *displayed;
     unsigned int displayed_count;
     unsigned int top_count;
+    unsigned long long tree;
+    int top_read;
     int noted;
     char note[ERR_MSG_MAX_LEN];
     unsigned long long note_length;
@@ -172,6 +208,7 @@ typedef struct
     char *confirming;
     unsigned long long confirming_size;
     CliDbPaneRunning run;
+    CliDbPaneReading reading[CLI_DB_PANE_READINGS];
     const char *root;
     void (*woken)(void);
 } CliDbPaneState;
@@ -193,11 +230,13 @@ static void cli_db_pane_jobs_run(void (*run)(void *context), void *context);
 // sentence row set to `text`, as a failure where `failed`, none where `text` is NULL. The schema let go.
 //
 // The level under the node `at`, or the top where it is CLI_DB_PANE_NONE, from the schema link of the chosen
-// connection. It goes after the nodes, and a failure goes as one failed node: 1, or 0 where the cells have no room. The
-// rows on show, laid out again from the open nodes. The rows of the form, laid out again for its type.
+// connection. A reading reads it, and the step puts it after the nodes, with a failure as one failed node. 1, or 0
+// where the reading could not begin. The rows on show, laid out again from the open nodes. The rows of the form, laid
+// out again for its type.
 //
-// The chosen connection opened, with the password `text` where it is not NULL: 1, or 0. Where the server refused, the
-// ask for its password opens; else the sentence row shows the failure
+// The chosen connection opened by a reading, with the password `text` where it is not NULL. 1, or 0 where the reading
+// could not begin. Where the server refuses, the step opens the ask for its password; else the sentence row shows the
+// failure
 static void cli_db_pane_labels_positioned(const CliDbPaneCtx *args);
 static unsigned long long cli_db_pane_label_read(const CliDbPaneCtx *args);
 static void cli_db_pane_note_set(const CliDbPaneCtx *args);
@@ -284,12 +323,14 @@ static void cli_db_pane_jobs_run(void (*run)(void *context), void *context)
     job_ring_run(&s_db_pane_jobs, run, context);
 }
 
-// the places of the ring of the ended runs as a shift
-#define PANE_ENDS_SHIFT 2u
+// the places of the ring of the ended runs and readings as a shift
+#define PANE_ENDS_SHIFT 3u
+EMBED_STATIC_ASSERT(CLI_DB_PANE_READINGS < (1u << PANE_ENDS_SHIFT),
+                    "the ring has a place for each reading and the run");
 
-// The ended runs: a ticket ring of embedded_types over its places, behind its turnstiles. A run pushes its record under
-// the next ticket as its last act, and the step pops them in order. The wake moves at each pop. The step alone reads
-// and writes the next ticket that it pops
+// The ended runs and readings: a ticket ring of embedded_types over its places, behind its turnstiles. Each pushes its
+// record under the next ticket as its last act, and the step pops them in order. The wake moves at each pop. The step
+// alone reads and writes the next ticket that it pops
 static EmbedTicketRingSlot s_end_slots[1u << PANE_ENDS_SHIFT];
 static EmbedTicketRing s_ends = {.mask = (1u << PANE_ENDS_SHIFT) - 1u, .slots = s_end_slots};
 static EmbedTurnstiles s_end_turnstiles;
@@ -297,9 +338,9 @@ static embed_atomic_u32 s_end_ticket;
 static embed_u32 s_end_taken;
 static Wake s_end_wake = WAKE_INIT;
 
-// The run `run` pushed on the ring of the ended runs under the next ticket. The run waits while the place of the ticket
-// holds the ticket of one lap before. Then the view's thread wakes
-static void pane_end_pushed(CliDbPaneRunning *run)
+// The record `run` of a run or a reading pushed on the ring of the ended ones under the next ticket. The push waits
+// while the place of the ticket holds the ticket of one lap before. Then the view's thread wakes
+static void pane_end_pushed(void *run)
 {
     const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_end_ticket, 1u);
     for (;;)
@@ -325,13 +366,14 @@ static void pane_end_pushed(CliDbPaneRunning *run)
     }
 }
 
-// The next ended run on the ring, which the step pops, and its place released. 1, or 0 where no run ended
-static int pane_end_taken(void)
+// The record of the next ended run or reading on the ring, which the step pops, and its place released. NULL where none
+// ended
+static void *pane_end_taken(void)
 {
     embed_word stamp = 0u;
     if (!ticket_order_pushed(&s_ends, s_end_taken, &stamp))
     {
-        return 0;
+        return NULL;
     }
     // Explicit cast carries the address of a local of this thread as the place that the passes enter at
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
@@ -344,8 +386,67 @@ static int pane_end_taken(void)
     s_end_taken += 1u;
     // the run that waits for the room of its place
     EMBED_CALL(wake_internal.wake_all, WakeCtx, .wake = &s_end_wake);
-    return 1;
+    return popped;
 }
+
+// the reading that opens the connection `name`, NULL where none does
+static CliDbPaneReading *pane_connecting(const char *name)
+{
+    CliDbPaneReading *found = NULL;
+    for (unsigned int at = 0u; at < CLI_DB_PANE_READINGS; at += 1u)
+    {
+        CliDbPaneReading *const one = &s_cli_db_pane_state.reading[at];
+        const int same = one->located && one->connects &&
+                         cellul.eq(&(CatenaFinitaCfg){.src = one->config.name, .other = name, .cap = NAME_MAX_LEN});
+        found = same ? one : found;
+    }
+    return found;
+}
+
+// the reading that reads a level from `open`, NULL where none does
+static CliDbPaneReading *pane_level_reading(const CliDbOpen *open)
+{
+    CliDbPaneReading *found = NULL;
+    for (unsigned int at = 0u; (open != NULL) && (at < CLI_DB_PANE_READINGS); at += 1u)
+    {
+        CliDbPaneReading *const one = &s_cli_db_pane_state.reading[at];
+        found = (one->located && !one->connects && (one->open == open)) ? one : found;
+    }
+    return found;
+}
+
+// The open connection `open` closed. Where a reading still reads from it, the step closes it at the end of the reading
+static void pane_open_let_go(CliDbOpen *open)
+{
+    CliDbPaneReading *const reading = pane_level_reading(open);
+    if (reading != NULL)
+    {
+        reading->lets_go = 1;
+        return;
+    }
+    EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open);
+}
+
+// a record of a reading that is not out, all zero, NULL where each is out
+static CliDbPaneReading *pane_reading_free(void)
+{
+    CliDbPaneReading *found = NULL;
+    for (unsigned int at = 0u; (found == NULL) && (at < CLI_DB_PANE_READINGS); at += 1u)
+    {
+        CliDbPaneReading *const one = &s_cli_db_pane_state.reading[at];
+        found = one->located ? NULL : one;
+    }
+    if (found != NULL)
+    {
+        memor.set(&(MemoriaCfg){.dst = found, .val = 0, .bytes = sizeof(*found)});
+    }
+    return found;
+}
+
+// The end of the reading `reading`: its connection opened or refused, or its level put in the tree. Then the next level
+// that the tree waits for, given to a reading
+static void pane_reading_ended(CliDbPaneReading *reading);
+static void pane_levels_next(void);
 
 typedef struct
 {
@@ -708,7 +809,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
         if ((open_before != NULL) && !listed_still && (open_before != pane->run.open))
         {
             EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .open = open_before);
-            EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open_before);
+            pane_open_let_go(open_before);
         }
         if (!moved && (retained_before.node != NULL))
         {
@@ -766,8 +867,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
                                                                  .bytes = sizeof(chosen_open)});
     if ((chosen_open != NULL) && (pane->nodes == 0u))
     {
-        (void)EMBED_CALL(cli_db_pane_internal.level_read, CliDbPaneCtx, .at = CLI_DB_PANE_NONE);
-        EMBED_CALL(cli_db_pane_internal.displayed_positioned, CliDbPaneCtx, .at = 0u);
+        pane_levels_next();
     }
 }
 
@@ -971,18 +1071,84 @@ static void pane_run_work(void *context)
     platform_pool_pass_left(&pass);
 }
 
+// The reading, a job of the jobs' ring as the run is. It opens the connection, or it reads the level from the schema
+// link. It holds a pass of the pool, and a close of the pool stops the read of a level first (pane_closed)
+static void pane_reading_work(void *context)
+{
+    CliDbPaneReading *const reading = context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
+    if (reading->connects)
+    {
+        reading->open = EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = reading->root, .config = &reading->config,
+                                   .password = reading->typed ? reading->password : NULL, .failure = &reading->failure);
+        mmgr_buf_zero(reading->password, sizeof(reading->password));
+    }
+    else
+    {
+        const char *path[CLI_DB_PANE_PATH];
+        for (unsigned int at = 0u; at < CLI_DB_PANE_PATH; at += 1u)
+        {
+            path[at] = reading->names[at];
+        }
+        reading->read =
+            EMBED_CALL(cli_db_out_count.children, CliDbOutCountCfg, .open = reading->open, .path_pointer = path,
+                       .count = reading->path_count, .out = &reading->answer.line, .failure = &reading->failure) &&
+            mmgr_line_ok(&reading->answer.line);
+    }
+    pane_end_pushed(reading);
+    platform_pool_pass_left(&pass);
+}
+
 // The hook that the close of the pool runs before it drains the passes. The hook stops the statement of a run that is
-// out, which a statement that ended takes as nothing to stop. Thus the drain waits for the stop and not for the
-// server's answer
+// out, which a statement that ended takes as nothing to stop. It stops the read of each level the same way. Thus the
+// drain waits for the stop and not for the server's answer
 static void pane_closed(void)
 {
-    CliDbPaneRunning *const run = &s_cli_db_pane_state.run;
+    const CliDbPaneRunning *const run = &s_cli_db_pane_state.run;
+    char why[NAME_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (run->located && (run->open != NULL))
     {
-        char why[NAME_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .err_msg = &err_msg, .open = run->open);
     }
+    for (unsigned int at = 0u; at < CLI_DB_PANE_READINGS; at += 1u)
+    {
+        const CliDbPaneReading *const reading = &s_cli_db_pane_state.reading[at];
+        if (reading->located && !reading->connects)
+        {
+            err_msg.at = 0ULL;
+            (void)EMBED_CALL(cli_db_err_msg.stop_read_state, CliDbErrMsgCfg, .err_msg = &err_msg,
+                             .open = reading->open);
+        }
+    }
+}
+
+// The job `work` with `record` given to a thread of the jobs' ring. Where the ring cannot start a thread, this call
+// runs the job itself, as threads.c asks. The first job adds the hook that stops the jobs as the pool closes
+static void pane_job_begun(Thread *thread, void (*work)(void *context), void *record)
+{
+    static int s_close_hooked;
+    if (!s_close_hooked)
+    {
+        s_close_hooked = platform_at_close(pane_closed);
+    }
+    *thread = (Thread){work, record, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = thread))
+    {
+        work(record);
+    }
+}
+
+// the run begun on its open connection, with the grid empty under the name of the connection
+static void pane_run_begun(void)
+{
+    CliDbPaneRunning *const run = &s_cli_db_pane_state.run;
+    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = run->name);
+    pane_job_begun(&run->thread, pane_run_work, run);
 }
 
 static int cli_db_pane_run_run(const CliDbPaneCfg *args)
@@ -997,10 +1163,6 @@ static int cli_db_pane_run_run(const CliDbPaneCfg *args)
                                                                  .offset = CLI_DB_PANE_OPEN_AT(pane->chosen),
                                                                  .dst = &open,
                                                                  .bytes = sizeof(open)});
-    if ((open == NULL) && !EMBED_CALL(cli_db_pane_internal.connected, CliDbPaneCtx, .text = NULL, .root = args->root))
-    {
-        return 0;
-    }
     CliDbConnection connection;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.connections_cell,
                                                                  .offset = CLI_DB_PANE_CONNECTION_AT(pane->chosen),
@@ -1021,28 +1183,20 @@ static int cli_db_pane_run_run(const CliDbPaneCfg *args)
     run->statement[args->size] = '\0';
     run->size = args->size;
     run->answered = args->answered;
-    run->open = NULL;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.connections_cell,
-                                                                 .offset = CLI_DB_PANE_OPEN_AT(pane->chosen),
-                                                                 .dst = &run->open,
-                                                                 .bytes = sizeof(run->open)});
+    run->open = open;
     run->connection = pane->chosen;
     run->out = (VerbaLinea){run->answer, CLI_DB_PANE_ANSWER, 0ULL};
     run->ran = 0;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = run->name, .src = connection.name, .cap = sizeof(run->name)});
+    // a statement for a connection that is not open waits for the reading that opens it
+    run->waits = open == NULL;
+    if (run->waits)
+    {
+        run->located = EMBED_CALL(cli_db_pane_internal.connected, CliDbPaneCtx, .text = NULL, .root = args->root);
+        return run->located;
+    }
     run->located = 1;
-    EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = connection.name);
-    // the hook that stops a statement as the pool closes, added once
-    static int s_close_hooked;
-    if (!s_close_hooked)
-    {
-        s_close_hooked = platform_at_close(pane_closed);
-    }
-    // where the jobs' ring cannot start a thread, this call runs the job itself, as threads.c asks
-    run->thread = (Thread){pane_run_work, run, PLATFORM_PRIORITY_WORK, {0}, 0u};
-    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &run->thread))
-    {
-        pane_run_work(run);
-    }
+    pane_run_begun();
     return 1;
 }
 
@@ -1069,7 +1223,7 @@ int cli_db_pane_run(const CliDbPaneCfg *args)
 static int cli_db_pane_running_run(const CliDbPaneCfg *args)
 {
     (void)args;
-    return s_cli_db_pane_state.run.located;
+    return s_cli_db_pane_state.run.located && !s_cli_db_pane_state.run.waits;
 }
 
 // One cli_db_pane_running as a job: what the caller asks, and what the job gives back
@@ -1092,12 +1246,37 @@ int cli_db_pane_running(const CliDbPaneCfg *args)
     return job.out;
 }
 
+static void cli_db_pane_reading_job(void *context)
+{
+    int *const reading = context;
+    for (unsigned int at = 0u; at < CLI_DB_PANE_READINGS; at += 1u)
+    {
+        *reading = *reading || s_cli_db_pane_state.reading[at].located;
+    }
+}
+
+int cli_db_pane_reading(const CliDbPaneCfg *args)
+{
+    (void)args;
+    int reading = 0;
+    cli_db_pane_jobs_run(cli_db_pane_reading_job, &reading);
+    return reading;
+}
+
 void cli_db_pane_waited(const CliDbPaneCfg *args)
 {
     (void)args;
     if (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .root = NULL))
     {
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_cli_db_pane_state.run.thread);
+    }
+    for (unsigned int at = 0u; at < CLI_DB_PANE_READINGS; at += 1u)
+    {
+        CliDbPaneReading *const reading = &s_cli_db_pane_state.reading[at];
+        if (reading->located)
+        {
+            EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &reading->thread);
+        }
     }
 }
 
@@ -1205,9 +1384,15 @@ static int cli_db_pane_step_run(const CliDbPaneCfg *args)
     (void)args;
     CliDbPaneState *const pane = &s_cli_db_pane_state;
     CliDbPaneRunning *const run = &pane->run;
-    if (!pane_end_taken())
+    void *const ended = pane_end_taken();
+    if (ended == NULL)
     {
         return 0;
+    }
+    if (ended != run)
+    {
+        pane_reading_ended(ended);
+        return 1;
     }
     // the run pushed itself as its last act, and its ticket ends at once after
     EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &run->thread);
@@ -1325,6 +1510,8 @@ static void cli_db_pane_schema_released_run(const CliDbPaneCtx *args)
     pane->displayed = NULL;
     pane->displayed_count = 0u;
     pane->top_count = 0u;
+    pane->tree += 1ULL;
+    pane->top_read = 0;
     pane->menu_node = CLI_DB_PANE_NONE;
 }
 
@@ -1392,6 +1579,8 @@ static void cli_db_pane_tree_retained_run(const CliDbPaneCtx *args)
     pane->displayed = NULL;
     pane->displayed_count = 0u;
     pane->top_count = 0u;
+    pane->tree += 1ULL;
+    pane->top_read = 0;
     pane->menu_node = CLI_DB_PANE_NONE;
 }
 
@@ -1439,6 +1628,7 @@ static int cli_db_pane_tree_restored_run(const CliDbPaneCtx *args)
     pane->displayed = retained->displayed;
     pane->displayed_count = retained->displayed_count;
     pane->top_count = retained->top_count;
+    pane->top_read = 1;
     memor.set(&(MemoriaCfg){.dst = retained, .val = 0, .bytes = sizeof(*retained)});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.connections_cell,
                                                                   .offset = CLI_DB_PANE_RETAINED_AT(args->at),
@@ -1541,21 +1731,53 @@ EMBED_INLINE int store_grown(const DbPaneTreeCtx *args)
 
 static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
 {
-    CliDbPaneState *const pane = &s_cli_db_pane_state;
+    const CliDbPaneState *const pane = &s_cli_db_pane_state;
+    if (pane->chosen == CLI_DB_PANE_NONE)
+    {
+        return 0;
+    }
     CliDbOpen *open = NULL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.connections_cell,
                                                                  .offset = CLI_DB_PANE_OPEN_AT(pane->chosen),
                                                                  .dst = &open,
                                                                  .bytes = sizeof(open)});
-    if (open == NULL)
+    // one reading at a time has the schema link of a connection
+    CliDbPaneReading *const reading =
+        ((open != NULL) && (pane_level_reading(open) == NULL)) ? pane_reading_free() : NULL;
+    if (reading == NULL)
     {
         return 0;
     }
-    const unsigned int parent = args->at;
+    reading->open = open;
+    reading->parent = args->at;
+    reading->tree = pane->tree;
     // the path of the node under which the level is, its names read out of the texts
-    char names[CLI_DB_PANE_PATH][CLI_DB_FIELD];
-    const char *path[CLI_DB_PANE_PATH];
-    unsigned int path_count = 0u;
+    if (args->at != CLI_DB_PANE_NONE)
+    {
+        CliDbPaneNode above = {0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.node,
+                                                                     .offset = TREE_NODE_AT(args->at),
+                                                                     .dst = &above,
+                                                                     .bytes = sizeof(CliDbPaneNode)});
+        for (unsigned int at = 0u; at < above.path_count; at += 1u)
+        {
+            EMBED_CALL(text_read, DbPaneTreeCtx, .bytes = above.path[at], .text_out = reading->names[at],
+                       .capacity = sizeof(reading->names[at]));
+        }
+        reading->path_count = above.path_count;
+    }
+    platform_text_begun(&reading->answer, TREE_LEVEL, platform_place_g_db_pane_owner, PLATFORM_TIER_MOVABLE);
+    reading->located = 1;
+    pane_job_begun(&reading->thread, pane_reading_work, reading);
+    return 1;
+}
+
+// The level that `reading` read put after the nodes, under its parent, a failure as one failed node. The parent closes
+// where the cells have no room for it
+static void level_stored(CliDbPaneReading *reading)
+{
+    CliDbPaneState *const pane = &s_cli_db_pane_state;
+    const unsigned int parent = reading->parent;
     CliDbPaneNode above = {0};
     if (parent != CLI_DB_PANE_NONE)
     {
@@ -1563,33 +1785,19 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
                                                                      .offset = TREE_NODE_AT(parent),
                                                                      .dst = &above,
                                                                      .bytes = sizeof(CliDbPaneNode)});
-        for (unsigned int at = 0u; at < above.path_count; at += 1u)
-        {
-            EMBED_CALL(text_read, DbPaneTreeCtx, .bytes = above.path[at], .text_out = names[at],
-                       .capacity = sizeof(names[at]));
-            path[at] = names[at];
-        }
-        path_count = above.path_count;
     }
-    char *const answer = g_platform_guard->temporary_buf_alloc(TREE_LEVEL, g_db_pane_owner);
-    if (answer == NULL)
-    {
-        return 0;
-    }
-    VerbaLinea out = {answer, TREE_LEVEL, 0ULL};
-    CliDbFailure failure;
-    const int read = EMBED_CALL(cli_db_out_count.children, CliDbOutCountCfg, .open = open, .path_pointer = path,
-                                .count = path_count, .out = &out, .failure = &failure) &&
-                     mmgr_line_ok(&out);
+    const char *const answer = reading->read ? platform_text_bytes(&reading->answer) : NULL;
+    const int read = answer != NULL;
     Json json;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = read ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                                .json = &json, .text = answer, .size = out.at, .nodes_more = 0u,
-                                                .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
-                                   : JSON_NONE;
+    const unsigned int root =
+        read ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
+                          .text = answer, .size = platform_text_size(&reading->answer), .nodes_more = 0u,
+                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
+             : JSON_NONE;
     const unsigned int count = (root != JSON_NONE) ? json.node[root].count : 1u;
     // the bytes the level's texts take: each node's label, type, detail and path names with their ends, or the
     // failure's first line
@@ -1617,7 +1825,7 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
     VerbaLinea failed_line = {first_line, sizeof(first_line), 0ULL};
     if (root == JSON_NONE)
     {
-        const char *const message = read ? why : failure.message;
+        const char *const message = read ? why : reading->failure.message;
         const unsigned long long whole =
             cellul.len(&(CatenaFinitaCfg){.src = message, .cap = sizeof(first_line) - 1ULL});
         const char *const newline = memor.chr(&(MemoriaCfg){.src = message, .val = '\n', .bytes = whole});
@@ -1686,27 +1894,46 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
                                                                       .bytes = sizeof(CliDbPaneNode)});
     }
     g_platform_guard->buf_release(json.node, g_db_pane_owner);
-    g_platform_guard->buf_release(answer, g_db_pane_owner);
-    if (!stored)
-    {
-        return 0;
-    }
-    pane->nodes = first + count;
+    pane->nodes = stored ? (first + count) : first;
     if (parent == CLI_DB_PANE_NONE)
     {
-        pane->top_count = count;
+        pane->top_count = stored ? count : 0u;
+        pane->top_read = 1;
     }
     else
     {
-        above.first = first;
-        above.children = count;
-        above.read = 1u;
+        above.first = stored ? first : above.first;
+        above.children = stored ? count : above.children;
+        above.read = stored ? 1u : 0u;
+        above.open = stored ? above.open : 0u;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.node,
                                                                       .offset = TREE_NODE_AT(parent),
                                                                       .src = &above,
                                                                       .bytes = sizeof(CliDbPaneNode)});
     }
-    return 1;
+}
+
+// The next level that the tree on show waits for, given to a reading. That is the top, or the level of an open node
+// that the pane did not read
+static void pane_levels_next(void)
+{
+    const CliDbPaneState *const pane = &s_cli_db_pane_state;
+    if (!pane->top_read)
+    {
+        (void)EMBED_CALL(cli_db_pane_internal.level_read, CliDbPaneCtx, .at = CLI_DB_PANE_NONE);
+        return;
+    }
+    for (unsigned int at = 0u; at < pane->nodes; at += 1u)
+    {
+        CliDbPaneNode node;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = pane->node, .offset = TREE_NODE_AT(at), .dst = &node, .bytes = sizeof(CliDbPaneNode)});
+        if (node.open && !node.read)
+        {
+            (void)EMBED_CALL(cli_db_pane_internal.level_read, CliDbPaneCtx, .at = at);
+            return;
+        }
+    }
 }
 
 // One cli_db_pane_level_read as a job: what the caller asks, and what the job gives back
@@ -1850,13 +2077,10 @@ EMBED_INLINE void chosen_set(const DbPaneTreeCtx *args)
                                                                  .dst = &opened,
                                                                  .bytes = sizeof(opened)});
     const int open = opened != NULL;
-    if (!restored && open)
-    {
-        (void)EMBED_CALL(cli_db_pane_internal.level_read, CliDbPaneCtx, .at = CLI_DB_PANE_NONE);
-    }
     if (open)
     {
         EMBED_CALL(cli_db_pane_internal.displayed_positioned, CliDbPaneCtx, .at = 0u);
+        pane_levels_next();
     }
 }
 
@@ -2222,6 +2446,14 @@ static const char *cli_db_pane_head_tool_run(const CliDbPaneHeadCfg *args)
     const CliDbPaneState *const pane = &s_cli_db_pane_state;
     const int open = EMBED_CALL(chosen_open, DbPaneActCtx, .text = NULL);
     const int running = pane->run.located;
+    CliDbOpen *chosen = NULL;
+    if (open)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = pane->connections_cell,
+                                                                     .offset = CLI_DB_PANE_OPEN_AT(pane->chosen),
+                                                                     .dst = &chosen,
+                                                                     .bytes = sizeof(chosen)});
+    }
     // the chosen connection's transaction state read out of the connections cell
     char transaction[CLI_DB_PANE_TRANSACTION] = {0};
     if (open)
@@ -2251,7 +2483,8 @@ static const char *cli_db_pane_head_tool_run(const CliDbPaneHeadCfg *args)
     switch (args->which)
     {
     case CLI_DB_PANE_CONNECT:
-        *args->enabled_out = (pane->chosen != CLI_DB_PANE_NONE) && !running;
+        *args->enabled_out =
+            (pane->chosen != CLI_DB_PANE_NONE) && !running && (pane_connecting(pane->chosen_name) == NULL);
         break;
     case CLI_DB_PANE_EDIT:
         *args->enabled_out = (pane->chosen != CLI_DB_PANE_NONE) && !pane->form.open;
@@ -2260,8 +2493,7 @@ static const char *cli_db_pane_head_tool_run(const CliDbPaneHeadCfg *args)
         *args->enabled_out = !pane->form.open;
         break;
     case CLI_DB_PANE_STOP_READING:
-        // the view's thread reads a level between frames. Thus no read stops the bar
-        *args->enabled_out = 0;
+        *args->enabled_out = pane_level_reading(chosen) != NULL;
         break;
     case CLI_DB_PANE_STOP:
         *args->enabled_out = running;
@@ -2330,35 +2562,121 @@ static int cli_db_pane_connected_run(const CliDbPaneCtx *args)
     {
         return 0;
     }
-    const unsigned int chosen = pane->chosen;
-    CliDbFailure failure;
-    // the chosen connection read out of the connections cell for the connect
-    CliDbConnection connection;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = pane->connections_cell,
-                                                                 .offset = CLI_DB_PANE_CONNECTION_AT(chosen),
-                                                                 .dst = &connection,
-                                                                 .bytes = sizeof(connection)});
-    CliDbOpen *const open = EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = args->root, .config = &connection,
-                                       .password = args->text, .failure = &failure);
-    if (open == NULL)
+    if (pane_connecting(pane->chosen_name) != NULL)
     {
-        if (EMBED_CALL(db_pane_refused_password, DbPaneActCtx, .failure = &failure))
+        return 1;
+    }
+    CliDbPaneReading *const reading = pane_reading_free();
+    if (reading == NULL)
+    {
+        return 0;
+    }
+    reading->connects = 1;
+    // the chosen connection read out of the connections cell for the connect
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = pane->connections_cell,
+                                                                 .offset = CLI_DB_PANE_CONNECTION_AT(pane->chosen),
+                                                                 .dst = &reading->config,
+                                                                 .bytes = sizeof(reading->config)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = reading->root, .src = (args->root != NULL) ? args->root : "", .cap = sizeof(reading->root)});
+    // a password past the room of a connection fills this one, and the connect refuses it
+    reading->typed = args->text != NULL;
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = reading->password, .src = reading->typed ? args->text : "", .cap = sizeof(reading->password)});
+    reading->located = 1;
+    pane_job_begun(&reading->thread, pane_reading_work, reading);
+    return 1;
+}
+
+// The connect of `reading` ended. The connection goes to its place in the list, where the tree still lists it and it is
+// not open. The statement that waits for it then runs. A refusal shows where the connection is still the chosen one
+static void pane_connect_ended(CliDbPaneReading *reading)
+{
+    CliDbPaneState *const pane = &s_cli_db_pane_state;
+    CliDbPaneRunning *const run = &pane->run;
+    CliDbOpen *const open = reading->open;
+    unsigned int place = CLI_DB_PANE_NONE;
+    CliDbConnection connection;
+    CliDbOpen *opened = NULL;
+    for (unsigned int at = 0u; (place == CLI_DB_PANE_NONE) && (at < pane->connections); at += 1u)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = pane->connections_cell,
+                                                                     .offset = CLI_DB_PANE_CONNECTION_AT(at),
+                                                                     .dst = &connection,
+                                                                     .bytes = sizeof(connection)});
+        if (cellul.eq(&(CatenaFinitaCfg){.src = connection.name, .other = reading->config.name, .cap = NAME_MAX_LEN}))
+        {
+            place = at;
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = pane->connections_cell,
+                                                                         .offset = CLI_DB_PANE_OPEN_AT(at),
+                                                                         .dst = &opened,
+                                                                         .bytes = sizeof(opened)});
+        }
+    }
+    const int chosen = (place != CLI_DB_PANE_NONE) && (place == pane->chosen);
+    const int waited =
+        run->located && run->waits &&
+        cellul.eq(&(CatenaFinitaCfg){.src = run->name, .other = reading->config.name, .cap = NAME_MAX_LEN});
+    const int taken = (open != NULL) && (place != CLI_DB_PANE_NONE) && (opened == NULL);
+    run->waits = waited ? 0 : run->waits;
+    run->located = (waited && !taken) ? 0 : run->located;
+    if (taken)
+    {
+        EMBED_CALL(open_written, DbPaneActCtx, .at = place, .open = open);
+        EMBED_CALL(cli_db_pane_internal.labels_positioned, CliDbPaneCtx, .at = 0u);
+    }
+    else if (open != NULL)
+    {
+        EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open);
+    }
+    if (taken && chosen)
+    {
+        EMBED_CALL(cli_db_pane_internal.note_set, CliDbPaneCtx, .text = NULL);
+        EMBED_CALL(cli_db_pane_internal.schema_released, CliDbPaneCtx, .at = 0u);
+    }
+    if (taken && waited)
+    {
+        run->connection = place;
+        run->open = open;
+        pane_run_begun();
+    }
+    if ((open == NULL) && chosen)
+    {
+        if (EMBED_CALL(db_pane_refused_password, DbPaneActCtx, .failure = &reading->failure))
         {
             const char *const connect[1] = {command_line_message(ACT_CONNECT)};
             pane->asking =
                 EMBED_CALL(cli_prompt.open, CliPromptCfg, .mode = CLI_PROMPT_PASSWORD, .sentence = ACT_PASSWORD,
                            .choices = connect, .count = 1u, .then = password_answered, .context = pane);
         }
-        EMBED_CALL(cli_db_pane_internal.note_set, CliDbPaneCtx, .text = failure.message, .failed = 1);
-        return 0;
+        EMBED_CALL(cli_db_pane_internal.note_set, CliDbPaneCtx, .text = reading->failure.message, .failed = 1);
     }
-    EMBED_CALL(open_written, DbPaneActCtx, .at = chosen, .open = open);
-    EMBED_CALL(cli_db_pane_internal.labels_positioned, CliDbPaneCtx, .at = 0u);
-    EMBED_CALL(cli_db_pane_internal.note_set, CliDbPaneCtx, .text = NULL);
-    EMBED_CALL(cli_db_pane_internal.schema_released, CliDbPaneCtx, .at = 0u);
-    (void)EMBED_CALL(cli_db_pane_internal.level_read, CliDbPaneCtx, .at = CLI_DB_PANE_NONE);
+}
+
+static void pane_reading_ended(CliDbPaneReading *reading)
+{
+    // the reading pushed itself as its last act, and its ticket ends at once after
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &reading->thread);
+    reading->located = 0;
+    if (reading->connects)
+    {
+        pane_connect_ended(reading);
+    }
+    else
+    {
+        // a tree that the pane no longer shows takes no level
+        if (reading->tree == s_cli_db_pane_state.tree)
+        {
+            level_stored(reading);
+        }
+        platform_text_ended(&reading->answer);
+        if (reading->lets_go)
+        {
+            EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = reading->open);
+        }
+    }
     EMBED_CALL(cli_db_pane_internal.displayed_positioned, CliDbPaneCtx, .at = 0u);
-    return 1;
+    pane_levels_next();
 }
 
 // One cli_db_pane_connected as a job: what the caller asks, and what the job gives back
@@ -2392,7 +2710,7 @@ EMBED_INLINE void chosen_closed(const DbPaneActCtx *args)
                                                                  .dst = &open,
                                                                  .bytes = sizeof(open)});
     EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .open = open);
-    EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open);
+    pane_open_let_go(open);
     EMBED_CALL(open_written, DbPaneActCtx, .at = pane->chosen, .open = NULL);
     EMBED_CALL(cli_db_pane_internal.labels_positioned, CliDbPaneCtx, .at = 0u);
     EMBED_CALL(cli_db_pane_internal.schema_released, CliDbPaneCtx, .at = 0u);
@@ -2443,7 +2761,25 @@ static void cli_db_pane_action_run(const CliDbPaneHeadCfg *args)
         EMBED_CALL(cli_db_pane.read, CliDbPaneCfg, .root = args->root);
         (void)EMBED_CALL(cli_db_pane_tree.command, CliDbPaneTreeCfg, .name = "db-read-again", .root = args->root);
         return;
+    case CLI_DB_PANE_STOP_READING: {
+        CliDbOpen *open = NULL;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = pane->connections_cell,
+                                                                     .offset = CLI_DB_PANE_OPEN_AT(pane->chosen),
+                                                                     .dst = &open,
+                                                                     .bytes = sizeof(open)});
+        char why[ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_db_err_msg.stop_read_state, CliDbErrMsgCfg, .open = open, .err_msg = &err_msg);
+        return;
+    }
     case CLI_DB_PANE_STOP: {
+        // a statement that waits for its connection has nothing at the server to stop
+        if (pane->run.waits)
+        {
+            pane->run.waits = 0;
+            pane->run.located = 0;
+            return;
+        }
         char why[ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .open = pane->run.open, .err_msg = &err_msg);

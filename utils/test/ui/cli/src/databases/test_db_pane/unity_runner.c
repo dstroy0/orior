@@ -20,6 +20,10 @@ extern void test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands(void);
 extern void test_show_its_first_rows_passes_the_tables_rows_to_the_grid(void);
 extern void test_the_form_adds_a_connection_and_removes_it(void);
 extern void test_disconnect_closes_the_connection_and_lets_its_result_go(void);
+extern void test_a_statement_waits_for_the_connection_that_it_opens(void);
+extern void test_a_statement_let_go_before_its_connection_opens_does_not_run(void);
+extern void test_a_disconnect_in_the_read_of_a_level_gives_each_place_back(void);
+extern void test_a_choice_of_another_connection_keeps_the_one_that_opens(void);
 
 
 /*=======Mock Management=====*/
@@ -109,22 +113,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_disconnect_closes_the_connection_and_lets_its_result_go");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_statement_waits_for_the_connection_that_it_opens");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_statement_let_go_before_its_connection_opens_does_not_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_disconnect_in_the_read_of_a_level_gives_each_place_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_choice_of_another_connection_keeps_the_one_that_opens");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/databases/test_db_pane/test_db_pane.c");
-  run_test(test_the_connections_read_with_none_chosen_are_as_one_sentence, "test_the_connections_read_with_none_chosen_are_as_one_sentence", 139);
-  run_test(test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema, "test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema", 150);
-  run_test(test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it, "test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it", 172);
-  run_test(test_commit_and_roll_back_act_only_while_a_transaction_is_open, "test_commit_and_roll_back_act_only_while_a_transaction_is_open", 201);
-  run_test(test_a_delete_of_every_row_asks_first_and_runs_only_on_run_it, "test_a_delete_of_every_row_asks_first_and_runs_only_on_run_it", 217);
-  run_test(test_a_refused_connection_is_as_its_failure, "test_a_refused_connection_is_as_its_failure", 243);
-  run_test(test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands, "test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands", 255);
-  run_test(test_show_its_first_rows_passes_the_tables_rows_to_the_grid, "test_show_its_first_rows_passes_the_tables_rows_to_the_grid", 285);
-  run_test(test_the_form_adds_a_connection_and_removes_it, "test_the_form_adds_a_connection_and_removes_it", 296);
-  run_test(test_disconnect_closes_the_connection_and_lets_its_result_go, "test_disconnect_closes_the_connection_and_lets_its_result_go", 339);
+  run_test(test_the_connections_read_with_none_chosen_are_as_one_sentence, "test_the_connections_read_with_none_chosen_are_as_one_sentence", 146);
+  run_test(test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema, "test_the_chosen_connection_is_not_connected_until_connect_opens_its_schema", 157);
+  run_test(test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it, "test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it", 185);
+  run_test(test_commit_and_roll_back_act_only_while_a_transaction_is_open, "test_commit_and_roll_back_act_only_while_a_transaction_is_open", 223);
+  run_test(test_a_delete_of_every_row_asks_first_and_runs_only_on_run_it, "test_a_delete_of_every_row_asks_first_and_runs_only_on_run_it", 239);
+  run_test(test_a_refused_connection_is_as_its_failure, "test_a_refused_connection_is_as_its_failure", 265);
+  run_test(test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands, "test_a_nodes_menu_and_the_panes_own_are_the_catalogs_commands", 278);
+  run_test(test_show_its_first_rows_passes_the_tables_rows_to_the_grid, "test_show_its_first_rows_passes_the_tables_rows_to_the_grid", 308);
+  run_test(test_the_form_adds_a_connection_and_removes_it, "test_the_form_adds_a_connection_and_removes_it", 319);
+  run_test(test_disconnect_closes_the_connection_and_lets_its_result_go, "test_disconnect_closes_the_connection_and_lets_its_result_go", 362);
+  run_test(test_a_statement_waits_for_the_connection_that_it_opens, "test_a_statement_waits_for_the_connection_that_it_opens", 381);
+  run_test(test_a_statement_let_go_before_its_connection_opens_does_not_run, "test_a_statement_let_go_before_its_connection_opens_does_not_run", 400);
+  run_test(test_a_disconnect_in_the_read_of_a_level_gives_each_place_back, "test_a_disconnect_in_the_read_of_a_level_gives_each_place_back", 416);
+  run_test(test_a_choice_of_another_connection_keeps_the_one_that_opens, "test_a_choice_of_another_connection_keeps_the_one_that_opens", 433);
 
   return UNITY_END();
 }
