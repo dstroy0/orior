@@ -832,6 +832,11 @@ EMBED_INLINE int session_gathered(const SessionsOpCtx *args)
         session->got = local->answer_size;
         return 1;
     }
+    // The look at the far end comes before the reads. The bytes of a far end that ended are then all in its output, and
+    // the reads below take the last of them
+    long long code = 0LL;
+    const int ended =
+        EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &session->child, .code = &code) != 0;
     for (;;)
     {
         const unsigned long long waiting =
@@ -859,8 +864,7 @@ EMBED_INLINE int session_gathered(const SessionsOpCtx *args)
             return 1;
         }
     }
-    long long code = 0LL;
-    return EMBED_CALL(spawned_internal.spawn_poll, SpawnedCtx, .spawned = &session->child, .code = &code) != 0;
+    return ended;
 }
 
 // a session's line of the answer: its address, then what its host answered, or that it gave none

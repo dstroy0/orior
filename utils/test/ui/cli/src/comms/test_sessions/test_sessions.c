@@ -54,9 +54,17 @@ static unsigned long long read_given(const CapacityPipeHandleCtx *args)
     return piece;
 }
 
+// how long a count of 0 takes to come back, 0 where it comes at once. Bytes that arrive in that time are in no count
+static unsigned int s_waiting_late_ms;
+
 static unsigned long long waiting_given(const CapacityPipeHandleCtx *args)
 {
-    return capacity_pipe_handle_internal.spawn_waiting(args);
+    const unsigned long long waiting = capacity_pipe_handle_internal.spawn_waiting(args);
+    if ((waiting == 0ULL) && (s_waiting_late_ms != 0u))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = s_waiting_late_ms);
+    }
+    return waiting;
 }
 
 static int write_given(const PipeHandleCtx *args)
@@ -258,6 +266,7 @@ void setUp(void)
     s_guard = *g_platform_guard;
     s_guard.temporary_buf_alloc = temporary_given;
     s_guard.movable_buf_alloc = movable_given;
+    s_waiting_late_ms = 0u;
     s_refused = 0u;
     s_taken = 0u;
     s_movable_refused = 0;
@@ -800,6 +809,23 @@ void test_each_far_ends_answer_reads_as_done_refused_or_none(void)
     TEST_ASSERT_FALSE(done);
     TEST_ASSERT_EQUAL_STRING(
         "done: hi\nrefused refused: no\nlarge: no response\nshort: no response\nslow: ok\nflood: no response", s_text);
+#endif
+}
+
+void test_the_last_bytes_of_a_far_end_that_ended_are_in_its_answer(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the far ends here are POSIX shells");
+#else
+    home_own();
+    // the far end writes the rest of its answer and ends, all between a count of 0 and the next look at the far end
+    far_end_joined("last", "\\005\\000\\000\\0001'; sleep 1; printf '\\0001ok");
+    TEST_ASSERT_TRUE_MESSAGE(about_sent(), s_error);
+    s_waiting_late_ms = 1500u;
+    int done = 0;
+    TEST_ASSERT_TRUE(stepped(&done));
+    TEST_ASSERT_EQUAL_STRING("last: ok", s_text);
+    TEST_ASSERT_TRUE(done);
 #endif
 }
 
