@@ -6,15 +6,11 @@
 //
 // Its cases come from the first suites test_servers and test_servers_check.
 //
-// test_servers.c: the projects a server is sent are found to six folders down, in order; a check stopped releases its
-// files waiting and reports it is done; clangd serves C and names CUDA files as CUDA; the box of rust's server reads
-// cargo's folder, runs rustup's and names the setting of its builds' folder; rust-analyzer and pyright find a type
-// error in their boxes, which needs the folders of their toolchains; a hover reads as Markdown in each
-// shape; a workspace edit reads in either shape; edits are written by UTF-16 columns and preserve line ends; a
-// signature names each parameter by its span; a server requesting settings is sent its defaults; a file the check
-// releases stores its diagnostics and wakes its checker; a file names another in its includes and imports only; a
-// report of an attribute names it and its class; a completion is named by what it inserts; and the check slices a file
-// a view's height at a time
+// test_servers.c: a check that stops releases the files that wait, stays on, and reports how far it went.
+//
+// test_servers_check.c: the check lists the files of its tree in their order, and no file of another tree. Its memory
+// has the size of its files, and goes back as the check stops. The checkers check each file once and report how far
+// the check went. A stop leaves the files that wait with no check, and a file that the editor changes goes first
 #include "embed_atomic.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/base/job_ring/job_ring.h"
@@ -52,8 +48,7 @@ static void check_one_given(const ServersPathSinkCtx *args)
     // a check whose report goes nowhere by its end, where the case asks
     if (s_sink_dropped)
     {
-        EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL,
-                   .total = 1ULL);
+        EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 1ULL);
     }
     (void)EMBED_ATOMIC_ADD_32(&s_checked, 1u);
 }
@@ -146,16 +141,16 @@ static int append_given(const ServersQueueCtx *args)
 }
 
 static const ServersQueueFilesNs s_test_state = {.check_work_state_init = state_given,
-                                                    .check_files_append = servers_check_files_append,
-                                                    .check_queued_cleared = servers_check_queued_cleared};
+                                                 .check_files_append = servers_check_files_append,
+                                                 .check_queued_cleared = servers_check_queued_cleared};
 static const ServersQueueNs s_test_append = {.check_queue_append = append_given};
 static const ServersPathSinkNs s_test_one = {.check_one = check_one_given};
 static const LspContextNs s_test_lsp = {.ref = ref_given,
-                                           .unref = unref_given,
-                                           .alive = lsp_alive,
-                                           .stop = lsp_stop,
-                                           .kill = lsp_kill,
-                                           .open_each = lsp_open_each};
+                                        .unref = unref_given,
+                                        .alive = lsp_alive,
+                                        .stop = lsp_stop,
+                                        .kill = lsp_kill,
+                                        .open_each = lsp_open_each};
 static const ServersFilesNs s_test_files = {
     .check_tree_own = tree_own_given, .check_tree_with_checkers = tree_with_checkers_given, .check_files = files_given};
 static const ServersUriNs s_test_uri = {.check_open = servers_check_open, .check_open_set = open_set_given};
@@ -243,14 +238,12 @@ void test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_do
     unsigned int waiting = 1u;
     unsigned long long done = 0ULL;
     unsigned long long total = 0ULL;
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = &s_sink, .done = 3ULL,
-               .total = 10ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = &s_sink, .done = 3ULL, .total = 10ULL);
     servers_stop_check();
     EMBED_CALL(servers_on_internal.check_count, ServersOnCtx, .on_pointer = &on, .waiting_u32s = &waiting,
                .done_pointer = &done, .total_pointer = &total);
     const unsigned int moves = s_check_moves;
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 0, .sink = NULL, .done = 0ULL,
-               .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 0, .sink = NULL, .done = 0ULL, .total = 0ULL);
     TEST_ASSERT_EQUAL_UINT(0u, waiting);
     TEST_ASSERT_EQUAL_UINT64(3ULL, done);
     TEST_ASSERT_EQUAL_UINT64(3ULL, total);
@@ -273,7 +266,7 @@ static char s_owners[1u << 18u];
 
 static char s_root[PATH_MAX_LEN];
 
-// the servers' events are ignored
+// an event of a server, which the cases have no use for
 static void events_ignored(const EachEventJsonSizeCfg *args)
 {
     (void)args;
@@ -317,8 +310,8 @@ static void servers_check_set_up(void)
         s_files[at] = s_names[at];
     }
     ServersSink sink = {.emit = events_ignored};
-    (void)EMBED_CALL(servers_root_sink_count.check_tree, ServersRootSinkCountCfg, .root = s_root,
-                     .files = s_files, .count = CHECK_FILES, .sink = &sink);
+    (void)EMBED_CALL(servers_root_sink_count.check_tree, ServersRootSinkCountCfg, .root = s_root, .files = s_files,
+                     .count = CHECK_FILES, .sink = &sink);
 }
 
 static void servers_check_tear_down(void)
@@ -347,8 +340,8 @@ void test_every_file_is_listing_in_order(void)
 void test_another_tree_lists_no_files(void)
 {
     unsigned long long listed_size = 1ULL;
-    TEST_ASSERT_NULL(EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx,
-                                .root = "another tree", .size_pointer = &listed_size));
+    TEST_ASSERT_NULL(EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = "another tree",
+                                .size_pointer = &listed_size));
     TEST_ASSERT_EQUAL_UINT64(0ULL, listed_size);
 }
 
@@ -438,6 +431,21 @@ static int checked_by_now(unsigned int count)
     return 0;
 }
 
+// The checkers given time until they report `count` times: whether they did. A checker counts a file as done, and
+// reports it after that. A case that ends before the report leaves it to the cases after it
+static int reported_by_now(unsigned int count)
+{
+    for (unsigned long long tries = 0ULL; tries < 50000000ULL; tries += 1ULL)
+    {
+        if (moves_now() >= count)
+        {
+            return 1;
+        }
+        platform_thread_yield();
+    }
+    return 0;
+}
+
 // the check of the case's tree begun: the files it counts
 static unsigned int tree_checked(void)
 {
@@ -453,8 +461,8 @@ static void pushed(const char *const *paths, unsigned int count)
     {
         waiting[at] = (ServersWaiting){s_server, "server"};
     }
-    (void)EMBED_CALL(servers_check_queue, ServersCountCtx, .count = count, .waiting = waiting,
-                     .sink = &s_check_sink, .paths = paths);
+    (void)EMBED_CALL(servers_check_queue, ServersCountCtx, .count = count, .waiting = waiting, .sink = &s_check_sink,
+                     .paths = paths);
 }
 
 void test_a_check_whose_cells_the_pool_refuses_does_not_begin(void)
@@ -473,8 +481,7 @@ void test_the_checkers_check_each_file_pushed_once_and_report_how_far(void)
     TEST_ASSERT_TRUE(servers_check_on());
     // a tree's file pushed twice in one push waits once; the second gives its reference back. With nowhere to report
     // the checkers take no file. Thus none takes the first before the push reads the second
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL,
-               .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 0ULL);
     static const char *const s_paths[3] = {"a.py", "a.py", "elsewhere.py"};
     pushed(s_paths, 3u);
     TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_ADD_32(&s_unrefs, 0u));
@@ -498,10 +505,7 @@ void test_the_checkers_check_each_file_pushed_once_and_report_how_far(void)
     TEST_ASSERT_FALSE(servers_checking());
     TEST_ASSERT_TRUE(EMBED_ATOMIC_ADD_32(&s_unrefs, 0u) >= 3u);
     // each checker reports after it counts its file done: both reports come in before the push below
-    for (unsigned long long tries = 0ULL; (moves_now() < 2u) && (tries < 50000000ULL); tries += 1ULL)
-    {
-        platform_thread_yield();
-    }
+    TEST_ASSERT_TRUE(reported_by_now(2u));
     // a push of nothing, with no file in wait, reports how far the check went
     const unsigned int moves = moves_now();
     pushed(NULL, 0u);
@@ -513,8 +517,7 @@ void test_files_that_wait_while_the_check_stops_are_not_checked(void)
 {
     TEST_ASSERT_EQUAL_UINT(3u, tree_checked());
     // with nowhere to report, the checkers take no file
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL,
-               .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 0ULL);
     // eight files pass the five checkers of the tree's ring, which wait with their tickets: three wait in the ring
     static const char *const s_paths[8] = {"a.py", "b.py", "c.py", "d.py", "e.py", "f.py", "g.py", "h.py"};
     pushed(s_paths, 8u);
@@ -544,6 +547,7 @@ void test_a_file_the_editor_changes_goes_first_while_the_check_is_on(void)
     TEST_ASSERT_EQUAL_UINT(1u, s_marks);
     TEST_ASSERT_TRUE(checked_by_now(1u));
     TEST_ASSERT_EQUAL_STRING("a.py", s_checked_last);
+    TEST_ASSERT_TRUE(reported_by_now(1u));
     // a file whose cell the pool refuses does not go, and its reference goes back
     s_append_refused = 1;
     const unsigned int unrefs = EMBED_ATOMIC_ADD_32(&s_unrefs, 0u);
@@ -568,8 +572,8 @@ void test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added(v
     TEST_ASSERT_TRUE(EMBED_CALL(servers_check_files_change, ServersFilesCountCtx, .files = added, .count = 3u,
                                 .root = s_tree, .sink_out = &sink));
     unsigned long long size = 0ULL;
-    char *const list = EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx,
-                                  .root = s_tree, .size_pointer = &size);
+    char *const list = EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = s_tree,
+                                  .size_pointer = &size);
     TEST_ASSERT_NOT_NULL(list);
     TEST_ASSERT_EQUAL_STRING("a.py", list);
     TEST_ASSERT_EQUAL_STRING("b.py", list + 5);
@@ -586,8 +590,8 @@ void test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing(voi
     // off, the check is not checking
     TEST_ASSERT_FALSE(servers_checking());
     unsigned long long none = 1ULL;
-    TEST_ASSERT_NULL(EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = "",
-                                .size_pointer = &none));
+    TEST_ASSERT_NULL(
+        EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = "", .size_pointer = &none));
     TEST_ASSERT_EQUAL_UINT64(0ULL, none);
     // on with no tree's files: a file put first finds no place of the tree's and goes all the same. The files list
     // as none
@@ -596,22 +600,18 @@ void test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing(voi
     TEST_ASSERT_TRUE(EMBED_CALL(servers_check_allocs, ServersPathLspCtx, .path = "a.py", .lsp = s_server));
     TEST_ASSERT_TRUE(checked_by_now(1u));
     // the checker reports the file after it counts it checked: the report comes in before the case goes on
-    for (unsigned long long tries = 0ULL; (moves_now() < 1u) && (tries < 50000000ULL); tries += 1ULL)
-    {
-        platform_thread_yield();
-    }
+    TEST_ASSERT_TRUE(reported_by_now(1u));
     TEST_ASSERT_EQUAL_UINT(1u, moves_now());
     unsigned long long size = 1ULL;
-    TEST_ASSERT_NULL(EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = "",
-                                .size_pointer = &size));
+    TEST_ASSERT_NULL(
+        EMBED_CALL(servers_root_size_internal.check_tree_files, ServersRootSizeCtx, .root = "", .size_pointer = &size));
     ServersSink sink;
     static const char *const s_one[1] = {"a.py"};
     TEST_ASSERT_FALSE(EMBED_CALL(servers_check_files_change, ServersFilesCountCtx, .files = s_one, .count = 1u,
                                  .root = "", .sink_out = &sink));
     // with the tree's files and nowhere to report, the files do not change, and a stop reports nothing
     TEST_ASSERT_EQUAL_UINT(3u, tree_checked());
-    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL,
-               .total = 0ULL);
+    EMBED_CALL(servers_sink_internal.check_set, ServersSinkCtx, .on = 1, .sink = NULL, .done = 0ULL, .total = 0ULL);
     TEST_ASSERT_FALSE(EMBED_CALL(servers_check_files_change, ServersFilesCountCtx, .files = s_one, .count = 1u,
                                  .root = s_tree, .sink_out = &sink));
     const unsigned int moves = moves_now();
