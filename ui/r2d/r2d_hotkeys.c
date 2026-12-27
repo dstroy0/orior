@@ -68,6 +68,12 @@ static void act_constrained(unsigned int at)
     (void)EMBED_CALL(r2d_skeleton_key.constrained, R2dSkeletonEditorCfg, .key = shown.key);
 }
 
+// Scale X of the selection flipped for `at` 0, and Scale Y for 1
+static void act_flipped(unsigned int at)
+{
+    (void)EMBED_CALL(r2d_skeleton_value.flipped, R2dSkeletonEditorCfg, .at = at);
+}
+
 // the visibility dot of each row of the tree in the selection turned
 static void act_hidden(unsigned int at)
 {
@@ -145,6 +151,8 @@ static const Hotkey s_hotkeys[] = {
     {.command = "key-tool", .act = act_keyed, .animates = 1},
     {.command = "key-transforms", .act = act_keyed, .at = 1u, .animates = 1},
     {.command = "key-constrained", .act = act_constrained, .animates = 1},
+    {.command = "scale-x-flip", .act = act_flipped},
+    {.command = "scale-y-flip", .act = act_flipped, .at = 1u},
     {.command = "play-forward", .act = act_played, .at = R2D_SKELETON_EDITOR_PLAY, .animates = 1},
     {.command = "play-backward", .act = act_played, .at = R2D_SKELETON_EDITOR_REVERSE, .animates = 1},
     {.command = "first-frame", .act = act_played, .at = R2D_SKELETON_EDITOR_FIRST, .animates = 1},

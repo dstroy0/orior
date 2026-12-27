@@ -79,6 +79,9 @@ int r2d_skeleton_value_turned(const R2dSkeletonEditorCfg *args);
 //
 // 0 for another key, with no bone as the selection or with the Pose tool. 2 where the bone changed, and else 1
 int r2d_skeleton_value_keyed(const R2dSkeletonEditorCfg *args);
+// Scale X Flip of Spine 4.3 for `at` 0, and Scale Y Flip for 1. The scale of each selected bone or attachment takes the
+// other sign. 1 where the selection changed
+int r2d_skeleton_value_flipped(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -87,14 +90,16 @@ typedef struct
     int (*dragged)(const R2dSkeletonEditorCfg *args);
     int (*turned)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
+    int (*flipped)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonValueNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonValueNs, pressed, held, dragged, turned, keyed);
+EMBED_TABLE_LAYOUT(R2dSkeletonValueNs, pressed, held, dragged, turned, keyed, flipped);
 EMBED_TABLE_STORAGE R2dSkeletonValueNs r2d_skeleton_value EMBED_UNUSED = {
     .pressed = r2d_skeleton_value_pressed,
     .held = r2d_skeleton_value_held,
     .dragged = r2d_skeleton_value_dragged,
     .turned = r2d_skeleton_value_turned,
     .keyed = r2d_skeleton_value_keyed,
+    .flipped = r2d_skeleton_value_flipped,
 };
 
 // The camera `at`, R2D_SKELETON_CAMERA_*, at the zoom `zoom`, with the place `x`, `y` of the frame at its middle. A

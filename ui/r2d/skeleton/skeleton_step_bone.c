@@ -829,6 +829,23 @@ int skeleton_step_value_stepped(const SkeletonStepCfg *args)
                            .continues = 0});
 }
 
+int skeleton_step_value_flipped_called(const SkeletonStepCfg *args)
+{
+    static const char s_flip[] = "*-1";
+    // the first field of Scale is that of x
+    unsigned int first = 0u;
+    while ((first < R2D_SKELETON_VALUES) &&
+           (EMBED_CALL(r2d_skeleton_value_field.tool, R2dSkeletonValueFieldCfg, .at = first) != REDDO2D_TOOL_SCALE))
+    {
+        first += 1u;
+    }
+    return (args->args->at < 2u) && skeleton_step_value_typed(&(SkeletonStepCfg){.state = args->state,
+                                                                                 .owns = args->owns,
+                                                                                 .at = first + args->args->at,
+                                                                                 .text = s_flip,
+                                                                                 .length = sizeof(s_flip) - 1u});
+}
+
 void skeleton_step_value_pressed_called(const SkeletonStepCfg *args)
 {
     args->owns->values->held = 0u;

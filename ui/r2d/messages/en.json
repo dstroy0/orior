@@ -113,6 +113,8 @@
     "menu.r2d": "r2d",
     "menu.skeleton": "Skeleton",
     "menu.skeleton.rotate-tool": "Rotate",
+    "menu.skeleton.scale-x-flip": "Scale X Flip",
+    "menu.skeleton.scale-y-flip": "Scale Y Flip",
     "menu.skeleton.translate-tool": "Translate",
     "menu.skeleton.scale-tool": "Scale",
     "menu.skeleton.shear-tool": "Shear",

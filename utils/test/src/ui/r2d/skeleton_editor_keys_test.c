@@ -1643,6 +1643,18 @@ static void constrained_checked(Work *work, const WindowFrame *frame)
     cli_check(view_holds(key, s_crane), "one undo takes the key back");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     cli_check(!EMBED_CALL(r2d_skeleton_key.constrained, R2dSkeletonEditorCfg, .key = key), "setup mode has no key");
+    // the number fields follow the mode at the next step
+    (void)stepped_at(key, 0ULL);
+    (void)shown_read();
+    cli_check(EMBED_CALL(r2d_skeleton_value.flipped, R2dSkeletonEditorCfg, .at = 0u) &&
+                  view_holds(key, "bone root.arm length 4 scaleX -1\nbone root.idle x 3 length 2 scaleX -1\n"),
+              "Scale X Flip gives each selected bone the other sign of its scale");
+    text_undone(key);
+    (void)stepped_at(key, 0ULL);
+    cli_check(view_holds(key, s_crane), "one undo takes the flip of both bones back");
+    cli_check(EMBED_CALL(r2d_skeleton_value.flipped, R2dSkeletonEditorCfg, .at = 1u) &&
+                  view_holds(key, "bone root.arm length 4 scaleY -1\n"),
+              "Scale Y Flip works on y alone");
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

@@ -993,6 +993,9 @@ Key shown, in the bar of the Graph, or Ctrl+Shift+L, keys what the Graph or the 
 on show takes a key of the tool of that key, with its values at the frame on show. Thus the keys hold the pose of that
 frame. A key of a slot or of a constraint keys nothing. One undo takes back all of the keys.
 
+Scale X Flip and Scale Y Flip of the menu Skeleton give the scale of each selected bone or attachment the other sign.
+Preferences gives them keys.
+
 Key Constrained of the menu Skeleton keys the selected bones as their constraints leave them, as in Spine 4.3. Thus it
 turns the motion of an ik or of a physics constraint into keys. A tool whose values no constraint changed takes no key.
 The command has no hotkey at the start.
