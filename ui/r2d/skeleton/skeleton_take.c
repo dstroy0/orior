@@ -244,13 +244,18 @@ int r2d_skeleton_take_separated(const R2dSkeletonTakeCfg *args)
                              .length_out = &take->length, .owner = args->owner);
         }
     }
-    if (args->slot < skeleton->count.slots)
+    for (unsigned int slot = 0u; put && (args->slots_read != NULL) && (slot < skeleton->count.slots); slot += 1u)
     {
-        put = EMBED_CALL(reddo2d_dopesheet.faded, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
-                         .animation = args->animation, .slot = args->slot, .separate = args->separate,
-                         .entries = take->entries, .entries_count = take->count, .entries_room = R2D_SKELETON_TAKE_KEYS,
-                         .entries_count_out = &take->count, .text_out = take->text, .length = take->length,
-                         .text_room = R2D_SKELETON_TAKE_BYTES, .length_out = &take->length, .owner = args->owner);
+        if (EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = args->slots_read,
+                       .words = REDDO2D_SLOTS / 64u, .at = slot))
+        {
+            put = EMBED_CALL(reddo2d_dopesheet.faded, Reddo2dDopesheetCfg, .skeleton_read = skeleton,
+                             .animation = args->animation, .slot = slot, .separate = args->separate,
+                             .entries = take->entries, .entries_count = take->count,
+                             .entries_room = R2D_SKELETON_TAKE_KEYS, .entries_count_out = &take->count,
+                             .text_out = take->text, .length = take->length, .text_room = R2D_SKELETON_TAKE_BYTES,
+                             .length_out = &take->length, .owner = args->owner);
+        }
     }
     return put && (take->length != length);
 }

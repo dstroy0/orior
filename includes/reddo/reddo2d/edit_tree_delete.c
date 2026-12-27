@@ -142,7 +142,10 @@ static int tree_nodes_marked(TreeDelete *tree)
             const Reddo2dAttachment *const one = &skeleton->attachments[other];
             const int same = (one->slot == skeleton->attachments[at].slot) &&
                              tree_name_same(one->name, skeleton->attachments[at].name);
-            gone->attachment[other] = same ? TREE_LOST : gone->attachment[other];
+            const int keeps = ((tree->args->options & REDDO2D_DELETE_KEEP) != 0u) && (one->skin != REDDO2D_NONE) &&
+                              (one->skin == tree->args->skin);
+            // the constants of the states fit a byte
+            gone->attachment[other] = same ? (unsigned char)(keeps ? 0u : TREE_LOST) : gone->attachment[other];
         }
     }
     return fits;

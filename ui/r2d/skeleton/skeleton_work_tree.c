@@ -57,6 +57,7 @@ R2dSkeletonTreeEditRead skeleton_work_tree_edit_read_begun(const SkeletonWorkCfg
                                      .at = args->state->tree_edit->at,
                                      .options = args->state->tree_edit->options,
                                      .plain = args->state->tree->skin_plain,
+                                     .current = args->state->editor->skin,
                                      .name = args->state->tree_edit->name,
                                      .typed = args->state->tree_edit->typed,
                                      .offers = args->state->tree_edit->offers};

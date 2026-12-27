@@ -40,6 +40,7 @@ static const char *const s_tree_words[R2D_SKELETONVIEW_TREE_EDIT_PARTS] = {"",
                                                                            "Duplicate keys",
                                                                            "Duplicate constraints",
                                                                            "Duplicate bones and targets",
+                                                                           "Keep current attachment",
                                                                            "OK",
                                                                            "Cancel"};
 _Static_assert((R2D_SKELETON_TREE_DUPLICATE == 1u) &&

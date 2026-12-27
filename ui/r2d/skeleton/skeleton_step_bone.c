@@ -689,8 +689,7 @@ int skeleton_step_bone_keys_separated_called(const SkeletonStepCfg *args)
         return 0;
     }
     const unsigned int bit = 1u << args->args->tool;
-    SeparatePress press = {.slot = REDDO2D_NONE,
-                           .tool = args->args->tool,
+    SeparatePress press = {.tool = args->args->tool,
                            .separate = ((args->owns->separate->tools[lead] & bit) == 0u) ? 1u : 0u};
     for (unsigned int bone = 0u; bone < skeleton_read_bone_count(&(SkeletonReadCfg){.state = args->state}); bone += 1u)
     {

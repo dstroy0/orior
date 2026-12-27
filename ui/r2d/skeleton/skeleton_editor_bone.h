@@ -136,13 +136,13 @@ EMBED_TABLE_STORAGE R2dSkeletonOptionsNs r2d_skeleton_options EMBED_UNUSED = {
 // The part `at` of the color of the picked `slot` keyed at the frame on show, R2D_SKELETON_SLOT_COLOR or _ALPHA. With
 // Separate off, one key holds both. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_slot_keyed(const R2dSkeletonEditorCfg *args);
-// Tint Black of the picked `slot` turned on or off, with its color keys in each animation, as one step of undo. 1 where
-// the text changed (skeleton_editor.c)
+// Tint Black of each selected `slot` turned on or off, with its color keys in each animation, as one step of undo. 1
+// where the text changed (skeleton_editor.c)
 int r2d_skeleton_slot_tinted(const R2dSkeletonEditorCfg *args);
 // The blend `at` of REDDO2D_BLEND_* given to each selected `slot`. 1 where the text changed (skeleton_editor.c)
 int r2d_skeleton_slot_blended(const R2dSkeletonEditorCfg *args);
-// Separate of the color and the alpha of the picked `slot` turned on or off, for the active animation. 1 where the text
-// changed (skeleton_editor.c)
+// Separate of the color and the alpha of each selected `slot` turned on or off, for the active animation. 1 where the
+// text changed (skeleton_editor.c)
 int r2d_skeleton_slot_separated(const R2dSkeletonEditorCfg *args);
 
 typedef struct

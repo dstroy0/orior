@@ -82,10 +82,13 @@ static unsigned int attached(const char *name, const char *skin, unsigned int ki
     return found;
 }
 
+// the active skin of the offers
+static unsigned int s_current = REDDO2D_NONE;
+
 static unsigned int offered(unsigned int node, unsigned int options)
 {
     return EMBED_CALL(reddo2d_edit_tree.offered, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .nodes_read = &node,
-                      .nodes = 1u, .options = options);
+                      .nodes = 1u, .options = options, .skin = s_current);
 }
 
 // 1 where Rename shows the name `name` for the node `node`
@@ -135,6 +138,16 @@ static void renamed_checked(void)
 
 static void others_checked(void)
 {
+    const unsigned int hat = attached("hat", "red", REDDO2D_NODE_PLACEHOLDER);
+    const unsigned int cap = attached("cap", "red", REDDO2D_NODE_PLACEHOLDER);
+    cli_check((offered(hat, 0u) & REDDO2D_DELETE_KEEP) == 0u, "with no active skin, no attachment is the current one");
+    s_current = REDDO2D_SKELETON_INDEX(placed("blue"));
+    cli_check(((offered(hat, 0u) & REDDO2D_DELETE_KEEP) != 0u) && ((offered(cap, 0u) & REDDO2D_DELETE_KEEP) == 0u),
+              "a placeholder that the active skin fills offers to keep its attachment");
+    s_current = REDDO2D_SKELETON_INDEX(placed("default"));
+    cli_check((offered(attached("dot", "default", REDDO2D_NODE_PLACEHOLDER), 0u) & REDDO2D_DELETE_KEEP) == 0u,
+              "an attachment of the skin default is in the slot already");
+    s_current = REDDO2D_NONE;
     cli_check((offered(placed("red"), 0u) == REDDO2D_DELETE_PLACEHOLDERS) && (offered(placed("blue"), 0u) == 0u),
               "a skin offers its placeholders where no other skin fills one of them");
     const unsigned int copies = REDDO2D_DUPLICATE_KEYS | REDDO2D_DUPLICATE_CONSTRAINTS | REDDO2D_DUPLICATE_BONES;

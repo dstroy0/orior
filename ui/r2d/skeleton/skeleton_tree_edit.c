@@ -8,18 +8,21 @@
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/pose.h"
+#include "skeleton_attachment_change.h"
 #include "skeleton_folder.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
 // the options of the panes in the order of their rows, and those of each edit
 static const unsigned int s_tree_options[R2D_SKELETON_TREE_OPTIONS] = {
     REDDO2D_DELETE_PLACEHOLDERS, REDDO2D_RENAME_SLOT,           REDDO2D_RENAME_ATTACHMENT, REDDO2D_RENAME_KEEP_PATH,
-    REDDO2D_DUPLICATE_KEYS,      REDDO2D_DUPLICATE_CONSTRAINTS, REDDO2D_DUPLICATE_BONES};
+    REDDO2D_DUPLICATE_KEYS,      REDDO2D_DUPLICATE_CONSTRAINTS, REDDO2D_DUPLICATE_BONES,   REDDO2D_DELETE_KEEP};
 static const unsigned int s_tree_action_options[R2D_SKELETON_TREE_ACTIONS] = {
     0u, REDDO2D_DUPLICATE_KEYS | REDDO2D_DUPLICATE_CONSTRAINTS | REDDO2D_DUPLICATE_BONES,
-    REDDO2D_RENAME_SLOT | REDDO2D_RENAME_ATTACHMENT | REDDO2D_RENAME_KEEP_PATH, REDDO2D_DELETE_PLACEHOLDERS};
+    REDDO2D_RENAME_SLOT | REDDO2D_RENAME_ATTACHMENT | REDDO2D_RENAME_KEEP_PATH,
+    REDDO2D_DELETE_PLACEHOLDERS | REDDO2D_DELETE_KEEP};
 _Static_assert((R2D_SKELETON_TREE_DUPLICATE == 1u) && (R2D_SKELETON_TREE_RENAME == 2u) &&
                    (R2D_SKELETON_TREE_DELETE == 3u),
                "skeleton_tree_edit.c: the options of the tree stand in the order of its edits");
@@ -65,8 +68,95 @@ static void tree_nodes_kept(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEdit
 static unsigned int tree_offers_found(const Reddo2dSkeleton *skeleton, const R2dSkeletonTreeEditRead *read)
 {
     return EMBED_CALL(reddo2d_edit_tree.offered, Reddo2dEditTreeCfg, .skeleton_read = skeleton,
-                      .nodes_read = read->nodes, .nodes = read->count, .options = read->options) &
+                      .nodes_read = read->nodes, .nodes = read->count, .options = read->options,
+                      .skin = read->current) &
            s_tree_action_options[read->action];
+}
+
+// The attachment that Delete of the node `node` of `read` keeps for the active skin, REDDO2D_NONE for none
+static unsigned int tree_kept(const Reddo2dSkeleton *skeleton, const R2dSkeletonTreeEditRead *read, unsigned int node)
+{
+    const unsigned int place = read->nodes[node];
+    const unsigned int at = REDDO2D_SKELETON_INDEX(place);
+    const int keeps = ((read->options & read->offers & REDDO2D_DELETE_KEEP) != 0u) &&
+                      (REDDO2D_SKELETON_KIND(place) == REDDO2D_NODE_PLACEHOLDER) && (at < skeleton->count.attachments);
+    return keeps ? EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                              .name = skeleton->attachments[at].name, .skin = read->current,
+                              .slot = skeleton->attachments[at].slot)
+                 : REDDO2D_NONE;
+}
+
+// The names of the attachments that Delete keeps into the rows of `read`. The answer is the count of them
+static unsigned int tree_kept_named(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRead *read)
+{
+    unsigned int count = 0u;
+    for (unsigned int node = 0u; node < read->count; node += 1u)
+    {
+        const unsigned int at = tree_kept(skeleton, read, node);
+        const Reddo2dAttachment *const one = (at != REDDO2D_NONE) ? &skeleton->attachments[at] : NULL;
+        count += (one != NULL) ? 1u : 0u;
+        if (read->names != NULL)
+        {
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->names[2u * node],
+                       .src = (one != NULL) ? skeleton->slots[one->slot].name : "", .cap = REDDO2D_CHAIN_BYTES);
+            EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->names[(2u * node) + 1u],
+                       .src = (one != NULL) ? one->name : "", .cap = REDDO2D_CHAIN_BYTES);
+        }
+    }
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = read->skin,
+               .src = (count != 0u) ? skeleton->skins[read->current].name : "", .cap = REDDO2D_CHAIN_BYTES);
+    return count;
+}
+
+// A skin `default` with no attachment onto the run of `kept`, before the first skin
+static void tree_plain_made(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeKept *kept)
+{
+    static const char s_plain[] = "skin default\nend\n";
+    kept->run.cell = g_platform_guard->temporary_buf_alloc(sizeof(s_plain), kept->run.owner);
+    if (kept->run.cell == NULL)
+    {
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = kept->run.cell, .src = s_plain, .bytes = sizeof(s_plain));
+    unsigned int line = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < skeleton->count.skins; at += 1u)
+    {
+        line = (skeleton->skins[at].line < line) ? skeleton->skins[at].line : line;
+    }
+    const unsigned int places[2] = {line, line};
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &kept->run, .places_read = places,
+               .bytes = sizeof(s_plain) - 1u, .line = line);
+    kept->skins = 1;
+}
+
+void r2d_skeleton_tree_edit_kept(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonTreeKept *const kept = (R2dSkeletonTreeKept *)context;
+    const unsigned int slot =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = kept->slot);
+    const unsigned int skin =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = kept->skin);
+    const unsigned int plain =
+        EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = "default");
+    const unsigned int at =
+        ((slot != REDDO2D_NONE) && (skin != REDDO2D_NONE))
+            ? EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .name = kept->name,
+                         .skin = REDDO2D_SKELETON_INDEX(skin), .slot = REDDO2D_SKELETON_INDEX(slot))
+            : REDDO2D_NONE;
+    kept->skins = 0;
+    if (at == REDDO2D_NONE)
+    {
+        return;
+    }
+    if (plain == REDDO2D_NONE)
+    {
+        tree_plain_made(skeleton, kept);
+        return;
+    }
+    // the attachment keeps its name and its `slot`, and thus it is its own target
+    EMBED_CALL(r2d_skeleton_attachment_change.parented, R2dSkeletonAttachmentChangeCfg, .skeleton_read = skeleton,
+               .run = &kept->run, .line = skeleton->attachments[at].line, .skin = REDDO2D_SKELETON_INDEX(plain),
+               .target = at);
 }
 
 // The change of Delete of the nodes of `read` onto its run, and what else goes into `gone`. The view of the read
@@ -87,13 +177,13 @@ static int tree_deleted(const Reddo2dSkeleton *skeleton, R2dSkeletonTreeEditRead
     PlatformText lines;
     platform_text_begun(&lines, REDDO2D_FILE_BYTES, platform_owner_place(owner), PLATFORM_TIER_MOVABLE);
     unsigned int places[2] = {0u, 0u};
-    const int made =
-        EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
-                   .lines = read->run.lines, .context = read->run.key, .nodes_read = read->nodes, .nodes = read->count,
-                   .options = read->options & read->offers, .out = &lines.line, .places_out = places,
-                   .pieces_out = EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run,
-                                            .way = REDDO2D_PIECES_GO),
-                   .gone_out = gone, .owner = owner);
+    const int made = EMBED_CALL(
+        reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = skeleton, .pose_read = pose,
+        .lines = read->run.lines, .context = read->run.key, .nodes_read = read->nodes, .nodes = read->count,
+        .options = read->options & read->offers, .skin = read->current, .out = &lines.line, .places_out = places,
+        .pieces_out =
+            EMBED_CALL(r2d_skeleton_run.pieced, R2dSkeletonRunCfg, .run = &read->run, .way = REDDO2D_PIECES_GO),
+        .gone_out = gone, .owner = owner);
     g_platform_guard->buf_release(pose, owner);
     return EMBED_CALL(r2d_skeleton_run.filled, R2dSkeletonRunCfg, .run = &read->run, .text_out = &lines, .made = made);
 }
@@ -146,7 +236,9 @@ void r2d_skeleton_tree_edit_opened(const Reddo2dSkeleton *skeleton, void *contex
     if (read->action == R2D_SKELETON_TREE_DELETE)
     {
         Reddo2dEditTreeGone gone = {0u, 0u, 0u};
-        read->ready = tree_deleted(skeleton, read, &gone);
+        // a placeholder with the kept attachment alone has no other change, and its move is the edit
+        const unsigned int kept = tree_kept_named(skeleton, read);
+        read->ready = tree_deleted(skeleton, read, &gone) || (kept != 0u);
         tree_note_put(&gone, read);
         EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &read->run);
         if (read->run.cell != NULL)
@@ -227,6 +319,7 @@ void r2d_skeleton_tree_edit_put(const Reddo2dSkeleton *skeleton, void *context)
     }
     if (read->action == R2D_SKELETON_TREE_DELETE)
     {
+        (void)tree_kept_named(skeleton, read);
         (void)tree_deleted(skeleton, read, &gone);
         read->gone_keys = gone.attachment_keys;
     }

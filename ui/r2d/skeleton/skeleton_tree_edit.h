@@ -9,20 +9,23 @@
 
 // The edits of the selected nodes of the tree, in the order of their buttons in the Inspector. Then come the options of
 // their panes: Delete placeholders, Rename slot, Rename attachment and Keep image path. Duplicate keys, Duplicate
-// constraints and Duplicate bones and targets follow
+// constraints and Duplicate bones and targets follow. The last one is Keep current attachment, of Delete
 #define R2D_SKELETON_TREE_NONE 0u
 #define R2D_SKELETON_TREE_DUPLICATE 1u
 #define R2D_SKELETON_TREE_RENAME 2u
 #define R2D_SKELETON_TREE_DELETE 3u
 #define R2D_SKELETON_TREE_ACTIONS 4u
-#define R2D_SKELETON_TREE_OPTIONS 7u
+#define R2D_SKELETON_TREE_OPTIONS 8u
 // the bytes of the line that says what else a delete takes away
 #define R2D_SKELETON_TREE_NOTE 96u
 
 // A read of an edit of the tree. First comes the run of the text. Each edit takes the lines that it
 // needs from the run, and the run has no text. Then come the edit, the node that Rename asks for, the options that are
-// on, and the skin `default`, REDDO2D_NONE for none. The name of the node and its typed name
+// on, the skin `default` and the active skin, REDDO2D_NONE for none. The name of the node and its typed name
 // follow. Then come the nodes with their count, and the names of the copies, a row for each node.
+//
+// Delete with Keep current attachment has two rows of `names` for each node. They are the chain of the `slot` and the
+// name of the attachment that stays, both empty for none. The skin of those attachments goes into `skin`.
 //
 // A read gives the rest. The options that the pane shows come first, then its title and the line of Delete. Then come
 // the `slot` and the skin of an attachment that takes a copy. The selection after the edit follows: the kind and the
@@ -38,6 +41,7 @@ typedef struct
     unsigned int at;
     unsigned int options;
     unsigned int plain;
+    unsigned int current;
     const char *name;
     const char *typed;
     unsigned int *nodes;
@@ -57,6 +61,18 @@ typedef struct
     char folder_made[REDDO2D_CHAIN_BYTES];
 } R2dSkeletonTreeEditRead;
 
+// An attachment that Keep current attachment keeps, after the Delete of its placeholder. First comes the run of its
+// move. Then come the chain of its `slot`, its name and the name of its skin. `skins` is 1 where the run makes the skin
+// `default`, and the move then takes one more run
+typedef struct
+{
+    R2dSkeletonRun run;
+    const char *slot;
+    const char *name;
+    const char *skin;
+    int skins;
+} R2dSkeletonTreeKept;
+
 // the bit in edit_tree.h of the option in the row `row` of the panes, 0 for no such row
 unsigned int r2d_skeleton_tree_edit_option(unsigned int row);
 // a bit for each row of the panes whose option is in `options`
@@ -72,6 +88,8 @@ void r2d_skeleton_tree_edit_opened(const Reddo2dSkeleton *skeleton, void *contex
 void r2d_skeleton_tree_edit_offered(const Reddo2dSkeleton *skeleton, void *context);
 // the run of the edit, with the names of the copies for Duplicate
 void r2d_skeleton_tree_edit_put(const Reddo2dSkeleton *skeleton, void *context);
+// the next run of the move of a R2dSkeletonTreeKept into the skin `default`
+void r2d_skeleton_tree_edit_kept(const Reddo2dSkeleton *skeleton, void *context);
 // the selection of the copies, in the skeleton that has them. Their nodes take the places of the nodes of the edit
 void r2d_skeleton_tree_edit_copied(const Reddo2dSkeleton *skeleton, void *context);
 

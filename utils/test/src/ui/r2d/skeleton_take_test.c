@@ -52,10 +52,9 @@ static void take_used(const Reddo2dSkeleton *skeleton, void *context)
     if (use->separates)
     {
         const unsigned long long bones[REDDO2D_POSE_BONE_WORDS] = {1ULL};
-        use->changed =
-            EMBED_CALL(r2d_skeleton_take.separated, R2dSkeletonTakeCfg, .take = &s_take, .skeleton = skeleton,
-                       .animation = 0u, .bones_read = bones, .tool = REDDO2D_TOOL_TRANSLATE, .slot = REDDO2D_NONE,
-                       .separate = 1u, .owner = g_view_owner);
+        use->changed = EMBED_CALL(r2d_skeleton_take.separated, R2dSkeletonTakeCfg, .take = &s_take,
+                                  .skeleton = skeleton, .animation = 0u, .bones_read = bones,
+                                  .tool = REDDO2D_TOOL_TRANSLATE, .separate = 1u, .owner = g_view_owner);
     }
 }
 

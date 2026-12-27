@@ -362,12 +362,20 @@ int skeleton_step_slot_separated_called(const SkeletonStepCfg *args)
     {
         return 0;
     }
-    SeparatePress press = {.slot = slot, .separate = (args->owns->separate->faded[slot] == 0u) ? 1u : 0u};
+    // each selected `slot` takes the state that the `slot` on show goes to
+    SeparatePress press = {.separate = (args->owns->separate->faded[slot] == 0u) ? 1u : 0u};
+    (void)skeleton_step_tint_picked(
+        &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .picks_out = press.slots});
     const int written = skeleton_step_separate_written(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .press_out = &press});
-    // a write that the view refuses leaves the check as it was
-    args->owns->separate->faded[slot] =
-        (written || !press.changed) ? press.separate : args->owns->separate->faded[slot];
+    // a write that the view refuses leaves the checks as they were
+    for (unsigned int at = 0u; (written || !press.changed) && (at < args->state->slot->count); at += 1u)
+    {
+        args->owns->separate->faded[at] =
+            skeleton_read_slot_among(&(SkeletonReadCfg){.state = args->state, .picks = press.slots, .slot = at})
+                ? press.separate
+                : args->owns->separate->faded[at];
+    }
     return written;
 }
 

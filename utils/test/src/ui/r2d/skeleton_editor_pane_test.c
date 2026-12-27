@@ -143,6 +143,22 @@ static void tint_checked(Work *work, const WindowFrame *frame)
               "in animate mode the color is a change that no key holds");
     (void)k_typed(work, frame);
     cli_check(view_holds(key, "root.belt.rgba(000000ff)\n"), "K keys the color of the `slot`");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "hat"));
+    (void)EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
+                     .index = R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "coat"), .mods = MOD_CONTROL);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(EMBED_CALL(r2d_skeleton_slot.keyed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SLOT_COLOR) &&
+                  view_holds(key, "root.hat.rgba(") && view_holds(key, "root.coat.rgba(ffffffff)\n"),
+              "the key button keys each selected `slot`");
+    cli_check(EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = NULL) &&
+                  shown_read().slot.separate && view_holds(key, "root.hat.rgb(") &&
+                  view_holds(key, "root.coat.rgb(ffffff)\n") && view_holds(key, "root.coat.alpha(1)\n") &&
+                  !view_holds(key, "root.hat.rgba(") && view_holds(key, "root.belt.rgba(000000ff)\n"),
+              "Separate splits the keys of each selected `slot`");
+    cli_check(EMBED_CALL(r2d_skeleton_slot.separated, R2dSkeletonEditorCfg, .key = NULL) &&
+                  !shown_read().slot.separate && view_holds(key, "root.hat.rgba(") &&
+                  view_holds(key, "root.coat.rgba(ffffffff)\n"),
+              "Separate again joins the keys of each of them");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_SLOT_COLOR);
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);

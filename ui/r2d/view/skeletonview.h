@@ -279,8 +279,8 @@
 #define R2D_SKELETONVIEW_TREE_EDIT 0x1680000u
 #define R2D_SKELETONVIEW_TREE_EDIT_FIELD 1u
 #define R2D_SKELETONVIEW_TREE_EDIT_OPTION 2u
-#define R2D_SKELETONVIEW_TREE_EDIT_OK 9u
-#define R2D_SKELETONVIEW_TREE_EDIT_PARTS 11u
+#define R2D_SKELETONVIEW_TREE_EDIT_OK 10u
+#define R2D_SKELETONVIEW_TREE_EDIT_PARTS 12u
 #define R2D_SKELETONVIEW_TREE_EDIT_WIDTH 260
 // The buttons at the top of the tree from R2D_SKELETONVIEW_TREE_BAR on: Expand, Collapse and Auto scroll, then the
 // button of the menu of the filters. Last come the buttons that show or hide the bones, the slots and the attachments

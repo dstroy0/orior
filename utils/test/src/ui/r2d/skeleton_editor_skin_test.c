@@ -338,6 +338,41 @@ static void skins_keys_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Keep current attachment of Delete. The attachment of the active skin goes to the `slot`, and the one of the other
+// skin goes with the placeholder. The skeleton has no skin `default` before that, and one undo takes back each part
+static void skins_kept_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_worn[] = "skeleton worn\nsize 16 16\nfps 2\nbone root length 4\nslot root.trim attachment rim\n"
+                                 "skin crown\nattachment root.trim.rim point x 1\nend\n"
+                                 "skin helm\nattachment root.trim.rim point x 2\nend\n";
+    file_written("skel/worn.skeleton", s_worn);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/worn.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/worn.skeleton", s_worn, 1ULL);
+    (void)editor_stepped(key, "skel/worn.skeleton");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROW_BUTTONS + tree_row_found(REDDO2D_TREE_SKIN, "helm"));
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    (void)name_clicked(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_PLACEHOLDER, "rim"), 0u);
+    const unsigned int keep = R2D_SKELETONVIEW_TREE_EDIT + R2D_SKELETONVIEW_TREE_EDIT_OK - 1u;
+    int x = 0;
+    int y = 0;
+    cli_check((key_typed(work, frame, "Delete") == (int)WORK_TAKEN) && loom_asks(R2D_SKELETON_TREE_DELETE, "rim") &&
+                  part_found(work, frame, keep, &x, &y),
+              "Delete of a placeholder that the active skin fills offers Keep current attachment");
+    (void)pressed(work, frame, keep);
+    cli_check((key_typed(work, frame, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key,
+                             "slot root.trim attachment rim\nskin default\nattachment root.trim.rim point x 2\nend\n"
+                             "skin crown\nend\nskin helm\nend\n"),
+              "the attachment of the active skin goes to the slot, and the other one goes");
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    text_undone(key);
+    (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
+    cli_check(view_holds(key, s_worn), "one undo takes back the delete and the move");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // The names under the placeholders. The placeholder head shows the skin icon before its name, the icon that the skin
 // bone hat has at the right of its row. The mesh of the skin girl shows its own name girl/head. Hide skin names then
 // leaves out the start girl/ while girl is active, and not with no active skin. The name of the skin itself stays whole
@@ -794,6 +829,7 @@ int program_main(int word_count, char **words)
     link_checked(&room.work, &room.frame);
     skins_every_checked(&room.work, &room.frame);
     skins_keys_checked(&room.work, &room.frame);
+    skins_kept_checked(&room.work, &room.frame);
     skin_names_checked(&room.raster, &room.work, &room.frame, room.palette);
     lists_checked(&room.work, &room.frame);
     slotted_checked(&room.work, &room.frame);

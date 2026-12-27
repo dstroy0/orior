@@ -1224,11 +1224,11 @@ typedef struct
     const SkeletonSelect *again;
 } SkeletonSelects;
 
-// A press on a check: the `slot` of Alpha, REDDO2D_NONE for a check of a tool. Then come the tool, the bones that it
+// A press on a check: the slots that Alpha changes, none for a check of a tool. Then come the tool, the bones that it
 // changes, and 1 to hold the two parts apart. Last comes 1 where a key of the take changed
 typedef struct
 {
-    unsigned int slot;
+    unsigned long long slots[R2D_SKELETON_SLOT_WORDS];
     unsigned int tool;
     unsigned long long picks[REDDO2D_POSE_BONE_WORDS];
     unsigned int separate;

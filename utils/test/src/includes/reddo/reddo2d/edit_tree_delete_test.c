@@ -18,6 +18,8 @@ static Reddo2dPose s_pose;
 static char s_text[CHECK_TEXT];
 static unsigned int s_length;
 static Reddo2dEditTreeGone s_gone;
+// the active skin of the deletes
+static unsigned int s_current = REDDO2D_NONE;
 
 // The hand stands under the arm. The reach and the follow go to the hand, and the spin has it as its one bone. The hold
 // has the arm and the hand. The sheet has weights on the arm and the hand, and the copy is a linked mesh of it
@@ -152,7 +154,7 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
     PlatformArray *const pieces = pieces_begun();
     if (!EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton, .pose_read = &s_pose,
                     .text = s_text, .length = s_length, .nodes_read = nodes, .nodes = count, .options = options,
-                    .out = &out, .places_out = places, .pieces_out = pieces, .gone_out = &s_gone,
+                    .skin = s_current, .out = &out, .places_out = places, .pieces_out = pieces, .gone_out = &s_gone,
                     .owner = g_view_owner))
     {
         return 0;
@@ -178,8 +180,8 @@ static int deleted(const unsigned int *nodes, unsigned int count, unsigned int o
                          PLATFORM_TIER_MOVABLE);
     cli_check(EMBED_CALL(reddo2d_edit_tree.deleted, Reddo2dEditTreeCfg, .skeleton_read = &s_skeleton,
                          .pose_read = &s_pose, .lines = pieces_line_read, .context = &lines, .nodes_read = nodes,
-                         .nodes = count, .options = options, .out = &own, .places_out = places, .pieces_out = &s_own,
-                         .gone_out = &s_gone, .owner = g_view_owner) &&
+                         .nodes = count, .options = options, .skin = s_current, .out = &own, .places_out = places,
+                         .pieces_out = &s_own, .gone_out = &s_gone, .owner = g_view_owner) &&
                   pieces_same(pieces, s_change, &s_own, s_asked),
               "the delete from the lines that it asks for has the same pieces");
     platform_array_ended(&s_own);
@@ -241,6 +243,27 @@ static void attachment_checked(void)
               "a placeholder goes with its attachment in each skin and with the keys that show it");
 }
 
+// Keep current attachment: the attachment of the active skin stays, and those of the other skins go
+static void kept_checked(void)
+{
+    static const char s_skins[] = "skeleton t\nbone root\nslot root.hat attachment hat\nplaceholder root.hat.brim\n"
+                                  "skin default\nend\nskin red\nattachment root.hat.hat point\nend\n"
+                                  "skin blue\nattachment root.hat.hat point\nattachment root.hat.brim point\nend\n"
+                                  "animation walk\ntime 0\nroot.hat.attachment(hat)\nend\n";
+    const int ready = begun(s_skins);
+    const unsigned int hat = attached("hat", REDDO2D_NODE_PLACEHOLDER);
+    s_current = REDDO2D_SKELETON_INDEX(named("red"));
+    cli_check(ready && deleted(&hat, 1u, REDDO2D_DELETE_KEEP) &&
+                  said("skin red\nattachment root.hat.hat point\nend\n") &&
+                  said("skin blue\nattachment root.hat.brim point\nend\n") && said("root.hat.attachment(hat)\n") &&
+                  said("slot root.hat attachment hat\n"),
+              "the attachment of the active skin stays with its keys, and that of the other skin goes");
+    (void)begun(s_skins);
+    cli_check(deleted(&hat, 1u, 0u) && !said("root.hat.hat") && !said("attachment(hat)"),
+              "without the option, each attachment of the placeholder goes");
+    s_current = REDDO2D_NONE;
+}
+
 static void others_checked(void)
 {
     (void)begun(s_whole);
@@ -298,6 +321,7 @@ int program_main(int word_count, char **words)
     bone_checked();
     slot_checked();
     attachment_checked();
+    kept_checked();
     others_checked();
     long_checked();
     cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no delete needs a read of the whole text");

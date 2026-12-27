@@ -409,7 +409,7 @@ void skeleton_call_separate_skeleton_used(const SkeletonCallCfg *args)
     press->changed =
         (take->fps > 0.0) && (animation != REDDO2D_NONE) &&
         EMBED_CALL(r2d_skeleton_take.separated, R2dSkeletonTakeCfg, .take = take, .skeleton = args->skeleton,
-                   .animation = animation, .bones_read = press->picks, .tool = press->tool, .slot = press->slot,
+                   .animation = animation, .bones_read = press->picks, .tool = press->tool, .slots_read = press->slots,
                    .separate = press->separate, .owner = g_skeleton_owner);
 }
 
@@ -428,7 +428,9 @@ int skeleton_call_separate_kept(const void *context, const Reddo2dSkeleton *skel
     const unsigned int kind = REDDO2D_SKELETON_KIND(key->target);
     const unsigned int place = REDDO2D_SKELETON_INDEX(key->target);
     const int colored = (kind == REDDO2D_SKELETON_SLOT) && (key->timeline >= REDDO2D_TIMELINE_RGBA) &&
-                        (key->timeline <= REDDO2D_TIMELINE_RGB2) && (place == press->slot);
+                        (key->timeline <= REDDO2D_TIMELINE_RGB2) &&
+                        EMBED_CALL(r2d_skeleton_bits.held, R2dSkeletonBitsCfg, .bits_read = press->slots,
+                                   .words = R2D_SKELETON_SLOT_WORDS, .at = place);
     const int moves =
         (kind == REDDO2D_SKELETON_BONE) &&
         (EMBED_CALL(reddo2d_dopesheet.tool, Reddo2dDopesheetCfg, .timeline = key->timeline) == press->tool) &&

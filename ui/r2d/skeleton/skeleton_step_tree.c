@@ -435,6 +435,37 @@ int skeleton_step_tree_dropped_called(const SkeletonStepCfg *args)
     return 1;
 }
 
+// The attachments that Keep current attachment keeps, each moved into the skin `default` in the step of undo of the
+// Delete. `line` is the line of the Delete, 0 for none. The answer is that line, or the line of the first move
+static unsigned int step_tree_kept_moved(const SkeletonStepCfg *args, const R2dSkeletonTreeEditRead *read,
+                                         const char *key, unsigned int line)
+{
+    unsigned int first = line;
+    int skins = 0;
+    for (unsigned int node = 0u; node < read->count; node += skins ? 0u : 1u)
+    {
+        const int again = skins;
+        skins = 0;
+        if (read->names[2u * node][0] == '\0')
+        {
+            continue;
+        }
+        R2dSkeletonTreeKept kept = {
+            .run = {.owner = g_skeleton_owner, .drag = (first != 0u) ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN},
+            .slot = read->names[2u * node],
+            .name = read->names[(2u * node) + 1u],
+            .skin = read->skin};
+        skeleton_text_used(&(SkeletonTextCfg){
+            .key = key, .use = r2d_skeleton_tree_edit_kept, .context = &kept, .run = &kept.run, .lined = 1});
+        const unsigned int moved =
+            skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = key, .run = &kept.run});
+        first = (first != 0u) ? first : moved;
+        // the node goes again after the skin that its first run made, one time
+        skins = !again && kept.skins && (moved != 0u);
+    }
+    return first;
+}
+
 unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
 {
     const unsigned int action = args->owns->tree_edit->action;
@@ -488,10 +519,19 @@ unsigned int skeleton_step_tree_put_called(const SkeletonStepCfg *args)
         read.names =
             g_platform_guard->temporary_buf_alloc(((size_t)read.count + 1u) * REDDO2D_CHAIN_BYTES, g_skeleton_owner);
     }
+    if ((action == R2D_SKELETON_TREE_DELETE) && ((read.options & read.offers & REDDO2D_DELETE_KEEP) != 0u))
+    {
+        // two rows for each node
+        read.names = g_platform_guard->temporary_buf_alloc(((2u * (size_t)read.count) + 1u) * REDDO2D_CHAIN_BYTES,
+                                                           g_skeleton_owner);
+    }
     skeleton_text_used(&(SkeletonTextCfg){
         .key = args->args->key, .use = r2d_skeleton_tree_edit_put, .context = &read, .run = &read.run, .lined = 1});
     unsigned int line =
         skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = args->args->key, .run = &read.run});
+    line = ((action == R2D_SKELETON_TREE_DELETE) && (read.names != NULL))
+               ? step_tree_kept_moved(args, &read, args->args->key, line)
+               : line;
     if ((line != 0u) && (read.gone_keys != 0u))
     {
         skeleton_call_toasted(&(SkeletonCallCfg){.state = args->state,

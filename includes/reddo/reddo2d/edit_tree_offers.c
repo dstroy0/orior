@@ -175,6 +175,18 @@ static unsigned int offers_deleted(const Reddo2dSkeleton *skeleton, unsigned int
     return alone ? REDDO2D_DELETE_PLACEHOLDERS : 0u;
 }
 
+// The option of Delete of the placeholder of the attachment `attachment`, where the skin `skin` has an attachment for
+// it and is not `default`
+static unsigned int offers_current(const Reddo2dSkeleton *skeleton, unsigned int attachment, unsigned int skin)
+{
+    const int skinned = (skin < skeleton->count.skins) && !tree_names_same(skeleton->skins[skin].name, "default");
+    const Reddo2dAttachment *const one = &skeleton->attachments[attachment];
+    const int current =
+        skinned && (EMBED_CALL(reddo2d_skeleton.attachment, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                               .name = one->name, .skin = skin, .slot = one->slot) != REDDO2D_NONE);
+    return current ? REDDO2D_DELETE_KEEP : 0u;
+}
+
 // 1 where each bone of the constraint `constraint` has a copy
 static int offers_joined(const Reddo2dSkeleton *skeleton, const OffersCopies *copies, unsigned int constraint)
 {
@@ -265,6 +277,9 @@ unsigned int reddo2d_edit_tree_offered(const Reddo2dEditTreeCfg *args)
         offers |= offers_renamed(args, place);
         offers |= (REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_SKIN)
                       ? offers_deleted(args->skeleton_read, REDDO2D_SKELETON_INDEX(place))
+                      : 0u;
+        offers |= (REDDO2D_SKELETON_KIND(place) == REDDO2D_NODE_PLACEHOLDER)
+                      ? offers_current(args->skeleton_read, REDDO2D_SKELETON_INDEX(place), args->skin)
                       : 0u;
     }
     return offers | offers_duplicated(args);

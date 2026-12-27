@@ -86,8 +86,8 @@ int r2d_skeleton_take_curved(const R2dSkeletonTakeCfg *args);
 // the handles of each selected key with a curve given the shape `preset`, 1 where one took it
 int r2d_skeleton_take_shaped(const R2dSkeletonTakeCfg *args);
 // Separate of Spine for the tool `tool` on each bone of the set `bones_read`. The keys hold X and Y apart where
-// `separate` is 1, and together where it is 0. The keys of the `slot` hold its color and its alpha the same way,
-// REDDO2D_NONE for no `slot`. 1 where a key changed
+// `separate` is 1, and together where it is 0. The keys of each `slot` of the set `slots_read` hold its color and its
+// alpha the same way, NULL for no `slot`. 1 where a key changed
 int r2d_skeleton_take_separated(const R2dSkeletonTakeCfg *args);
 // The line in the text of each selected key of `take_read` after a write, into `lines_out` in the order of the take. A
 // key that the write deletes gives none, and so does a key that Shift carries. The answer is their count
@@ -130,7 +130,7 @@ struct R2dSkeletonTakeCfg
     unsigned int curve;
     unsigned int preset;
     const unsigned long long *bones_read;
-    unsigned int slot;
+    const unsigned long long *slots_read;
     unsigned int separate;
     unsigned int value;
     R2dSkeletonTakeValue *value_out;

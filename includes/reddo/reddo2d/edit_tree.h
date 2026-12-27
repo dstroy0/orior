@@ -43,6 +43,11 @@ typedef struct Reddo2dEditTreeCfg Reddo2dEditTreeCfg;
 // stays as a statement `placeholder`
 #define REDDO2D_DELETE_PLACEHOLDERS 1u
 
+// The option of Delete of a placeholder that keeps the attachment of the skin `skin`, as Keep current attachment of
+// Spine. Each other attachment of the placeholder goes. The caller then puts the one that stays into the skin
+// `default` (edit.h, attachment_parented)
+#define REDDO2D_DELETE_KEEP 256u
+
 // The option of Rename that keeps the image of a region or a mesh of the skin `default`. Its `path` takes the old name
 // where it has none. Without the option, the statement loses its `path`, and the new name gives the image
 #define REDDO2D_RENAME_KEEP_PATH 2u
@@ -160,8 +165,9 @@ int reddo2d_edit_tree_boned(const Reddo2dEditTreeCfg *args);
 // The name that Rename takes for the first node at `nodes_read`, as the tree shows it, or NULL for no such node
 const char *reddo2d_edit_tree_named(const Reddo2dEditTreeCfg *args);
 // The options of Delete, Rename and Duplicate that the `nodes` nodes at `nodes_read` have a use for. An option that
-// needs another one is an offer only while `options` has the other one. The answer is 0 where a node is not in its
-// table
+// needs another one is an offer only while `options` has the other one. Delete of a placeholder offers to keep the
+// attachment of the skin `skin`, where that skin has one and is not `default`. The answer is 0 where a node is not in
+// its table
 unsigned int reddo2d_edit_tree_offered(const Reddo2dEditTreeCfg *args);
 
 struct Reddo2dEditTreeCfg

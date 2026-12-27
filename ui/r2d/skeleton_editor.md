@@ -111,8 +111,8 @@ With several slots selected, the Inspector shows the first of them, and each cha
 alpha leaves the color of each `slot`, and a change of the color leaves its alpha.
 
 In animate mode a new color is a change that no key holds. The key button next to the color keys it, and so do `K` and
-Auto Key (`dopesheet_color.c`). With Alpha of Separate on, the color and the alpha take keys apart, `rgb` and `alpha`. Two
-color buttons then show, each with its key button: the left for the alpha and the right for the color.
+Auto Key (`dopesheet_color.c`). With Alpha of Separate on, the color and the alpha take keys apart, `rgb` and `alpha`. Each
+property of a `slot` changes each selected `slot`. Two color buttons then show, each with its key button: the left for the alpha and the right for the color.
 
 The names of the icons are `circle`, `square`, `triangle`, `diamond`, `romanII`, `ik`, `gear`, `arrowLeftRight`,
 `arrows`, `arrowUpDown`, `handLeft`, `handRight`, `eye`, `muzzleFlash`, `particles`, `mouth`, `warning`, `arrowsB`,
@@ -539,7 +539,9 @@ press selects those nodes:
   for each selected node in turn. It stays open where the name is that of another thing.
 - **Delete** (`edit_tree_delete.c`): what names the node goes too. The pane shows the count of the constraints, the
   linked meshes and the attachment keys that go. The weights of a bone go to the other bones of each vertex. The first
-  root bone and the skin `default` take no Delete. A selected key of the Dopesheet takes the key `Delete` first.
+  root bone and the skin `default` take no Delete. A selected key of the Dopesheet takes the key `Delete` first. With
+  Keep current attachment, the attachment of the active skin goes to the `slot` of a deleted skin placeholder. The
+  attachments of the other skins go.
 
 The pane shows only the options that the nodes have a use for (`edit_tree_offers.c`). An option that is on stays on for
 the next pane.
