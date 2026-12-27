@@ -11,7 +11,7 @@ Its inputs are the entries of \texttt{Lstar.\allowbreak{}klq}, the bridge betwee
 
 \textbf{Gate, then rank. Never one score.} A relation holds or it does not, and that answer carries no noise. A cost is a measurement, and each cost carries noise. The gate decides which candidates are admissible, and the rank orders the survivors; nothing ever adds the two together. Kept apart, a noisy cost can cost speed, and can never cost correctness.
 
-The engine already holds this rule in its own descent (\texttt{includes/\allowbreak{}instrument/\allowbreak{}orior/\allowbreak{}orior\_\allowbreak{}descent.\allowbreak{}h}). Survival is a conjunction, and order cannot change a conjunction. A planner that steers badly costs speed, and never a wrong survivor.
+The engine already holds this rule in its own descent (\texttt{includes/\allowbreak{}compute/\allowbreak{}instrument/\allowbreak{}orior/\allowbreak{}orior\_\allowbreak{}descent.\allowbreak{}h}). Survival is a conjunction, and order cannot change a conjunction. A planner that steers badly costs speed, and never a wrong survivor.
 
 \textbf{Steer on what we know to be true.} Each relation of the ladder is arithmetic that each system that computes agrees about, and the host computes it. The host plans the gate against that ground truth.
 
@@ -174,12 +174,12 @@ file & holds \\
 
 {\small
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3874\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6126\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3819\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6181\linewidth-2\tabcolsep\relax}}
 \toprule
 file & holds \\
 \midrule
 \endhead
-\texttt{khw\_\allowbreak{}learn/\allowbreak{}}, \texttt{khw/\allowbreak{}khw\_\allowbreak{}write/\allowbreak{}} & a part's forms learned by asking the part and its \texttt{.\allowbreak{}khw} written from the answers: the position found, the relation asked, the fields turned and the runs set to the two registers, in the passes discover, turns and registers, the frame round, the seeds and the turning case (P8, P9, Q16, Q17) \\
+\texttt{khw\_\allowbreak{}learn/\allowbreak{}}, \texttt{khw/\allowbreak{}khw\_\allowbreak{}write/\allowbreak{}} & a part's forms learned by asking the part and its \texttt{.\allowbreak{}khw} written from the answers: the position found, the relation asked, the fields turned and the runs set to the two registers, in the passes discover, turns and registers, the composed passes stale, late, branch and reach, the costs, the frame round, the seeds and the turning case (P8, P9, Q16, Q17) \\
 \texttt{krs/\allowbreak{}krs\_\allowbreak{}write.\allowbreak{}c}, \texttt{krs/\allowbreak{}krs\_\allowbreak{}write/\allowbreak{}} & the part's ruleset written from the forms the part answered for, each word's forms ranked by P6 off the costs the \texttt{.\allowbreak{}ksc} keeps, the head, the fixed lines and the frame forms from the \texttt{.\allowbreak{}ksc} rows (Step 11) \\
 \texttt{ksc/\allowbreak{}ksc.\allowbreak{}c}, \texttt{gsm/\allowbreak{}gsm\_\allowbreak{}write.\allowbreak{}c} & the part's \texttt{.\allowbreak{}ksc} and the \texttt{.\allowbreak{}gsm} written from the verdicts \\
 \texttt{kdm/\allowbreak{}kdm\_\allowbreak{}write.\allowbreak{}c} & a part's \texttt{.\allowbreak{}kdm}, the arrangements of primitives that produce each operator, found from the relations alone, costs carried forward across a rewrite (Q2) \\
@@ -201,7 +201,7 @@ file & holds \\
 \end{longtable}
 }
 
-\textbf{The relations of the text.} \texttt{includes/\allowbreak{}parsers/\allowbreak{}}
+\textbf{The relations of the text.} \texttt{includes/\allowbreak{}text/\allowbreak{}parsers/\allowbreak{}}
 
 {\small
 \setlength{\tabcolsep}{6pt}
@@ -252,7 +252,7 @@ It is one job of the catalog. First it writes the bridge over the two rulesets (
 
 {\small
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4552\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5448\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.4572\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.5428\linewidth-2\tabcolsep\relax}}
 \toprule
 file & holds \\
 \midrule
@@ -275,6 +275,7 @@ file & holds \\
 \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}parser/\allowbreak{}frame\_\allowbreak{}relation\_\allowbreak{}check.\allowbreak{}c}, \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}parser/\allowbreak{}turning\_\allowbreak{}check.\allowbreak{}c} & the frame relations' host answers; a ladder form's turning case and whether its runs are whole (Open 6.4) \\
 \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}naming\_\allowbreak{}check.\allowbreak{}c}, \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}cubin\_\allowbreak{}listing\_\allowbreak{}check.\allowbreak{}c} & the vendor's writer's texts on forms written by hand (Open 6.4); a cubin's listing cut into each kernel's as the vendor prints it read alone \\
 \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}parser/\allowbreak{}relation\_\allowbreak{}check.\allowbreak{}c}, \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}parser/\allowbreak{}halted\_\allowbreak{}round\_\allowbreak{}check.\allowbreak{}c} & the register fields asked whole, the stored forms asked again and the lines they leave; a stage that reaches no part leaves its form as it was (Open 6.4) \\
+\texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}parser/\allowbreak{}round\_\allowbreak{}related\_\allowbreak{}check.\allowbreak{}c}, \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}assemble\_\allowbreak{}check.\allowbreak{}c} & what a round answers, read back to each form of it, and the register that a form writes; a text assembled through the machine file and read back (Open 6.4) \\
 \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}address\_\allowbreak{}check.\allowbreak{}c} & the address flow of a probe, through general and uniform registers and the descriptor; a load or store at the probe against its registers, its bound and its alignment \\
 \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}constant\_\allowbreak{}check.\allowbreak{}c}, \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}gate\_\allowbreak{}lists\_\allowbreak{}check.\allowbreak{}c} & the greatest legal stall of a class, the probe's barriers and the constant read's bank and alignment; the gated and admitted lists sorted and searched \\
 \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}.\allowbreak{}.\allowbreak{}/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}seeds\_\allowbreak{}check.\allowbreak{}c} & a memory class's address and offset runs learned from the stick's text against its encodings \\
@@ -297,7 +298,7 @@ file & holds \\
 \tablerecord{\textbf{Q1. The ask}}
 \begin{description}
 \item[{the algebra it holds to}] \texttt{[address] -\allowbreak{}> (qualifier) -\allowbreak{}> [cost] -\allowbreak{}> bit}. The qualifier asks for a state validation and never a data payload. Over the bridge the address is a key of \texttt{Lstar.\allowbreak{}klq} read through a language's \texttt{.\allowbreak{}klm}, \texttt{[key] -\allowbreak{}> (relation) -\allowbreak{}> [cost] -\allowbreak{}> bit}, and the qualifier asks one relation of the entries the key names. A relation of the text carries no cost, and its bit is 1, 0 or gray (P1).
-\item[{does}] \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}teacher/\allowbreak{}run\_\allowbreak{}channel.\allowbreak{}h} declares the channel and \texttt{run\_\allowbreak{}channel/\allowbreak{}} implements it: a container in, eight words put, four read back, and an outcome of answered, nothing, illegal, withheld or no channel; \texttt{run\_\allowbreak{}channel\_\allowbreak{}ask} and \texttt{run\_\allowbreak{}channel\_\allowbreak{}ask\_\allowbreak{}many} are what the teacher (\texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn}) and the identity (\texttt{orior\_\allowbreak{}klq\_\allowbreak{}identity}) put every question through, each round through the airlock first. The channel carries a question through the vendor's driver, and the carrier reads the clock this row names around each launch it times where the part has named one (the timer register, found by asking): the launch's cost is the word's advance in the clock's own count, and the answer says so, \texttt{clock address <offset>}. Where the part names none or the BAR0 driver is not reached the launches are timed on the driver's event timer, which ticks about every half microsecond and is the driver's word on a launch. A launch whole is still a launch, and no form's cost is read off one (the ladder's words, the costs): a form's cost is above a launch only over the order's many links (Open 4).
+\item[{does}] \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}teacher/\allowbreak{}run\_\allowbreak{}channel.\allowbreak{}h} declares the channel and \texttt{run\_\allowbreak{}channel/\allowbreak{}} implements it: a container in, eight words put, four read back, and an outcome of answered, nothing, illegal, withheld or no channel; \texttt{run\_\allowbreak{}channel\_\allowbreak{}put} and \texttt{run\_\allowbreak{}channel\_\allowbreak{}put\_\allowbreak{}many} are what the teacher (\texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn}) and the identity (\texttt{orior\_\allowbreak{}klq\_\allowbreak{}identity}) put every question through, each round through the airlock first. The channel carries a question through the vendor's driver, and the carrier reads the clock this row names around each launch it times where the part has named one (the timer register, found by asking): the launch's cost is the word's advance in the clock's own count, and the answer says so, \texttt{clock address <offset>}. Where the part names none or the BAR0 driver is not reached the launches are timed by two stamps of the part's own nanosecond clock, one kernel before the launch and one after it, in steps of 1024 ns. A launch whole is still a launch, and no form's cost is read off one (the ladder's words, the costs): a form's cost is above a launch only over the order's many links (Open 4).
 \item[{wants}] Every ask put with \texttt{host\_\allowbreak{}put} and read with \texttt{host\_\allowbreak{}read} (\texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}query/\allowbreak{}host\_\allowbreak{}entry.\allowbreak{}h}) and nothing between them and the part: no compiler, assembler, disassembler, object reader, vendor runtime or driver library. Where a part's addresses lie is itself asked, an address holding, fixed, live or answering nothing. The SASS probe under \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}scaffolding/\allowbreak{}} runs through the toolkit and is scaffolding, an answer key and never this channel. An ask at a key carries the key and the language it is read through, and its answer is written to the key's entry in \texttt{Lstar.\allowbreak{}klq}.
 \item[{tried, and what it gave}] \textbf{Proved} on the host (\texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}query\_\allowbreak{}put\_\allowbreak{}check.\allowbreak{}c}, run by \texttt{utils/\allowbreak{}maint/\allowbreak{}engine/\allowbreak{}chain\_\allowbreak{}check.\allowbreak{}sh}, 16 checks, 0 failed): \texttt{query\_\allowbreak{}put} (\texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}query/\allowbreak{}query\_\allowbreak{}put.\allowbreak{}\{h,c\}}) finds memory the test owns holding and leaves it as it was, reads a written word as that word and no other, reads a register nothing writes as not advancing, and reads a bound with no clock as past the bound. \textbf{Measured}: the host's interrupt time at a fixed address advances under the ask, in steps of half a millisecond to a millisecond, and an ask clocked on it reads a cost of a whole step or nothing. A bound from it judges a run of asks. \textbf{Proved} from inside the interface (\texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}query\_\allowbreak{}interface\_\allowbreak{}check.\allowbreak{}c}, 8 checks, 0 failed): \texttt{query\_\allowbreak{}interface\_\allowbreak{}walk} (\texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}query/\allowbreak{}query\_\allowbreak{}interface.\allowbreak{}\{h,c\}}) runs \texttt{query\_\allowbreak{}walk} in a probe and retains an ending as the answer of the address that caused it. A read at address 0 ends the asker on an address fault, the page every Windows process shares answers 64 reads in one child and ends the asker on a put at each word, and of its first sixteen words the walk finds the two its layout names as counters, at 0x8 and 0x14.
 \item[{status}] \textbf{proved} (the ask on the host, the walk from the interface), \textbf{measured} (the host clock's step)
@@ -477,7 +478,7 @@ file & holds \\
 \tablerecord{\textbf{Q19. Absurdity from a part of a set}}
 \begin{description}
 \item[{the algebra it holds to}] A relation among entries is witnessed where every set holding its entries holds it, and open where it is a relation of absence (P10). No set is known to be whole: a witnessed relation is a verdict on any part of a set holding its entries, and an open one never is. Sameness read off the part is a relation of absence over cases: one case apart witnesses two operations, and alike on every case asked leaves the two names open, as P2's survivors are. A map from one language to another is read through \texttt{Lstar.\allowbreak{}klq}, and of its relations a name one text with another on one side and two on the other, and a name given as another type, are witnessed, and a name the other language does not give is open.
-\item[{does}] \texttt{ruleset\_\allowbreak{}core\_\allowbreak{}relation.\allowbreak{}h} (\texttt{includes/\allowbreak{}parsers}) reads any files of rulesets, device maps and classifications together, each line an entry that names its relation on its own line, and retains 18 types of absurd relation with the entries each names. \texttt{RULESET\_\allowbreak{}CORE\_\allowbreak{}RELATION\_\allowbreak{}OPEN} marks the two of absence: a construct's line writing a name no entry gives, and a schema name no entry gives. \texttt{ruleset\_\allowbreak{}read\_\allowbreak{}test.\allowbreak{}cu} fails a set on a witnessed relation and writes an open one. \texttt{klq\_\allowbreak{}identity.\allowbreak{}cu} (\texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol}, run by \texttt{imp protocol pairs}) reads nvcc's writing of the measuring stick: two questions apart in one link a side are a slice whose two links are its identity, the carriers of an identity are gathered by their context in their own chains, each chain and each window of it is an identity at the first address it occurs at, and a candidate chain is sifted through those identities before any of it is put to the part.
+\item[{does}] \texttt{ruleset\_\allowbreak{}core\_\allowbreak{}relation.\allowbreak{}h} (\texttt{includes/\allowbreak{}text/\allowbreak{}parsers}) reads any files of rulesets, device maps and classifications together, each line an entry that names its relation on its own line, and retains 18 types of absurd relation with the entries each names. \texttt{RULESET\_\allowbreak{}CORE\_\allowbreak{}RELATION\_\allowbreak{}OPEN} marks the two of absence: a construct's line writing a name no entry gives, and a schema name no entry gives. \texttt{ruleset\_\allowbreak{}read\_\allowbreak{}test.\allowbreak{}cu} fails a set on a witnessed relation and writes an open one. \texttt{klq\_\allowbreak{}identity.\allowbreak{}cu} (\texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol}, run by \texttt{imp protocol pairs}) reads nvcc's writing of the measuring stick: two questions apart in one link a side are a slice whose two links are its identity, the carriers of an identity are gathered by their context in their own chains, each chain and each window of it is an identity at the first address it occurs at, and a candidate chain is sifted through those identities before any of it is put to the part.
 \item[{wants}] Every word a language's parts make, put together by their categories with no part's meaning known, read through the language's \texttt{.\allowbreak{}klm} into the bridge's keys and checked against these relations first: a word that holds a witnessed one is thrown out and asked nothing. Each word left is asked one case at a time in the descent's order (Q4), of nvcc's writing of the measuring stick's question whose C the word is, with the host computing that C on the case, until the part is asked through the run channel (Q1). The first case apart closes a pair as two operations, and a pair alike on every case asked is retained with its count of cases (Q11). A test and the select that reads it are one word, a part's operands are parts of their own category, and a word no question compiles to stays gray. Each verdict is written to \texttt{Lstar.\allowbreak{}klq} at the pair's key, each case in the case form of \texttt{.\allowbreak{}gsm}, and each language's operations read off the verdicts to its \texttt{.\allowbreak{}klm}. A text the same as another's and a construct that is one form renamed are witnessed by the text and put to nothing.
 \item[{tried, and what it gave}] \textbf{Measured} on the host (\texttt{ruleset\_\allowbreak{}read\_\allowbreak{}test.\allowbreak{}sh}, every target's files against its schema): sass 262 witnessed, ptx 65, c 25, cu 25, vhdl 9, yosys 0, and 0 open, every name a construct writes and every name a schema holds being given by a file its target reads. Files given on the command line are read the same way against no schema. \textbf{Measured}, the map read directly between two sets with no \texttt{.\allowbreak{}klm} written: cu's files to sass's hold 32 witnessed relations and 0 open, and sass's to cu's 32 and 0. \textbf{Measured} on the measuring stick (\texttt{imp protocol stick} and \texttt{imp protocol stick engine}, 1006 kernels, no device): of the 44 open pairs in sass's files, 15 are two forms writing the same operations apart in their operands, and 29 write different operations. nvcc writes both forms of each of the 29 in a question of the stick, and the engine both of 15. \textbf{Measured} on the stick's 1006 questions (\texttt{imp protocol pairs}, no device): 2972 slices carry 1007 identities in 1113 contexts. The host computes the 325 integer questions over 648 cases each, 351 contexts close on a case apart, 762 are asked of nothing, and rule 2 retains 4 links off the part. The 1006 chains hold 679 whole identities and 2029 primitives and read as 12492 constituents. nvcc's listing sifted through its own identities is known whole 1006 of 1006. Of the engine's 320 chains none is known whole: 63 of their links nvcc never writes, and 1832 of their pairs side by side nvcc never writes so.
 \item[{status}] \textbf{measured} (the relations on the host, the identities, contexts, chains and sift on the stick), \textbf{theory} (the questions put to the part)
@@ -606,6 +607,7 @@ Over the bridge the survivors are S(σ). The rank stays at σ, with the part and
 \item Two of the six take forms share the least, and each pair sits inside the spread. The rule gives \texttt{word\_\allowbreak{}sub} no form.
 \item The reading is the driver's clock, and not the ask's (Q1). Its rows in \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc} are in the driver's ticks. \texttt{orior\_\allowbreak{}krs\_\allowbreak{}write} separates no two forms off them.
 \item A cost that P6 can rank a form by comes from the part's clock over many turns of the form. The monolith and \texttt{pairs cost} read \texttt{SR\_\allowbreak{}CLOCKLO} around sixteen repeats, and separate single instructions at 4 cycles. The ask's own clock (Q1, Open 4) is the timer register.
+\item The timer register and the stamps count nanoseconds, and the part's core clock moves between 375 MHz and 1770 MHz. Thus one form reads two costs from one run to the next, and P6 ranks nothing off either (the ladder's words, the costs).
 \end{itemize}
 \end{itemize}
 
@@ -1067,7 +1069,7 @@ That bound is the part's answer, and nobody writes it anywhere. The host bounds 
 \end{itemize}
 \end{itemize}
 
-\textbf{Step 10. The cost of a task, by the bounced sustain.} c(r, t) is task T's cost, read over 100 launches, at r registers and t threads. The carrier reads it on the driver's event timer, a tick of about half a microsecond. A task of milliseconds is well above that, and a form of a few cycles is not (P6). The ask is
+\textbf{Step 10. The cost of a task, by the bounced sustain.} c(r, t) is task T's cost, read over 100 launches, at r registers and t threads. The carrier reads it on the timer register where the part named one. Else it reads two stamps of the part's nanosecond clock, in steps of 1024 ns. Both count time and not cycles, and the part's core clock is not constant (the ladder's words, the costs). A task of milliseconds is well above that, and a form of a few cycles is not (P6). The ask is
 
 \texttt{c(r, t) ≤ hi ?}
 
@@ -1199,7 +1201,7 @@ Each bound of P11 is a row of this table. A category with no answerer, the float
 \item A part's answer outside the bracket is apart: a wrong operation on each part.
 \item Inside it, the part's own rule chooses the end. Read across the cases, the ends that it takes give its round: to the nearer with ties to even, or toward 0. Nobody writes a round by hand.
 \item A v that the bracket holds exactly, down(k) = up(k), is a case with one answer. It gates as an integer case does.
-\item The exact double is a mantissa and an exponent, m · 2\textasciicircum{}e, with each lane its own exponent. Its sum, difference and product are exact. Its cut to width w keeps both ends (\texttt{edouble\_\allowbreak{}record}, \texttt{includes/\allowbreak{}exact\_\allowbreak{}types/\allowbreak{}integerfloats/\allowbreak{}edouble}).
+\item The exact double is a mantissa and an exponent, m · 2\textasciicircum{}e, with each lane its own exponent. Its sum, difference and product are exact. Its cut to width w keeps both ends (\texttt{edouble\_\allowbreak{}record}, \texttt{includes/\allowbreak{}base/\allowbreak{}exact\_\allowbreak{}types/\allowbreak{}integerfloats/\allowbreak{}edouble}).
 \item \textbf{Theory.} The float categories hold nothing until the stick's float questions go out this way.
 \end{itemize}
 
@@ -1390,7 +1392,7 @@ An entry is a member of each set and each meta that a test reads it into. Each m
 \item \textbf{The rounds.} Each pair goes in a thread of its own. The pairs take turns in the order of the bridge. Each runs until it asks, or until the app puts it.
 
 \begin{itemize}
-\item Once each pair left asked, the round's asks go to the part together (\texttt{run\_\allowbreak{}channel\_\allowbreak{}ask\_\allowbreak{}many}).
+\item Once each pair left asked, the round's asks go to the part together (\texttt{run\_\allowbreak{}channel\_\allowbreak{}put\_\allowbreak{}many}).
 \item The mundane ones go in one process. Each dangerous one goes in a process of its own. That is a stand-in that reads or writes memory through an address, or sends control elsewhere.
 \item A mundane ask that the part refuses ends its process, and its end is its answer. The asks after it go again.
 \item No ask of a round waits on another's answer. A pair asks its next only once its last has an answer. What depends on an answer goes in a later round.
@@ -2177,7 +2179,7 @@ Nothing writes the best path over chain costs, or the general and specific split
 \item It goes through the channel in Open 1, with the censored-sample mark and the reference ask beside it.
 \item Its answer carries one bit a check, 128 an ask, and never one bit over a set (Q15).
 \item The costs of the part's forms wait on this half. The cost that the protocol names is the advance of the word on the bus across the ask (Q1).
-\item Each cost read on the part so far is a clock read by hand. That is the monolith's and the identity's \texttt{SR\_\allowbreak{}CLOCKLO}, or the driver's event timer. The event timer reads a launch, and not a form (P6, measured).
+\item Each cost in cycles read on the part so far is a clock read by hand, the monolith's and the identity's \texttt{SR\_\allowbreak{}CLOCKLO}. The timer register and the stamps read a launch in nanoseconds, and not a form in cycles (P6, measured).
 \end{itemize}
 \item \textbf{Stem membership has a written rule, and nothing reads it.} A set rests on two members that share a stem. Pairwise agreement inside a floor cannot decide it.
 
@@ -2561,7 +2563,7 @@ The query starts, joins, carries into, reads, leaves, stops and keeps a run. It 
 
 {\small
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3977\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6023\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3969\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6031\linewidth-2\tabcolsep\relax}}
 \toprule
 file & holds \\
 \midrule
@@ -2580,7 +2582,7 @@ file & holds \\
 \texttt{runs/\allowbreak{}sweep.\allowbreak{}c} & the host swept; \texttt{platform\_\allowbreak{}host.\allowbreak{}h} and \texttt{files\_\allowbreak{}host.\allowbreak{}js} written from the sweeps' median \\
 \texttt{tools/\allowbreak{}tools.\allowbreak{}c} & each C program that a loop runs, a row each: its sources, its includes, its language and flags, how it links, and the folders whose headers make it stale. A stale tool is built into \texttt{build/\allowbreak{}engine/\allowbreak{}<name>}, the compilers all at once, and the stamp of the last link \\
 \texttt{tools/\allowbreak{}query\_\allowbreak{}programs.\allowbreak{}c} & the programs, named by role and never by path \\
-\texttt{learn/\allowbreak{}learn.\allowbreak{}c}, \texttt{learn/\allowbreak{}learn\_\allowbreak{}steps.\allowbreak{}c}, \texttt{learn/\allowbreak{}learn\_\allowbreak{}files.\allowbreak{}c} & the part passes: discover, seed, turns, registers, costs, clock, rounds, dry and enumerate \\
+\texttt{learn/\allowbreak{}learn.\allowbreak{}c}, \texttt{learn/\allowbreak{}learn\_\allowbreak{}steps.\allowbreak{}c}, \texttt{learn/\allowbreak{}learn\_\allowbreak{}files.\allowbreak{}c} & the part passes: discover, seed, turns, registers, costs, stale, late, branch, reach, clock, rounds, dry and enumerate \\
 \texttt{learn/\allowbreak{}course.\allowbreak{}c} & the course: the whole protocol as one job and one run \\
 \texttt{learn/\allowbreak{}cross.\allowbreak{}c} & the cross alone, over the latest listed questions, carried into a run of its own; it reaches no part \\
 \texttt{learn/\allowbreak{}pairs.\allowbreak{}c}, \texttt{learn/\allowbreak{}pairs\_\allowbreak{}modes.\allowbreak{}c}, \texttt{learn/\allowbreak{}pairs\_\allowbreak{}judged.\allowbreak{}c} & the bridge's pairs put to the part, and the other modes of \texttt{orior\_\allowbreak{}klq\_\allowbreak{}identity} \\
@@ -2640,7 +2642,7 @@ A run that the loop started, and did not join, stops its writer however the loop
 
 {\scriptsize
 \setlength{\tabcolsep}{4pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1745\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2021\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1982\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2087\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2166\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.1749\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2020\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1982\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2085\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2164\linewidth-2\tabcolsep\relax}}
 \toprule
 command & builds & run in & carries, reads, leaves & runs \\
 \midrule
@@ -2650,7 +2652,7 @@ command & builds & run in & carries, reads, leaves & runs \\
 \texttt{decode -\allowbreak{}-\allowbreak{}table <table> <run.\allowbreak{}qry>}, \texttt{decode [-\allowbreak{}-\allowbreak{}latest] -\allowbreak{}-\allowbreak{}blob <name> <run.\allowbreak{}qry>} & \texttt{orior\_\allowbreak{}kdecode} & none & nothing & a run's table as \texttt{orior\_\allowbreak{}kdecode} selects it, or a blob of the run by its name printed whole \\
 \texttt{tables [<arch>.\allowbreak{}.\allowbreak{}.\allowbreak{}]} & \texttt{orior\_\allowbreak{}tables\_\allowbreak{}funnel} & \texttt{build/\allowbreak{}vendor/\allowbreak{}nvidia/\allowbreak{}qry} & the key cubins, the vendor's disassembler for Linux and the captures under \texttt{build/\allowbreak{}vendor/\allowbreak{}nvidia}; leaves the two tables of each architecture under \texttt{build/\allowbreak{}vendor/\allowbreak{}nvidia/\allowbreak{}tables} & nvcc over the key kernel for each architecture it lists, the disassembler in the harness's Ubuntu image with \texttt{tables\_\allowbreak{}intercept.\allowbreak{}so} loaded before the C library, \texttt{tables\_\allowbreak{}capture.\allowbreak{}sh}, and the funnel over each capture, each teed through the writer, the capture as \texttt{tables\_\allowbreak{}capture.\allowbreak{}console} and the funnel as \texttt{orior\_\allowbreak{}tables\_\allowbreak{}funnel.\allowbreak{}console}; the step's own lines go to the run as \texttt{tables.\allowbreak{}console} as each is said \\
 \texttt{course [-\allowbreak{}-\allowbreak{}from <step>]} & each step's own & each step's own & each step's own; \texttt{-\allowbreak{}-\allowbreak{}leave} holds for every step & the steps in order: vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, write krs, and it stops at the first that does not end with 0 \\
-\texttt{learn discover}, \texttt{seed}, \texttt{turns}, \texttt{registers}, \texttt{costs}, each \texttt{[-\allowbreak{}-\allowbreak{}base <cu>]} & the writer, the carrier, the cross, \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn}, \texttt{orior\_\allowbreak{}khw\_\allowbreak{}machine\_\allowbreak{}write}; \texttt{seed} also \texttt{orior\_\allowbreak{}sass\_\allowbreak{}listing\_\allowbreak{}seeds} & \texttt{build/\allowbreak{}engine/\allowbreak{}khw/\allowbreak{}qry} & carries \texttt{forms\_\allowbreak{}work.\allowbreak{}txt}, \texttt{forms.\allowbreak{}txt}, \texttt{overseer.\allowbreak{}txt}; reads the part's \texttt{.\allowbreak{}khw}, \texttt{.\allowbreak{}ksc}, \texttt{.\allowbreak{}kqr} and \texttt{.\allowbreak{}faulted.\allowbreak{}txt} and the three tsv; passes the seeds, and the base through nvcc and cuobjdump & \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn} with the pass's words and the carrier's, teed as \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn.\allowbreak{}console} \\
+\texttt{learn discover}, \texttt{seed}, \texttt{turns}, \texttt{registers}, \texttt{costs}, \texttt{stale}, \texttt{late}, \texttt{branch}, \texttt{reach}, each \texttt{[-\allowbreak{}-\allowbreak{}base <cu>]} & the writer, the carrier, the cross, \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn}, \texttt{orior\_\allowbreak{}khw\_\allowbreak{}machine\_\allowbreak{}write}; \texttt{seed} also \texttt{orior\_\allowbreak{}sass\_\allowbreak{}listing\_\allowbreak{}seeds} & \texttt{build/\allowbreak{}engine/\allowbreak{}khw/\allowbreak{}qry} & carries \texttt{forms\_\allowbreak{}work.\allowbreak{}txt}, \texttt{forms.\allowbreak{}txt}, \texttt{overseer.\allowbreak{}txt}; reads the part's \texttt{.\allowbreak{}khw}, \texttt{.\allowbreak{}ksc}, \texttt{.\allowbreak{}kqr} and \texttt{.\allowbreak{}faulted.\allowbreak{}txt} and the three tsv; passes the seeds, and the base through nvcc and cuobjdump & \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn} with the pass's words and the carrier's, teed as \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn.\allowbreak{}console} \\
 \texttt{learn clock [<from> [<words>]]} & \texttt{orior\_\allowbreak{}bus\_\allowbreak{}clock} & \texttt{build/\allowbreak{}engine/\allowbreak{}khw/\allowbreak{}qry} & the part's .ksc & the ADVANCES qualifier at each register of the span through the BAR0 driver, the first that advances kept as \texttt{run answers <offset> clock address} (the timer register, found by asking) \\
 \texttt{learn rounds <n>}, \texttt{learn dry [<n>]}, \texttt{learn enumerate <place>} & the same & the same & the same, the machine file under \texttt{build/\allowbreak{}engine/\allowbreak{}khw} for \texttt{dry} and \texttt{enumerate} & \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn} with the rounds; for \texttt{dry}, \texttt{-\allowbreak{}-\allowbreak{} dry}, then the vendor's writer in its \texttt{gate} mode to \texttt{sm\_\allowbreak{}86\_\allowbreak{}gate.\allowbreak{}khw} under the working folder, the carrier \texttt{-\allowbreak{}-\allowbreak{}dry -\allowbreak{}-\allowbreak{}list questions.\allowbreak{}txt} against that file, and the gate's counts read off \texttt{dry.\allowbreak{}txt} \\
 \texttt{cross [-\allowbreak{}-\allowbreak{}base <cu>]} & the writer, the carrier, the cross & \texttt{build/\allowbreak{}engine/\allowbreak{}khw/\allowbreak{}qry} & the latest run holding \texttt{questions.\allowbreak{}txt} carried in with every code and cases it lists; \texttt{forms\_\allowbreak{}work.\allowbreak{}txt}, \texttt{forms.\allowbreak{}txt}, \texttt{gated.\allowbreak{}txt} & the carrier \texttt{-\allowbreak{}-\allowbreak{}dry -\allowbreak{}-\allowbreak{}full -\allowbreak{}-\allowbreak{}list}, then the cross over it \\
@@ -3163,6 +3165,44 @@ A form's cost is the least launch's advance less the kernel's own, in the clock'
 \item Where the part named no clock, the launches are the driver's reading. The pass then keeps nothing, and says to ask the clock first.
 \end{itemize}
 
+\textbf{The unit of a cost is a core cycle.} The rule stands in P13, and the costs pass does not hold to it yet. The part spends a count of cycles on a form, and that count is the same at each speed of the core clock. A count of nanoseconds is not.
+
+\begin{itemize}
+\item \textbf{Measured} live, \texttt{learn costs -\allowbreak{}-\allowbreak{}leave all}, through the timer register. The kernel alone reads 99552 at the least, and each of three add and take forms reads 0 above it. The two reads of the BAR0 driver around each launch hide the 2048 copies. \texttt{sm\_\allowbreak{}86.\allowbreak{}ksc} holds the three rows at 0, and they are no cost.
+\item \textbf{Measured} live, \texttt{learn costs -\allowbreak{}-\allowbreak{}leave none}, between the two stamps, in nanoseconds for 2048 copies less the kernel alone. The kernel alone reads 8192 to 9216.
+\end{itemize}
+
+{\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2612\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2385\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2502\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.2502\linewidth-2\tabcolsep\relax}}
+\toprule
+run & \texttt{IADD3} add & \texttt{IADD3} take, second word & \texttt{IADD3} take, first word \\
+\midrule
+\endhead
+1 & 7168 & 7168 & 10240 \\
+2 & 18432 & 5120 & 6144 \\
+3 & 5120 & 9216 & 7168 \\
+4 & 9216 & 10240 & 5120 \\
+5, the least of 8 loads & 5120 & 36864 & 36864 \\
+6, the least of 8 loads & 6144 & 5120 & 25600 \\
+7, the least of 8 loads & 6144 & 5120 & 5120 \\
+\bottomrule
+\end{longtable}
+}
+
+\begin{itemize}
+\item \textbf{Read.} The 8 loads of one question in one process agree in most questions, and two processes do not. The load of the code is thus not the cause.
+\item \textbf{Measured}, the clocks of the part read each 50 ms beside run 7. The core clock is 375 MHz at rest, and 1770 MHz over the whole pass. The schedule of each copy stalls 5 cycles. Thus 2048 copies take 10240 cycles, 5785 ns at 1770 MHz, and each cost of run 7 is within one step of it.
+\item \textbf{Read.} The high costs of runs 5 and 6 fit 10240 cycles at a core clock near 280 MHz and 400 MHz. No run holds the clocks beside a high cost, and thus nothing proves this cause yet.
+\item \textbf{Open.} The costs question must read \texttt{SR\_\allowbreak{}CLOCKLO} before the copies and after them, and store the difference. Its cost is that difference less the difference of two reads with nothing between them.
+
+\begin{itemize}
+\item The \texttt{S2R} form of \texttt{sm\_\allowbreak{}86.\allowbreak{}khw} holds the whole number of the special register, bits 72 to 79. The part answered it for the lane (\texttt{R33}) and the block (\texttt{R37}) only.
+\item No question asked it for the clock. \texttt{frame\_\allowbreak{}relation.\allowbreak{}h} has no relation for a clock: two reads advance, and no host answer gives the word.
+\item \texttt{S2R} comes back late, and takes a write barrier. The monolith reads the clock through \texttt{CS2R}, a fixed operation of 6 cycles, and \texttt{sm\_\allowbreak{}86.\allowbreak{}khw} holds no form of it.
+\end{itemize}
+\end{itemize}
+
 \texttt{pairs cost} costs the vendor's placed forms the identity's own way: \texttt{SR\_\allowbreak{}CLOCKLO} around sixteen repeats, at a link of a chain of ours. It stops at the ruleset read until the ruleset reads whole (Open 6, item 6).
 
 \textbf{The words.} \texttt{orior\_\allowbreak{}krs\_\allowbreak{}write} writes \texttt{word\_\allowbreak{}sub} from the take forms, and \texttt{word\_\allowbreak{}shl} and \texttt{word\_\allowbreak{}shr} from the shift forms. It writes \texttt{signed\_\allowbreak{}word\_\allowbreak{}shr} where the part answers \texttt{down} read signed. \texttt{product} writes no word of the web, and stands in \texttt{sm\_\allowbreak{}86.\allowbreak{}khw} as MUL or MAD.
@@ -3222,7 +3262,7 @@ The span is where the asks start, and not an answer. The part answers which word
 \begin{itemize}
 \item The launch's cost is the advance, in the clock's count.
 \item The answer carries \texttt{clock address <offset>} after its \texttt{timed} line. The channel keeps that as the question's \texttt{clock\_\allowbreak{}address}.
-\item Where the part names none, or the BAR0 driver is out of reach, the driver's event timer times the launches as before. The answer then carries no such line.
+\item Where the part names none, or the BAR0 driver is out of reach, two stamps of the part's nanosecond clock time each launch. One kernel writes a stamp before the launch, and one after it (\texttt{platform\_\allowbreak{}device\_\allowbreak{}bounded\_\allowbreak{}nanoseconds}). The answer then carries no such line.
 \item The teacher says which clock timed the kernel's relation.
 \end{itemize}
 
@@ -3247,6 +3287,7 @@ The reader \texttt{mmio\_\allowbreak{}read\_\allowbreak{}check} proves BAR0 live
 \item \texttt{learn registers -\allowbreak{}-\allowbreak{}leave none} from the window (query140), with the carrier reading that word around each launch. The kernel's relation over 100 launches reads 7097600 counts together: the least launch 42336, and the most 331744. The answer carries \texttt{clock address 9400}.
 \item The register pass classifies 377 forms over 6066 asks, with no fault.
 \item A launch read this way carries the BAR0 driver's two reads in its count, about forty microseconds. The reference ask takes that off (Q2).
+\item \texttt{learn costs} through this register reads no cost of a form (the ladder's words, the costs). The count is of nanoseconds, and the two reads take more than the copies do.
 \end{itemize}
 \end{itemize}
 
@@ -3500,6 +3541,13 @@ The pool of the program is 256 MB and holds no round.
 
 \textbf{The cross holds the tables to the part's known answers at start.} The cross builds 4 variants of each class, and holds them against \texttt{build/\allowbreak{}vendor/\allowbreak{}nvidia/\allowbreak{}tables/\allowbreak{}sm\_\allowbreak{}86\_\allowbreak{}known.\allowbreak{}txt}. Each line must agree in kind, and a text line in guard, operation, registers, memory, control and addresses. A difference is exit 2, with a note that names the encoding and both answers. The file stays in \texttt{build/\allowbreak{}}, as its data is the vendor's.
 
+\textbf{A live run needs the instruction set of the part.} Rules 13 and 14 of the gate and the greatest legal stall read \texttt{build/\allowbreak{}vendor/\allowbreak{}nvidia/\allowbreak{}tables/\allowbreak{}sm\_\allowbreak{}86\_\allowbreak{}instructions.\allowbreak{}txt}. Without that file, the two rules hold nothing back. Thus the carrier refuses a live run without it, exits 2, and names the command that pulls it: \texttt{imp protocol tables sm\_\allowbreak{}86 -\allowbreak{}-\allowbreak{}leave all}. A dry run goes on.
+
+\begin{itemize}
+\item \textbf{Built.} The carrier checks it before it opens the clock or the part (\texttt{cubin\_\allowbreak{}safe\_\allowbreak{}tables\_\allowbreak{}read}).
+\item \textbf{Open.} No run without the file checked the refusal.
+\end{itemize}
+
 \textbf{The safety word keeps the probe legal.} The carrier's safety word sets the probe's stall. A stall of 15 reads illegal in many classes: SHF reads legal at stalls 1 to 11 only. Thus the carrier sets the greatest stall that the class reads legal (\texttt{cubin\_\allowbreak{}stall\_\allowbreak{}longest}). Rule 2 holds an instruction that no form matches to that stall. The cross's report prints the word that the cross judged.
 
 \begin{itemize}
@@ -3736,7 +3784,7 @@ It asks the frame relation of its encoding in a round of its own (\texttt{khw\_\
 \item A stored frame line keeps the guard of no operand as a register run with a place. No register field holds it. \texttt{EXIT} has two such runs, at 12-15 and 87-90. The pass must not ask it: it answers no frame relation in a round of its own, and its line would leave. The ladder lines keep the wider rule, where a register run outside every field counts too, as the wide store's register at bit 15 does.
 \item \textbf{Built.} \texttt{assemble\_\allowbreak{}check} holds a round trip of a ladder form and of a frame form, and the refusal of \texttt{S2R R10} against a one-bit run, 4 checks. \texttt{relation\_\allowbreak{}check} holds the frame load's destination and lane register whole, with its address, guard and offset kept. It holds the settings of a whole field and a form of no frame. It holds the stored \texttt{S2R} block line asked, kept on its own relation and left on another, the whole line not asked, and \texttt{EXIT} not asked, 132 checks. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes.
 \item \textbf{Measured.} \texttt{learn seed}, \texttt{learn turns} and \texttt{learn registers}, live, exit 0 with no fault. The seed asks 20837 queries and the frame round answers 0 places of 94 variants. The registers pass classifies 54 forms in 240 queries. Every frame form of \texttt{sm\_\allowbreak{}86.\allowbreak{}khw} holds its destination whole at 16-23: \texttt{S2R R7, R37}, \texttt{S2R R7}, \texttt{MOV R7, 0x20}, \texttt{MOV R7, c[0x0][0x0]}, \texttt{MOV R7, c[0x0][0x160+0x10]}, \texttt{LD.\allowbreak{}E R7, [R2.\allowbreak{}64], 0x0, R0}, \texttt{LD.\allowbreak{}E.\allowbreak{}CONSTANT R7, [R2.\allowbreak{}64], 0x0, R0}, and \texttt{ST.\allowbreak{}E [R4.\allowbreak{}64], R7, 0x1} at 32-39. The line of \texttt{EXIT} stays.
-\item \textbf{Open.} The frame round answers no place. \texttt{EXIT} and the frame forms of \texttt{S2R} and \texttt{MOV} come from the stored lines alone.
+\item \textbf{Open.} The frame round answers no place until the register pass classifies the position's own form. In the next discover, 6 places answer (the stored line and the later answer).
 \end{itemize}
 
 \section{\texorpdfstring{The compares of the stick}{The compares of the stick}}
@@ -3767,7 +3815,7 @@ The engine counts a trial as assembled only where each encoding reads back throu
 
 \textbf{A load with no write barrier faults the chain.} \texttt{pairs past} put chain 0272 to the part at 12 registers. The part faulted with \texttt{CUDA\_\allowbreak{}ERROR\_\allowbreak{}ILLEGAL\_\allowbreak{}ADDRESS}. \texttt{LD.\allowbreak{}64} set no write barrier, and \texttt{IMAD.\allowbreak{}WIDE.\allowbreak{}U32} read its result before it was back. Thus the \texttt{LDG} after it read through an address that no case gave.
 
-\textbf{The teacher asks whether a load is late.} \texttt{learn late} composes a question of its own (\texttt{khw\_\allowbreak{}learn.\allowbreak{}c}), and the part answers it (Doug: “Ask the part”). R0 holds 1, then \texttt{LD.\allowbreak{}64 R0, c[0x0][0x160+0x0]} loads the address of the cases into R0 and R1. A word operation reads R0 as data, never as an address, at the longest stall and with no barrier. The store writes that word to the cases. Where the part's word is 1, the read came before the load was back, and the operation is late.
+\textbf{The teacher asks whether a load is late.} \texttt{learn late} composes a question of its own (\texttt{late\_\allowbreak{}pass.\allowbreak{}c}), and the part answers it (Doug: “Ask the part”). R0 holds 1, then \texttt{LD.\allowbreak{}64 R0, c[0x0][0x160+0x0]} loads the address of the cases into R0 and R1. A word operation reads R0 as data, never as an address, at the longest stall and with no barrier. The store writes that word to the cases. Where the part's word is 1, the read came before the load was back, and the operation is late.
 
 The question names R0 to R11 under 12 registers, the shape that \texttt{pairs past} ran.
 
@@ -3810,7 +3858,7 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
 
 \textbf{The chains of pairs past name R10 at the least.} Each chain at its first register 2 names R10, and so pairs past asks no count below 12.
 
-\textbf{The reach pass composes the smallest code that stores} (Doug: “Composed reach question”). \texttt{learn reach} composes the code from the ruleset (\texttt{reach.\allowbreak{}c}). The code runs one block of 32 threads. R0 takes the index of the thread, and R2 and R3 take the address of its record. A word goes in R(n), R0 copies it, and the store writes R0 and R1. Thus the code names R0 to R3 and R(n), and no other register.
+\textbf{The reach pass composes the smallest code that stores} (Doug: “Composed reach question”). \texttt{learn reach} composes the code from the ruleset (\texttt{reach\_\allowbreak{}pass.\allowbreak{}c}). The code runs one block of 32 threads. R0 takes the index of the thread, and R2 and R3 take the address of its record. A word goes in R(n), R0 copies it, and the store writes R0 and R1. Thus the code names R0 to R3 and R(n), and no other register.
 
 The pass asks each count below the least count that the \texttt{.\allowbreak{}ksc} answers. At each count it walks n down from one less than the count. The first n where every thread stores the word is the highest register that the count reaches. Each count is a question of its own, \texttt{register past <count>}. Thus pairs past now replaces only the rows of the counts that it walks (\texttt{past\_\allowbreak{}rows\_\allowbreak{}written}).
 
@@ -3832,7 +3880,7 @@ The pass asks each count below the least count that the \texttt{.\allowbreak{}ks
 \textbf{The pass asks a question of one read too} (Doug: “Add a one-read form”). That question has no read before the links. The pass asks each load at each count with one read and with two. The row keeps the shape and the stale reads of each block: \texttt{run answers <stale> stale <load> <links> <reads> <first> <stale 0> <stale 1>}. \texttt{<first>} is 1 for two reads and 0 for one read.
 
 \begin{itemize}
-\item \textbf{Built.} \texttt{khw\_\allowbreak{}learn.\allowbreak{}c} composes both shapes from the same texts. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes, and \texttt{stale\_\allowbreak{}check} holds the texts as before.
+\item \textbf{Built.} \texttt{stale\_\allowbreak{}pass.\allowbreak{}c} composes both shapes from the same texts. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes, and \texttt{stale\_\allowbreak{}check} holds the texts as before.
 \item \textbf{Measured} live, \texttt{learn stale -\allowbreak{}-\allowbreak{}leave none}, then \texttt{-\allowbreak{}-\allowbreak{}leave all}. The part answers 52 questions of 52 in each run, with no fault.
 
 \begin{itemize}
@@ -3858,7 +3906,7 @@ The pass asks each count below the least count that the \texttt{.\allowbreak{}ks
 
 The distance of \texttt{BRA} is a signed count of 4-byte steps from the place after the branch, at bits 34 to 81. Bits 32 and 33 belong to the operation.
 
-\textbf{The teacher asks the part} (Doug: “We should really ask the part whenever we can”). \texttt{learn branch} composes a whole code of its own (\texttt{khw\_\allowbreak{}learn.\allowbreak{}c}). R0 takes 2, then the branch comes. The place after the branch sets R0 to 3. Each thread stores R0.
+\textbf{The teacher asks the part} (Doug: “We should really ask the part whenever we can”). \texttt{learn branch} composes a whole code of its own (\texttt{branch\_\allowbreak{}pass.\allowbreak{}c}). R0 takes 2, then the branch comes. The place after the branch sets R0 to 3. Each thread stores R0.
 
 The branch word is the self branch of the \texttt{measuring\_\allowbreak{}stick} with the distance set. The pass asks the distance 0 and the distance over the place after the branch, 16 bytes. The row is \texttt{run answers <taken> branch <distance> <reads>}, where \texttt{<taken>} counts the reads of 2.
 
@@ -3895,7 +3943,40 @@ The branch word is the self branch of the \texttt{measuring\_\allowbreak{}stick}
 
 \begin{itemize}
 \item \textbf{Built.} \texttt{relation\_\allowbreak{}check} holds the arranged kernel, the form that goes again, and the answers that take its relation, 145 checks. \texttt{stale\_\allowbreak{}check} holds 18 checks.
-\item \textbf{Open.} No live run asked the part this question. The line stays in \texttt{sm\_\allowbreak{}86.\allowbreak{}khw} until one does.
+\item \textbf{Measured} live, \texttt{learn registers -\allowbreak{}-\allowbreak{}leave all}. The part answers no relation for \texttt{0x0800000700067210 0x000fc8000791e106} with R6 loaded, and its line leaves \texttt{sm\_\allowbreak{}86.\allowbreak{}khw}.
+\end{itemize}
+
+\section{\texorpdfstring{The stored line and the later answer}{The stored line and the later answer}}
+
+\textbf{The place of the answer answers the relation too.} A register run is the destination where one of its two settings leaves the word of the answer unwritten. That alone is not enough: a third source can give the same word. In \texttt{-\allowbreak{}R0 + R7 + RZ}, the run of the third source set to R0 gives it. Thus the other setting must also give the answer of the relation (\texttt{registers\_\allowbreak{}read.\allowbreak{}c}).
+
+\textbf{The special register goes whole.} The turns show only the bits whose turn the vendor's reader lets through. Thus the run of the special register can end before its field does. A lane or a block form takes the whole field of 8 bits (\texttt{khw\_\allowbreak{}special\_\allowbreak{}register\_\allowbreak{}whole}).
+
+\textbf{The later answer stays.} Two forms of one relation can print one shape. The form that the part answered last stays in the machine file, and the earlier one leaves (\texttt{sass\_\allowbreak{}machine\_\allowbreak{}take\_\allowbreak{}related}).
+
+\textbf{A stored line reads back with its guard and its qualifiers.} A run that prints no operand is a guard, a qualifier or a flag. Its place, the guard field of the \texttt{.\allowbreak{}ksc} and its count of bits tell which (\texttt{forms\_\allowbreak{}unprinted\_\allowbreak{}type}). Without this, the composed questions of \texttt{stale}, \texttt{late} and \texttt{branch} do not assemble, and the passes ask nothing.
+
+\textbf{A void form hides no stored form.} Only a classified form of the working set takes the place of a stored form at its encoding (\texttt{khw\_\allowbreak{}kept\_\allowbreak{}forms\_\allowbreak{}named}).
+
+\begin{itemize}
+\item \textbf{Built.} \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes the checks of these rules: \texttt{relation\_\allowbreak{}check} 149, \texttt{round\_\allowbreak{}related\_\allowbreak{}check} 31, \texttt{stale\_\allowbreak{}check} 18 and \texttt{assemble\_\allowbreak{}check} 12, 0 failed.
+\item \textbf{Measured} live, two rounds of \texttt{learn discover}, \texttt{turns} and \texttt{registers}, from an empty working set, with no fault.
+
+\begin{itemize}
+\item The first round seeds the kernel's form. Its passes ask 3, 96 and 13 queries, and classify 1 form.
+\item In the second round, 6 places answer a frame relation, and the discover widens 6 forms. Its passes ask 170, 754 and 120 queries, and classify 6 forms.
+\item \texttt{sm\_\allowbreak{}86.\allowbreak{}khw} names the add as \texttt{IADD3 R7, R0, R7, RZ}, the takes as \texttt{IADD3 R7, -\allowbreak{}R0, R7, RZ} and \texttt{IADD3 R7, R0, -\allowbreak{}R7, RZ}, and \texttt{S2R} with \texttt{R33} for the lane and \texttt{R37} for the block.
+\item \texttt{write krs} gives \texttt{word\_\allowbreak{}add} as \texttt{IADD3 \{to\}, \{left\}, \{right\}, RZ}, and \texttt{thread\_\allowbreak{}idx\_\allowbreak{}x} as \texttt{S2R \{to\}, R33}.
+\end{itemize}
+\item \textbf{Measured} live, \texttt{learn stale}, \texttt{late}, \texttt{branch} and \texttt{reach}, each \texttt{-\allowbreak{}-\allowbreak{}leave all}, with no fault.
+
+\begin{itemize}
+\item \texttt{stale}: 56 questions of 56 answer. One read is stale at 0, 1 and 2 links, and fresh from 3 links on. Two reads are stale at each count.
+\item \texttt{branch}: 0 of 256 reads go over the place at distance 0, and 256 of 256 at distance 16.
+\item \texttt{late} and \texttt{reach} ask nothing new. The \texttt{.\allowbreak{}ksc} holds the answer of \texttt{LD.\allowbreak{}64} and of each count from 4.
+\end{itemize}
+\item \textbf{Open.} \texttt{MOV R7, 0x20} ends void in the working set. The gather of the runs cuts its 32-bit immediate at bit 39 (\texttt{khw\_\allowbreak{}runs\_\allowbreak{}gathered}), as the read barrier's field lies inside the immediate's. The stored line stays.
+\item \textbf{Open.} \texttt{LD.\allowbreak{}E.\allowbreak{}CONSTANT} ends void: the pass finds no address in it. Nothing gives the cause yet. The stored line stays.
 \end{itemize}
 
 \section{\texorpdfstring{The leave step reads the files of the run}{The leave step reads the files of the run}}
