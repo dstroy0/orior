@@ -237,6 +237,62 @@ static void replace_checked(void)
     view_ended(key);
 }
 
+// The handles round the middle key of a curve of Spine, as its editor draws them for five values of that key. Each line
+// has the value, and the handle out of the key before it. Its own two handles follow, and the handle into the key after
+// it.
+// The numbers are pixels of a picture, and thus each has an error of up to 2
+#define FOLLOW_LINES 7u
+#define FOLLOW_NEAR 2.5f
+static const float s_followed[FOLLOW_LINES][5] = {
+    {263.5f, 118.5f, 172.5f, 351.5f, 438.5f}, {303.0f, 136.5f, 247.5f, 357.5f, 410.5f},
+    {359.0f, 161.5f, 352.5f, 364.5f, 370.5f}, {411.0f, 184.5f, 410.5f, 410.5f, 333.5f},
+    {177.0f, 79.5f, 9.5f, 340.5f, 499.5f},    {129.0f, 57.5f, 0.0f, 255.5f, 533.7f},
+    {-3.0f, -1.5f, -3.5f, -3.5f, 627.1f}};
+
+// 1 where the handles of the curve in the skeleton of the view `key` are those of the line `line` of Spine. The last
+// two lines have the handle into the last key past the edge of the picture, and it follows from its scale
+static int follow_stands(const char *key, const float *line)
+{
+    const Reddo2dSkeleton *const skeleton = skeleton_text_kept(key);
+    if ((skeleton == NULL) || (skeleton->count.keys != 3u))
+    {
+        return 0;
+    }
+    const float handles[4] = {skeleton->keys[0].handles[0][1], skeleton->keys[0].handles[0][3],
+                              skeleton->keys[1].handles[0][1], skeleton->keys[1].handles[0][3]};
+    int same = 1;
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        same = same && (arith_abs_f32(handles[at] - line[at + 1u]) < FOLLOW_NEAR);
+    }
+    return same;
+}
+
+static void follow_checked(void)
+{
+    static const char s_curve[] = "skeleton hero\nfps 10\nbone a\nanimation walk\n"
+                                  "time 0\na.translatex(px 0) curve bezier 0.168 92.5 0.353 66.5\n"
+                                  "time 0.45\na.translatex(px 207) curve bezier 0.545 344.5 0.746 478.5\n"
+                                  "time 0.901\na.translatex(px 366)\nend\n";
+    file_written("skel/followed.skeleton", s_curve);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/followed.skeleton", key_text);
+    unsigned int count = 0u;
+    unsigned int length = 0u;
+    const unsigned int entry = timeline_held(key, 8u, &count, &length);
+    cli_check((entry == 1u) && (count == 3u), "the hold has the middle key of the curve");
+    for (unsigned int line = 0u; line < FOLLOW_LINES; line += 1u)
+    {
+        cli_check(entry_replaced(entry, count, length, (double)s_followed[line][0], 0.0) &&
+                      follow_stands(key, s_followed[line]) && kept_stands(key),
+                  "the handles follow a new value of a key as in Spine");
+    }
+    cli_check(entry_replaced(entry, count, length, 207.0, 0.0) && view_holds(key, s_curve),
+              "the value of the press gives the curve of the press back");
+    r2d_skeleton_held.released();
+    view_ended(key);
+}
+
 // whether the key `key` stands at the seconds at `context`
 static int time_kept(const void *context, const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
 {
@@ -560,6 +616,7 @@ int program_main(int word_count, char **words)
     drag_checked();
     copy_checked();
     replace_checked();
+    follow_checked();
     picked_checked();
     run_checked();
     open_checked();

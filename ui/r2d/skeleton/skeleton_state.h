@@ -73,6 +73,7 @@
 #include "skeleton_sequence.h"
 #include "skeleton_sheet_pick.h"
 #include "skeleton_sheet_view.h"
+#include "skeleton_size.h"
 #include "skeleton_skin_copy.h"
 #include "skeleton_skin_link.h"
 #include "skeleton_slot_color.h"
@@ -315,6 +316,8 @@ typedef struct
     int plot_snapped;
     float plot_snap;
     unsigned int graph_shape;
+    // the curve that a button of the Graph gave last, REDDO2D_CURVE_*
+    unsigned int graph_curve;
 } SkeletonGraph;
 
 // The open text field: which one it is, its text and the length of it. Last is 1 where the next typed text takes the

@@ -15,8 +15,9 @@
 // the frames a second of a new skeleton. The eighth is Editor frame rate, the frames a second that r2d draws at most,
 // 0 for each refresh of the display.
 //
-// The last two are choices. Toolbar position is the place of the main toolbar in its row, left, center or right.
-// Toolbar text labels are automatic, shown or hidden. Then the count of the settings
+// The last three are choices. Toolbar position is the place of the main toolbar in its row, left, center or right.
+// Toolbar text labels are automatic, shown or hidden. Default curve is the curve of a new key: linear, stepped, bezier,
+// or the one that the curve buttons of the Graph gave last. Then the count of the settings
 #define R2D_SKELETON_SIZE_ROW 0u
 #define R2D_SKELETON_SIZE_INDENT 1u
 #define R2D_SKELETON_SIZE_BONE 2u
@@ -27,7 +28,11 @@
 #define R2D_SKELETON_SIZE_RATE 7u
 #define R2D_SKELETON_SIZE_TOOLBAR 8u
 #define R2D_SKELETON_SIZE_LABELS 9u
-#define R2D_SKELETON_SIZES 10u
+#define R2D_SKELETON_SIZE_CURVE 10u
+#define R2D_SKELETON_SIZES 11u
+
+// the word of Default curve after those of REDDO2D_CURVE_*: the curve that a button gave last
+#define R2D_SKELETON_CURVE_LAST 3u
 
 // the words of the text labels of the main toolbar: hidden where the toolbar does not fit with them, shown, or hidden
 #define R2D_SKELETON_LABELS_AUTOMATIC 0u

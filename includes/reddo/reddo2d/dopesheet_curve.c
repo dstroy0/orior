@@ -15,6 +15,11 @@
 #include "dopesheet_internal.h"
 #include "statement.h"
 
+// the halves of the search for a time on a curve, which end below the places of a kept time
+#define CURVE_HALVES 40u
+// the least part of a deform that a step can have as its whole
+#define CURVE_LEAST 0.000001
+
 // the words of the curves, in the order of their codes
 static const char *const s_curve_words[] = {"linear", "stepped", "bezier"};
 
@@ -82,6 +87,82 @@ void dopesheet_curve_made(Reddo2dDopesheetEntry *entry)
     {
         dopesheet_curve_owned(entry, dopesheet_curve_bezier(entry) ? entry->bezier : s_line);
     }
+}
+
+void dopesheet_curve_lined(Reddo2dDopesheetEntry *entry, const Reddo2dDopesheetEntry *next)
+{
+    for (unsigned int curve = 0u; curve < entry->curves; curve += 1u)
+    {
+        entry->rise[curve] =
+            (entry->timeline == REDDO2D_TIMELINE_DEFORM) ? 1.0f : (next->values[curve] - entry->values[curve]);
+    }
+    dopesheet_curve_owned(entry, s_line);
+}
+
+// the place at the share `along` from `one` to `other`
+static double dopesheet_between(double one, double other, double along)
+{
+    return one + ((other - one) * along);
+}
+
+void dopesheet_curve_split(Reddo2dDopesheetEntry *before, Reddo2dDopesheetEntry *entry, double part)
+{
+    dopesheet_curve_made(before);
+    for (unsigned int curve = 0u; curve < before->curves; curve += 1u)
+    {
+        // the points of the curve from its first key: the times as parts of the step, and the values as offsets
+        float *const held = before->handles[curve];
+        const double rise = (double)before->rise[curve];
+        const double times[4] = {0.0, (double)held[0], (double)held[2], 1.0};
+        const double values[4] = {0.0, (double)held[1], rise + (double)held[3], rise};
+        // the time of the curve goes up, and each step halves the range of the place along it
+        double low = 0.0;
+        double high = 1.0;
+        for (unsigned int step = 0u; step < CURVE_HALVES; step += 1u)
+        {
+            const double middle = (low + high) * 0.5;
+            const double back = 1.0 - middle;
+            const double time = (3.0 * back * back * middle * times[1]) + (3.0 * back * middle * middle * times[2]) +
+                                (middle * middle * middle);
+            low = (time < part) ? middle : low;
+            high = (time < part) ? high : middle;
+        }
+        const double along = (low + high) * 0.5;
+        // the points between the points of the curve, three times, end at the place of the new key
+        const double *const axes[2] = {times, values};
+        double one[2];
+        double two[2];
+        double three[2];
+        double four[2];
+        double stands[2];
+        for (unsigned int axis = 0u; axis < 2u; axis += 1u)
+        {
+            const double middle = dopesheet_between(axes[axis][1], axes[axis][2], along);
+            one[axis] = dopesheet_between(axes[axis][0], axes[axis][1], along);
+            four[axis] = dopesheet_between(axes[axis][2], axes[axis][3], along);
+            two[axis] = dopesheet_between(one[axis], middle, along);
+            three[axis] = dopesheet_between(middle, four[axis], along);
+            stands[axis] = dopesheet_between(two[axis], three[axis], along);
+        }
+        // the curve of a deform goes from 0 to 1 in each step
+        const int deforms = entry->timeline == REDDO2D_TIMELINE_DEFORM;
+        const double first = (deforms && (stands[1] > CURVE_LEAST)) ? stands[1] : 1.0;
+        const double rest = (deforms && ((1.0 - stands[1]) > CURVE_LEAST)) ? (1.0 - stands[1]) : 1.0;
+        // a part of a step and an offset of a value lie far inside the range of a float
+        float *const own = entry->handles[curve];
+        own[0] = (float)((three[0] - part) / (1.0 - part));
+        own[1] = (float)((three[1] - stands[1]) / rest);
+        own[2] = (float)((four[0] - part) / (1.0 - part));
+        own[3] = (float)((four[1] - rise) / rest);
+        held[0] = (float)(one[0] / part);
+        held[1] = (float)(one[1] / first);
+        held[2] = (float)(two[0] / part);
+        held[3] = (float)((two[1] - stands[1]) / first);
+        entry->rise[curve] = deforms ? 1.0f : (float)(rise - stands[1]);
+        before->rise[curve] = deforms ? 1.0f : (float)stands[1];
+    }
+    entry->owned = 1u;
+    entry->own = REDDO2D_CURVE_BEZIER;
 }
 
 int reddo2d_dopesheet_handled(const Reddo2dDopesheetCfg *args)

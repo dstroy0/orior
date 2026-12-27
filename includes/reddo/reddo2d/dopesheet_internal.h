@@ -66,6 +66,12 @@ int dopesheet_curve_bezier(const Reddo2dDopesheetEntry *entry);
 // The key `entry` given a bezier of its own where it has none. A bezier of its time keeps its shape, and another curve
 // takes the handles of a line (dopesheet_curve.c)
 void dopesheet_curve_made(Reddo2dDopesheetEntry *entry);
+// The bezier of the key `before` split at the share `part` of its step, where the new key `entry` goes. The two keys
+// take the two parts, and the curve through them stays that of `before`. Each handle stands against its key, and thus
+// the parts follow the values of the new key (dopesheet_curve.c)
+void dopesheet_curve_split(Reddo2dDopesheetEntry *before, Reddo2dDopesheetEntry *entry, double part);
+// the new key `entry` given the handles of a line to the values of the key `next` (dopesheet_curve.c)
+void dopesheet_curve_lined(Reddo2dDopesheetEntry *entry, const Reddo2dDopesheetEntry *next);
 // The handles of the automatic key `entry` at the time `time` placed from the keys before and after it, as the write
 // gives them. `previous` is the key before it in its timeline at `previous_time`, and `next` the key after it at
 // `next_time`. Each is NULL where none is. The handle out goes into the curve of the key where it is a bezier. The

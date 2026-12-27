@@ -5,6 +5,8 @@
 
 int skeleton_move_graph_curved_called(const SkeletonMoveCfg *args)
 {
+    args->owns->graph->graph_curve =
+        (args->args->curve <= REDDO2D_CURVE_BEZIER) ? args->args->curve : args->owns->graph->graph_curve;
     skeleton_edit_curve_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
     return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}) &&
            EMBED_CALL(r2d_skeleton_take.curved, R2dSkeletonTakeCfg,
@@ -19,6 +21,8 @@ int skeleton_move_graph_curved_called(const SkeletonMoveCfg *args)
 
 int skeleton_move_graph_shaped_called(const SkeletonMoveCfg *args)
 {
+    // each preset gives a bezier
+    args->owns->graph->graph_curve = REDDO2D_CURVE_BEZIER;
     skeleton_edit_curve_released(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
     return skeleton_call_keys_taken(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}) &&
            EMBED_CALL(r2d_skeleton_take.shaped, R2dSkeletonTakeCfg,

@@ -259,6 +259,22 @@ static Reddo2dKey *pose_frame_made(const Reddo2dSkeleton *skeleton, unsigned int
     return keys;
 }
 
+// the curve of the setting Default curve given to each new key of `take`
+static void pose_keys_curved(const SkeletonCallCfg *args, R2dSkeletonTake *take)
+{
+    const unsigned int chosen = EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_CURVE);
+    const unsigned int curve = (chosen == R2D_SKELETON_CURVE_LAST) ? args->state->graph->graph_curve : chosen;
+    for (unsigned int at = 0u; (curve != REDDO2D_CURVE_LINEAR) && (at < take->count); at += 1u)
+    {
+        if (take->entries[at].placed != 0u)
+        {
+            // a key with no curve refuses one
+            (void)EMBED_CALL(reddo2d_dopesheet.curved, Reddo2dDopesheetCfg, .entries = take->entries,
+                             .entries_count = take->count, .entry = at, .curve = curve);
+        }
+    }
+}
+
 void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
 {
     SkeletonKeysPut *const put = (SkeletonKeysPut *)args->context;
@@ -306,6 +322,7 @@ void skeleton_call_pose_text_keyed(const SkeletonCallCfg *args)
                          skeleton_read_constraint_put(&(SkeletonReadCfg){.state = args->state, .put = &keys}) &&
                          skeleton_read_sequence_put(&(SkeletonReadCfg){.state = args->state, .put = &keys});
         put->put = kept && (any != 0u);
+        pose_keys_curved(args, take);
     }
     if (pose != NULL)
     {

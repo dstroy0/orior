@@ -856,6 +856,14 @@ handles of its bezier. Value is the mode at the open. With Value, each handle ke
 across with the step. With Shape, each handle keeps its seconds from its key, inside the new step, and the key takes a
 bezier of its own.
 
+A new value of a key keeps the shape of the curves beside it, as in Spine 4.3. The handles of each step scale with its
+rise, and the two handles of the key stay in one line. Where the key goes past the value of a key beside it, its two
+handles go level.
+
+A new key between two keys with a bezier splits that curve, and the curve does not change. Between two keys with a
+stepped curve it takes a stepped curve. Each other new key takes the curve of the setting Default curve: linear, stepped, bezier or
+last chosen. The last one is the curve that a curve button or a preset gave last.
+
 Store of the Graph keeps the body of the active animation and each of its curves. The Graph draws each kept curve
 dim behind the same curve on show, and a second Store lets the store go. Swap puts the kept body in place of the body
 in the text, as one step of undo. The store then keeps the body that Swap replaced.

@@ -86,6 +86,10 @@ void reddo2d_dopesheet_edit_ended(const Reddo2dDopesheetEditCfg *args);
 // With `replaces` 1 the keys at `places_read` go out, whatever the write, and the new keys come for them. A new key
 // with the line of a key that goes stays at that line where its time stays.
 //
+// With `follows` 1 the handles of a bezier follow a new value of a key, as in Spine 4.3, and the curve keeps its shape.
+// The handles of a step scale with its rise. The two handles of the key stay in one line, and they go level where the
+// key passes the value of a key beside it.
+//
 // A key that comes onto another key of its timeline takes its place, as in Spine. The line of the statement of each
 // named key after the edit goes into `lines_out`, then that of each new key. A key that the edit deletes has
 // REDDO2D_NONE.
@@ -139,6 +143,7 @@ struct Reddo2dDopesheetEditCfg
     double pivot;
     double factor;
     unsigned int shape;
+    int follows;
     int (*lines)(const Reddo2dSkeletonLinesCfg *args);
     const void *context;
     int back;

@@ -94,7 +94,10 @@ typedef struct
 //
 // The states of the handles end the record, `automatic` and `separate` (skeleton.h). `said` is 1 where the statement
 // in the text gives a curve of its own or a state. The write puts the statement of such a key again. Thus a curve
-// or a state that the key no longer has leaves the text
+// or a state that the key no longer has leaves the text.
+//
+// `placed` is 1 for a new key that a put of its values gave. Between two keys with a bezier or a stepped curve, the
+// edit gives it that curve, and the curve keeps its shape (dopesheet_edit.c)
 typedef struct
 {
     double time;
@@ -119,6 +122,7 @@ typedef struct
     unsigned int automatic;
     unsigned int separate;
     unsigned int said;
+    unsigned int placed;
 } Reddo2dDopesheetEntry;
 
 // A key of a row: its frame, the place of its record in the table of keys, its curve, and the line of its statement.

@@ -403,7 +403,7 @@ static int held_changed(const R2dSkeletonHeldCfg *args, Reddo2dSkeleton *skeleto
                                 .fresh_read = put->fresh, .fresh_count = put->fresh_count, .fresh_text = put->text,
                                 .fresh_length = put->length, .own = put->own, .replaces = put->replaces,
                                 .write = put->write, .shift = put->shift, .pivot = args->pivot, .factor = args->factor,
-                                .shape = args->shape, .lines = held_line_read, .context = before) &&
+                                .shape = args->shape, .follows = 1, .lines = held_line_read, .context = before) &&
                      EMBED_CALL(reddo2d_dopesheet_edit.netted, Reddo2dDopesheetEditCfg, .edit_before = before,
                                 .edit_read = after, .net = &s_held.net, .owner = g_skeleton_owner);
     const int stands = EMBED_CALL(reddo2d_dopesheet_edit.applied, Reddo2dDopesheetEditCfg,

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_editor_keys_test.c: the keys of the skeleton editor for each kind of record. The check opens each skeleton
 // of its own in a view and bakes it through the store of the sheets. Then it presses the view as a person does
+#include "../../../../../ui/r2d/skeleton/skeleton_size.h"
 #include "skeleton_editor_check.h"
 
 // whether the camera of the viewport has the zoom `zoom`, with the place `x`, `y` of the frame at the middle
@@ -1542,6 +1543,70 @@ static void reset_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// the setting Default curve put to `curve`, then a key of the turn of the arm at the frame `frame_at`: 1 where one went
+// in
+static int curve_keyed(unsigned int curve, unsigned int frame_at)
+{
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_CURVE, .value = curve);
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = frame_at);
+    return EMBED_CALL(r2d_skeleton_key.set, R2dSkeletonEditorCfg, .tool = REDDO2D_TOOL_ROTATE);
+}
+
+// The curve of a new key, as Spine gives it. Between two keys with a bezier the key splits the curve, and between two
+// with a stepped one it takes a stepped one. Else it takes the setting Default curve
+static void curves_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_gate[] = "skeleton gate\n"
+                                 "x -8\ny -8\nsize 16 16\nfps 10\n"
+                                 "bone root\n"
+                                 "bone root.arm length 4\n"
+                                 "animation swing\n"
+                                 "time 0\n"
+                                 "root.arm.rotate(deg 0) curve bezier 0.25 0 0.75 90\n"
+                                 "time 1\n"
+                                 "root.arm.rotate(deg 90)\n"
+                                 "time 2\n"
+                                 "root.arm.rotate(deg 0) curve stepped\n"
+                                 "time 3\n"
+                                 "root.arm.rotate(deg 30)\n"
+                                 "end\n";
+    file_written("skel/gate.skeleton", s_gate);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/gate.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/gate.skeleton", s_gate, 1ULL);
+    (void)editor_stepped(key, "skel/gate.skeleton");
+    (void)row_pressed(work, frame, REDDO2D_TREE_ANIMATION, "swing");
+    (void)editor_stepped(key, "skel/gate.skeleton");
+    (void)row_pressed(work, frame, REDDO2D_TREE_BONE, "arm");
+    (void)editor_stepped(key, "skel/gate.skeleton");
+    cli_check(curve_keyed(REDDO2D_CURVE_LINEAR, 5u) &&
+                  view_holds(key, "time 0\nroot.arm.rotate(deg 0) curve bezier 0.125 0 0.3125 22.5\n"
+                                  "time 0.5\nroot.arm.rotate(deg 45) curve bezier 0.6875 67.5 0.875 90\ntime 1\n"),
+              "a new key on a bezier splits it, and the curve stays as it is");
+    text_undone(key);
+    cli_check(view_holds(key, s_gate), "one undo gives the whole curve back");
+    cli_check(curve_keyed(REDDO2D_CURVE_LINEAR, 25u) &&
+                  view_holds(key, "time 2.5\nroot.arm.rotate(deg 0) curve stepped\ntime 3\n"),
+              "a new key between two keys with a stepped curve is stepped");
+    text_undone(key);
+    cli_check(curve_keyed(REDDO2D_CURVE_LINEAR, 15u) && view_holds(key, "time 1.5\nroot.arm.rotate(deg 45)\ntime 2\n"),
+              "a new key on a line is linear with Default curve as it starts");
+    text_undone(key);
+    cli_check(curve_keyed(REDDO2D_CURVE_BEZIER, 15u) &&
+                  view_holds(key, "time 1.5\nroot.arm.rotate(deg 45) curve bezier 1.6667 30 1.8333 15\ntime 2\n"),
+              "with bezier as Default curve it takes the handles of a line");
+    text_undone(key);
+    (void)EMBED_CALL(r2d_skeleton_graph.curved, R2dSkeletonEditorCfg, .key = key, .curve = REDDO2D_CURVE_STEPPED);
+    cli_check(curve_keyed(R2D_SKELETON_CURVE_LAST, 15u) &&
+                  view_holds(key, "time 1.5\nroot.arm.rotate(deg 45) curve stepped\ntime 2\n"),
+              "with last chosen it takes the curve that a button gave last");
+    text_undone(key);
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_CURVE, .value = REDDO2D_CURVE_LINEAR);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // a press on the part `part` of the row `row` of the sequence
 static int sequence_pressed(Work *work, const WindowFrame *frame, unsigned int row, unsigned int part)
 {
@@ -1822,6 +1887,7 @@ int program_main(int word_count, char **words)
     dots_checked(&room.work, &room.frame);
     position_checked(&room.raster, &room.work, &room.frame, room.palette);
     grid_checked(&room.raster, &room.work, &room.frame, room.palette);
+    curves_checked(&room.work, &room.frame);
     camera_checked(&room.raster, &room.work, &room.frame, room.palette);
     reset_checked(&room.work, &room.frame);
     sharp_checked(&room.raster, &room.work, &room.frame, room.palette);

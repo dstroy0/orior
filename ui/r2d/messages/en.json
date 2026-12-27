@@ -91,6 +91,7 @@
     "menu.preferences.spine.pan-momentum": "Pan momentum",
     "menu.preferences.spine.toolbar-position": "Toolbar position",
     "menu.preferences.spine.toolbar-text-labels": "Toolbar text labels",
+    "menu.preferences.spine.default-curve": "Default curve",
     "menu.preferences.spine.interface-animations": "Interface animations",
     "menu.preferences.spine.editor-frame-rate": "Editor frame rate",
     "menu.preferences.spine.show-fps": "Show FPS",

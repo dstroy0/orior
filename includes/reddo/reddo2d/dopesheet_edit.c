@@ -17,6 +17,7 @@
 // reads
 #include "dopesheet_edit.h"
 
+#include "../../base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -24,6 +25,9 @@
 
 // the keys on each side of a move whose curves the move can change
 #define EDIT_BESIDE 2u
+
+// the most difference of two values that the text gives as one
+#define EDIT_SAME 0.00005f
 
 // what an edit does with a key: the key keeps its time, moves to a new one, or goes
 #define EDIT_STAYS 0u
@@ -38,9 +42,10 @@
 // follow, and its place in the table of keys.
 //
 // Then come 1 for a key that the caller names or gives, 1 for a new key, and its place in the keys of the caller. What
-// the edit does with it follows, and 1 where its statement takes a new curve. Then come the run that puts its lines,
-// and the place of its statement among the lines of that run. Last come the keys after it and before it in its
-// timeline. Each of those is REDDO2D_NONE where none is
+// the edit does with it follows, and 1 where its statement takes a new curve. `split` is 1 where a new key split its
+// curve, and `was` is the place in the table of the key that it stands for. Then come the run that puts its lines, and
+// the place of its statement among the lines of that run. Last come the keys after it and before it in its timeline.
+// Each of those is REDDO2D_NONE where none is
 typedef struct
 {
     Reddo2dDopesheetEntry entry;
@@ -56,6 +61,8 @@ typedef struct
     unsigned int named;
     unsigned int fate;
     unsigned int turned;
+    unsigned int split;
+    unsigned int was;
     unsigned int run;
     unsigned int row;
     unsigned int next;
@@ -480,6 +487,186 @@ static double edit_seconds(const EditWalk *walk, unsigned int at)
     return (at != REDDO2D_NONE) ? edit_tick_seconds(walk->keys[at].tick) : 0.0;
 }
 
+// The curve of the new key `at` of the segment `segment`, which a put of its values gave. Between two keys with a
+// stepped curve it takes a stepped curve too. Between two keys with a bezier it takes a part of that curve, as in
+// Spine, and the curve stays as it is. Another new key keeps the curve that it came with
+static void edit_key_joined(EditWalk *walk, const EditSegment *segment, unsigned int at)
+{
+    EditKey *const key = &walk->keys[segment->run.from + at];
+    unsigned int places[2];
+    const unsigned int previous = edit_beside(walk, segment, at, 0u, &places[0]);
+    const unsigned int next = edit_beside(walk, segment, at, 1u, &places[1]);
+    if (next == REDDO2D_NONE)
+    {
+        return;
+    }
+    EditKey *const after = &walk->keys[next];
+    EditKey *const before = (previous != REDDO2D_NONE) ? &walk->keys[previous] : NULL;
+    const int stays = (before != NULL) && (before->fate == EDIT_STAYS) && (after->fate == EDIT_STAYS) &&
+                      (before->entry.curves == key->entry.curves);
+    const unsigned int curve = !stays                        ? REDDO2D_CURVE_LINEAR
+                               : (before->entry.owned != 0u) ? before->entry.own
+                                                             : before->entry.curve;
+    if (curve == REDDO2D_CURVE_BEZIER)
+    {
+        const double start = edit_seconds(walk, previous);
+        const double step = edit_seconds(walk, next) - start;
+        dopesheet_curve_split(&before->entry, &key->entry, (edit_seconds(walk, segment->run.from + at) - start) / step);
+        // an automatic curve goes on through the new key
+        key->entry.automatic = before->entry.automatic;
+        before->split = 1u;
+        return;
+    }
+    if (curve == REDDO2D_CURVE_STEPPED)
+    {
+        key->entry.owned = 1u;
+        key->entry.own = REDDO2D_CURVE_STEPPED;
+        return;
+    }
+    if ((key->entry.owned != 0u) && (key->entry.own == REDDO2D_CURVE_BEZIER))
+    {
+        dopesheet_curve_lined(&key->entry, &after->entry);
+    }
+}
+
+// the place in the table of the key of the segment `segment` whose statement is at `line`, REDDO2D_NONE for none. The
+// keys of a timeline go by time, and so do their lines
+static unsigned int edit_place_lined(const EditWalk *walk, const EditSegment *segment, unsigned int line)
+{
+    const Reddo2dKey *const keys = walk->args->skeleton_read->keys;
+    unsigned int low = segment->run.place;
+    unsigned int high = segment->run.place + segment->run.out;
+    const unsigned int end = high;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = keys[middle].line < line;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    return ((low < end) && (keys[low].line == line)) ? low : REDDO2D_NONE;
+}
+
+// 1 where the key `key` has a bezier of its own to the next key
+static int edit_bends(const EditKey *key)
+{
+    return (key != NULL) && (key->entry.owned != 0u) && (key->entry.own == REDDO2D_CURVE_BEZIER);
+}
+
+// 1 where the two handles of the key `key` go in one line. Both of its curves are beziers then
+static int edit_linked(const EditKey *previous, const EditKey *key)
+{
+    return edit_bends(previous) && edit_bends(key) && (key->entry.separate == 0u);
+}
+
+// 1 where the difference `one` is not 0 for the digits of a value
+static int edit_differs(float one)
+{
+    return arith_abs_f32(one) > EDIT_SAME;
+}
+
+// The handles of the step from the key `at` of the walk to the key after it, scaled with its rise from the table to
+// now. The handle of a key that keeps its value stays where its other handle is in line with it. `values` has the
+// values of the two keys in the table
+static void edit_step_scaled(EditWalk *walk, unsigned int at, const float (*values)[REDDO2D_CURVES])
+{
+    EditKey *const key = &walk->keys[at];
+    const EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : NULL;
+    const EditKey *const next = &walk->keys[key->next];
+    const EditKey *const after = (next->next != REDDO2D_NONE) ? next : NULL;
+    for (unsigned int curve = 0u; curve < key->entry.curves; curve += 1u)
+    {
+        const float before = values[1][curve] - values[0][curve];
+        const float now = next->entry.values[curve] - key->entry.values[curve];
+        if (!edit_differs(now - before) || !edit_differs(before))
+        {
+            continue;
+        }
+        const int out = edit_differs(key->entry.values[curve] - values[0][curve]) || !edit_linked(previous, key);
+        const int in = edit_differs(next->entry.values[curve] - values[1][curve]) || !edit_linked(key, after);
+        const float share = now / before;
+        key->entry.handles[curve][1] *= out ? share : 1.0f;
+        key->entry.handles[curve][3] *= in ? share : 1.0f;
+    }
+}
+
+// The two handles of the key `at` of the walk put in one line, after its value changed from `values`. They take the
+// slope of the handle out of the key. The handle into the key does not go past the value of the key before it. Where
+// the two slopes go apart, the key passed a key beside it, and its handles go level
+static void edit_key_lined(EditWalk *walk, unsigned int at, const float *values)
+{
+    EditKey *const key = &walk->keys[at];
+    EditKey *const previous = (key->previous != REDDO2D_NONE) ? &walk->keys[key->previous] : NULL;
+    if ((key->next == REDDO2D_NONE) || (key->entry.automatic != 0u) || !edit_linked(previous, key))
+    {
+        return;
+    }
+    const double time = edit_seconds(walk, at);
+    // a step of an animation is a few minutes at most, far inside a float
+    const float span_in = (float)(time - edit_seconds(walk, key->previous));
+    const float span_out = (float)(edit_seconds(walk, key->next) - time);
+    for (unsigned int curve = 0u; curve < key->entry.curves; curve += 1u)
+    {
+        float *const out = key->entry.handles[curve];
+        float *const in = previous->entry.handles[curve];
+        const float across_out = out[0] * span_out;
+        const float across_in = (1.0f - in[2]) * span_in;
+        if (!edit_differs(key->entry.values[curve] - values[curve]) || (across_out <= 0.0f) || (across_in <= 0.0f))
+        {
+            continue;
+        }
+        const float slope_out = out[1] / across_out;
+        const float slope_in = -in[3] / across_in;
+        const float rise = arith_abs_f32(key->entry.values[curve] - previous->entry.values[curve]);
+        const float most = arith_max_f32(rise, arith_abs_f32(in[3])) / across_in;
+        const float slope = ((slope_out * slope_in) < 0.0f) ? 0.0f : arith_clamp_f32(slope_out, -most, most);
+        out[1] = slope * across_out;
+        in[3] = -slope * across_in;
+    }
+}
+
+// The handles of the segment `segment` put to the new values of its keys. The caller asks for that with `follows`
+static void edit_segment_followed(EditWalk *walk, const EditSegment *segment)
+{
+    const Reddo2dSkeleton *const skeleton = walk->args->skeleton_read;
+    for (unsigned int at = 0u; at < segment->run.in; at += 1u)
+    {
+        EditKey *const key = &walk->keys[segment->run.from + at];
+        unsigned int place = 0u;
+        key->previous = edit_beside(walk, segment, at, 0u, &place);
+        key->next = edit_beside(walk, segment, at, 1u, &place);
+        key->was = (key->fresh != 0u) ? edit_place_lined(walk, segment, key->entry.statement) : key->place;
+    }
+    // each step scales first, and thus the handles of a key see both of its steps
+    for (unsigned int lines = 0u; lines < 2u; lines += 1u)
+    {
+        for (unsigned int at = 0u; at < segment->run.in; at += 1u)
+        {
+            const unsigned int own = segment->run.from + at;
+            const EditKey *const key = &walk->keys[own];
+            const EditKey *const next = (key->next != REDDO2D_NONE) ? &walk->keys[key->next] : NULL;
+            float values[2][REDDO2D_CURVES] = {{0.0f}};
+            // the two keys of a step stand for two keys that follow each other in the table
+            const int steps = (next != NULL) && (key->was != REDDO2D_NONE) && (next->was == (key->was + 1u)) &&
+                              edit_bends(key) && (next->entry.curves == key->entry.curves);
+            if ((lines == 0u) && steps && ((key->fresh | next->fresh) != 0u))
+            {
+                (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                 .key_read = &skeleton->keys[key->was], .values_out = values[0]);
+                (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                 .key_read = &skeleton->keys[next->was], .values_out = values[1]);
+                edit_step_scaled(walk, own, values);
+            }
+            if ((lines == 1u) && (key->fresh != 0u) && (key->was != REDDO2D_NONE))
+            {
+                (void)EMBED_CALL(reddo2d_skeleton.curves, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                 .key_read = &skeleton->keys[key->was], .values_out = values[0]);
+                edit_key_lined(walk, own, values[0]);
+            }
+        }
+    }
+}
+
 // The curves of the keys of the segment `segment` that the edit changes. The handles go to the new steps in the handle
 // mode of the edit, then the automatic keys place theirs
 static void edit_segment_turned(EditWalk *walk, const EditSegment *segment)
@@ -487,6 +674,19 @@ static void edit_segment_turned(EditWalk *walk, const EditSegment *segment)
     const Reddo2dDopesheetEditCfg *const args = walk->args;
     const int moves = (args->write == REDDO2D_DOPESHEET_MOVED) || (args->write == REDDO2D_DOPESHEET_SCALED);
     const int shapes = (args->shape != 0u) && moves;
+    for (unsigned int at = 0u; at < segment->run.in; at += 1u)
+    {
+        const EditKey *const key = &walk->keys[segment->run.from + at];
+        if ((key->fresh != 0u) && (key->entry.placed != 0u) && (key->entry.curves != 0u))
+        {
+            edit_key_joined(walk, segment, at);
+        }
+    }
+    if ((args->follows != 0) && (segment->run.in != 0u) &&
+        (walk->keys[segment->run.from].record->timeline != REDDO2D_TIMELINE_DEFORM))
+    {
+        edit_segment_followed(walk, segment);
+    }
     for (unsigned int at = 0u; at < segment->run.in; at += 1u)
     {
         EditKey *const key = &walk->keys[segment->run.from + at];
@@ -502,7 +702,9 @@ static void edit_segment_turned(EditWalk *walk, const EditSegment *segment)
         const double step = (key->next != REDDO2D_NONE)
                                 ? (edit_seconds(walk, key->next) - edit_seconds(walk, segment->run.from + at))
                                 : 0.0;
-        const int shaped = shapes && after && dopesheet_shape_kept(&key->entry, step);
+        // the two parts of a split fit their steps
+        const int whole = (key->split == 0u) && ((key->fresh == 0u) || (key->entry.placed == 0u));
+        const int shaped = shapes && whole && after && dopesheet_shape_kept(&key->entry, step);
         const int bezier = (key->entry.owned != 0u) && (key->entry.own == REDDO2D_CURVE_BEZIER);
         const int placed = (key->entry.automatic != 0u) && (after || before);
         key->turned = (unsigned int)(shaped || (bezier && after) || placed) | key->fresh;

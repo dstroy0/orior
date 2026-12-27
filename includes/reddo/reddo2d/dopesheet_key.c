@@ -237,7 +237,8 @@ Reddo2dDopesheetEntry *dopesheet_key_placed(const Reddo2dDopesheetCfg *args, Dop
         *entry = (Reddo2dDopesheetEntry){.time = frames / args->skeleton_read->fps,
                                          .curve = REDDO2D_CURVE_LINEAR,
                                          .bezier = {0.0f, 0.0f, 1.0f, 1.0f},
-                                         .span = 1.0};
+                                         .span = 1.0,
+                                         .placed = 1u};
     }
     entry->lines = entry->lead + lines + after_lines;
     entry->from = length;
