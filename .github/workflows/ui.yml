@@ -35,10 +35,11 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch stops the run it makes stale.
+# A run on main goes to its end, since pushes come faster than it does, and the newest push waits for it. A newer
+# push to a pull request stops the run it makes stale.
 concurrency:
   group: ui-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   cli:
