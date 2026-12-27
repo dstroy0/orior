@@ -620,7 +620,8 @@ static void r2d_recent_checked(const R2d *r2d)
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item.args, .other = full, .cap = PATH_MAX_LEN) &&
             EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item.command, .other = "open-project", .cap = LABEL_MAX_LEN),
         "the last project that opened is first, and each project has one row");
-    cli_check(platform_file_removed(other) && (r2d_recent_rows(0u, &item) == 1u), "a project that is not there has no row");
+    cli_check(platform_file_removed(other) && (r2d_recent_rows(0u, &item) == 1u),
+              "a project that is not there has no row");
     menus_own_begin();
     r2d_recent_filled("others");
     cli_check(menus_own_count() == 0u, "r2d fills no other list");
@@ -838,6 +839,41 @@ static void r2d_backup_checked(R2d *r2d)
     cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why) &&
                   !EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
               "one undo gives the text of the file again");
+}
+
+// Editor frame rate with a frame each 8 milliseconds, and Show FPS in the title of a play. The times are in
+// nanoseconds, far past 0
+static void r2d_rate_checked(R2d *r2d)
+{
+    const unsigned long long ms = 1000000ULL;
+    const unsigned long long begun = 1000ULL * ms;
+    R2dRate rate = {0};
+    cli_check(r2d_number_now(R2D_SKELETON_SIZE_RATE) == 0u, "Editor frame rate starts at each refresh of the display");
+    cli_check(r2d_rate_due(&rate, 30u, begun), "the first frame is due at once");
+    r2d_rate_drawn(&rate, 0, begun);
+    cli_check(r2d_rate_due(&rate, 0u, begun) && !r2d_rate_due(&rate, 30u, begun + (17ULL * ms)) &&
+                  r2d_rate_due(&rate, 30u, begun + (33ULL * ms)) && !r2d_rate_due(&rate, 60u, begun + (8ULL * ms)) &&
+                  r2d_rate_due(&rate, 60u, begun + (16ULL * ms)) && !r2d_rate_due(&rate, 15u, begun + (60ULL * ms)) &&
+                  r2d_rate_due(&rate, 15u, begun + (66ULL * ms)),
+              "the frames of 15, 30 and 60 a second wait for their refresh, and at 0 each frame draws");
+    for (unsigned long long at = 0ULL; at <= 63ULL; at += 1ULL)
+    {
+        r2d_rate_drawn(&rate, 1, begun + (at * 8ULL * ms));
+    }
+    cli_check(rate.shown == 125u, "a play with a frame each 8 milliseconds has 125 frames a second");
+    char text[PATH_MAX_LEN];
+    r2d->rate = rate;
+    cli_check(r2d_titled(r2d, text, sizeof(text)) == r2d->title,
+              "with Show FPS off, the title is the name of the file");
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SHOW_FPS, .on = 1);
+    const char *const title = r2d_titled(r2d, text, sizeof(text));
+    cli_check((title == text) && EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = text, .cap = sizeof(text),
+                                            .other = " - 125 FPS", .other_len = 10u),
+              "with Show FPS on, the title of a play has its frames a second");
+    r2d_rate_drawn(&r2d->rate, 0, begun + (600ULL * ms));
+    cli_check(r2d_titled(r2d, text, sizeof(text)) == r2d->title, "with no play the title has no frames a second");
+    EMBED_CALL(r2d_skeleton_sheet.setting_set, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SHOW_FPS, .on = 0);
+    r2d->rate = (R2dRate){0};
 }
 
 // The settings read from a folder of the check. Each view setting shows the state that the editor starts with, and a
@@ -1124,6 +1160,7 @@ int program_main(int word_count, char **words)
     r2d_tab_start_checked(r2d);
     r2d_status_checked(r2d);
     r2d_preferences_checked(r2d);
+    r2d_rate_checked(r2d);
     r2d_unsaved_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);

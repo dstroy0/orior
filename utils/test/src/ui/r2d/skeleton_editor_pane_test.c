@@ -228,7 +228,7 @@ static void playback_checked(Work *work, const WindowFrame *frame)
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .now_ms = 1500ULL);
     const float next = playback_tip();
     // the tip goes one way from the first frame to the next one
-    cli_check((soon == 1016ULL) && (between_at == 0u) && (shown_read().at == 1u) &&
+    cli_check((soon == 1004ULL) && (between_at == 0u) && (shown_read().at == 1u) &&
                   (((between - rest) * (next - between)) > 0.0f),
               "with Interpolated on, a play shows a pose between two frames");
     (void)list_pressed(work, frame, check + R2D_SKELETON_PLAYBACK_INTERPOLATED, 1u);

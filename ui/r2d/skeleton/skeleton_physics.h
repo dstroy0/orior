@@ -24,7 +24,7 @@ typedef struct R2dSkeletonPhysicsCfg R2dSkeletonPhysicsCfg;
 #define R2D_SKELETON_PHYSICS_FORWARD 2u
 
 // the milliseconds between two steps of the display
-#define R2D_SKELETON_PHYSICS_STEP_MS 16ULL
+#define R2D_SKELETON_PHYSICS_STEP_MS 12ULL
 // the seconds that the label Limit shines after a move past the limit
 #define R2D_SKELETON_PHYSICS_LIMIT 0.4
 

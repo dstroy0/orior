@@ -60,6 +60,7 @@
 #include "r2d_text.h"
 #include "sheets/sheets.h"
 #include "skeleton/skeleton_editor.h"
+#include "skeleton/skeleton_editor_keys.h"
 #include "skeleton/skeleton_editor_pane.h"
 #include "skeleton/skeleton_editor_tree.h"
 #include "skeleton/skeleton_ground.h"
@@ -481,6 +482,9 @@ static void r2d_drawn(R2d *r2d)
     {
         EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .key = NULL, .shown_out = &r2d->shown);
     }
+    r2d_rate_drawn(&r2d->rate,
+                   r2d->game ? EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL) : r2d->shown.playing,
+                   platform_clock_ns());
     EMBED_CALL(r2d_chrome_ground, R2dCfg, .r2d = r2d);
     EMBED_CALL(window_work.draw, WorkCfg, .work_read = &r2d->work, .frame = &r2d->frame, .raster = r2d->raster,
                .palette = r2d->palette);
@@ -535,7 +539,14 @@ static void r2d_framed(const R2dCfg *args)
         }
     }
     EMBED_CALL(r2d_chrome_ticked, R2dCfg, .r2d = r2d);
-    if (r2d->owed && (r2d->frame.width != 0u) && (r2d->raster != NULL) && (r2d->raster->pixels != NULL))
+    const int drawable =
+        r2d->owed && (r2d->frame.width != 0u) && (r2d->raster != NULL) && (r2d->raster->pixels != NULL);
+    const int due =
+        r2d_rate_due(&r2d->rate, EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_RATE),
+                     platform_clock_ns());
+    // a frame before its time at Editor frame rate stays owed, and the pacer wakes the window at each refresh for it
+    r2d->rate_waits = drawable && !due;
+    if (drawable && due)
     {
         r2d_drawn(r2d);
     }
@@ -861,6 +872,8 @@ static void r2d_sized(const EachWidthHeightScaleCfg *args)
     R2d *const r2d = (R2d *)args->context;
     (void)EMBED_CALL(r2d_chrome_sized, R2dCfg, .r2d = r2d, .width = args->width, .height = args->height,
                      .scale = args->scale);
+    // the window has no picture at its new size, and thus the next frame waits for no rate
+    r2d->rate.drawn_ns = 0ULL;
     // a new scale bakes the pointer again at that scale
     EMBED_CALL(r2d_pointer_sent, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_framed, R2dCfg, .r2d = r2d);
@@ -1452,15 +1465,37 @@ static void r2d_chrome_ground(const R2dCfg *args)
                .palette = r2d->palette, .raster = r2d->raster, .time_ms = now_ms);
 }
 
+// The title of the bar: the name of the file. With Show FPS on, a play adds the frames a second of the window, in the
+// `capacity` bytes of `text`
+static const char *r2d_titled(const R2d *r2d, char *text, size_t capacity)
+{
+    if ((r2d->rate.shown == 0u) ||
+        !EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SHOW_FPS))
+    {
+        return r2d->title;
+    }
+    VerbaLinea line = mmgr_line_over(text, capacity);
+    command_line_message_put(&(MessageCfg){.id = "r2d.title-fps",
+                                           .out = &line,
+                                           .names = (const char *const[]){"file"},
+                                           .values = (const char *const[]){r2d->title},
+                                           .count = 1u,
+                                           .number_names = (const char *const[]){"count"},
+                                           .numbers = (const unsigned long long[]){r2d->rate.shown},
+                                           .number_count = 1u});
+    return (mmgr_line_finish(&line) != 0ULL) ? text : r2d->title;
+}
+
 static void r2d_chrome_parts(const R2dCfg *args)
 {
     R2d *const r2d = args->r2d;
+    char titled[PATH_MAX_LEN];
     r2d_tools_lit(args);
     const WindowStatus status = r2d_status(r2d);
     const unsigned long long now_ms = clock_milliseconds();
     EMBED_CALL(window_chrome.parts, WindowChromeCfg, .chrome = &r2d->chrome, .frame_read = &r2d->frame,
-               .palette = r2d->palette, .raster = r2d->raster, .title = r2d->title, .top_tools = NULL,
-               .marked = TOP_MENU_TOOL_NONE,
+               .palette = r2d->palette, .raster = r2d->raster, .title = r2d_titled(r2d, titled, sizeof(titled)),
+               .top_tools = NULL, .marked = TOP_MENU_TOOL_NONE,
                .focused = !(r2d->preferences_view.preferences.displayed && r2d->preferences_view.preferences.focused),
                .status = &status, .time_ms = now_ms);
     EMBED_CALL(window_menubar_glyphs_frame.titles_draw, WindowMenubarGlyphsFrameCfg, .menubar_read = &r2d->menubar,

@@ -1546,8 +1546,9 @@ typedef struct
 // the page of a frame that names the frame of the Preview, after the page of the pose bake
 #define SKELETON_EDITOR_PREVIEW_PAGE (REDDO2D_PAGES + 1u)
 
-// the milliseconds between two steps of the play, about the rate of a display
-#define PREVIEW_STEP_MS 16ULL
+// the least milliseconds between two steps of the play. A refresh of a display at 240 Hz takes longer, and thus each
+// refresh has a step
+#define PREVIEW_STEP_MS 4ULL
 
 // the kinds of the rows that the history selects. A group and an animation select no record
 #define SELECTS_KINDS                                                                                                  \
@@ -1603,8 +1604,9 @@ typedef struct
 
 #define NEW_DELETED 4u
 
-// the milliseconds between two poses of a play, one refresh of a display at 60 Hz
-#define PLAYBACK_STEP_MS 16ULL
+// the least milliseconds between two poses of a play. A refresh of a display at 240 Hz takes longer, and thus each
+// refresh has a pose
+#define PLAYBACK_STEP_MS 4ULL
 
 #define TRANSFORMS_BONES 1u
 

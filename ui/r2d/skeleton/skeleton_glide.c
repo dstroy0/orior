@@ -15,7 +15,7 @@
 #define GLIDE_HALF 50.0f
 #define GLIDE_REACH (GLIDE_HALF * 1.4426950f)
 // the milliseconds from a step to the next
-#define GLIDE_STEP_MS 16ULL
+#define GLIDE_STEP_MS 4ULL
 
 void r2d_skeleton_glide_moved(const R2dSkeletonGlideCfg *args)
 {

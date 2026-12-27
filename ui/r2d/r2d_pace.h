@@ -58,6 +58,13 @@
 // 1 where a rest of the pointer shows a tip: Tooltips of the settings of Spine is on
 int r2d_tips_rest(void);
 
+// 1 where a frame is due at `now_ns`, with `most` frames a second at most. With 0 for `most` each frame is due
+int r2d_rate_due(const R2dRate *rate, unsigned int most, unsigned long long now_ns);
+
+// The frame of `now_ns` counted. While `playing` is 1, each half second gives the frames a second, and else there are
+// none
+void r2d_rate_drawn(R2dRate *rate, int playing, unsigned long long now_ns);
+
 // the word of the pacer for the next wake: each refresh, a wait to the next deadline, or still
 embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args);
 

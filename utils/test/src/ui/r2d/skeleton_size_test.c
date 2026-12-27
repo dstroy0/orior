@@ -30,7 +30,7 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < R2D_SKELETON_SIZES; at += 1u)
     {
         const R2dSkeletonSizeRange range = EMBED_CALL(r2d_skeleton_size.range, R2dSkeletonSizeCfg, .at = at);
-        cli_check((range.least < range.first) && (range.first < range.most) &&
+        cli_check((range.least <= range.first) && (range.first < range.most) &&
                       (EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = at) == range.first),
                   "a number starts at its first value, inside its range");
         cli_check((value_after(at, 0u) == range.least) && (value_after(at, 0xffffffffu) == range.most) &&

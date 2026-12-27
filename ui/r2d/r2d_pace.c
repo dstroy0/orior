@@ -72,12 +72,53 @@ static unsigned long long r2d_preferences_deadline_ms(const R2dReadCfg *args)
                : EMBED_CALL(window_preferences_view.deadline_ms, WindowPreferencesViewCfg);
 }
 
+#define R2D_RATE_SECOND_NS 1000000000ULL
+// the time that a count of the frames of a play takes
+#define R2D_RATE_COUNT_NS (R2D_RATE_SECOND_NS / 2ULL)
+// A refresh comes a little early or late. A frame is thus due an eighth of its period before its time, and 2
+// milliseconds at most
+#define R2D_RATE_EARLY 8ULL
+#define R2D_RATE_EARLY_NS 2000000ULL
+
+int r2d_rate_due(const R2dRate *rate, unsigned int most, unsigned long long now_ns)
+{
+    if ((most == 0u) || (rate->drawn_ns == 0ULL))
+    {
+        return 1;
+    }
+    const unsigned long long period_ns = R2D_RATE_SECOND_NS / most;
+    const unsigned long long share_ns = period_ns / R2D_RATE_EARLY;
+    const unsigned long long early_ns = (share_ns < R2D_RATE_EARLY_NS) ? share_ns : R2D_RATE_EARLY_NS;
+    return (now_ns - rate->drawn_ns) >= (period_ns - early_ns);
+}
+
+void r2d_rate_drawn(R2dRate *rate, int playing, unsigned long long now_ns)
+{
+    rate->drawn_ns = now_ns;
+    if (!playing || (rate->from_ns == 0ULL))
+    {
+        rate->from_ns = playing ? now_ns : 0ULL;
+        rate->frames = 0ULL;
+        rate->shown = 0u;
+        return;
+    }
+    rate->frames += 1ULL;
+    const unsigned long long spent_ns = now_ns - rate->from_ns;
+    if (spent_ns >= R2D_RATE_COUNT_NS)
+    {
+        // a display draws some hundreds of frames a second at most, far inside 32 bits
+        rate->shown = (unsigned int)(((rate->frames * R2D_RATE_SECOND_NS) + (spent_ns / 2ULL)) / spent_ns);
+        rate->from_ns = now_ns;
+        rate->frames = 0ULL;
+    }
+}
+
 embed_atomic_word_value r2d_chrome_paced(const R2dReadCfg *args)
 {
     const R2d *const r2d = args->r2d;
     const unsigned long long playing = EMBED_CALL(r2d_skeleton_editor.deadline_ms, R2dSkeletonEditorCfg, .key = NULL);
     const int moving = r2d->game && EMBED_CALL(r2d_game_editor.moving, R2dGameEditorCfg, .key = NULL);
-    if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving ||
+    if (r2d->chrome.autohide_moving || r2d->chrome.buttons_moving || (playing != 0ULL) || moving || r2d->rate_waits ||
         r2d_skeletonview_drag_waits() || r2d_skeletonview_slides_move())
     {
         return R2D_PACER_REFRESH;

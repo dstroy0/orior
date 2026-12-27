@@ -80,7 +80,8 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.highlight-smoothing",
                                                                 "spine.pan-momentum",
                                                                 "spine.smooth-scrolling",
-                                                                "spine.pixel-grid"};
+                                                                "spine.pixel-grid",
+                                                                "spine.show-fps"};
 
 const char *r2d_spine_key(unsigned int at)
 {
@@ -121,8 +122,8 @@ unsigned int r2d_spine_setting(const char *key)
 
 // The keys of the settings that are numbers in orior's folder, in the order of R2D_SKELETON_SIZE_*
 static const char *const s_number_keys[R2D_SKELETON_SIZES] = {
-    "spine.row-height", "spine.tree-indentation", "spine.bone-scale",          "spine.background-size",
-    "spine.smoothing",  "spine.automatic-backup", "spine.default-timeline-fps"};
+    "spine.row-height", "spine.tree-indentation", "spine.bone-scale",           "spine.background-size",
+    "spine.smoothing",  "spine.automatic-backup", "spine.default-timeline-fps", "spine.editor-frame-rate"};
 
 unsigned int r2d_spine_number(const char *key)
 {

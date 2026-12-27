@@ -101,6 +101,17 @@
 #define R2D_HELD_RIGHT 2u
 #define R2D_HELD_MIDDLE 3u
 
+// The rate of the frames that the window draws. First the time of the last one, in nanoseconds, 0 where the next draws
+// at once. Then come the start of the count of the frames of a play, and that count. Last come the frames a second, 0
+// where no play has a count yet
+typedef struct
+{
+    unsigned long long drawn_ns;
+    unsigned long long from_ns;
+    unsigned long long frames;
+    unsigned int shown;
+} R2dRate;
+
 // The state of r2d. First the file: the top of the tree, the path from that top, and the whole path. Then the view of
 // the file, its key and its place among the views.
 //
@@ -140,6 +151,9 @@ typedef struct
     unsigned int tab_width;
     System *system;
     const char *title;
+    // the frames that the window drew (r2d_pace.h), and 1 where the frame that it owes waits for Editor frame rate
+    R2dRate rate;
+    int rate_waits;
     Raster *raster;
     WindowFrame frame;
     int system_scale;
