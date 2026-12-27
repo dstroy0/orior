@@ -318,6 +318,8 @@ typedef struct
     unsigned int graph_shape;
     // the curve that a button of the Graph gave last, REDDO2D_CURVE_*
     unsigned int graph_curve;
+    // 1 where the last read of the rows had the Graph follow the Dopesheet
+    int sync_sheeted;
 } SkeletonGraph;
 
 // The open text field: which one it is, its text and the length of it. Last is 1 where the next typed text takes the

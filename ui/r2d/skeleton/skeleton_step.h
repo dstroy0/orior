@@ -554,6 +554,8 @@ int skeleton_step_chain_keyed(const SkeletonStepCfg *args);
 int skeleton_step_key_set_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_key_boned` (skeleton_editor.h)
 int skeleton_step_key_boned_called(const SkeletonStepCfg *args);
+// the work of `r2d_skeleton_key_constrained` (skeleton_editor.h)
+int skeleton_step_key_constrained_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_key_changes` (skeleton_editor.h)
 int skeleton_step_key_changes_called(const SkeletonStepCfg *args);
 // The viewport posed again after a move of a deform. Auto Key keys each deform first, with the step of undo `drag`. 1

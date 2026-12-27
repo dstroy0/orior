@@ -157,7 +157,8 @@ void skeleton_act_sync_found(const SkeletonActCfg *args)
 
 int skeleton_act_sync_kept(const SkeletonActCfg *args)
 {
-    if (!skeleton_read_synced(&(SkeletonReadCfg){.state = args->state}))
+    if (!skeleton_read_synced(&(SkeletonReadCfg){.state = args->state}) ||
+        skeleton_read_sync_sheeted(&(SkeletonReadCfg){.state = args->state}))
     {
         return 1;
     }

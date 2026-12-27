@@ -191,6 +191,9 @@ void reddo2d_pose_animated(const Reddo2dPoseCfg *args);
 // takes its state from `physics`, by the mode `physics_mode` at the time `time` in seconds. With no `physics`, a
 // physics constraint moves nothing
 void reddo2d_pose_world(const Reddo2dPoseCfg *args);
+// The local values that give the bone `bone` of `pose` its matrix after the world, into `values_out`. They hold what
+// the constraints did, against the parent as the world left it. A value that no constraint changed is that of the pose
+void reddo2d_pose_constrained(const Reddo2dPoseCfg *args);
 // The value of the curve of the key `key_read` at `percent`, from 0 to 1 of the step to the next key. A key with a
 // bezier of its own gives `percent`, as each of its values takes its own curve through reddo2d_pose_bezier
 float reddo2d_pose_curved(const Reddo2dPoseCfg *args);
@@ -227,6 +230,8 @@ struct Reddo2dPoseCfg
     const Reddo2dKey *key_read;
     float percent;
     unsigned int slot;
+    unsigned int bone;
+    Reddo2dPoseValues *values_out;
     float *positions_out;
     unsigned int room;
     float *box_out;
@@ -282,8 +287,10 @@ typedef struct
     int (*deformed)(const Reddo2dPoseCfg *args);
     void (*active)(const Reddo2dPoseCfg *args);
     int (*boxed)(const Reddo2dPoseCfg *args);
+    void (*constrained)(const Reddo2dPoseCfg *args);
 } Reddo2dPoseNs;
-EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved, bezier, vertices, deformed, active, boxed);
+EMBED_TABLE_LAYOUT(Reddo2dPoseNs, setup, animated, world, curved, bezier, vertices, deformed, active, boxed,
+                   constrained);
 EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .setup = reddo2d_pose_setup,
     .animated = reddo2d_pose_animated,
@@ -294,6 +301,7 @@ EMBED_TABLE_STORAGE Reddo2dPoseNs reddo2d_pose EMBED_UNUSED = {
     .deformed = reddo2d_pose_deformed,
     .active = reddo2d_pose_active,
     .boxed = reddo2d_pose_boxed,
+    .constrained = reddo2d_pose_constrained,
 };
 
 // The position handle of the path constraint `constraint` of `pose_read`, after the world (pose_path.c). The place of

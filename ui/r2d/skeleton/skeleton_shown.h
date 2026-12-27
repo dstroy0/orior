@@ -863,6 +863,8 @@ typedef struct
     float sheet_from;
     float sheet_across;
     int sheet_current;
+    // 1 while the Graph follows the keys of the Dopesheet
+    int sync_sheeted;
     int view_settings[R2D_SKELETON_SETTINGS];
     const unsigned long long *bones_shown;
     int field_open;

@@ -108,6 +108,44 @@ void skeleton_edit_graph_dots_begun(const SkeletonEditCfg *args)
     }
 }
 
+// The dots of the Graph put to the timelines of the selected keys, while the Graph follows the Dopesheet. Where the
+// Graph has no row of such a key, the dots stay
+static void graph_sheet_followed(const SkeletonEditCfg *args)
+{
+    SkeletonGraph *const graph = args->owns->graph;
+    if (!skeleton_read_sync_sheeted(&(SkeletonReadCfg){.state = args->state}) ||
+        (graph->tab != R2D_SKELETON_EDITOR_DOPESHEET))
+    {
+        return;
+    }
+    int begun = 0;
+    for (unsigned int at = 0u; at < graph->graph_rows; at += 1u)
+    {
+        const R2dSkeletonGraphRow *const row = &graph->graph[at];
+        unsigned int selected = 0u;
+        for (unsigned int key = 0u; key < row->keys; key += 1u)
+        {
+            selected |= graph->graph_keys[row->first_key + key].selected;
+        }
+        if ((selected == 0u) || !skeleton_read_graph_row_dotted(&(SkeletonReadCfg){.state = args->state, .at = at}))
+        {
+            continue;
+        }
+        graph->shown_count = begun ? graph->shown_count : 0u;
+        begun = 1;
+        skeleton_edit_graph_dot_put(
+            &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .row_read = row, .set_i32 = 1});
+    }
+    if (begun)
+    {
+        skeleton_edit_graph_dots_read(&(SkeletonEditCfg){.state = args->state, .owns = args->owns});
+        if (graph->graph_auto)
+        {
+            skeleton_edit_graph_fitted(&(SkeletonEditCfg){.state = args->state, .owns = args->owns, .selected = 0});
+        }
+    }
+}
+
 void skeleton_edit_graph_selected(const SkeletonEditCfg *args)
 {
     for (unsigned int at = 0u; at < args->owns->graph->graph_key_count; at += 1u)
@@ -116,6 +154,7 @@ void skeleton_edit_graph_selected(const SkeletonEditCfg *args)
         args->owns->graph->graph_keys[at].selected = (unsigned int)skeleton_read_key_selected(
             &(SkeletonReadCfg){.state = args->state, .line = args->owns->graph->graph_keys[at].line});
     }
+    graph_sheet_followed(args);
 }
 
 void skeleton_edit_keys_released(const SkeletonEditCfg *args)

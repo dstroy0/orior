@@ -1607,6 +1607,119 @@ static void curves_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Key Constrained of Spine. A bone of an ik takes a key of the turn that the ik gives it, and a bone with no constraint
+// takes none. A second one finds the key, and it changes nothing
+static void constrained_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_crane[] = "skeleton crane\n"
+                                  "x -8\ny -8\nsize 16 16\nfps 10\n"
+                                  "bone root\n"
+                                  "bone root.arm length 4\n"
+                                  "bone root.idle x 3 length 2\n"
+                                  "bone root.goal y 6\n"
+                                  "ik reach bones root.arm target root.goal\n"
+                                  "animation lift\n"
+                                  "time 0\n"
+                                  "root.goal.translate(px 0 0)\n"
+                                  "time 1\n"
+                                  "root.goal.translate(px 6 -6)\n"
+                                  "end\n";
+    file_written("skel/crane.skeleton", s_crane);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/crane.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/crane.skeleton", s_crane, 1ULL);
+    (void)editor_stepped(key, "skel/crane.skeleton");
+    (void)row_pressed(work, frame, REDDO2D_TREE_ANIMATION, "lift");
+    (void)editor_stepped(key, "skel/crane.skeleton");
+    (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 5u);
+    bones_selected(work, frame, "arm", "idle");
+    cli_check(EMBED_CALL(r2d_skeleton_key.constrained, R2dSkeletonEditorCfg, .key = key) &&
+                  view_holds(key, "time 0.5\nroot.arm.rotate(deg 45)\ntime 1\n") && !view_holds(key, "root.idle."),
+              "Key Constrained keys the turn that an ik gives, and no bone with no constraint");
+    cli_check(!EMBED_CALL(r2d_skeleton_key.constrained, R2dSkeletonEditorCfg, .key = key),
+              "a second one changes nothing");
+    text_undone(key);
+    cli_check(view_holds(key, s_crane), "one undo takes the key back");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    cli_check(!EMBED_CALL(r2d_skeleton_key.constrained, R2dSkeletonEditorCfg, .key = key), "setup mode has no key");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// the count of the curves on show in the Graph whose timeline is `timeline`, and of the others into `others`
+static unsigned int curves_shown(unsigned int timeline, unsigned int *others)
+{
+    const R2dSkeletonEditorShown shown = shown_read();
+    unsigned int count = 0u;
+    *others = 0u;
+    for (unsigned int at = 0u; at < shown.graph_rows; at += 1u)
+    {
+        const int own = (shown.graph[at].kind != REDDO2D_DOPESHEET_RECORD) && (shown.graph[at].shown != 0u) &&
+                        (shown.graph[at].keys != 0u);
+        count += (own && (shown.graph[at].timeline == timeline)) ? 1u : 0u;
+        *others += (own && (shown.graph[at].timeline != timeline)) ? 1u : 0u;
+    }
+    return count;
+}
+
+// Sync with the Dopesheet as its mode. A key that the Dopesheet selects shows the curves of its timeline alone, and the
+// Dopesheet keeps each of its rows
+static void sync_sheet_checked(Work *work, const WindowFrame *frame)
+{
+    static const char s_sail[] = "skeleton sail\n"
+                                 "x -8\ny -8\nsize 16 16\nfps 10\n"
+                                 "bone root\n"
+                                 "bone root.mast length 4\n"
+                                 "animation tack\n"
+                                 "time 0\n"
+                                 "root.mast.rotate(deg 0)\n"
+                                 "root.mast.translate(px 0 0)\n"
+                                 "time 1\n"
+                                 "root.mast.rotate(deg 30)\n"
+                                 "root.mast.translate(px 4 2)\n"
+                                 "end\n";
+    file_written("skel/sail.skeleton", s_sail);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/sail.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/sail.skeleton", s_sail, 1ULL);
+    (void)editor_stepped(key, "skel/sail.skeleton");
+    (void)row_pressed(work, frame, REDDO2D_TREE_ANIMATION, "tack");
+    (void)editor_stepped(key, "skel/sail.skeleton");
+    (void)EMBED_CALL(r2d_skeleton_graph.tabbed, R2dSkeletonEditorCfg, .at = R2D_SKELETON_EDITOR_DOPESHEET);
+    setting_put(R2D_SKELETON_SETTING_SYNC, 1);
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_SYNC,
+               .value = R2D_SKELETON_SYNC_SHEET);
+    // the keys of a timeline have a row of their own under the row of their bone, after the overview
+    if (shown_read().sheet[1].expanded == 0u)
+    {
+        EMBED_CALL(r2d_skeleton_sheet.expanded, R2dSkeletonEditorCfg, .at = 1u);
+    }
+    const unsigned int keys = shown_read().key_count;
+    unsigned int others = 0u;
+    unsigned int turn = REDDO2D_NONE;
+    unsigned int way = REDDO2D_NONE;
+    const R2dSkeletonEditorShown shown = shown_read();
+    for (unsigned int at = 0u; at < shown.key_count; at += 1u)
+    {
+        turn = (shown.keys[at].line == 10u) ? at : turn;
+        way = (shown.keys[at].line == 11u) ? at : way;
+    }
+    (void)EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg, .key = key, .at = turn);
+    const unsigned int turns = curves_shown(REDDO2D_TIMELINE_ROTATE, &others);
+    cli_check((turn != REDDO2D_NONE) && (turns == 1u) && (others == 0u) && (shown_read().key_count == keys),
+              "a key of Rotate in the Dopesheet shows its curve alone in the Graph, and each key stays on show");
+    (void)EMBED_CALL(r2d_skeleton_sheet.keyed, R2dSkeletonEditorCfg, .key = key, .at = way);
+    const unsigned int ways = curves_shown(REDDO2D_TIMELINE_TRANSLATE, &others);
+    cli_check((way != REDDO2D_NONE) && (ways == 2u) && (others == 0u), "a key of Translate shows its X and its Y");
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_SYNC,
+               .value = R2D_SKELETON_SYNC_GRAPH);
+    cli_check(shown_read().key_count < keys, "with the Graph as its mode the Dopesheet has the keys of those curves");
+    setting_put(R2D_SKELETON_SETTING_SYNC, 0);
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 // a press on the part `part` of the row `row` of the sequence
 static int sequence_pressed(Work *work, const WindowFrame *frame, unsigned int row, unsigned int part)
 {
@@ -1888,6 +2001,8 @@ int program_main(int word_count, char **words)
     position_checked(&room.raster, &room.work, &room.frame, room.palette);
     grid_checked(&room.raster, &room.work, &room.frame, room.palette);
     curves_checked(&room.work, &room.frame);
+    constrained_checked(&room.work, &room.frame);
+    sync_sheet_checked(&room.work, &room.frame);
     camera_checked(&room.raster, &room.work, &room.frame, room.palette);
     reset_checked(&room.work, &room.frame);
     sharp_checked(&room.raster, &room.work, &room.frame, room.palette);

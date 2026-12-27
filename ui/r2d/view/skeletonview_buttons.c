@@ -261,9 +261,9 @@ void skeletonview_strip_laid(const SkeletonviewCtx *args)
     // Graph and of the Dopesheet, at the height of the controls
     const Rect last = laid->controls[R2D_SKELETONVIEW_CONTROLS - 1u];
     const int side = last.height;
-    // while Sync is on, the Dopesheet hides its lock and its filter button
-    const int unlocked =
-        (args->shown->tab == R2D_SKELETON_EDITOR_DOPESHEET) && args->shown->view_settings[R2D_SKELETON_SETTING_SYNC];
+    // while the Dopesheet follows the Graph, it hides its lock and its filter button
+    const int unlocked = (args->shown->tab == R2D_SKELETON_EDITOR_DOPESHEET) &&
+                         args->shown->view_settings[R2D_SKELETON_SETTING_SYNC] && !args->shown->sync_sheeted;
     const int lock = unlocked ? 0 : side;
     int place = last.x + last.width + (2 * pad);
     laid->locking[0] = (Rect){place, last.y, lock, lock};

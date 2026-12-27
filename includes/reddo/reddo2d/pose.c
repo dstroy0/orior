@@ -10,6 +10,8 @@
 
 // the least scale that the matrix of a bone divides by
 #define POSE_SMALL 0.0001f
+// the least change of a value that a constraint made, over the noise of its way through a matrix
+#define POSE_CHANGE 0.001f
 
 // the color of 0xRRGGBBAA as red, green, blue and alpha from 0 to 1, into `channels`, `count` of them
 static void pose_color(double packed, float *channels, unsigned int count)
@@ -265,6 +267,61 @@ void pose_values_found(PoseMatrix parent, PoseMatrix bone, int root, Reddo2dPose
     value->scale_y = arith_hypot_f32(relative.b, relative.d);
     value->shear_y = 0.0f;
     value->rotation = 90.0f - (arith_atan2_f32(relative.d, relative.b) * POSE_DEGREES);
+}
+
+// the turn from `from` to `to` in degrees, from -180 to 180
+static float pose_turn(float from, float to)
+{
+    const float turn = to - from;
+    return turn - (360.0f * arith_round_f32(turn / 360.0f));
+}
+
+// the value `value` with the change from `from` to `to`, and `value` itself for a change below the places of a float
+static float pose_added(float value, float change)
+{
+    return (arith_abs_f32(change) > POSE_CHANGE) ? (value + change) : value;
+}
+
+// the scale `value` by the share from `from` to `to`, and `value` itself for no change and for no size
+static float pose_scaled(float value, float from, float to)
+{
+    const int changes = (arith_abs_f32(to - from) > POSE_CHANGE) && (arith_abs_f32(from) > POSE_SMALL);
+    return changes ? (value * (to / from)) : value;
+}
+
+// The length of the axis Y of the values `value`, as a matrix gave them. That gives the height across the axis X for a
+// bone with a parent, and a shear makes the axis longer than its height
+static float pose_long(const Reddo2dPoseValues *value, int root)
+{
+    const float across = arith_cos_f32(value->shear_y / POSE_DEGREES);
+    return (root || (arith_abs_f32(across) < POSE_SMALL)) ? value->scale_y : (value->scale_y / across);
+}
+
+void reddo2d_pose_constrained(const Reddo2dPoseCfg *args)
+{
+    Reddo2dPose *const pose = args->pose;
+    Reddo2dPoseBone *const bone = &pose->bones[args->bone];
+    const int root = pose->skeleton->bones[args->bone].parent == REDDO2D_NONE;
+    const Reddo2dPoseBone world = *bone;
+    // the matrix with no constraint, against the same parent, goes back to values as the matrix of the world does
+    bone->applied = bone->local;
+    pose_bone_world(pose, args->bone);
+    bone->applied = bone->local;
+    pose_bone_applied(pose, args->bone);
+    const Reddo2dPoseValues before = bone->applied;
+    *bone = world;
+    bone->applied = bone->local;
+    pose_bone_applied(pose, args->bone);
+    const Reddo2dPoseValues after = bone->applied;
+    *bone = world;
+    Reddo2dPoseValues values = bone->local;
+    values.x = pose_added(values.x, after.x - before.x);
+    values.y = pose_added(values.y, after.y - before.y);
+    values.rotation = pose_added(values.rotation, pose_turn(before.rotation, after.rotation));
+    values.scale_x = pose_scaled(values.scale_x, before.scale_x, after.scale_x);
+    values.scale_y = pose_scaled(values.scale_y, pose_long(&before, root), pose_long(&after, root));
+    values.shear_y = pose_added(values.shear_y, pose_turn(before.shear_y, after.shear_y));
+    *args->values_out = values;
 }
 
 void reddo2d_pose_world(const Reddo2dPoseCfg *args)

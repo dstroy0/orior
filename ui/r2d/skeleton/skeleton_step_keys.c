@@ -715,6 +715,82 @@ int skeleton_step_key_boned_called(const SkeletonStepCfg *args)
                                                        .drag = R2D_TEXT_ALONE});
 }
 
+// The values of each selected bone after the constraints, in the pose on show, put into the changes that no key holds.
+// `context` has the bits of the timelines that they key, one word for each bone
+static void key_constrained_read(const void *call, const Reddo2dSkeleton *skeleton, void *context)
+{
+    const SkeletonStepCfg *const args = (const SkeletonStepCfg *)call;
+    unsigned int *const tools = (unsigned int *)context;
+    Reddo2dPose *const pose = skeleton_work_pose_shown_made(
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = skeleton});
+    if (pose == NULL)
+    {
+        return;
+    }
+    const unsigned int lit = skeleton_read_pose_lit_bone(&(SkeletonReadCfg){.state = args->state});
+    SkeletonChanges *const changes = args->owns->changes;
+    for (unsigned int bone = 0u; (bone < skeleton->count.bones) && (bone < REDDO2D_BONES); bone += 1u)
+    {
+        if ((bone != lit) &&
+            !skeleton_edit_bone_picked(&(SkeletonEditCfg){.state = args->state, .owns = args->owns, .bone = bone}))
+        {
+            continue;
+        }
+        const Reddo2dPoseValues before = pose->bones[bone].local;
+        Reddo2dPoseValues after = before;
+        EMBED_CALL(reddo2d_pose.constrained, Reddo2dPoseCfg, .pose = pose, .bone = bone, .values_out = &after);
+        // a value that no constraint changed is the same number
+        const unsigned int changed =
+            ((after.rotation != before.rotation) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_ROTATION) : 0u) |
+            ((after.x != before.x) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_X) : 0u) |
+            ((after.y != before.y) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_Y) : 0u) |
+            ((after.scale_x != before.scale_x) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_X) : 0u) |
+            ((after.scale_y != before.scale_y) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_SCALE_Y) : 0u) |
+            ((after.shear_y != before.shear_y) ? REDDO2D_EDIT_BIT(REDDO2D_BONE_SHEAR_Y) : 0u);
+        if (changed != 0u)
+        {
+            changes->changes[bone] = after;
+            changes->changed[bone] |= changed;
+            tools[bone] = skeleton_read_pose_timelines(
+                &(SkeletonReadCfg){.state = args->state, .bone = bone, .changed = changed});
+        }
+    }
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+}
+
+int skeleton_step_key_constrained_called(const SkeletonStepCfg *args)
+{
+    if ((args->state->editor->mode != R2D_SKELETON_EDITOR_ANIMATE) || (args->state->play->span.frames == 0u))
+    {
+        return 0;
+    }
+    unsigned int tools[REDDO2D_BONES] = {0u};
+    skeleton_text_used(&(SkeletonTextCfg){.key = args->state->editor->key,
+                                          .use = skeleton_text_use,
+                                          .context = &(SkeletonTextUse){key_constrained_read, args, tools}});
+    unsigned int any = 0u;
+    unsigned int count = 0u;
+    for (unsigned int bone = 0u; bone < REDDO2D_BONES; bone += 1u)
+    {
+        any |= tools[bone];
+        // a bone with a change adds 1, and else 0
+        count += (unsigned int)(args->owns->changes->changed[bone] != 0u);
+    }
+    if (any == 0u)
+    {
+        return 0;
+    }
+    args->owns->changes->change_count = count;
+    args->owns->changes->change_at = skeleton_read_place(&(SkeletonReadCfg){.state = args->state});
+    args->owns->changes->change_serial += 1ULL;
+    return skeleton_step_pose_keyed(&(SkeletonStepCfg){.state = args->state,
+                                                       .owns = args->owns,
+                                                       .timelines = tools,
+                                                       .lines = NULL,
+                                                       .lines_count = 0u,
+                                                       .drag = R2D_TEXT_ALONE});
+}
+
 int skeleton_step_key_changes_called(const SkeletonStepCfg *args)
 {
     (void)args->args;
@@ -901,6 +977,13 @@ void skeleton_step_sheet_setting_turned_called(const SkeletonStepCfg *args)
 
 void skeleton_step_sync_viewed(const SkeletonStepCfg *args)
 {
+    // a change of Sync mode changes the rows of the Dopesheet
+    const int sheeted = skeleton_read_sync_sheeted(&(SkeletonReadCfg){.state = args->state});
+    if (sheeted != args->owns->graph->sync_sheeted)
+    {
+        args->owns->graph->sync_sheeted = sheeted;
+        job_ring_run(args->state->jobs->ring, args->state->jobs->sheet_read, NULL);
+    }
     if (!skeleton_read_synced(&(SkeletonReadCfg){.state = args->state}) || (args->owns->graph->plot[2] <= 0.0f))
     {
         return;

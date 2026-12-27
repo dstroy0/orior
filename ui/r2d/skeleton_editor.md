@@ -962,6 +962,10 @@ Key shown, in the bar of the Graph, or Ctrl+Shift+L, keys what the Graph or the 
 on show takes a key of the tool of that key, with its values at the frame on show. Thus the keys hold the pose of that
 frame. A key of a slot or of a constraint keys nothing. One undo takes back all of the keys.
 
+Key Constrained of the menu Skeleton keys the selected bones as their constraints leave them, as in Spine 4.3. Thus it
+turns the motion of an ik or of a physics constraint into keys. A tool whose values no constraint changed takes no key.
+The command has no hotkey at the start.
+
 Alt in a drag of keys is Shift of Spine: the keys after the moved keys move with them. Only a timeline with a
 moved key changes, and its keys after its first moved key move. They keep their values and stay out of the
 selection. Alt let go in the drag puts them back. In the Graph, Alt with Shift or Ctrl does not carry them.
@@ -992,6 +996,10 @@ With Sync on, the foot shows the Graph in its top half and the Dopesheet in the 
 rows of the curves on show in the Graph alone, and it shows no lock and no filter button. A zoom or a pan of either
 view moves the frames of each, and thus a frame stands at one place across the two. Rows then hides the names of each
 half. A press or a turn of the wheel in a half puts its view on show for the keys. Sync off gives back the tabs.
+
+The setting Sync mode says which view the other one follows, as in Spine 4.3. With `graph`, the Dopesheet follows the
+curves of the Graph. With `dopesheet`, the Dopesheet keeps its rows, its lock and its filters. A key that it selects
+shows the curves of its timeline alone in the Graph.
 
 The gear at the foot of the strip of r2d opens and closes Preferences, and the gear is lit while the window is open. The
 window is that of tabvla. Settings holds the view settings of the Dopesheet, and then those of the tree. A press on a view

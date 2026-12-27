@@ -114,6 +114,7 @@ void skeleton_make_shown(const SkeletonMakeCfg *args, R2dSkeletonEditorShown *sh
         .sheet_offset = args->state->dopesheet->sheet_offset,
         .sheet_adjust = args->state->dopesheet->sheet_adjust,
         .sheet_current = args->state->dopesheet->sheet_current,
+        .sync_sheeted = skeleton_read_sync_sheeted(&(SkeletonReadCfg){.state = args->state}),
         .view_settings =
             {skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_TOOLBAR}),
              skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_ROWS}),

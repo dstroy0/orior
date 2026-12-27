@@ -2552,6 +2552,11 @@ int r2d_skeleton_key_set(const R2dSkeletonEditorCfg *args)
     return skeleton_step_key_set_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
 }
 
+int r2d_skeleton_key_constrained(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_step_key_constrained_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
+}
+
 int r2d_skeleton_key_boned(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_step_key_boned_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});

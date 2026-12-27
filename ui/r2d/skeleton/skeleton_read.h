@@ -631,6 +631,8 @@ unsigned int skeleton_read_slot_state(const SkeletonReadCfg *args);
 int skeleton_read_slot_among(const SkeletonReadCfg *args);
 // 1 where Sync of the Dopesheet is on
 int skeleton_read_synced(const SkeletonReadCfg *args);
+// 1 while Sync is on and the Graph follows the keys of the Dopesheet
+int skeleton_read_sync_sheeted(const SkeletonReadCfg *args);
 // the press on the selection of `skeleton` in the pose `pose`, for each bone and each attachment of it
 R2dSkeletonPickedPress skeleton_read_transforms_press(const SkeletonReadCfg *args);
 // 1 while the paste asks for World or Local

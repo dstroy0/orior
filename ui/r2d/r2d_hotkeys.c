@@ -60,6 +60,14 @@ static void act_keyed(unsigned int at)
                      .every = at != 0u);
 }
 
+// the selected bones keyed as the constraints leave them
+static void act_constrained(unsigned int at)
+{
+    (void)at;
+    const R2dSkeletonEditorShown shown = hotkey_view();
+    (void)EMBED_CALL(r2d_skeleton_key.constrained, R2dSkeletonEditorCfg, .key = shown.key);
+}
+
 // the visibility dot of each row of the tree in the selection turned
 static void act_hidden(unsigned int at)
 {
@@ -136,6 +144,7 @@ static const Hotkey s_hotkeys[] = {
     {.command = "toggle-visibility", .act = act_hidden},
     {.command = "key-tool", .act = act_keyed, .animates = 1},
     {.command = "key-transforms", .act = act_keyed, .at = 1u, .animates = 1},
+    {.command = "key-constrained", .act = act_constrained, .animates = 1},
     {.command = "play-forward", .act = act_played, .at = R2D_SKELETON_EDITOR_PLAY, .animates = 1},
     {.command = "play-backward", .act = act_played, .at = R2D_SKELETON_EDITOR_REVERSE, .animates = 1},
     {.command = "first-frame", .act = act_played, .at = R2D_SKELETON_EDITOR_FIRST, .animates = 1},

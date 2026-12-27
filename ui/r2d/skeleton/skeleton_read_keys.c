@@ -194,6 +194,12 @@ int skeleton_read_animation_shown(const SkeletonReadCfg *args)
                       .other = args->state->play->span.name, .cap = REDDO2D_CHAIN_BYTES);
 }
 
+int skeleton_read_sync_sheeted(const SkeletonReadCfg *args)
+{
+    return skeleton_read_synced(args) && (EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg,
+                                                     .at = R2D_SKELETON_SIZE_SYNC) == R2D_SKELETON_SYNC_SHEET);
+}
+
 int skeleton_read_synced(const SkeletonReadCfg *args)
 {
     return skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_SYNC});

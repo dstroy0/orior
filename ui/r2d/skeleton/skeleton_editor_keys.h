@@ -64,6 +64,9 @@ void r2d_skeleton_key_automatic(const R2dSkeletonEditorCfg *args);
 // The key button of the tool `tool` used. The bone whose statement holds the cursor keys that tool at the frame on
 // show, with its values there. With `every`, each transform tool takes a key. 1 where the text changed
 int r2d_skeleton_key_set(const R2dSkeletonEditorCfg *args);
+// Key Constrained of Spine: a key of each selected bone at the frame on show, with its values after the constraints. A
+// tool whose values no constraint changed takes no key. 1 where the text changed (skeleton_editor.c)
+int r2d_skeleton_key_constrained(const R2dSkeletonEditorCfg *args);
 // K of Spine: a key of each change at the frame on show, as one step of undo. 1 where the text changed
 int r2d_skeleton_key_changes(const R2dSkeletonEditorCfg *args);
 // Key shown of Spine: a key at the frame on show of each tool of a bone whose timeline has a key on show. The keys on
@@ -87,8 +90,9 @@ typedef struct
     int (*shown)(const R2dSkeletonEditorCfg *args);
     int (*deformed)(const R2dSkeletonEditorCfg *args);
     int (*boned)(const R2dSkeletonEditorCfg *args);
+    int (*constrained)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonKeyNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonKeyNs, automatic, set, changes, shown, deformed, boned);
+EMBED_TABLE_LAYOUT(R2dSkeletonKeyNs, automatic, set, changes, shown, deformed, boned, constrained);
 EMBED_TABLE_STORAGE R2dSkeletonKeyNs r2d_skeleton_key EMBED_UNUSED = {
     .automatic = r2d_skeleton_key_automatic,
     .set = r2d_skeleton_key_set,
@@ -96,6 +100,7 @@ EMBED_TABLE_STORAGE R2dSkeletonKeyNs r2d_skeleton_key EMBED_UNUSED = {
     .shown = r2d_skeleton_key_shown,
     .deformed = r2d_skeleton_key_deformed,
     .boned = r2d_skeleton_key_boned,
+    .constrained = r2d_skeleton_key_constrained,
 };
 
 // The view `at` put on show at the foot, R2D_SKELETON_EDITOR_DOPESHEET or R2D_SKELETON_EDITOR_GRAPH. The Graph reads
