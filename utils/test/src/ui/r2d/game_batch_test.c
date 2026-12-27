@@ -12,9 +12,9 @@
 //
 // An edit that takes the layers of the spot out joins the batches. The command again gives the keys back. The strip of
 // a game holds the tools of the game editor, and a command of the skeleton editor is no command of a game
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/r2d.c"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview_bar.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -165,15 +165,9 @@ static int row_pressed(Work *work, const WindowFrame *frame, unsigned int index)
 static int text_replaced(const char *key, const char *text)
 {
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 1ULL << 20u});
-    const ViewInput replace = {.type = VIEW_REPLACE,
-                               .text = text,
-                               .length = length,
-                               .from = {0ULL, 0ULL},
-                               .to = {9ULL, 0ULL},
-                               .drag = VIEW_DRAG_NONE};
-    char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replace, .err_msg = &why);
+    const R2dTextCfg replace = {
+        .key = key, .text = text, .length = length, .from = {0ULL, 0ULL}, .to = {9ULL, 0ULL}, .drag = VIEW_DRAG_NONE};
+    return r2d_text.replaced(&replace);
 }
 
 // the rows of the two batches, with the tiles and the edges of the spot at `shown`
@@ -244,7 +238,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -266,9 +260,8 @@ int program_main(int word_count, char **words)
     file_written("room/batches.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
     char key[NAME_MAX_LEN];
-    const int place = view_file_open(s_root, "room/batches.game", 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/batches.game", .key_out = key,
+                         .err_msg = &why),
               "the view of the game opens");
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/batches.game", .joined = path);

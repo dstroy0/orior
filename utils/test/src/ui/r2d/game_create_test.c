@@ -5,11 +5,11 @@
 // refusal, the new row is the selection, and one undo gives the text before back.
 //
 // A command has no use where its component is on the object, or where the selection is no instance
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.c"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -33,7 +33,6 @@ typedef struct
     Work work;
     WindowFrame frame;
     char key[NAME_MAX_LEN];
-    int place;
 } TreeCheck;
 
 static TreeCheck s_check;
@@ -124,7 +123,7 @@ static int view_holds(const char *key, const char *lines)
 {
     char text[4096];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = lines, .other_cap = length + 1u, .other_len = length});
@@ -134,14 +133,13 @@ static int view_holds(const char *key, const char *lines)
 static int undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
     char text[4096];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
     const int taken =
-        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_check.key, .input = &undo, .err_msg = &err_msg) &&
+        EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg) &&
         editor_stepped();
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_check.key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
     return taken && cellul.eq(&(CatenaFinitaCfg){.src = text, .other = s_game, .cap = sizeof(text)});
 }
 
@@ -246,13 +244,12 @@ static void components_checked(void)
 static void sized_checked(void)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
     file_written("room/sized.game", s_sized);
-    const int place = view_file_open(s_root, "room/sized.game", 40u, 120u, NULL, &why);
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/sized.game", .joined = path);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}) &&
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/sized.game", .key_out = s_check.key,
+                         .err_msg = &why) &&
                   EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) &&
                   EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = path),
               "the game with the smaller view opens");
@@ -271,7 +268,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -289,10 +286,8 @@ int program_main(int word_count, char **words)
     file_written("room/tree.game", s_game);
     file_written("room/one.tmx", s_map);
     file_written("room/dot.skeleton", s_skeleton);
-    s_check.place = view_file_open(s_root, "room/tree.game", 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((s_check.place >= 0) &&
-                  editor_view_key(&(ViewAtCfg){.at = (unsigned int)s_check.place, .key_out = s_check.key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/tree.game", .key_out = s_check.key,
+                         .err_msg = &why),
               "the view of the game opens");
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) && editor_stepped(),
               "the editor opens and reads the game");

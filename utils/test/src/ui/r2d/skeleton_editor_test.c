@@ -117,8 +117,8 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, c
                   (EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = tree_x + 40,
                               .y = row_y + R2D_SKELETONVIEW_ROW) == R2D_SKELETONVIEW_ROWS + 1u),
               "the tree stands in the Hierarchy at the left, a row of it under each pixel");
-    const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
-    view_input(key, &on_bone);
+    const Position on_bone = {5ULL, 0ULL};
+    text_cursor_put(key, on_bone);
     drawn(raster, work, frame, palette);
     cli_check((pixel_at(raster, tree_x + rect.width - 2, row_y) == palette->selection_idle) &&
                   (pixel_at(raster, tree_x + rect.width - 2, row_y + R2D_SKELETONVIEW_ROW) == palette->surface),
@@ -126,8 +126,7 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, c
     Position cursor = {0ULL, 0ULL};
     cli_check((EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
                           .index = R2D_SKELETONVIEW_ROWS + 1u) == (int)WORK_CURSOR) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 6ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 6ULL),
               "a press on the row of the slot puts the cursor on its statement");
     cli_check((EMBED_CALL(window_work.press, WorkCfg, .work = work, .frame = frame,
                           .index = R2D_SKELETONVIEW_ROWS + 3u) == (int)WORK_CURSOR) &&
@@ -136,8 +135,8 @@ static void tree_checked(Raster *raster, Work *work, const WindowFrame *frame, c
               "a press on a group with no records ends the selection, and one past the last row takes nothing");
     (void)EMBED_CALL(window_work.wheel, WorkCfg, .work = work, .frame = frame, .x = tree_x + 20, .y = row_y, .rows = 3);
     cli_check(work->scroll == 0u, "a tree whose rows all show does not scroll");
-    const ViewInput off_bone = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
-    view_input(key, &off_bone);
+    const Position off_bone = {0ULL, 0ULL};
+    text_cursor_put(key, off_bone);
 }
 
 // The drag of the bone from its middle at `x`, `y`, with Translate in the axes World. One unit of the pose is eight
@@ -155,8 +154,7 @@ static void drag_checked(Work *work, const WindowFrame *frame, const char *key, 
             view_holds(key, "bone root length 4 x 8 y 0\n"),
         "a later move writes each value again in its place");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame, .x = x + 64, .y = y);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(view_holds(key, "bone root length 4\n"), "one undo takes back the whole drag");
 }
 
@@ -290,8 +288,7 @@ static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   (pressed(work, frame, last) == (int)WORK_CURSOR) && (shown_read().at == 2u) &&
                   (shown_read().keys[shown.sheet[1].first + 1u].selected == 1u) &&
                   (shown_read().keys[shown.sheet[1].first].selected == 0u) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 16ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 16ULL),
               "a press on a key selects it, shows its frame, and puts the cursor on its statement");
     drawn(raster, work, frame, palette);
     const int ring_x = (R2D_SKELETONVIEW_KEY / 2) + 2;
@@ -320,12 +317,10 @@ static void sheet_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                   (pixel_at(raster, line_x, line_y + 1) == palette->well),
               "a straight line joins the two keys of the row of rotate");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_NAMES + 2u) == (int)WORK_CURSOR) && (shown_read().tool == 0u) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 5ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 5ULL),
               "a press on the name Rotate picks Rotate and selects the bone");
     cli_check(name_clicked(work, frame, R2D_SKELETONVIEW_NAMES + 1u, 0u) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 5ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 5ULL),
               "a press on the name of the bone puts the cursor on its statement");
     (void)pressed(work, frame, R2D_SKELETONVIEW_MARKS + 1u);
     cli_check((shown_read().sheet_rows == 2u) && (pressed(work, frame, R2D_SKELETONVIEW_SHEET) == (int)WORK_TAKEN),
@@ -414,8 +409,7 @@ static void right_drag_checked(Work *work, const WindowFrame *frame, Rect plot, 
 static int undone(Work *work, const WindowFrame *frame, const char *key)
 {
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     return view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\nend\n");
 }
@@ -532,12 +526,9 @@ static void plot_edits_checked(Work *work, const WindowFrame *frame, const char 
 static void handle_drag_checked(Work *work, const WindowFrame *frame, const char *key, Rect plot)
 {
     static const char s_bezier[] = "time 0 curve bezier 0.25 0 0.75 1\n";
-    const ViewInput curved = {.type = VIEW_REPLACE,
-                              .text = s_bezier,
-                              .length = sizeof(s_bezier) - 1u,
-                              .from = {13ULL, 0ULL},
-                              .to = {14ULL, 0ULL}};
-    view_input(key, &curved);
+    const R2dTextCfg curved = {
+        .key = key, .text = s_bezier, .length = sizeof(s_bezier) - 1u, .from = {13ULL, 0ULL}, .to = {14ULL, 0ULL}};
+    text_replaced(&curved);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     R2dSkeletonEditorShown shown = shown_read();
     const unsigned int first = shown.graph[2].first_key;
@@ -568,8 +559,7 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, const char
                   near(shown_read().graph_keys[first].handles[3], 180.0f),
               "a drag of a handle gives its key a bezier of its own, and the handle follows the pointer");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, "time 0 curve bezier 0.25 0 0.75 1\nroot.rotate(deg 0)\ntime 1\n"),
               "one undo takes back the drag of the handle");
@@ -578,7 +568,7 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, const char
                   view_holds(key, " 0.75 180 separate\ntime 1\n"),
               "Alt at the press on a handle makes its key separate, as in Spine");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((key_pressed(work, frame, handles, out_x, out_y, 0u, 1u) == (int)WORK_TAKEN) &&
                   (moved_to(work, frame, out_x + 20, out_y - 20, MOD_SHIFT) == WORK_EDITED) &&
@@ -586,7 +576,7 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, const char
                   near(shown_read().graph_keys[first].handles[1], 0.0f),
               "Shift holds the handle on its line through its key, and changes its length alone");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((key_pressed(work, frame, handles, out_x, out_y, 0u, 1u) == (int)WORK_TAKEN) &&
                   (moved_to(work, frame, out_x, out_y - 20, 0u) == WORK_EDITED) && !view_holds(key, " separate\n") &&
@@ -597,7 +587,7 @@ static void handle_drag_checked(Work *work, const WindowFrame *frame, const char
                   (moved_to(work, frame, out_x, out_y - 22, MOD_ALT) == WORK_EDITED) && !view_holds(key, " separate\n"),
               "Alt held stays, and Alt down again in the drag ends the separate key");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(undone(work, frame, key), "a second undo takes back the bezier of the time");
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first + 1u);
@@ -642,9 +632,8 @@ static void curve_buttons_checked(Work *work, const WindowFrame *frame, const ch
     cli_check(
         curve_buttoned(work, frame, key, REDDO2D_CURVE_LINEAR, "time 0\nroot.rotate(deg 0) curve linear\ntime 1\n"),
         "Linear gives the key a linear curve, and the key keeps a curve of its own");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
-    view_input(key, &undo);
+    text_undone(key);
+    text_undone(key);
     cli_check(undone(work, frame, key), "three undos take back the three curves");
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first + 1u);
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
@@ -687,9 +676,8 @@ static void preset_buttons_checked(Work *work, const WindowFrame *frame, const c
                               "root.rotate(deg 0) curve bezier 0.3333 59.994 0.6667 120 automatic separate\n") &&
                   (shown_read().graph_keys[first].automatic == 1u),
               "Automatic points the handle out of the first key at the next key");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
-    view_input(key, &undo);
+    text_undone(key);
+    text_undone(key);
     cli_check(undone(work, frame, key), "three undos take back the three presets");
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first + 1u);
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
@@ -822,12 +810,9 @@ static void handle_mode_checked(Work *work, const WindowFrame *frame, const char
                   (shown_read().graph_shape == 1u),
               "a press on Shape puts the handle mode Shape in use");
     static const char s_bezier[] = "time 0 curve bezier 0.25 0 0.75 1\n";
-    const ViewInput curved = {.type = VIEW_REPLACE,
-                              .text = s_bezier,
-                              .length = sizeof(s_bezier) - 1u,
-                              .from = {13ULL, 0ULL},
-                              .to = {14ULL, 0ULL}};
-    view_input(key, &curved);
+    const R2dTextCfg curved = {
+        .key = key, .text = s_bezier, .length = sizeof(s_bezier) - 1u, .from = {13ULL, 0ULL}, .to = {14ULL, 0ULL}};
+    text_replaced(&curved);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     const unsigned int first = shown_read().graph[2].first_key;
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first);
@@ -845,8 +830,7 @@ static void handle_mode_checked(Work *work, const WindowFrame *frame, const char
                   view_holds(key, "root.rotate(deg 0) curve bezier 0.75 0 0.75 180\n"),
               "with Shape, a scale of the keys keeps the seconds of each handle");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(undone(work, frame, key), "two undos take back the scale and the bezier");
     (void)pressed(work, frame, R2D_SKELETONVIEW_HANDLING);
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first, .adds = 1);
@@ -886,9 +870,8 @@ static void store_checked(Work *work, const WindowFrame *frame, const char *key,
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_STORING + 1u) == (int)WORK_EDITED) &&
                   view_holds(key, "time 0.5\nroot.rotate(deg "),
               "a second Swap gives the body of the drag back");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
-    view_input(key, &undo);
+    text_undone(key);
+    text_undone(key);
     cli_check(undone(work, frame, key), "three undos take back the two swaps and the drag");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_STORING) == (int)WORK_TAKEN) && !shown_read().graph_storing &&
                   (shown_read().graph[2].stored_points == 0u),
@@ -984,8 +967,8 @@ static void filter_checked(Work *work, const WindowFrame *frame, const char *key
     {
         button_x = (part_looked(x, bar_y) == R2D_SKELETONVIEW_FILTERING) ? x : button_x;
     }
-    const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
-    view_input(key, &on_bone);
+    const Position on_bone = {5ULL, 0ULL};
+    text_cursor_put(key, on_bone);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     const unsigned int all = shown_read().graph_rows;
     cli_check((button_x >= 0) && (all == 3u) && !shown_read().filtering &&
@@ -1055,33 +1038,32 @@ static void lock_checked(Work *work, const WindowFrame *frame, const char *key)
         // each part found sets its bit
         found |= (part < 4u) ? (1u << part) : 0u;
     }
-    const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
-    const ViewInput on_slot = {.type = VIEW_POSITION, .row = 6ULL, .column = 0ULL};
-    const ViewInput on_head = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
-    view_input(key, &on_bone);
+    const Position on_bone = {5ULL, 0ULL};
+    const Position on_slot = {6ULL, 0ULL};
+    const Position on_head = {0ULL, 0ULL};
+    text_cursor_put(key, on_bone);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((found == 15u) && !shown_read().locked && (shown_read().graph_rows == 3u),
               "the bar holds Lock, Refresh, Select and Key shown, and the Graph shows the bone of the cursor");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && shown_read().locked,
               "a press on the lock locks the Graph");
-    view_input(key, &on_slot);
+    text_cursor_put(key, on_slot);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(shown_read().graph_rows == 3u, "the lock keeps the bone while the cursor is on the slot");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
                   (shown_read().graph_rows == 3u) && shown_read().locked,
               "Refresh shows the bone of the slot of the cursor, and the lock stays");
-    view_input(key, &on_bone);
+    text_cursor_put(key, on_bone);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
 
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 1u) == (int)WORK_TAKEN) &&
                   (shown_read().graph_rows == 3u),
               "Refresh shows the bone of the cursor");
-    view_input(key, &on_head);
+    text_cursor_put(key, on_head);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 2u) == (int)WORK_CURSOR) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 5ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 5ULL),
               "Select puts the cursor on the statement of the bone on show");
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING) == (int)WORK_TAKEN) && !shown_read().locked &&
                   (shown_read().graph_rows == 3u),
@@ -1126,8 +1108,7 @@ static void clipboard_checked(Work *work, const WindowFrame *frame, const char *
                   (key_typed(work, frame, "Mod+V") == (int)WORK_EDITED) &&
                   view_holds(key, "time 0\nroot.rotate(deg 0)\ntime 1\nroot.rotate(deg 180)\nend\n"),
               "Ctrl+X takes the key out, and Ctrl+V at its frame puts it back");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(undone(work, frame, key), "two undos take back the paste and the cut");
     (void)EMBED_CALL(r2d_skeleton_graph.keyed, R2dSkeletonEditorCfg, .at = first + 1u);
@@ -1216,8 +1197,8 @@ static void repeat_checked(Raster *raster, Work *work, const WindowFrame *frame,
 // the cursor of the text on the line `row` from 0, and one step of the editor after it
 static void cursor_stepped(const char *key, unsigned long long row)
 {
-    const ViewInput placed = {.type = VIEW_POSITION, .row = row, .column = 0ULL};
-    view_input(key, &placed);
+    const Position placed = {row, 0ULL};
+    text_cursor_put(key, placed);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -1260,12 +1241,9 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char 
     }
     cursor_stepped(key, 12ULL);
     static const char s_attached[] = "root.body.attachment(square)\n";
-    const ViewInput attached = {.type = VIEW_REPLACE,
-                                .text = s_attached,
-                                .length = sizeof(s_attached) - 1u,
-                                .from = {16ULL, 0ULL},
-                                .to = {16ULL, 0ULL}};
-    view_input(key, &attached);
+    const R2dTextCfg attached = {
+        .key = key, .text = s_attached, .length = sizeof(s_attached) - 1u, .from = {16ULL, 0ULL}, .to = {16ULL, 0ULL}};
+    text_replaced(&attached);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((found == 31u) && view_holds(key, "time 1\nroot.body.attachment(square)\nroot.rotate(deg 180)\nend\n") &&
                   sheet_records_shown(1u, "root") && (shown_read().sheet[1].keys == 3u),
@@ -1289,8 +1267,7 @@ static void sheet_rows_checked(Work *work, const WindowFrame *frame, const char 
     cli_check(sheet_records_shown(1u, "root"), "the statement of the animation selects no record, and each shows");
     Position cursor = {0ULL, 0ULL};
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_LOCKING + 2u) == (int)WORK_CURSOR) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 5ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 5ULL),
               "Select puts the cursor on the statement of the first record on show");
     cursor_stepped(key, 12ULL);
     const unsigned int rotate = 1u << R2D_SKELETON_FILTER_ROTATE;
@@ -1329,9 +1306,9 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, const cha
         found |= (part < R2D_SKELETONVIEW_CLIP_WORDS) ? (1u << part) : 0u;
     }
     static const char s_tip[] = "bone tip length 2\n";
-    const ViewInput tipped = {
-        .type = VIEW_REPLACE, .text = s_tip, .length = sizeof(s_tip) - 1u, .from = {6ULL, 0ULL}, .to = {6ULL, 0ULL}};
-    view_input(key, &tipped);
+    const R2dTextCfg tipped = {
+        .key = key, .text = s_tip, .length = sizeof(s_tip) - 1u, .from = {6ULL, 0ULL}, .to = {6ULL, 0ULL}};
+    text_replaced(&tipped);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     // the statement of the animation is on the line 14 now, and it selects no record
     cursor_stepped(key, 13ULL);
@@ -1355,8 +1332,7 @@ static void clip_buttons_checked(Work *work, const WindowFrame *frame, const cha
                   !view_holds(key, "root.rotate(deg 0)"),
               "Delete deletes the selected key");
     cli_check(undone(work, frame, key), "one undo takes back the delete");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(!view_holds(key, "bone tip") && undone(work, frame, key), "one more undo takes back the bone");
     cursor_stepped(key, 12ULL);
@@ -1508,8 +1484,7 @@ static void offset_range_checked(Work *work, const WindowFrame *frame, const cha
                                   "root.rotate(deg 0)\ntime 2\nroot.rotate(deg 90)\nend\n"),
               "Offset in the loop range brings a key past its end back in at its start");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, "time 1\nroot.rotate(deg 180)\ntime 1.5\nroot.rotate(deg 0)\ntime 2\n"),
               "one undo takes back the drag with Offset in the loop range");
@@ -1820,9 +1795,8 @@ static void deselect_checked(Work *work, const WindowFrame *frame, const char *k
                                      : key_pressed(work, frame, R2D_SKELETONVIEW_VIEWPORT, view_x, view_y, 0u, 2u));
         EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
         Position cursor = {0ULL, 0ULL};
-        lines[at] = EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor)
-                        ? (cursor.line + 1ULL)
-                        : 0ULL;
+        lines[at] =
+            EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) ? (cursor.line + 1ULL) : 0ULL;
     }
     cli_check(found && (animation != 0ULL) && (answers[0] == WORK_CURSOR) && (answers[1] == WORK_CURSOR) &&
                   (answers[2] == WORK_CURSOR) && (lines[0] == animation) && (lines[1] == animation) &&
@@ -1845,7 +1819,7 @@ static void box_deselect_checked(Work *work, const WindowFrame *frame, const cha
         selections += (unsigned int)(before.keys[index].selected != 0u);
     }
     Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor);
     sheet_box_checked(work, frame, key);
     foot_settings_checked(work, frame, key);
     deselect_checked(work, frame, key);
@@ -1876,15 +1850,12 @@ static void box_deselect_checked(Work *work, const WindowFrame *frame, const cha
 static void sheet_fields_checked(Work *work, const WindowFrame *frame, const char *key)
 {
     static const char s_later[] = "time 1.5\nroot.rotate(deg 0)\ntime 2\nroot.rotate(deg 90)\n";
-    const ViewInput later = {.type = VIEW_REPLACE,
-                             .text = s_later,
-                             .length = sizeof(s_later) - 1u,
-                             .from = {17ULL, 0ULL},
-                             .to = {17ULL, 0ULL}};
-    view_input(key, &later);
+    const R2dTextCfg later = {
+        .key = key, .text = s_later, .length = sizeof(s_later) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
+    text_replaced(&later);
     char text[CHECK_COPY];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
     baked("skel/dot.skeleton", text, 2ULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     const Rect rect = panel_body(frame, R2D_PANEL_FOOT);
@@ -2114,8 +2085,7 @@ static void graph_checked(Raster *raster, Work *work, const WindowFrame *frame, 
     filter_checked(work, frame, key);
     Position cursor = {0ULL, 0ULL};
     cli_check(name_clicked(work, frame, R2D_SKELETONVIEW_CURVES + 1u, 0u) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 5ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 5ULL),
               "a press on the name of the bone puts the cursor on its statement");
     names_cut_checked(raster, work, frame, palette);
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_TAB + R2D_SKELETON_EDITOR_DOPESHEET) == (int)WORK_TAKEN) &&
@@ -2144,9 +2114,9 @@ static void offset_checked(Work *work, const WindowFrame *frame, const char *key
     const int middle_x = sheet_frame_x(frame, 1u);
     // the line `end` of the animation is the row 17 from 0
     const char loop[] = "time 2\nroot.rotate(deg 0)\n";
-    const ViewInput added = {
-        .type = VIEW_REPLACE, .text = loop, .length = sizeof(loop) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
-    view_input(key, &added);
+    const R2dTextCfg added = {
+        .key = key, .text = loop, .length = sizeof(loop) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
+    text_replaced(&added);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     const int looped = view_holds(key, "time 2\nroot.rotate(deg 0)\nend\n");
     // the key of 0 at the frame 4 adds a key to the overview, and thus the row of the bone starts one key later
@@ -2162,8 +2132,7 @@ static void offset_checked(Work *work, const WindowFrame *frame, const char *key
                                   "root.rotate(deg 0)\nend\n"),
               "Ctrl and Alt let go in the drag put the keys back, as a move gives them");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(undone(work, frame, key), "one undo takes back the drag with Offset, and one the new key");
     (void)EMBED_CALL(r2d_skeleton_sheet.framed, R2dSkeletonEditorCfg, .at = 0u);
@@ -2310,18 +2279,12 @@ static void adjust_checked(Work *work, const WindowFrame *frame, const char *key
 {
     static const char s_later[] = "root.translate(px 10 0)\n";
     static const char s_first[] = "root.translate(px 0 0)\n";
-    const ViewInput later = {.type = VIEW_REPLACE,
-                             .text = s_later,
-                             .length = sizeof(s_later) - 1u,
-                             .from = {17ULL, 0ULL},
-                             .to = {17ULL, 0ULL}};
-    view_input(key, &later);
-    const ViewInput first = {.type = VIEW_REPLACE,
-                             .text = s_first,
-                             .length = sizeof(s_first) - 1u,
-                             .from = {15ULL, 0ULL},
-                             .to = {15ULL, 0ULL}};
-    view_input(key, &first);
+    const R2dTextCfg later = {
+        .key = key, .text = s_later, .length = sizeof(s_later) - 1u, .from = {17ULL, 0ULL}, .to = {17ULL, 0ULL}};
+    text_replaced(&later);
+    const R2dTextCfg first = {
+        .key = key, .text = s_first, .length = sizeof(s_first) - 1u, .from = {15ULL, 0ULL}, .to = {15ULL, 0ULL}};
+    text_replaced(&first);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = key);
     EMBED_CALL(r2d_skeleton_sheet.all, R2dSkeletonEditorCfg, .key = key);
@@ -2336,13 +2299,12 @@ static void adjust_checked(Work *work, const WindowFrame *frame, const char *key
                   view_holds(key, "root.translate(px 8 0)\ntime 1\nroot.rotate(deg 180)\nroot.translate(px 18 0)\n"),
               "each move of the drag adds the change since the press to the keys as they were at the press");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, "root.translate(px 0 0)\ntime 1\nroot.rotate(deg 180)\nroot.translate(px 10 0)\n"),
               "one undo takes back the drag with Adjust");
     (void)pressed(work, frame, R2D_SKELETONVIEW_SHIFTING + 2u);
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(undone(work, frame, key) && !shown_read().sheet_adjust,
               "two more undos take back the keys of translate, and a second press turns Adjust off");
 }
@@ -2457,8 +2419,8 @@ static void tree_cut_checked(Raster *raster, Work *work, const WindowFrame *fram
     cli_check(pixel_at(raster, x, foot + R2D_PANEL_SPACE + 2) != palette->selection_idle,
               "the part of the row past the foot of the Hierarchy does not show");
     EMBED_CALL(r2d_view_panels.size_set, R2dViewPanelsCfg, .at = R2D_PANEL_FOOT, .size = R2D_PANEL_FOOT_HEIGHT);
-    const ViewInput off_bone = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
-    view_input(key, &off_bone);
+    const Position off_bone = {0ULL, 0ULL};
+    text_cursor_put(key, off_bone);
 }
 
 // Animate mode: the mode switch at the top left, with Setup lit. Animate makes the first animation active, and the
@@ -2470,8 +2432,8 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     const Rect rect = panel_body(frame, R2D_PANEL_SCENE);
     const int setup_x = rect.x + R2D_SKELETONVIEW_PAD + 1;
     const int setup_y = rect.y + R2D_SKELETONVIEW_GAP + 1;
-    const ViewInput off_bone = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
-    view_input(key, &off_bone);
+    const Position off_bone = {0ULL, 0ULL};
+    text_cursor_put(key, off_bone);
     drawn(raster, work, frame, palette);
     cli_check((EMBED_CALL(window_work.hit, WorkCfg, .work_read = work, .frame = frame, .x = setup_x, .y = setup_y) ==
                R2D_SKELETONVIEW_MODE) &&
@@ -2509,8 +2471,7 @@ static void animate_checked(Raster *raster, Work *work, const WindowFrame *frame
     cli_check((pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ANIMATION, "turn")) ==
                (int)WORK_CURSOR) &&
                   (shown_read().mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown_read().span->frames == 2u) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 12ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 12ULL),
               "a press on the row of an animation makes it active, and puts the cursor on its statement");
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
 }
@@ -2525,7 +2486,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -2570,13 +2531,13 @@ int program_main(int word_count, char **words)
     const int bone_x = box.x + 80;
     const int bone_y = box.y + 64;
     cli_check(pixel_at(&raster, bone_x, bone_y) == 0xff989898u, "the bone draws in the gray that Spine gives it");
-    const ViewInput on_bone = {.type = VIEW_POSITION, .row = 5ULL, .column = 0ULL};
-    view_input(key, &on_bone);
+    const Position on_bone = {5ULL, 0ULL};
+    text_cursor_put(key, on_bone);
     drawn(&raster, &work, &frame, palette);
     cli_check(pixel_at(&raster, bone_x, bone_y) == palette->signal,
               "the bone whose statement holds the cursor draws in the signal color");
-    const ViewInput off_bone = {.type = VIEW_POSITION, .row = 0ULL, .column = 0ULL};
-    view_input(key, &off_bone);
+    const Position off_bone = {0ULL, 0ULL};
+    text_cursor_put(key, off_bone);
 
     toolbar_checked(&raster, &work, &frame, palette);
     tree_checked(&raster, &work, &frame, palette, key);
@@ -2588,7 +2549,7 @@ int program_main(int word_count, char **words)
                          .x = bone_x, .y = bone_y + 2) == (int)WORK_CURSOR,
               "a press beside a bone takes the bone");
     Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor);
     cli_check(cursor.line == 5ULL, "the press puts the cursor on the statement of the bone");
     drag_checked(&work, &frame, key, bone_x, bone_y + 2);
     cli_check(EMBED_CALL(window_work.press, WorkCfg, .work = &work, .frame = &frame, .index = R2D_SKELETONVIEW_VIEWPORT,

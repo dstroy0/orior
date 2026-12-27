@@ -7,12 +7,12 @@
 // The editor shows the box of the mask of the hero, the bone of the arm and the bone of the hand. The joint of the hand
 // has two limits, each the length of the hand from the end of the arm. The view draws each bone
 // in the link color. A close keeps no body
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_live.h"
 #include "../../../../../ui/r2d/game/game_scene.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -171,7 +171,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -192,10 +192,9 @@ int program_main(int word_count, char **words)
     file_written("room/stick.skeleton", s_skeleton);
     char key[NAME_MAX_LEN];
     char why_open_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why_open = {why_open_text, sizeof(why_open_text), 0ULL};
-    const int place = view_file_open(s_root, "room/bodies.game", 40u, 120u, NULL, &why_open);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}),
+    VerbaLinea why_open = mmgr_line_over(why_open_text, sizeof(why_open_text));
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/bodies.game", .key_out = key,
+                         .err_msg = &why_open),
               "the view of the game opens");
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/bodies.game", .joined = path);

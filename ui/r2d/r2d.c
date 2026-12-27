@@ -222,13 +222,11 @@ static int r2d_view_opened(R2d *r2d)
 {
     char reason[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(reason, sizeof(reason));
-    r2d->view_place = view_file_open(r2d->root, r2d->relative, 40u, 120u, NULL, &why);
-    // the place of a view is not negative where the open took the file
-    if ((r2d->view_place < 0) ||
-        !editor_view_key(&(ViewAtCfg){.at = (unsigned int)r2d->view_place, .key_out = r2d->view_key}))
+    r2d->viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = r2d->root, .path = r2d->relative,
+                             .key_out = r2d->view_key, .err_msg = &why);
+    if (!r2d->viewed)
     {
         (void)mmgr_line_finish(&why);
-        r2d->view_place = -1;
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d,
                           .text = (reason[0] != '\0') ? reason : command_line_message("r2d.view-not-open")) == 0;
     }
@@ -377,7 +375,7 @@ static void r2d_given(R2d *r2d)
         EMBED_CALL(system_table.free, SystemCfg, .system = r2d->system);
     }
     r2d_projectview_ended();
-    if (r2d->view_place >= 0)
+    if (r2d->viewed)
     {
         if (r2d->game)
         {
@@ -388,8 +386,7 @@ static void r2d_given(R2d *r2d)
         {
             EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
         }
-        // the place of the view is not negative, as tested
-        view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
+        EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = r2d->view_key);
     }
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
@@ -398,7 +395,6 @@ static void r2d_given(R2d *r2d)
 int r2d_ran(const R2dWordsCfg *args)
 {
     R2d *const r2d = &s_r2d;
-    r2d->view_place = -1;
     if (!r2d_words_read(r2d, args->count, args->words))
     {
         r2d_message_said("r2d.usage");
@@ -938,7 +934,7 @@ static void r2d_ground_painted(void)
 static void r2d_item_text(const WindowStatusbarCfg *args)
 {
     const R2dSkeletonEditorShown *const shown = &s_r2d.shown;
-    VerbaLinea line = {args->text, args->size, 0ULL};
+    VerbaLinea line = mmgr_line_over(args->text, args->size);
     if ((shown->mode == R2D_SKELETON_EDITOR_ANIMATE) && (shown->span != NULL))
     {
         if (args->item == R2D_ITEM_ANIMATION)

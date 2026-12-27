@@ -3,7 +3,6 @@
 // game_rename_test.c: Rename of an instance in the game editor of r2d, on a tree of its own. The command opens the
 // field of the name, and the row of the Hierarchy shows it. The write changes the `parent` of each child too, as one
 // step of the undo. A name that another instance has is a refusal, and the text stays
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/tree_rows.h"
@@ -11,6 +10,7 @@
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_icons.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../cli/cli_check.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -118,11 +118,10 @@ static void stepped(void)
 static void game_opened(const char *relative)
 {
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = s_check.key);
-    const int place = view_file_open(s_root, relative, 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = s_check.key,
+                         .err_msg = &why),
               "the view of the game opens");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = relative, .joined = s_check.path);
     const int reads = EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) &&
@@ -145,7 +144,7 @@ static void text_copied(const EachTextLengthCfg *args)
 static int view_holds(const char *line)
 {
     char text[4096] = {0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_check.key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
@@ -155,7 +154,7 @@ static int view_holds(const char *line)
 static int view_is(const char *text)
 {
     char now[4096] = {0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_check.key, .each = text_copied, .context = now);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = now);
     return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = sizeof(now)}) != 0;
 }
 
@@ -163,10 +162,8 @@ static int view_is(const char *text)
 static int undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    const int taken =
-        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_check.key, .input = &undo, .err_msg = &err_msg);
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    const int taken = EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg);
     stepped();
     return taken && view_is(s_shown);
 }
@@ -364,7 +361,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))

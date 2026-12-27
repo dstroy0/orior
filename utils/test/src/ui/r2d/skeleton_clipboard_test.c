@@ -90,7 +90,7 @@ static int pairs(PairsUse use, unsigned int made, const char *body)
         (count == made) && view_holds(s_key, body) && ((made == 0u) || (skeleton_text_kept(s_key) != NULL));
     if (count != 0u)
     {
-        view_input(s_key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+        text_undone(s_key);
     }
     return right && view_holds(s_key, s_pairs);
 }
@@ -147,7 +147,7 @@ static void empty_checked(void)
                   (s_clip.count == 1u) && (pairs_pasted(&use, &line) == 1u) && (line == 31u) &&
                   view_holds(s_key, "time 0.5\nroot.a.rotate(deg 1)\ntime 1\n"),
               "a copy of no key leaves the clipboard");
-    view_input(s_key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(s_key);
 }
 
 int program_main(int word_count, char **words)

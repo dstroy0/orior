@@ -1151,7 +1151,7 @@ static void constraints_checked(Raster *raster, Work *work, const WindowFrame *f
     arm_undone(work, frame, key);
     (void)constraint_pressed(work, frame, "Target", 0u);
     Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor);
     cli_check((shown_read().constraint.rows == 0u) && shown_read().bone.offered && (cursor.line == 8ULL),
               "a press on the name of the target selects that bone");
 

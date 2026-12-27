@@ -5,13 +5,13 @@
 // of the Hierarchy as the window does
 #ifndef GAME_PICKS_CHECK_H
 #define GAME_PICKS_CHECK_H
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_tree.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
@@ -41,7 +41,6 @@ typedef struct
     WindowFrame frame;
     Raster raster;
     char key[NAME_MAX_LEN];
-    int place;
 } PicksCheck;
 
 static PicksCheck s_check;
@@ -208,18 +207,13 @@ static inline unsigned int tops_read(void)
 // of the game. Then the step that reads it
 static inline void lines_replaced(unsigned long long from, unsigned long long to, const char *text)
 {
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = text,
-                                .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 256u}),
-                                .from = {from, 0ULL},
-                                .to = {to, 0ULL},
-                                .drag = VIEW_DRAG_NONE};
-    cli_check(
-        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_check.key, .input = &replaced, .err_msg = &err_msg) &&
-            editor_stepped(),
-        "the view takes the edit, and the step reads it");
+    const R2dTextCfg replaced = {.key = s_check.key,
+                                 .text = text,
+                                 .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 256u}),
+                                 .from = {from, 0ULL},
+                                 .to = {to, 0ULL},
+                                 .drag = VIEW_DRAG_NONE};
+    cli_check(r2d_text.replaced(&replaced) && editor_stepped(), "the view takes the edit, and the step reads it");
 }
 
 // the room for the text of the game with the copies of the check
@@ -240,7 +234,7 @@ static inline void text_copied(const EachTextLengthCfg *args)
 static inline int view_is(const char *text)
 {
     char now[WRITE_TEXT] = {0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_check.key, .each = text_copied, .context = now);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = now);
     return cellul.eq(&(CatenaFinitaCfg){.src = now, .other = text, .cap = sizeof(now)}) != 0;
 }
 
@@ -248,12 +242,10 @@ static inline int view_is(const char *text)
 static inline void undone(void)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    cli_check(
-        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_check.key, .input = &undo, .err_msg = &err_msg) &&
-            editor_stepped(),
-        "the view takes the undo, and the step reads it");
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_check.key, .name = "undo", .err_msg = &err_msg) &&
+                  editor_stepped(),
+              "the view takes the undo, and the step reads it");
 }
 
 // The pool, the window of the check, and the editor on the game. The files go into the folder `folder`. 1, or 0 where
@@ -265,7 +257,7 @@ static inline int picks_begun(const char *folder)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -283,10 +275,8 @@ static inline int picks_begun(const char *folder)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
     file_written("room/picks.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
-    s_check.place = view_file_open(s_root, "room/picks.game", 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((s_check.place >= 0) &&
-                  editor_view_key(&(ViewAtCfg){.at = (unsigned int)s_check.place, .key_out = s_check.key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/picks.game", .key_out = s_check.key,
+                         .err_msg = &why),
               "the view of the game opens");
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = s_check.key) && editor_stepped(),
               "the editor opens and reads the game");

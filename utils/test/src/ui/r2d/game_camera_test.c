@@ -3,12 +3,12 @@
 // game_camera_test.c: the camera of the Scene of r2d, on a tree of its own. The camera begins on the view of the game.
 // A drag, the wheel and the arrow keys move it, and the handles go with it. Frame Selected puts it on the selection.
 // Lock View to Selected follows an instance while the game plays. The Game shows the view of the game at each camera
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.c"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -375,7 +375,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -393,9 +393,8 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
     file_written("room/camera.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
-    const int place = view_file_open(s_root, "room/camera.game", 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/camera.game",
+                         .key_out = s_check.key, .err_msg = &why),
               "the view of the game opens");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/camera.game",
                .joined = s_check.path);

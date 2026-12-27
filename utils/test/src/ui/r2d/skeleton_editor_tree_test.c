@@ -83,9 +83,9 @@ static void folds_checked(Raster *raster, Work *work, const WindowFrame *frame, 
                                    "bone tail x -5 y -5 length 2\n";
     baked("skel/fold.skeleton", s_longer, 2ULL);
     static const char s_base[] = "bone base\n";
-    const ViewInput typed = {
-        .type = VIEW_REPLACE, .text = s_base, .length = sizeof(s_base) - 1u, .from = {5ULL, 0ULL}, .to = {5ULL, 0ULL}};
-    view_input(key, &typed);
+    const R2dTextCfg typed = {
+        .key = key, .text = s_base, .length = sizeof(s_base) - 1u, .from = {5ULL, 0ULL}, .to = {5ULL, 0ULL}};
+    text_replaced(&typed);
     (void)editor_stepped(key, "skel/fold.skeleton");
     const unsigned int moved = tree_row_found(REDDO2D_TREE_BONE, "arm");
     cli_check((moved == (arm + 1u)) && (shown_read().tree[moved].closed == 1u) &&
@@ -154,15 +154,14 @@ static void parent_checked(Work *work, const WindowFrame *frame)
         "a press on a row that is no placeholder changes nothing");
     const int moved = pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_PLACEHOLDER, "head"));
     Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor);
     cli_check((moved == (int)WORK_EDITED) && (shown_read().parenting == 0u) && (cursor.line == 12ULL) &&
                   view_holds(key, "slot root.trim attachment head\n") &&
                   view_holds(key, "skin default\nattachment root.trim.rim path\n") &&
                   view_holds(key, "skin girl\nattachment root.trim.head mesh path hat\nuvs 0 0 1 0 0 1\n"),
               "a press on the placeholder moves the mesh into the active skin, with the cursor on its statement");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, s_dress), "one undo takes back Set Parent");
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "hat"));
@@ -171,7 +170,7 @@ static void parent_checked(Work *work, const WindowFrame *frame)
                   view_holds(key, "skin girl\nattachment root.trim.placeholder mesh path hat\n"),
               "New Skin Placeholder moves the picked attachment into the active skin for a new placeholder");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(view_holds(key, s_dress), "one undo takes back New Skin Placeholder");
     const unsigned int hidden_rows = tree_rows_counted(REDDO2D_TREE_VACANT, "");
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
@@ -187,7 +186,7 @@ static void parent_checked(Work *work, const WindowFrame *frame)
                   view_holds(key, "skin girl\nattachment root.trim.head mesh path hat\n"),
               "Set Parent takes a press on the row of the active skin");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    view_input(key, &undo);
+    text_undone(key);
     EMBED_CALL(r2d_skeleton_sheet.setting_turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_SKIN_ATTACHMENTS);
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_ATTACHMENT, "rim"));
     (void)EMBED_CALL(window_work.text, WorkCfg, .work = work, .frame = frame, .text = "p", .length = 1ULL);
@@ -374,7 +373,7 @@ static void tree_duplicated_checked(Work *work, const WindowFrame *frame, const 
                   view_holds(key, "bone root.leg2 y 4 length 4\n"),
               "two selected bones take their copies in one edit");
     char made[CHECK_COPY];
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = made);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = made);
     baked("skel/loom.skeleton", made, 2ULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     const R2dSkeletonEditorShown shown = shown_read();
@@ -956,14 +955,13 @@ static void duplicate_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     // the tree reads the text again at the bake of the new text
     char made[CHECK_COPY];
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = made);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = made);
     baked("skel/twin.skeleton", made, 2ULL);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((shown_read().picked_row == tree_row_found(REDDO2D_TREE_SKIN, "red2")) &&
                   (shown_read().properties == R2D_SKELETON_PROPERTIES_SKIN),
               "the new skin is the pick in the tree");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, "skin bare\nend\nanimation sway\ntime 0\nroot.trim.deform(rim skin red)\n"
                               "vertices 1\nend\n"),
@@ -1147,7 +1145,7 @@ static void folders_checked(Raster *raster, Work *work, const WindowFrame *frame
                   view_holds(key, "ik legs/far bones root.arm target root.aim order 2\n"),
               "a constraint put into a gap of a folder goes into the folder");
     Position cursor = {0ULL, 0ULL};
-    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
+    cli_check(EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) &&
                   ((cursor.line + 1ULL) ==
                    (unsigned long long)shown_read().tree[tree_row_found(REDDO2D_TREE_CONSTRAINT, "legs/last")].line),
               "the cursor of the text stays on the constraint");
@@ -1604,7 +1602,7 @@ static void several_checked(Work *work, const WindowFrame *frame)
 static unsigned long long cursor_row(const char *key)
 {
     Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor);
     return cursor.line;
 }
 

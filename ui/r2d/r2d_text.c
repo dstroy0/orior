@@ -7,6 +7,30 @@
 #include "../../includes/develop/editor/document.h"
 #include "../../includes/program/command_line/command_line_base.h"
 
+// the rows and the columns of a view, before a window gives it the size of its pane
+#define TEXT_VIEW_ROWS 40u
+#define TEXT_VIEW_COLUMNS 120u
+
+int r2d_text_opened(const R2dTextCfg *args)
+{
+    const int place = view_file_open(args->root, args->path, TEXT_VIEW_ROWS, TEXT_VIEW_COLUMNS, NULL, args->err_msg);
+    // the place of a view is not negative where the open took the file
+    return (place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = args->key_out});
+}
+
+void r2d_text_closed(const R2dTextCfg *args)
+{
+    char key[NAME_MAX_LEN];
+    for (unsigned int at = 0u; editor_view_key(&(ViewAtCfg){.at = at, .key_out = key}); at += 1u)
+    {
+        if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = args->key, .cap = sizeof(key)))
+        {
+            view_file_close(&(ViewAtCfg){.at = at});
+            return;
+        }
+    }
+}
+
 int r2d_text_marks(const char *key, R2dTextMarks *marks)
 {
     DocumentMarks stored;

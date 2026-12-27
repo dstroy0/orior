@@ -58,8 +58,8 @@ static void pose_checked(Raster *raster, Work *work, const WindowFrame *frame, c
     cli_check(picks, "V, X, Z, C and B pick Translate, Scale, Shear, Rotate and Pose, as in Spine");
     Position cursor = {0ULL, 0ULL};
     cli_check((arm_pressed(work, frame, 4.5f, 2.0f, 0u) == WORK_CURSOR) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 6ULL) && (arm_picks() == 2ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 6ULL) &&
+                  (arm_picks() == 2ULL),
               "a press on the hand selects it alone and puts the cursor on its statement");
     cli_check((arm_moved(work, frame, 3.0f, 6.0f) == WORK_EDITED) &&
                   view_holds(key, "bone root length 3\nbone root.hand x 3 y 2 length 3 rotation 90\n"),
@@ -122,8 +122,8 @@ static void vertices_checked(Raster *raster, Work *work, const WindowFrame *fram
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
     Position cursor = {0ULL, 0ULL};
     cli_check((arm_pressed(work, frame, 7.0f, -7.0f, 0u) == WORK_CURSOR) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 17ULL) && (shown_read().shape_slot == 2u) && (shown_read().vertex_picks[0] == 2ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 17ULL) &&
+                  (shown_read().shape_slot == 2u) && (shown_read().vertex_picks[0] == 2ULL),
               "a press on a corner of the `boundingbox` selects it and the corner");
     cli_check((arm_moved(work, frame, 8.0f, -8.0f) == WORK_EDITED) &&
                   view_holds(key, "boundingbox color 00ff00ff\nvertices -7 -7 8 -8 7 -5 -7 -5\nend\n"),
@@ -131,16 +131,15 @@ static void vertices_checked(Raster *raster, Work *work, const WindowFrame *fram
     arm_undone(work, frame, key);
     cli_check(view_holds(key, "vertices -7 -7 7 -7 7 -5 -7 -5\n"), "one undo takes back the move of the corner");
     cli_check((arm_pressed(work, frame, 6.0f, 3.0f, 0u) == WORK_CURSOR) &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 13ULL) && (shown_read().shape_slot == 1u) &&
-                  (shown_read().shape_type == REDDO2D_ATTACHMENT_PATH) && (shown_read().vertex_picks[0] == 16ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 13ULL) &&
+                  (shown_read().shape_slot == 1u) && (shown_read().shape_type == REDDO2D_ATTACHMENT_PATH) &&
+                  (shown_read().vertex_picks[0] == 16ULL),
               "a press on a knot of the path selects the path and the knot");
     cli_check((arm_moved(work, frame, 6.0f, 4.0f) == WORK_EDITED) &&
                   (arm_moved(work, frame, 6.0f, 5.0f) == WORK_EDITED) &&
                   view_holds(key, "vertices -8 3 -6 3 -4 3\nvertices 4 5 6 5 8 5\nend\n"),
               "a drag of the knot moves its handles with it");
-    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 13ULL),
+    cli_check(EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 13ULL),
               "the cursor stays on the statement of the path through the drag");
     arm_undone(work, frame, key);
     cli_check(view_holds(key, "vertices 4 3 6 3 8 3\n"), "one undo takes back each move of the drag");

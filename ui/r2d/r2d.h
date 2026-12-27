@@ -124,7 +124,8 @@ typedef struct
     const char *relative;
     char path[PATH_MAX_LEN];
     char view_key[NAME_MAX_LEN];
-    int view_place;
+    // 1 while the text `view_key` is open
+    int viewed;
     // the backups of the view (r2d_backup.h)
     R2dBackup backup;
     // 1 where the file is a .game: the game editor and the game view take it, in place of the skeleton editor

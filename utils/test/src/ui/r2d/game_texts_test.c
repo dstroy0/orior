@@ -5,9 +5,9 @@
 // The step reads the game again where the view of the map opens, changes or closes. A change in the view of the map
 // that the disk does not hold refuses the game. Thus the play reads the map from its view, and not from the disk. One
 // undo takes the change back, and the game runs again
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../cli/cli_check.h"
 
 // The editor of the check gives no text of r2d, and thus a text is a failure
@@ -62,38 +62,32 @@ static unsigned int refusal_bytes(void)
     return shown.refusal_length;
 }
 
-// The view of the file `relative` opened, with its key into `key` and its place into `place_out`. 1 where it opened
-static int view_opened(const char *relative, char *key, unsigned int *place_out)
+// The view of the file `relative` opened, with its key into `key`. 1 where it opened
+static int view_opened(const char *relative, char *key)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
-    const int place = view_file_open(s_root, relative, 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    *place_out = (place >= 0) ? (unsigned int)place : 0u;
-    return (place >= 0) && editor_view_key(&(ViewAtCfg){.at = *place_out, .key_out = key});
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    return EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = key, .err_msg = &why);
 }
 
 // The bytes `text` put in place of the bytes from `from` to `to` on the first line of the view `key`, as one undo step
 static int first_line_replaced(const char *key, unsigned long long from, unsigned long long to, const char *text)
 {
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = text,
-                                .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 64u}),
-                                .from = {0ULL, from},
-                                .to = {0ULL, to},
-                                .drag = VIEW_DRAG_NONE};
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg);
+    const R2dTextCfg replaced = {.key = key,
+                                 .text = text,
+                                 .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = 64u}),
+                                 .from = {0ULL, from},
+                                 .to = {0ULL, to},
+                                 .drag = VIEW_DRAG_NONE};
+    return r2d_text.replaced(&replaced);
 }
 
 // One undo of the view `key`. 1 where the view took it
 static int undone(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg);
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    return EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = "undo", .err_msg = &err_msg);
 }
 
 int program_main(int word_count, char **words)
@@ -108,15 +102,13 @@ int program_main(int word_count, char **words)
     file_written("room/texts.game", s_game);
     file_written("room/one.tmx", s_map);
     char game_key[NAME_MAX_LEN];
-    unsigned int game_place = 0u;
-    cli_check(view_opened("room/texts.game", game_key, &game_place), "the view of the game opens");
+    cli_check(view_opened("room/texts.game", game_key), "the view of the game opens");
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = game_key) && editor_stepped(game_key) &&
                   (refusal_bytes() == 0u),
               "the editor reads the game and its map from the disk");
     cli_check(!editor_stepped(game_key), "a step with no change reads nothing");
     char map_key[NAME_MAX_LEN];
-    unsigned int map_place = 0u;
-    cli_check(view_opened("room/one.tmx", map_key, &map_place), "the view of the map opens");
+    cli_check(view_opened("room/one.tmx", map_key), "the view of the map opens");
     cli_check(editor_stepped(game_key) && (refusal_bytes() == 0u), "the step reads the map from its view");
     cli_check(!editor_stepped(game_key), "the next step reads nothing");
     cli_check(first_line_replaced(map_key, 1ULL, 4ULL, "pam"), "the view of the map takes a change");
@@ -125,7 +117,7 @@ int program_main(int word_count, char **words)
     cli_check(!editor_stepped(game_key), "a refused game reads nothing with no change");
     cli_check(undone(map_key) && editor_stepped(game_key) && (refusal_bytes() == 0u),
               "one undo in the view of the map runs the game again");
-    view_file_close(&(ViewAtCfg){.at = map_place});
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = map_key);
     cli_check(editor_stepped(game_key) && (refusal_bytes() == 0u), "a close of the view of the map reads the disk");
     cli_check(!editor_stepped(game_key), "the step after the close reads nothing");
     EMBED_CALL(r2d_game_editor.closed, R2dGameEditorCfg, .key = game_key);

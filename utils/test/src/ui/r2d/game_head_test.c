@@ -6,11 +6,11 @@
 // With no selection, the inspector shows the rows of the line of each given head statement. It shows one empty row for
 // each head statement that no line gives. Enter on such a row writes its line after the statement `game`, and one undo
 // takes the line back. The last row is the Current Pixel Ratio, which takes no edit
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
 #include "../cli/cli_check.h"
@@ -87,7 +87,7 @@ static int view_holds(const char *key, const char *lines)
 {
     char text[1024];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = lines, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = lines, .other_cap = length + 1u, .other_len = length});
@@ -97,9 +97,8 @@ static int view_holds(const char *key, const char *lines)
 static int undone(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg);
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    return EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = "undo", .err_msg = &err_msg);
 }
 
 // whether the row `index` of the inspector has the key `name` and the value `value`, and whether the line gives it
@@ -209,7 +208,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);
@@ -225,10 +224,9 @@ int program_main(int word_count, char **words)
     file_written("room/head.game", s_game);
     char key[NAME_MAX_LEN];
     char why_open_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why_open = {why_open_text, sizeof(why_open_text), 0ULL};
-    const int place = view_file_open(s_root, "room/head.game", 40u, 120u, NULL, &why_open);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}),
+    VerbaLinea why_open = mmgr_line_over(why_open_text, sizeof(why_open_text));
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/head.game", .key_out = key,
+                         .err_msg = &why_open),
               "the view of the game opens");
     cli_check(EMBED_CALL(r2d_game_editor.opened, R2dGameEditorCfg, .key = key) && editor_stepped(key),
               "the editor opens and reads the game");

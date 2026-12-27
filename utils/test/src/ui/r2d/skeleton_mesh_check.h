@@ -6,9 +6,9 @@
 #ifndef SKELETON_MESH_CHECK_H
 #define SKELETON_MESH_CHECK_H
 #include "../../../../../includes/base/arith/arith.h"
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/program/command_line/command_line.h"
 #include "../../../../../ui/r2d/r2d.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor_bone.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor_keys.h"
@@ -73,7 +73,7 @@ static inline void text_copied(const EachTextLengthCfg *args)
 // 1 where the text of the view `key` is the terminated `text`
 static inline int view_is(const char *key, const char *text)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = NULL);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = NULL);
     return EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_text, .other = text, .cap = CHECK_TEXT) != EMBED_FALSE;
 }
 
@@ -88,10 +88,7 @@ static inline void stepped(const char *key)
 // the cursor of the view `key` put on the line `line` from 1, as the view of the editor puts it. 1 where it goes there
 static inline int cursor_put(const char *key, unsigned int line)
 {
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const ViewInput placed = {.type = VIEW_POSITION, .row = (unsigned long long)line - 1ULL};
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &placed, .err_msg = &err_msg) != 0;
+    return EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = key, .from = {(unsigned long long)line - 1ULL, 0ULL});
 }
 
 // Mesh pressed, and the cursor put on the line that it gives. The answer is that line
@@ -165,7 +162,7 @@ static inline int vertex_at(unsigned int vertex, float x, float y)
 // 1 where the text of the view `key` holds `line`
 static inline int view_holds(const char *key, const char *line)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = NULL);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = NULL);
     const size_t length = length_of(line);
     return EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = s_text, .cap = CHECK_TEXT, .other = line,
                       .other_cap = length + 1u, .other_len = length) != EMBED_FALSE;
@@ -174,7 +171,7 @@ static inline int view_holds(const char *key, const char *line)
 // the whole text of the view `key` replaced by `text`
 static inline void text_put(const char *key, const char *text)
 {
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = NULL);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = NULL);
     unsigned long long lines = 0ULL;
     const char *next = EMBED_CALL(memor.chr, MemoriaCfg, .src = s_text, .val = '\n', .bytes = length_of(s_text));
     while (next != NULL)
@@ -185,11 +182,9 @@ static inline void text_put(const char *key, const char *text)
     }
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const ViewInput replaced = {
-        .type = VIEW_REPLACE, .text = text, .length = length_of(text), .to = {lines, 0ULL}, .drag = VIEW_DRAG_NONE};
-    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &replaced, .err_msg = &err_msg) !=
-                  0,
-              "the view takes a new text");
+    const R2dTextCfg replaced = {
+        .key = key, .text = text, .length = length_of(text), .to = {lines, 0ULL}, .drag = VIEW_DRAG_NONE};
+    cli_check(r2d_text.replaced(&replaced) != 0, "the view takes a new text");
 }
 
 // the text of the view baked again, as the servers bake it, and what the editor then shows
@@ -197,7 +192,7 @@ static inline void baked_again(const char *key)
 {
     static unsigned long long s_run = 1ULL;
     s_run += 1ULL;
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = NULL);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = NULL);
     EMBED_CALL(r2d_sheets.baked, CliServersSheetsCfg, .path = s_path, .text = s_text, .size = length_of(s_text),
                .run = s_run);
     stepped(key);
@@ -228,9 +223,8 @@ static inline int mesh_begun(const char *folder, char *key)
     file_written("quad.skeleton", s_region, s_path);
     char why_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
-    const int place = view_file_open(s_root, "quad.skeleton", 40u, 120u, NULL, &why);
-    // the place of the view is not negative where the view opens
-    if ((place < 0) || !editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key}))
+    if (!EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "quad.skeleton", .key_out = key,
+                    .err_msg = &why))
     {
         cli_check(0, "the view opens");
         return 0;

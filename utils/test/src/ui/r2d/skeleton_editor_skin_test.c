@@ -143,8 +143,7 @@ static void link_checked(Work *work, const WindowFrame *frame)
                   (shown_read().skin_adding == 0u),
               "a second press of Add to Skin ends its mode");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check(view_holds(key, "bone root length 4\n") && view_holds(key, "skin crown bones root.hat\n"),
               "one undo takes back both statements of Add to Skin");
@@ -156,7 +155,7 @@ static void link_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
     (void)pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((shown_read().skin_adding == 1u) && !view_holds(key, "skin crown bones root.hat root\n") &&
                   (arm_pressed(work, frame, 3.0f, 0.0f, 0u) == WORK_EDITED) &&
@@ -164,7 +163,7 @@ static void link_checked(Work *work, const WindowFrame *frame)
                   view_holds(key, "skin crown bones root.hat root\n"),
               "while the mode is on, a press on a bone in the viewport puts it in the active skin");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
     cli_check((arm_pressed(work, frame, -7.0f, -7.0f, 0u) == WORK_TAKEN) &&
                   view_holds(key, "skin crown bones root.hat\n") && (shown_read().skin_adding == 1u),
@@ -246,8 +245,7 @@ static void skins_every_checked(Work *work, const WindowFrame *frame)
                   view_holds(key, "skin crown\nend\nskin helm\nend\n") && view_holds(key, "bone root.hat y 4\n"),
               "Remove takes the bone out of each skin, and its key `skin` goes too");
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(view_holds(key, s_helmed), "one undo takes back each statement of Remove");
     skins_hidden_checked(work, frame);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
@@ -467,8 +465,7 @@ static void slotted_checked(Work *work, const WindowFrame *frame)
                   view_holds(key, "root.plate.body.body region x 6 y 4 width 6 height 6 rotation -90\n"),
               "the drag points the new bone, and its attachments stay");
     Position cursor = {0ULL, 0ULL};
-    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 8ULL),
+    cli_check(EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 8ULL),
               "the new bone is the selection");
     arm_undone(work, frame, key);
     cli_check(view_holds(key, s_cabinet), "one undo takes back the bone, the slots and the attachments");
@@ -568,8 +565,7 @@ static void lists_checked(Work *work, const WindowFrame *frame)
     cli_check((made == (int)WORK_EDITED) && (shown_read().lists.count[skins] == 4u) && list_holds(pins, 0u, "crown") &&
                   list_holds(pins, 1u, "helm"),
               "New makes a skin, and the pins stay on their skins");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = NULL);
     (void)list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_UNPIN, 1u);
     (void)list_pressed(work, frame, R2D_SKELETONVIEW_SKINS + R2D_SKELETONVIEW_LIST_UNPIN, 1u);

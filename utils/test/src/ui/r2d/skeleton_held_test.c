@@ -78,7 +78,7 @@ static int kept_stands(const char *key)
     CheckSame same = {.kept = skeleton_text_kept(key), .same = 0};
     if (same.kept != NULL)
     {
-        (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = kept_used, .context = &same);
+        (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = kept_used, .context = &same);
     }
     return same.same;
 }
@@ -150,7 +150,7 @@ static int entry_replaced(unsigned int entry, unsigned int count, unsigned int l
 static unsigned long long cursor_line(const char *key)
 {
     Position cursor = {0ULL, 0ULL};
-    (void)EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor);
+    (void)EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor);
     return cursor.line;
 }
 
@@ -161,7 +161,7 @@ static void drag_checked(void)
     const char *const key = view_opened("skel/held.skeleton", key_text);
     const unsigned int first = 7u;
     // the cursor is on the stepped key at 1 second
-    view_input(key, &(ViewInput){.type = VIEW_POSITION, .row = 11ULL, .column = 2ULL});
+    text_cursor_put(key, (Position){11ULL, 2ULL});
     cli_check(keys_held(key, &first, 1u, 0) == 1u, "a press holds the key of its line");
     cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 9u) && view_holds(key, s_moved),
               "a move puts the key under a time of its own");
@@ -174,7 +174,7 @@ static void drag_checked(void)
     cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.0) == 7u) && view_holds(key, s_hero) && kept_stands(key),
               "a drag back to the press leaves the text as it was");
     cli_check(keys_edited(REDDO2D_DOPESHEET_MOVED, 0.5) == 9u, "the drag goes on after that");
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(key);
     cli_check(view_holds(key, s_hero), "one undo takes back the whole drag");
     cli_check((keys_edited(REDDO2D_DOPESHEET_MOVED, 0.3) == 0u) && view_holds(key, s_hero),
               "a text that changed under the hold takes no edit");
@@ -204,7 +204,7 @@ static void copy_checked(void)
               "a copy that comes onto another key of its timeline takes its place");
     cli_check((keys_edited(REDDO2D_DOPESHEET_COPIED, 0.3) == 10u) && view_holds(key, s_copied) && kept_stands(key),
               "the other key comes back as the copy goes on");
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(key);
     cli_check(view_holds(key, s_hero), "one undo takes the copies out");
     r2d_skeleton_held.released();
     view_ended(key);
@@ -231,7 +231,7 @@ static void replace_checked(void)
     cli_check(entry_replaced(entry, count, length, 3.0, 0.0) &&
                   view_holds(key, "time 1.5\na.rotate(deg 1)\ntime 2\n") && kept_stands(key),
               "a key that the caller changes goes along with the selected one");
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(key);
     cli_check(view_holds(key, s_hero), "one undo takes each of the changes back");
     r2d_skeleton_held.released();
     view_ended(key);
@@ -412,7 +412,7 @@ static void skin_checked(void)
                   view_holds(key, "time 0\nb.rotate(deg 1)\nend\n") && !view_holds(key, "a.s") && kept_stands(key),
               "the pieces of a rename change the skeleton as one edit, and no read comes");
     EMBED_CALL(r2d_skeleton_run.ended, R2dSkeletonRunCfg, .run = &rename);
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(key);
     cli_check(view_holds(key, "bone a\nslot a.s\n") && view_holds(key, "time 0\na.rotate(deg 1)\n"),
               "one undo takes each piece back");
     view_ended(key);
@@ -451,7 +451,7 @@ static void picked_checked(void)
         (EMBED_CALL(r2d_skeleton_held.followed, R2dSkeletonHeldCfg, .lines_out = selected, .lines_count = 3u) == 3u) &&
             (selected[0] == 7u) && (selected[1] == 10u) && (selected[2] == 14u),
         "the lines of the other keys follow the edit");
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(key);
     // two keys in place of one, then none
     cli_check(time_held(key, 0.5, &count, &length) && (count == 1u), "a hold on a time has the key there");
     s_entries[1] = s_entries[0];
@@ -473,7 +473,7 @@ static void picked_checked(void)
     both.entries_count = 0u;
     cli_check(r2d_skeleton_held.replaced(&both) && view_holds(key, "b.rotate(deg 2)\ntime 1 curve") && kept_stands(key),
               "a key that the caller has no more goes out");
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(key);
     cli_check(view_holds(key, s_hero), "one undo gives the key back");
     r2d_skeleton_held.released();
     view_ended(key);
@@ -533,8 +533,8 @@ static void large_checked(void)
     }
     cli_check(copied && kept_stands(key), "a drag copies the 100 keys of a frame, and the skeleton follows");
     // the copies go out, and then the first drag
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
-    view_input(key, &(ViewInput){.type = EDITOR_VIEW_KEY, .name = "undo"});
+    text_undone(key);
+    text_undone(key);
     unsigned int count = 0u;
     unsigned int length = 0u;
     const unsigned int entry = timeline_held(key, line, &count, &length);

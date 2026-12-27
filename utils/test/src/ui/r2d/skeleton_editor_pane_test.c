@@ -82,20 +82,19 @@ static void tint_checked(Work *work, const WindowFrame *frame)
     cli_check(view_holds(key, "slot root.hat color ff000000 attachment brim\nslot root.coat color ffffff00\n"
                               "slot root.belt color 00ff00ff\n"),
               "the alpha goes to each selected `slot`, and each keeps its color");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(view_holds(key, "slot root.hat color ff0000ff attachment brim\nslot root.coat\n"),
               "one undo takes back the drag from each `slot`");
     cli_check(EMBED_CALL(r2d_skeleton_slot.blended, R2dSkeletonEditorCfg, .at = REDDO2D_BLEND_SCREEN) &&
                   view_holds(key, "slot root.hat color ff0000ff attachment brim blend screen\n"
                                   "slot root.coat blend screen\nslot root.belt color 00ff00ff\n"),
               "Blending goes to each selected `slot`");
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(EMBED_CALL(r2d_skeleton_slot.tinted, R2dSkeletonEditorCfg, .key = NULL) &&
                   view_holds(key, "slot root.hat color ff0000ff attachment brim dark 000000\n"
                                   "slot root.coat dark 000000\nslot root.belt color 00ff00ff\n"),
               "Tint Black goes to each selected `slot`");
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(view_holds(key, "slot root.hat color ff0000ff attachment brim\nslot root.coat\n"),
               "one undo takes Tint Black from each of them");
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_SLOT, "belt"));
@@ -240,14 +239,13 @@ static void playback_checked(Work *work, const WindowFrame *frame)
     cli_check(view_holds(key, "fps 4\n") && view_holds(key, "time 0.5\nroot.rotate(deg 80)\n") &&
                   (shown_read().playback.sliders[R2D_SKELETON_PLAYBACK_FPS] == 4u),
               "the release gives the text the fps, and the key stays on its frame");
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     cli_check(view_holds(key, s_played), "one undo takes back the fps and each time");
     const unsigned int rate = R2D_SKELETONVIEW_PLAYBACK + R2D_SKELETONVIEW_PLAYBACK_SLIDER + R2D_SKELETON_PLAYBACK_FPS;
     const int rated = slider_typed(work, frame, rate, "8");
     cli_check((rated == (int)WORK_EDITED) && view_holds(key, "fps 8\n"),
               "a typed Timeline FPS goes into the text at Enter");
-    view_input(key, &undo);
+    text_undone(key);
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PLAYBACK);
     (void)pressed(work, frame, R2D_SKELETONVIEW_MODE);
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);

@@ -13,10 +13,10 @@
 // The bar of the Game sets the scale of the frame, and a drag moves a frame larger than its panel. The bar sets the
 // mode of Play. Maximized gives the Game the whole work until a pause. Unfocused leaves the keys with the editor. The
 // check turns Mute Audio, Unity Shortcuts, Stats and Gizmos on and off. Last, the Game shows the picture of an upscale
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/reddo/audio/audio.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/r2d/r2d.c"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview_bar.h"
 #include "../../../../../ui/r2d/view/gameview_play.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
@@ -459,19 +459,16 @@ static void upscale_checked(void)
     const unsigned int before = hero_left();
     R2dGameEditorShown first;
     view_drawn(&first);
-    char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     static const char lines[] = "crop_frame none\ngrid_snapping upscale_render_texture\n";
-    const ViewInput replaced = {.type = VIEW_REPLACE,
-                                .text = lines,
-                                .length = sizeof(lines) - 1u,
-                                .from = {1ULL, 0ULL},
-                                .to = {1ULL, 0ULL},
-                                .drag = VIEW_DRAG_NONE};
-    cli_check(
-        EMBED_CALL(view_input_table.input, ViewInputCfg, .key = s_check.key, .input = &replaced, .err_msg = &why) &&
-            EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path),
-        "the step reads the upscale");
+    const R2dTextCfg replaced = {.key = s_check.key,
+                                 .text = lines,
+                                 .length = sizeof(lines) - 1u,
+                                 .from = {1ULL, 0ULL},
+                                 .to = {1ULL, 0ULL},
+                                 .drag = VIEW_DRAG_NONE};
+    cli_check(r2d_text.replaced(&replaced) &&
+                  EMBED_CALL(r2d_game_editor.step, R2dGameEditorCfg, .key = s_check.key, .path = s_check.path),
+              "the step reads the upscale");
     R2dGameEditorShown shown;
     view_drawn(&shown);
     cli_check((shown.refusal_length == 0u) && (shown.scale > 1u) && (shown.width == (320u * shown.scale)) &&
@@ -493,7 +490,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -516,9 +513,8 @@ int program_main(int word_count, char **words)
     char wave[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/tick.wav", .joined = wave);
     (void)platform_file_written(wave, s_wave, sizeof(s_wave));
-    const int place = view_file_open(s_root, "room/play.game", 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/play.game", .key_out = s_check.key,
+                         .err_msg = &why),
               "the view of the game opens");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/play.game",
                .joined = s_check.path);

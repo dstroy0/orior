@@ -5,7 +5,6 @@
 // together or by their kind, and one that does not show takes no press. The button of an isolation ends it.
 //
 // The state of the Scene goes out as a text. The editor of the same game takes it back after a close
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/input_event.h"
@@ -13,6 +12,7 @@
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_options.h"
 #include "../../../../../ui/r2d/view/gameview_tool.h"
@@ -419,7 +419,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -441,9 +441,8 @@ int program_main(int word_count, char **words)
     file_written("room/options.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
     file_written("room/box.skeleton", s_boxed);
-    const int place = view_file_open(s_root, "room/options.game", 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/options.game",
+                         .key_out = s_check.key, .err_msg = &why),
               "the view of the game opens");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/options.game",
                .joined = s_check.path);

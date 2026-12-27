@@ -4,12 +4,12 @@
 // the Inspector follow the instances of the world. A drag of a gizmo and an edit of a row move the instance in the
 // world, and the text of the game stays. The end of the play puts each instance back. In the Game, a handle also goes
 // with a view of another size
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.c"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_tool.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"
@@ -159,7 +159,7 @@ static void text_copied(const EachTextLengthCfg *args)
 static int view_holds(const char *line)
 {
     char text[1024] = {0};
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = s_check.key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_check.key, .each = text_copied, .context = text);
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
@@ -440,7 +440,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     // the catalog read first, as main.c reads it
     if (!EMBED_CALL(command_line_commands.read, CommandsCfg, .err_msg = &why) ||
         !EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
@@ -458,9 +458,8 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = room);
     file_written("room/live.game", s_game);
     file_written("room/dot.skeleton", s_skeleton);
-    const int place = view_file_open(s_root, "room/live.game", 40u, 120u, NULL, &why);
-    // the place of the view is not negative, as checked
-    cli_check((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = s_check.key}),
+    cli_check(EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = "room/live.game", .key_out = s_check.key,
+                         .err_msg = &why),
               "the view of the game opens");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "room/live.game",
                .joined = s_check.path);

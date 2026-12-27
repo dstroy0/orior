@@ -6,7 +6,6 @@
 // After the step the frame of the room stands in the middle of the view, at the largest whole scale that fits. The
 // red square of the hero stands at the middle of the frame, and the well stays round the frame. A change of the text
 // begins the game again. A text that the read refuses shows its refusal with its path and its line, and no frame
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/icons.h"
 #include "../../../../../includes/window/tree_rows.h"
@@ -16,6 +15,7 @@
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/r2d_project.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
 #include "../../../../../ui/r2d/view/gameview.h"
 #include "../../../../../ui/r2d/view/gameview_camera.h"
@@ -114,11 +114,11 @@ static void file_written(const char *relative, const char *text)
 static const char *view_opened(const char *relative, char *key)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
-    const int place = view_file_open(s_root, relative, 40u, 120u, NULL, &why);
-    cli_check(place >= 0, relative);
-    // the place of the view is not negative, as checked
-    return ((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key})) ? key : NULL;
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    const int opened =
+        EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = key, .err_msg = &why);
+    cli_check(opened, relative);
+    return opened ? key : NULL;
 }
 
 // the editor of the view `key` of the file `relative` stepped. 1 where the frame or the refusal changed
@@ -273,7 +273,7 @@ static int view_holds(const char *key, const char *line)
 {
     char text[1024];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
@@ -283,9 +283,8 @@ static int view_holds(const char *key, const char *line)
 static int undone(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    return EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = &undo, .err_msg = &err_msg);
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    return EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = "undo", .err_msg = &err_msg);
 }
 
 // The press on the hero's handle selects it, and a drag writes the new place of the instance into its statement. One
@@ -728,7 +727,7 @@ int program_main(int word_count, char **words)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);

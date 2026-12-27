@@ -60,17 +60,11 @@ int game_texts_opened(const GameTextsCfg *args)
         return 1;
     }
     const size_t head = sizeof(VIEW_KEY_HEAD) - 1u;
-    const int shown = editor_view_displayed();
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
-    const int opened =
-        view_file_open(args->root, args->key_out + head, GAME_TEXTS_VIEW_ROWS, GAME_TEXTS_VIEW_COLUMNS, NULL, &err_msg);
-    if (shown >= 0)
-    {
-        // the place of a view on display is not negative, as checked
-        view_show(&(ViewAtCfg){.at = (unsigned int)shown});
-    }
-    return opened >= 0;
+    char opened[NAME_MAX_LEN];
+    return EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = args->root, .path = args->key_out + head, .key_out = opened,
+                      .err_msg = &err_msg);
 }
 
 // the serial of the view of the file at the whole path `path` under the top `root`, 0 where no view of it is open

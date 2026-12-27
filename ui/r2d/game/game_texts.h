@@ -16,10 +16,6 @@ typedef struct GameTextsCfg GameTextsCfg;
 // the bytes of the key of a view: the head of a key and a path from the top of the tree
 #define GAME_TEXTS_KEY_BYTES (PATH_MAX_LEN + 16u)
 
-// the rows and the columns of a view that the editor opens, before the window gives it the size of its pane
-#define GAME_TEXTS_VIEW_ROWS 48u
-#define GAME_TEXTS_VIEW_COLUMNS 160u
-
 struct GameTextsCfg
 {
     const char *key;
@@ -45,8 +41,7 @@ typedef struct
 int game_texts_key(const GameTextsCfg *args);
 
 // The view of the file at the whole path `path` opened where none is open, and its key into `key_out`, sized for
-// GAME_TEXTS_KEY_BYTES. The view on display before the open stays on display. 1, or 0 where the tree holds no such
-// path or the window refuses the file
+// GAME_TEXTS_KEY_BYTES. 1, or 0 where the tree holds no such path or the file does not open
 int game_texts_opened(const GameTextsCfg *args);
 
 // The serials of the views of the files of the play `play_read` under the top `root` into `serials`, in the order

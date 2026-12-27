@@ -4,7 +4,6 @@
 // that more than one of them opens, and the presses and the reads of the view
 #ifndef SKELETON_EDITOR_CHECK_H
 #define SKELETON_EDITOR_CHECK_H
-#include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/program/command_line/command_line.h"
 #include "../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../includes/window/block.h"
@@ -12,6 +11,7 @@
 #include "../../../../../includes/window/tree_rows.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
+#include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_editor.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_ground.h"
 #include "../../../../../ui/r2d/view/consoleview.h"
@@ -77,33 +77,38 @@ EMBED_UNUSED static void baked(const char *relative, const char *text, unsigned 
 EMBED_UNUSED static const char *view_opened(const char *relative, char *key)
 {
     char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
-    const int place = view_file_open(s_root, relative, 40u, 120u, NULL, &why);
-    cli_check(place >= 0, relative);
-    // the place of the view is not negative, as checked
-    return ((place >= 0) && editor_view_key(&(ViewAtCfg){.at = (unsigned int)place, .key_out = key})) ? key : NULL;
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    const int opened =
+        EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_root, .path = relative, .key_out = key, .err_msg = &why);
+    cli_check(opened, relative);
+    return opened ? key : NULL;
 }
 
 // the view `key` closed, which gives its place back
 EMBED_UNUSED static void view_ended(const char *key)
 {
-    char own[NAME_MAX_LEN];
-    unsigned int at = 0u;
-    while (editor_view_key(&(ViewAtCfg){.at = at, .key_out = own}) &&
-           !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = own, .other = key, .cap = NAME_MAX_LEN))
-    {
-        at += 1u;
-    }
-    view_file_close(&(ViewAtCfg){.at = at});
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = key);
 }
 
-// the view `key`'s input `input` taken
-EMBED_UNUSED static void view_input(const char *key, const ViewInput *input)
+// one undo in the text `key`
+EMBED_UNUSED static void text_undone(const char *key)
 {
     char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    cli_check(EMBED_CALL(view_input_table.input, ViewInputCfg, .key = key, .input = input, .err_msg = &err_msg),
-              "the view takes the input");
+    VerbaLinea err_msg = mmgr_line_over(why, sizeof(why));
+    cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = key, .name = "undo", .err_msg = &err_msg),
+              "the text takes the undo");
+}
+
+// the cursor of the text `key` put at `place`
+EMBED_UNUSED static void text_cursor_put(const char *key, Position place)
+{
+    cli_check(EMBED_CALL(r2d_text.placed, R2dTextCfg, .key = key, .from = place), "the text takes the cursor");
+}
+
+// the write `input` put into its text
+EMBED_UNUSED static void text_replaced(const R2dTextCfg *input)
+{
+    cli_check(r2d_text.replaced(input), "the text takes the write");
 }
 
 // the bytes of a copy of the text of a view
@@ -124,7 +129,7 @@ EMBED_UNUSED static int view_holds(const char *key, const char *line)
 {
     char text[CHECK_COPY];
     memor.set(&(MemoriaCfg){.dst = text, .val = 0, .bytes = sizeof(text)});
-    (void)EMBED_CALL(document_key.text_each, DocumentKeyCfg, .key = key, .each = text_copied, .context = text);
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = key, .each = text_copied, .context = text);
     const size_t length = cellul.len(&(CatenaFinitaCfg){.src = line, .cap = sizeof(text)});
     return cellul.has(&(CatenaFinitaCfg){
         .src = text, .cap = sizeof(text), .other = line, .other_cap = length + 1u, .other_len = length});
@@ -424,8 +429,7 @@ EMBED_UNUSED static unsigned long long arm_picks(void)
 EMBED_UNUSED static void arm_undone(Work *work, const WindowFrame *frame, const char *key)
 {
     EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
-    const ViewInput undo = {.type = EDITOR_VIEW_KEY, .name = "undo"};
-    view_input(key, &undo);
+    text_undone(key);
     (void)EMBED_CALL(r2d_skeleton_editor.step, R2dSkeletonEditorCfg, .key = key);
 }
 
@@ -723,7 +727,7 @@ EMBED_UNUSED static int room_begun(CheckRoom *room, const char *tree)
                          .width = CLI_CHECK_MONITOR_WIDTH, .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     char error_text[1024];
-    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    VerbaLinea why = mmgr_line_over(error_text, sizeof(error_text));
     if (!EMBED_CALL(window_glyphs.init, GlyphsCfg, .faces = window_glyph_faces(), .err_msg = &why))
     {
         (void)mmgr_line_finish(&why);

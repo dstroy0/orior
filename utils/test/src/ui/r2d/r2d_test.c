@@ -189,11 +189,9 @@ static int r2d_skeleton_opened(R2d *r2d)
               "the skeleton is written");
     char why_text[ERR_MSG_MAX_LEN];
     VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
-    r2d->view_place = view_file_open(r2d->root, r2d->relative, 40u, 120u, NULL, &why);
-    // the place of a view is not negative where the open took the file
-    if ((r2d->view_place < 0) ||
-        !editor_view_key(&(ViewAtCfg){.at = (unsigned int)r2d->view_place, .key_out = r2d->view_key}) ||
-        !EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = r2d->view_key))
+    r2d->viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = r2d->root, .path = r2d->relative,
+                             .key_out = r2d->view_key, .err_msg = &why);
+    if (!r2d->viewed || !EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = r2d->view_key))
     {
         cli_check(0, "the view of the skeleton opens in the skeleton editor");
         return 0;
@@ -745,10 +743,14 @@ static void r2d_backup_heard(void *context, const char *name, int folder)
     }
 }
 
-// 1 where the folder of the backups holds one copy of the file of r2d with the text of the check. That copy then goes
-static int r2d_backup_alone(void)
+// the line that the check of the backups puts before the text of the check
+static const char s_line[] = "; a line\n";
+
+// 1 where the folder of the backups holds one copy of the file of r2d. It has the first `front` bytes of s_line and
+// then the text of the check. That copy then goes
+static int r2d_backup_alone(size_t front)
 {
-    static char s_text[sizeof(s_square) + 8u];
+    static char s_text[sizeof(s_square) + sizeof(s_line) + 8u];
     TestBackups backups = {0};
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
@@ -762,8 +764,9 @@ static int r2d_backup_alone(void)
     return EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = backups.name, .other = "dot-20", .cap = PATH_MAX_LEN) &&
            EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = backups.name, .cap = PATH_MAX_LEN, .other = ".skeleton",
                       .other_len = 9u) &&
-           platform_file_read(path, s_text, sizeof(s_text), &got) && (got == (sizeof(s_square) - 1u)) &&
-           (memor.cmp(&(MemoriaCfg){.src = s_text, .other = s_square, .bytes = sizeof(s_square) - 1u}) == 0) &&
+           platform_file_read(path, s_text, sizeof(s_text), &got) && (got == (front + sizeof(s_square) - 1u)) &&
+           (memor.cmp(&(MemoriaCfg){.src = s_text, .other = s_line, .bytes = front}) == 0) &&
+           (memor.cmp(&(MemoriaCfg){.src = s_text + front, .other = s_square, .bytes = sizeof(s_square) - 1u}) == 0) &&
            platform_file_removed(path);
 }
 
@@ -777,19 +780,25 @@ static int r2d_backup_at(R2d *r2d, unsigned long long now_ms, unsigned int minut
 static void r2d_backup_checked(R2d *r2d)
 {
     cli_check(r2d_number_now(R2D_SKELETON_SIZE_BACKUP) == 15u, "Automatic backup starts at 15 minutes");
-    cli_check(EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path) && r2d_backup_alone(),
+    cli_check(EMBED_CALL(r2d_backup.copied, R2dBackupCfg, .path = r2d->path) && r2d_backup_alone(0u),
               "a copy of the file goes into the folder of the backups before a save");
     cli_check(r2d_backup_at(r2d, 1000ULL, 15u) && (r2d->backup.due_ms == 0ULL), "a text with no change has no backup");
-    EMBED_CALL(view_table.unsaved, ViewCfg, .key = r2d->view_key);
+    const size_t front = sizeof(s_line) - 1u;
+    cli_check(EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = r2d->view_key, .text = s_line, .length = front),
+              "the text takes a line");
     cli_check(r2d_backup_at(r2d, 1000ULL, 0u) && (r2d->backup.due_ms == 0ULL), "0 minutes turn Automatic backup off");
     cli_check(r2d_backup_at(r2d, 1000ULL, 15u) && (r2d->backup.due_ms == 901000ULL) &&
-                  r2d_backup_at(r2d, 900999ULL, 15u) && !r2d_backup_alone(),
+                  r2d_backup_at(r2d, 900999ULL, 15u) && !r2d_backup_alone(front),
               "a text with a change waits the minutes of Automatic backup");
-    cli_check(r2d_backup_at(r2d, 901000ULL, 15u) && (r2d->backup.due_ms == 0ULL) && r2d_backup_alone(),
+    cli_check(r2d_backup_at(r2d, 901000ULL, 15u) && (r2d->backup.due_ms == 0ULL) && r2d_backup_alone(front),
               "after those minutes the text goes into the folder of the backups");
     cli_check(r2d_backup_at(r2d, 901001ULL, 15u) && (r2d->backup.due_ms == 0ULL),
               "a text that has its backup waits for its next change");
-    EMBED_CALL(view_table.saved, ViewCfg, .key = r2d->view_key);
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    cli_check(EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = r2d->view_key, .name = "undo", .err_msg = &why) &&
+                  !EMBED_CALL(r2d_text.modified, R2dTextCfg, .key = r2d->view_key),
+              "one undo gives the text of the file again");
 }
 
 // The settings read from a folder of the check. Each view setting shows the state that the editor starts with, and a
@@ -1038,8 +1047,7 @@ int program_main(int word_count, char **words)
     r2d_preferences_checked(r2d);
     EMBED_CALL(r2d_chrome_ended, R2dCfg, .r2d = r2d);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = r2d->view_key);
-    // the place of the view is not negative, as the open checked
-    view_file_close(&(ViewAtCfg){.at = (unsigned int)r2d->view_place});
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = r2d->view_key);
     EMBED_CALL(window_glyphs.free, GlyphsCfg);
     EMBED_CALL(window_block_size.free, BlockSizeCfg);
     return cli_on_check();

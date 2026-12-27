@@ -282,16 +282,14 @@ static void bone_checked(Raster *raster, Work *work, const WindowFrame *frame, c
                   view_holds(key, "bone root.bone x -4 y -4 rotation 90 length 4\n"),
               "the drag points the new bone and gives its length");
     Position cursor = {0ULL, 0ULL};
-    cli_check(EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 7ULL),
+    cli_check(EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 7ULL),
               "the new bone is the selection");
     arm_undone(work, frame, key);
     cli_check(!view_holds(key, "bone root.bone") && view_holds(key, "bone root length 4\n"),
               "one undo takes back the new bone and its drag");
     (void)arm_pressed(work, frame, -4.0f, -4.0f, MOD_SHIFT);
     cli_check(view_holds(key, "bone root.bone x -4 y -4\n") &&
-                  EMBED_CALL(view_cursor_table.cursor, ViewCursorCfg, .key = key, .cursor = &cursor) &&
-                  (cursor.line == 5ULL),
+                  EMBED_CALL(r2d_text.cursor, R2dTextCfg, .key = key, .cursor = &cursor) && (cursor.line == 5ULL),
               "with Shift the parent stays the selection");
     arm_undone(work, frame, key);
     (void)arm_pressed(work, frame, 1.0f, 0.0f, MOD_ALT);

@@ -15,6 +15,11 @@ typedef struct
     unsigned long long serial;
 } R2dTextMarks;
 
+// The text of the file at `path` from the top of the tree `root` opened, and its key into `key_out`, sized for
+// NAME_MAX_LEN bytes. A text that is open stays as it is. 1, or 0 with the reason onto `err_msg`
+int r2d_text_opened(const R2dTextCfg *args);
+// the text `key` closed, with its changes and its steps gone
+void r2d_text_closed(const R2dTextCfg *args);
 // the marks of the text `key` into `marks`: 1, or 0 where there is no such text
 int r2d_text_marks(const char *key, R2dTextMarks *marks);
 // The lines from `first` to `last` of the text `key` onto `out`, with a line end after each one but the last. 1, or 0
@@ -53,12 +58,16 @@ struct R2dTextCfg
     unsigned int drag;
     Position *cursor;
     const char *name;
+    const char *root;
     const char *path;
+    char *key_out;
     VerbaLinea *err_msg;
 };
 
 typedef struct
 {
+    int (*opened)(const R2dTextCfg *args);
+    void (*closed)(const R2dTextCfg *args);
     int (*read)(const R2dTextCfg *args);
     int (*spanned)(const R2dTextCfg *args);
     int (*whole)(const R2dTextCfg *args);
@@ -69,8 +78,10 @@ typedef struct
     int (*saved)(const R2dTextCfg *args);
     int (*modified)(const R2dTextCfg *args);
 } R2dTextNs;
-EMBED_TABLE_LAYOUT(R2dTextNs, read, spanned, whole, replaced, cursor, placed, stepped, saved, modified);
+EMBED_TABLE_LAYOUT(R2dTextNs, opened, closed, read, spanned, whole, replaced, cursor, placed, stepped, saved, modified);
 EMBED_TABLE_STORAGE R2dTextNs r2d_text EMBED_UNUSED = {
+    .opened = r2d_text_opened,
+    .closed = r2d_text_closed,
     .read = r2d_text_read,
     .spanned = r2d_text_spanned,
     .whole = r2d_text_whole,
