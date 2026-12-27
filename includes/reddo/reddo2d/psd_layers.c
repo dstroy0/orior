@@ -16,6 +16,9 @@
 #define PSD_BIT(tag_) (1u << (tag_))
 #define PSD_BLANKS " \t"
 #define PSD_NUMBERS "+-.0123456789"
+// the characters that no name of a skeleton holds, and those that no path of a disk holds
+#define PSD_NAME_SPECIAL "\"\t\r\n"
+#define PSD_PATH_SPECIAL PSD_NAME_SPECIAL "<>:|?*\\"
 
 _Static_assert(REDDO2D_PSD_TAGS <= 32u, "psd_layers.c: a word must have a bit for each tag");
 
@@ -134,7 +137,7 @@ static int psd_patterned(const PsdRead *read, unsigned int record, unsigned int 
 }
 
 // The name of `record` without its tags into `out` of REDDO2D_CHAIN_BYTES bytes. A tag between two blanks takes one of
-// them with it
+// them with it. A name can be empty here, as a pattern can fill it
 static void psd_name_put(PsdRead *read, unsigned int record, char *out)
 {
     const char *const name = read->args->layers[record].name;
@@ -158,9 +161,9 @@ static void psd_name_put(PsdRead *read, unsigned int record, char *out)
     const int fits = whole.length < REDDO2D_CHAIN_BYTES;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = out, .src = joined + whole.from, .bytes = fits ? whole.length : 0u);
     out[fits ? whole.length : 0u] = '\0';
-    if (!fits || (whole.length == 0u))
+    if (!fits)
     {
-        psd_refused(read, fits ? REDDO2D_NAME_UNKNOWN : REDDO2D_TEXT_LONG, record);
+        psd_refused(read, REDDO2D_TEXT_LONG, record);
     }
 }
 
@@ -202,10 +205,13 @@ static void psd_joined(PsdRead *read, unsigned int record, char *text, const cha
 }
 
 // The patterns of `tag` in the groups round `record` put on `text`, the nearest group first. A record with the tag
-// `stop` takes no pattern from the groups round it. A text that begins with a slash takes none
-static void psd_patterns_put(PsdRead *read, unsigned int record, unsigned int tag, unsigned int stop, char *text)
+// `stop` takes no pattern from the groups round it. A text that begins with a slash takes none. The answer is the count
+// of the patterns
+static unsigned int psd_patterns_put(PsdRead *read, unsigned int record, unsigned int tag, unsigned int stop,
+                                     char *text)
 {
     const Reddo2dPsdRecord *const records = read->args->records;
+    unsigned int patterns = 0u;
     unsigned int at = record;
     while ((text[0] != '/') && !psd_has(read, at, stop) && (records[at].parent != REDDO2D_NONE))
     {
@@ -218,8 +224,10 @@ static void psd_patterns_put(PsdRead *read, unsigned int record, unsigned int ta
             const unsigned int star = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = pattern,
                                                                .cap = value.length, .other = "*");
             psd_joined(read, record, text, pattern, star, pattern + star + 1u, value.length - star - 1u);
+            patterns += 1u;
         }
     }
+    return patterns;
 }
 
 // The nearest record from `record` up that has a value of `tag`, and no pattern. REDDO2D_NONE where none has one
@@ -242,17 +250,27 @@ static int psd_given(const PsdRead *read, unsigned int record, unsigned int tag,
            ((parent != REDDO2D_NONE) && psd_has(read, parent, gives) && !psd_has(read, record, stop));
 }
 
-// `text` without its first slash. A name that a quote of the skeleton cannot hold is a refusal
-static void psd_text_ended(PsdRead *read, unsigned int record, char *text)
+// `text` without its first slash and without the characters of `special`, as Spine leaves special characters out. An
+// empty text is a refusal
+static void psd_text_ended(PsdRead *read, unsigned int record, const char *special, char *text)
 {
-    const unsigned int slash = (text[0] == '/') ? 1u : 0u;
     const unsigned int length = psd_length(text, REDDO2D_CHAIN_BYTES);
-    // the two parts of the text can meet, and the move goes one way
-    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = text, .src = text + slash, .bytes = (size_t)(length - slash) + 1u);
-    if (EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text, .cap = length, .other = "\"\t") !=
-        (size_t)(length - slash))
+    unsigned int at = (text[0] == '/') ? 1u : 0u;
+    unsigned int put = 0u;
+    while (at < length)
     {
-        psd_refused(read, REDDO2D_NOT_TEXT, record);
+        // each run is inside the text, and fits an unsigned int
+        const unsigned int run = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = text + at,
+                                                          .cap = length - at, .other = special);
+        // the two places of a run can meet, and the move goes one way
+        EMBED_CALL(memor.move_down, MemoriaCfg, .dst = text + put, .src = text + at, .bytes = run);
+        put += run;
+        at += run + 1u;
+    }
+    text[put] = '\0';
+    if (put == 0u)
+    {
+        psd_refused(read, REDDO2D_NAME_UNKNOWN, record);
     }
 }
 
@@ -269,12 +287,16 @@ static void psd_folders_put(PsdRead *read, unsigned int record, int skins, char 
         {
             char folder[REDDO2D_CHAIN_BYTES];
             psd_value_put(read, at, skinned ? REDDO2D_PSD_SKIN : REDDO2D_PSD_FOLDER, folder);
+            if (folder[0] == '\0')
+            {
+                psd_refused(read, REDDO2D_NAME_UNKNOWN, at);
+            }
             psd_joined(read, record, text, "/", 1u, "", 0u);
             psd_joined(read, record, text, folder, psd_length(folder, sizeof(folder)), "", 0u);
         }
         at = read->args->records[at].parent;
     }
-    psd_text_ended(read, record, text);
+    psd_text_ended(read, record, skins ? PSD_PATH_SPECIAL : PSD_NAME_SPECIAL, text);
 }
 
 // The number of `tag` from `record` up into `number`, which stays where no record gives one. A value that is no number
@@ -400,8 +422,8 @@ static unsigned int psd_bone_made(PsdRead *read, unsigned int record, unsigned i
     {
         psd_name_put(read, record, name);
     }
-    psd_patterns_put(read, record, REDDO2D_PSD_BONE, REDDO2D_PSD_NO_BONE, name);
-    psd_text_ended(read, record, name);
+    (void)psd_patterns_put(read, record, REDDO2D_PSD_BONE, REDDO2D_PSD_NO_BONE, name);
+    psd_text_ended(read, record, PSD_NAME_SPECIAL, name);
     for (unsigned int at = 0u; at < set->bones_count; at += 1u)
     {
         if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = set->bones[at].name, .other = name, .cap = sizeof(name)))
@@ -456,19 +478,27 @@ static void psd_image_named(PsdRead *read, Reddo2dPsdImage *image)
 {
     const unsigned int record = image->record;
     char name[REDDO2D_CHAIN_BYTES];
-    psd_name_put(read, record, name);
-    psd_patterns_put(read, record, REDDO2D_PSD_NAME, REDDO2D_PSD_NO_NAME, name);
+    char plain[REDDO2D_CHAIN_BYTES];
+    psd_name_put(read, record, plain);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = plain, .bytes = sizeof(name));
+    (void)psd_patterns_put(read, record, REDDO2D_PSD_NAME, REDDO2D_PSD_NO_NAME, name);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->placeholder, .src = name, .bytes = sizeof(name));
     psd_folders_put(read, record, 0, image->placeholder);
-    // the path has its own value, and else it is the name
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->path, .src = name, .bytes = sizeof(name));
+    // the path has its own value. Else it is the name, and a pattern of the path takes the name before its own patterns
     if (psd_has(read, record, REDDO2D_PSD_PATH) && !psd_patterned(read, record, REDDO2D_PSD_PATH))
     {
-        psd_value_put(read, record, REDDO2D_PSD_PATH, image->path);
+        psd_value_put(read, record, REDDO2D_PSD_PATH, plain);
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = plain, .bytes = sizeof(name));
     }
-    psd_patterns_put(read, record, REDDO2D_PSD_PATH, REDDO2D_PSD_NO_PATH, image->path);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->path, .src = plain, .bytes = sizeof(plain));
+    if (!psd_patterns_put(read, record, REDDO2D_PSD_PATH, REDDO2D_PSD_NO_PATH, image->path))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = image->path, .src = name, .bytes = sizeof(name));
+    }
     psd_folders_put(read, record, 1, image->path);
     // the slot of the nearest record with one, and else the name
+    psd_name_put(read, record, name);
+    (void)psd_patterns_put(read, record, REDDO2D_PSD_NAME, REDDO2D_PSD_NO_NAME, name);
     unsigned int slotted = record;
     while ((slotted != REDDO2D_NONE) &&
            !psd_given(read, slotted, REDDO2D_PSD_SLOT, REDDO2D_PSD_SLOTS, REDDO2D_PSD_NO_SLOTS))
@@ -484,14 +514,14 @@ static void psd_image_named(PsdRead *read, Reddo2dPsdImage *image)
     {
         psd_name_put(read, slotted, image->slot);
     }
-    psd_patterns_put(read, record, REDDO2D_PSD_SLOT, REDDO2D_PSD_NO_SLOT, image->slot);
-    psd_text_ended(read, record, image->slot);
+    (void)psd_patterns_put(read, record, REDDO2D_PSD_SLOT, REDDO2D_PSD_NO_SLOT, image->slot);
+    psd_text_ended(read, record, PSD_NAME_SPECIAL, image->slot);
     const unsigned int skin = psd_nearest(read, record, REDDO2D_PSD_SKIN);
     image->skin[0] = '\0';
     if (skin != REDDO2D_NONE)
     {
         psd_value_put(read, skin, REDDO2D_PSD_SKIN, image->skin);
-        psd_text_ended(read, record, image->skin);
+        psd_text_ended(read, record, PSD_NAME_SPECIAL, image->skin);
     }
 }
 
@@ -525,7 +555,7 @@ static void psd_image_read(PsdRead *read, unsigned int record, Reddo2dPsdImage *
         if (linked)
         {
             psd_value_put(read, record, REDDO2D_PSD_MESH, image->mesh);
-            psd_text_ended(read, record, image->mesh);
+            psd_text_ended(read, record, PSD_NAME_SPECIAL, image->mesh);
         }
     }
     // the blend of the nearest record that has another one than Normal

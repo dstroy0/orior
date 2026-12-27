@@ -98,6 +98,9 @@ unsigned long long psd_read_room(const PsdReadCfg *args);
 // The pixels of `layer_read` into `raster`, which has the size of its place, through the `room_bytes` bytes at `room`.
 // The colors do not carry their alpha. The alpha takes the mask, and it does not take the opacity
 unsigned int psd_read_pixels(const PsdReadCfg *args);
+// The mask of `layer_read`, a group, on the alpha of the pixels of `raster`, which has the place `place_read` in the
+// image. The room is as for the pixels. A group with no mask that is on changes nothing
+unsigned int psd_read_masked(const PsdReadCfg *args);
 
 struct PsdReadCfg
 {
@@ -107,6 +110,7 @@ struct PsdReadCfg
     const PsdReadFile *file_read;
     PsdReadLayer *layers;
     const PsdReadLayer *layer_read;
+    const PsdReadRect *place_read;
     Raster *raster;
     unsigned char *room;
     unsigned long long room_bytes;
@@ -118,13 +122,15 @@ typedef struct
     unsigned int (*layers)(const PsdReadCfg *args);
     unsigned long long (*room)(const PsdReadCfg *args);
     unsigned int (*pixels)(const PsdReadCfg *args);
+    unsigned int (*masked)(const PsdReadCfg *args);
 } PsdReadNs;
-EMBED_TABLE_LAYOUT(PsdReadNs, opened, layers, room, pixels);
+EMBED_TABLE_LAYOUT(PsdReadNs, opened, layers, room, pixels, masked);
 EMBED_TABLE_STORAGE PsdReadNs psd_read EMBED_UNUSED = {
     .opened = psd_read_opened,
     .layers = psd_read_layers,
     .room = psd_read_room,
     .pixels = psd_read_pixels,
+    .masked = psd_read_masked,
 };
 
 #endif

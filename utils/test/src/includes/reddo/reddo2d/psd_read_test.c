@@ -354,6 +354,16 @@ static void made_checked(unsigned int large)
               "the planes read in each encoding, and the mask takes the alpha outside of its place");
     cli_check((pixels_read(2u) == PSD_READ_WHOLE) && back_is(s_arm, 6u), "a layer with no alpha is whole");
     cli_check(pixels_read(3u) == PSD_READ_WHOLE, "a layer with no pixels reads");
+    // the mask of the head on two pixels of the image, at 1, 1 and 2, 1
+    static const Color s_masked[2] = {0xff102030u, 0x80102030u};
+    Raster raster = {.width = 2u, .height = 1u, .pixels = s_back};
+    s_back[0] = 0xff102030u;
+    s_back[1] = 0xff102030u;
+    cli_check((EMBED_CALL(psd_read.masked, PsdReadCfg, .file_read = &s_open, .layer_read = &s_layers[0],
+                          .place_read = &(PsdReadRect){1, 1, 2u, 1u}, .raster = &raster, .room = s_plane,
+                          .room_bytes = sizeof(s_plane)) == PSD_READ_WHOLE) &&
+                  back_is(s_masked, 2u),
+              "the mask of one record goes onto the pixels of another");
 }
 
 static void grays_checked(void)

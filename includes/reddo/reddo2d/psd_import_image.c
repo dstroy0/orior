@@ -133,7 +133,13 @@ static unsigned int psd_layer_read(const PsdImport *import, unsigned int at, Psd
         return REDDO2D_READ;
     }
     unsigned int answer = psd_raster_taken(import, layer->place.width, layer->place.height, &sheet->raster);
-    const unsigned long long room = EMBED_CALL(psd_read.room, PsdReadCfg, .layer_read = layer);
+    // the room of the layer serves the mask of each group round it too
+    unsigned long long room = 0ULL;
+    for (unsigned int own = at; own != REDDO2D_NONE; own = import->records[own].parent)
+    {
+        const unsigned long long needs = EMBED_CALL(psd_read.room, PsdReadCfg, .layer_read = &import->layers[own]);
+        room = (needs > room) ? needs : room;
+    }
     unsigned char *plane = NULL;
     if (answer == REDDO2D_READ)
     {
@@ -147,9 +153,16 @@ static unsigned int psd_layer_read(const PsdImport *import, unsigned int at, Psd
     }
     if (answer == REDDO2D_READ)
     {
-        const unsigned int read =
-            EMBED_CALL(psd_read.pixels, PsdReadCfg, .file_read = &import->file, .layer_read = layer,
-                       .raster = &sheet->raster, .room = plane, .room_bytes = room);
+        unsigned int read = EMBED_CALL(psd_read.pixels, PsdReadCfg, .file_read = &import->file, .layer_read = layer,
+                                       .raster = &sheet->raster, .room = plane, .room_bytes = room);
+        unsigned int group = import->records[at].parent;
+        while ((read == PSD_READ_WHOLE) && (group != REDDO2D_NONE))
+        {
+            read = EMBED_CALL(psd_read.masked, PsdReadCfg, .file_read = &import->file,
+                              .layer_read = &import->layers[group], .place_read = &layer->place,
+                              .raster = &sheet->raster, .room = plane, .room_bytes = room);
+            group = import->records[group].parent;
+        }
         answer = (read == PSD_READ_WHOLE) ? REDDO2D_READ : REDDO2D_MARKUP;
     }
     if (plane != NULL)

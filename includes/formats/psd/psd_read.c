@@ -493,12 +493,12 @@ static int psd_plane_read(const PsdReadFile *file, const PsdReadLayer *layer, un
     return whole;
 }
 
-// the alpha of the pixels of `raster`, whose place is that of `layer`, times the mask at `plane`
-static void psd_mask_put(const PsdReadLayer *layer, const unsigned char *plane, Raster *raster)
+// the alpha of the pixels of `raster`, whose place is `place`, times the mask of `layer` at `plane`
+static void psd_mask_put(const PsdReadLayer *layer, PsdReadRect place, const unsigned char *plane, Raster *raster)
 {
     // a place is far from the ends of a long long
-    const long long down = (long long)layer->place.top - layer->mask.top;
-    const long long across = (long long)layer->place.left - layer->mask.left;
+    const long long down = (long long)place.top - layer->mask.top;
+    const long long across = (long long)place.left - layer->mask.left;
     for (unsigned int row = 0u; row < raster->height; row += 1u)
     {
         const long long own = down + row;
@@ -552,13 +552,23 @@ unsigned int psd_read_pixels(const PsdReadCfg *args)
             raster->pixels[at] |= args->room[at] * factor;
         }
     }
-    if (whole && (layer->masked != 0u))
+    PsdReadCfg mask = *args;
+    mask.place_read = &layer->place;
+    return whole ? psd_read_masked(&mask) : PSD_READ_DAMAGED;
+}
+
+unsigned int psd_read_masked(const PsdReadCfg *args)
+{
+    const PsdReadLayer *const layer = args->layer_read;
+    if (layer->masked == 0u)
     {
-        whole = psd_plane_read(file, layer, PSD_READ_MASK, layer->mask, args->room);
+        return PSD_READ_WHOLE;
     }
-    if (whole && (layer->masked != 0u))
+    if ((args->room_bytes < psd_read_room(args)) ||
+        !psd_plane_read(args->file_read, layer, PSD_READ_MASK, layer->mask, args->room))
     {
-        psd_mask_put(layer, args->room, raster);
+        return PSD_READ_DAMAGED;
     }
-    return whole ? PSD_READ_WHOLE : PSD_READ_DAMAGED;
+    psd_mask_put(layer, *args->place_read, args->room, args->raster);
+    return PSD_READ_WHOLE;
 }

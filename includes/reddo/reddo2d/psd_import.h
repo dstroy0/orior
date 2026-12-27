@@ -7,9 +7,9 @@
 // The origin of the skeleton is the middle of the layer with `origin`. Else it is the first guide of each direction, or
 // the middle of the image where the file has no guide.
 //
-// The part of a layer outside of the image stays out. An image takes the opacity of its layer and of the groups round
-// it. A layer that the layer under it clips goes into the image of that layer. A layer with `overlay` goes into each
-// image under it (psd_import.c, psd_import_image.c)
+// The part of a layer outside of the image stays out. An image takes the opacity and the mask of its layer, and those
+// of the groups round it. A layer that the layer under it clips goes into the image of that layer. A layer with
+// `overlay` goes into each image under it (psd_import.c, psd_import_image.c)
 #ifndef REDDO2D_PSD_IMPORT_H
 #define REDDO2D_PSD_IMPORT_H
 #include "../../platform/platform.h"

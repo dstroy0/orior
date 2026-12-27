@@ -7,6 +7,9 @@
 // A name, and the value of `slot`, `skin`, `folder` and `path`, that begins with a slash takes nothing from the groups
 // round it. A value of a group with an asterisk is a pattern for the names in the group.
 //
+// A double quote and a tab go out of each name, and a path loses each character that a disk does not take. The path of
+// a layer in a group with a pattern of `path` starts from the name before the patterns of `name`.
+//
 // The read gives the images that the file asks for, in the order that they draw, and the bones round them. It reads no
 // pixel (psd_layers.c)
 #ifndef REDDO2D_PSD_LAYERS_H
@@ -128,8 +131,8 @@ typedef struct
 // The `count` records at `layers` read into `records` and `set`. `records` has room for them all. The images of `set`
 // have room for `images_most`, and its bones for `bones_most`. With `hidden`, a record that does not show stays out.
 // The answer is REDDO2D_READ, or one of these with the record in `record_out`:
-// - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES, and REDDO2D_NOT_TEXT for one with a double quote or a tab.
-// - REDDO2D_NAME_UNKNOWN for a record with no name but its tags.
+// - REDDO2D_TEXT_LONG for a name past REDDO2D_CHAIN_BYTES.
+// - REDDO2D_NAME_UNKNOWN for a record with no name but its tags, where no pattern gives one.
 // - REDDO2D_NUMBER for a tag whose value is no number or one out of its range, and REDDO2D_UNKNOWN for a `trim` with
 // another word.
 // - REDDO2D_TWICE for two images with one path, or with one place in a skin.

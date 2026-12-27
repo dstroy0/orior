@@ -97,7 +97,7 @@ static void patterns_checked(void)
 {
     cli_check((FILE_READ(">g [name:front-*] [slot:*-slot] [path:img/*@2x]", "arm", "leg [!name]",
                          "foot [!slot] [!path]", "<") == REDDO2D_READ) &&
-                  image_is(2u, "front-arm-slot", "", "front-arm", "img/front-arm@2x") &&
+                  image_is(2u, "front-arm-slot", "", "front-arm", "img/arm@2x") &&
                   image_is(1u, "leg-slot", "", "leg", "img/leg@2x") &&
                   image_is(0u, "front-foot", "", "front-foot", "front-foot"),
               "a pattern goes on the names of a group, and a layer can keep it away");
@@ -170,7 +170,11 @@ static void refusals_checked(void)
     cli_check(FILE_READ("a [scale:0]") == REDDO2D_NUMBER, "a scale of 0 is a refusal");
     cli_check(FILE_READ("a [scale:]b") == REDDO2D_NUMBER, "a scale with no value is a refusal");
     cli_check(FILE_READ("a [trim:edge]") == REDDO2D_UNKNOWN, "a trim of another word is a refusal");
-    cli_check(FILE_READ("a \"b\"") == REDDO2D_NOT_TEXT, "a name with a double quote is a refusal");
+    cli_check((FILE_READ("a \"b\": 1/2? [slot:x\"y]") == REDDO2D_READ) &&
+                  image_is(0u, "xy", "", "a b: 1/2?", "a b 1/2"),
+              "a special character goes out of a name, and more of them out of a path");
+    cli_check((FILE_READ(">[name:arm-*]", "[slot:s]", "<") == REDDO2D_READ) && image_is(0u, "s", "", "arm-", "arm-"),
+              "a pattern can give a layer its whole name");
     cli_check((FILE_READ("[", "a [", "b ]", "[]", "<", "<") == REDDO2D_READ) && (s_set.images_count == 4u),
               "brackets with no end are a part of the name, and an end of no group ends nothing");
     cli_check(FILE_READ(">a [bone]", "1", ">b [bone]", "2", ">c [bone]", "3", ">d [bone]", "4", ">e [bone]", "5",

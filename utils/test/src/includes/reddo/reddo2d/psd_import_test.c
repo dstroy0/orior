@@ -29,7 +29,8 @@ static unsigned int s_kept;
 static unsigned int s_read;
 
 // a layer of the check: its name after its mark, its place, its size, its color, its opacity and its blend. The marks
-// are those of psd_layers_test.c
+// are those of psd_layers_test.c. A name after `#` begins a group with a mask, which keeps the 4 columns at the left
+#define CHECK_MASK 4u
 typedef struct
 {
     const char *name;
@@ -68,18 +69,24 @@ static void record_put(const CheckLayer *layer)
 {
     static const unsigned int s_channels[4] = {0xffffu, 0u, 1u, 2u};
     const char mark = layer->name[0];
-    const int marked = (mark == '>') || (mark == '<') || (mark == '-') || (mark == '^');
+    const int marked = (mark == '>') || (mark == '<') || (mark == '-') || (mark == '^') || (mark == '#');
+    const int masked = mark == '#';
     const char *const name = layer->name + (marked ? 1u : 0u);
     // Explicit casts keep the bits of a side below 0
     word_put((unsigned int)layer->top);
     word_put((unsigned int)layer->left);
     word_put((unsigned int)layer->top + layer->height);
     word_put((unsigned int)layer->left + layer->width);
-    half_put(4u);
+    half_put(masked ? 5u : 4u);
     for (unsigned int channel = 0u; channel < 4u; channel += 1u)
     {
         half_put(s_channels[channel]);
         word_put(2u + (layer->width * layer->height));
+    }
+    if (masked)
+    {
+        half_put(0xfffeu);
+        word_put(2u + (CHECK_MASK * CHECK_MASK));
     }
     bytes_put("8BIM", 4u);
     bytes_put((layer->blend != NULL) ? layer->blend : "norm", 4u);
@@ -87,7 +94,15 @@ static void record_put(const CheckLayer *layer)
     word_put((opacity * 0x01000000u) | ((mark == '^') ? 0x00010000u : 0u) | ((mark == '-') ? 0x00000200u : 0u));
     const unsigned long long extra = s_size;
     word_put(0u);
-    word_put(0u);
+    word_put(masked ? 20u : 0u);
+    if (masked)
+    {
+        word_put(0u);
+        word_put(0u);
+        word_put(CHECK_MASK);
+        word_put(CHECK_MASK);
+        word_put(0u);
+    }
     word_put(0u);
     word_put(0u);
     const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = 256u);
@@ -99,11 +114,11 @@ static void record_put(const CheckLayer *layer)
         // Explicit cast reads a byte with no sign
         half_put((unsigned char)name[at]);
     }
-    if ((mark == '>') || (mark == '<'))
+    if ((mark == '>') || (mark == '<') || masked)
     {
         bytes_put("8BIMlsct", 8u);
         word_put(4u);
-        word_put((mark == '>') ? 1u : 3u);
+        word_put((mark == '<') ? 3u : 1u);
     }
     length_ended(extra);
 }
@@ -138,6 +153,12 @@ static void file_made(unsigned int width, unsigned int height, const CheckLayer 
             EMBED_CALL(memor.set, MemoriaCfg, .dst = s_file + s_size, .val = byte,
                        .bytes = layer->width * layer->height);
             s_size += layer->width * layer->height;
+        }
+        if (layer->name[0] == '#')
+        {
+            half_put(0u);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = s_file + s_size, .val = 0xffu, .bytes = CHECK_MASK * CHECK_MASK);
+            s_size += CHECK_MASK * CHECK_MASK;
         }
     }
     length_ended(own);
@@ -315,6 +336,20 @@ static void merged_checked(void)
               "an overlay draws onto each image under it, inside its pixels");
 }
 
+// the mask of a group cuts each layer in it, also inside a group of its own
+static void masks_checked(void)
+{
+    settings_begun();
+    FILE_MADE(20u, 20u, {"#shown", 0, 0, 0, 0, 0u, 0, NULL}, {">", 0, 0, 0, 0, 0u, 0, NULL},
+              {"cut", 2, 2, 8, 8, 0xffff0000u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
+              {"gone", 10, 10, 4, 4, 0xffff0000u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
+              {"free", 2, 2, 8, 8, 0xff00ff00u, 0, NULL});
+    cli_check((file_imported() == REDDO2D_READ) && (s_written == 2u) &&
+                  image_is("images/cut.png", 2u, 2u, 1u, 1u, 0xffff0000u) &&
+                  image_is("images/free.png", 8u, 8u, 7u, 7u, 0xff00ff00u),
+              "a mask of a group cuts its layers, and a layer with no pixel left has no image");
+}
+
 static void refusals_checked(void)
 {
     settings_begun();
@@ -395,6 +430,7 @@ int program_main(int word_count, char **words)
     tagged_checked();
     changed_checked();
     merged_checked();
+    masks_checked();
     refusals_checked();
     again_checked();
     // the bake reads each image of its folder
