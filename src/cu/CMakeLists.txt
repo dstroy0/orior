@@ -19,30 +19,13 @@ endif()
 
 # MMgr, built as orior builds it. Its suites run in its own runs, and embedded_types comes from the checkout of the tree.
 # Its link time optimization takes the flags that ui/cli/build.sh passes it, which the whole link of the program reads.
-# The target orior_mmgr builds the modules of its host environment, the ones that ui/cli/build.sh joins to the objects
-# of the command line. The owner queue has room for every owner that orior registers, the same room in MMgr's objects and
+# The owner queue has room for every owner that orior registers, the same room in MMgr's objects and
 # orior's
 set(MMGR_BUILD_TESTS OFF)
 set(MMGR_LTO OFF)
 add_compile_definitions(MMGR_CARCER_OWNERS=1024u MMGR_CARCER_REGIONS=16u MMGR_CARCER_REGION_BYTES=4194304u MMGR_CARCER_LARGE_REGION_BYTES=68157440u)
 set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${ORIOR_ROOT}/deps/embedded_types")
 add_subdirectory("${ORIOR_ROOT}/deps/mmgr" deps/mmgr)
-get_property(ORIOR_MMGR_MODULES GLOBAL PROPERTY MMGR_TARGETS_host)
-add_custom_target(orior_mmgr)
-foreach(module ${ORIOR_MMGR_MODULES})
-    get_target_property(module_type ${module} TYPE)
-    if(NOT module_type STREQUAL "INTERFACE_LIBRARY")
-        add_dependencies(orior_mmgr ${module})
-    endif()
-endforeach()
-
-# ORIOR_MMGR_ONLY configures MMgr's modules and nothing past them. The build of the command line asks for those alone,
-# from a tree that may hold src/cu and no utils/
-option(ORIOR_MMGR_ONLY "Configure MMgr's modules alone" OFF)
-if(ORIOR_MMGR_ONLY)
-    return()
-endif()
-
 
 # The platform of a program (includes/platform) holds the pool, the owners and the calls into the system. The exact
 # types and the engine take their cells from that pool. The target orior_platform_library is that platform with no main,

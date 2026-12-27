@@ -16,7 +16,7 @@
 # `build.sh window [target]` builds the window, ui/gui/src, with the same objects into build/cli/<target>/$GUI_NAME.
 # `build.sh window-library [target]` archives the window's objects, without its entry, into
 # build/cli/<target>/lib$GUI_NAME.a. A suite of ui/gui links it ahead of the library. The CMake of orior builds MMgr for
-# each target into build/orior_cmake/<target>, and the objects of its modules join the CLI's.
+# each target into build/mmgr/<target>, and the objects of its modules join the CLI's.
 set -u
 # A build is a guest of the machine: it runs niced, below the window and the host's own work. Those take the processor
 # back from it the moment they want it.
@@ -28,6 +28,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 
 source "$TOP/includes/program/build_parts/library.sh"
+source "$TOP/ui/program_sources.sh"
 # the rulesets of reddo2d, which each program that links reddo bundles
 LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
 CLI_NAME="$(bin_named cli)"

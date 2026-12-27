@@ -19,7 +19,7 @@
 #include "../../../interface/interface.h"
 #include "../../gate/descent_placed.h"
 #include "../../overseer/overseer.h"
-#include "../../table_text.h"
+#include "../../../../../../../includes/file_defs/table_text/table_text.h"
 #include "../../teacher/run_channel.h"
 #include "../carrier_flow.h"
 #include "../concept_product.h"

@@ -17,10 +17,10 @@ bin_named() {
 # the archiver: LLVM's where the machine has it, else the system's ar, which takes the same words
 AR="${AR:-$(command -v llvm-ar > /dev/null 2>&1 && echo llvm-ar || echo ar)}"
 
-# MMgr's two include roots, embedded_types' headers, and the capabilities that the CMake of orior builds MMgr with. Thus
+# MMgr's two include roots, embedded_types' headers, and the capabilities that build_parts/mmgr builds MMgr with. Thus
 # a source that reaches a module header sees the layouts that the compiler gave the module. Each cellblock keeps its
 # high-water mark, in the objects of the program and in MMgr's alike. The mark is a member of the state of every
-# cellblock. The owner queue has the room that src/cu/CMakeLists.txt builds MMgr with
+# cellblock. The owner queue has the room that build_parts/mmgr builds MMgr with
 MMGR="$TOP/deps/mmgr"
 EMBEDDED_TYPES="$TOP/deps/embedded_types"
 MMGR_HIGH_WATER=-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
@@ -31,27 +31,6 @@ MMGR_LIBRARY_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$EMBEDDED_TYPES/includ
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 "$MMGR_HIGH_WATER" -DMMGR_CARCER_OWNERS=1024u)
 
 source "$TOP/includes/program/build_parts/base_sources.sh"
-source "$TOP/includes/window/window_sources.sh"
-
-# every source of includes that a program links, into LIBRARY_SOURCES: those of base, those of window, and the folders of
-# the programs and of reddo
-library_sources_found() {
-    local source
-    base_sources_found
-    window_sources_found
-    LIBRARY_SOURCES=("${BASE_SOURCES[@]}" "${WINDOW_SOURCES[@]}")
-    while IFS= read -r source; do
-        LIBRARY_SOURCES+=("$source")
-    done < <(find "$TOP/includes/develop"/{code,compile_db,container,coverage,debug,deploy,editor,executables,install} \
-                  "$TOP/includes/develop"/{jupyter,rings,runner,runs,sea,servers,terminal,toolchains,tools} \
-                  "$TOP/includes/compute/learn" "$TOP/includes/compute/tessera_service" \
-                  "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" \
-                  -name '*.c' -not -name '*_audio.c' | sort)
-    # the engine's context coder and its tower on the host: the suites of the engine's compression and tower link them
-    # from here
-    LIBRARY_SOURCES+=("$TOP/includes/codecs/kcr"/kcr_*.c "$TOP/includes/codecs/kcr/compression_context.c"
-                      "$TOP/includes/codecs/tower/tower_host.c")
-}
 
 # the vector unit that the code of the target is for, into VECTOR_WORDS. ORIOR_VECTOR names one, `avx2` on x86_64, or
 # `none` for the word walks alone. Unset, it is the target's own baseline, SSE2 on x86_64 and NEON on aarch64, which
@@ -78,14 +57,14 @@ atomic_words_of() {
     esac
 }
 
-# MMgr, built for `target` by the CMake of orior, src/cu, into build/orior_cmake/<target>, as orior builds it, with no
-# search for CUDA. The build takes only its orior_mmgr target, and puts the objects of its host environment's modules
+# MMgr, built for `target` by the CMake of build_parts/mmgr into build/mmgr/<target>. The build puts the objects of its
+# host environment's modules
 # into MMGR_OBJECTS. CMake links no program here. Thus its compiler check archives in place of a link, which a
 # sanitizer's runtime would need
 mmgr_built() {
     local target="$1"
-    local into="$TOP/build/orior_cmake/$target$BUILD_SUFFIX"
-    mkdir -p "$TOP/build/orior_cmake"
+    local into="$TOP/build/mmgr/$target$BUILD_SUFFIX"
+    mkdir -p "$TOP/build/mmgr"
     vector_words_of "$target"
     atomic_words_of "$target"
     # A cache that another compiler configured goes first. CMake runs its configure again when the compiler changes.
@@ -95,7 +74,7 @@ mmgr_built() {
     cached="$(sed -n 's/^CMAKE_C_COMPILER:[A-Z]*=//p' "$into/CMakeCache.txt" 2>/dev/null)"
     # A program of Linux takes the four calls of memory that the compiler emits from MMgr's string shim, since it links
     # no C library. Another system keeps its C library's
-    local targets=(orior_mmgr)
+    local targets=(mmgr_host_modules)
     case "$target" in
         *linux*) targets+=(mmgr_string_shim_host) ;;
         *) ;;
@@ -108,8 +87,8 @@ mmgr_built() {
         [[ "$cached" != "$system_form" ]]; then
         rm -rf "$into"
     fi
-    { cmake -S "$TOP/src/cu" -B "$into" -G Ninja -DCMAKE_C_COMPILER="$CC" -DCMAKE_C_COMPILER_TARGET="$target" \
-        -DCMAKE_BUILD_TYPE=Release -DORIOR_SKIP_CUDA=ON -DORIOR_MMGR_ONLY=ON -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
+    { cmake -S "$BASE_TOP/includes/program/build_parts/mmgr" -B "$into" -G Ninja -DCMAKE_C_COMPILER="$CC" -DCMAKE_C_COMPILER_TARGET="$target" \
+        -DCMAKE_BUILD_TYPE=Release -DMMGR_FOLDER="$MMGR" -DEMBEDDED_TYPES_FOLDER="$EMBEDDED_TYPES" -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
         -DCMAKE_C_FLAGS="$MMGR_HIGH_WATER $MMGR_OWNERS_WORD ${VECTOR_WORDS[*]:-} ${ATOMIC_WORDS[*]:-} ${LTO_WORDS[*]:-} ${SANITIZE_WORDS[*]:-}" \
         && cmake --build "$into" --target "${targets[@]}"; } > "$into.log" 2>&1 || {
         echo "  build failed: MMgr did not build for $target"
@@ -157,12 +136,12 @@ bundler_linked() {
     local bundler="$1" archive="$2" source object newer=""
     local objects=()
     shift 2
-    for source in "$archive" "$@" "$TOP/includes/program/bundle/bundle.c" "$TOP/includes/program/bundle/bundle.h" \
+    for source in "$archive" "$@" "$BASE_TOP/includes/program/bundle/bundle.c" "$BASE_TOP/includes/program/bundle/bundle.h" \
         "${BASH_SOURCE[0]}"; do
         [[ -f "$bundler" ]] && [[ ! "$source" -nt "$bundler" ]] || newer=1
     done
     [[ -n "$newer" ]] || return 0
-    for source in "$@" "$TOP/includes/program/bundle/bundle.c"; do
+    for source in "$@" "$BASE_TOP/includes/program/bundle/bundle.c"; do
         object="$(dirname "$bundler")/$(basename "$source" .c).o"
         "${WORDS[@]}" -o "$object" "$source" || return 1
         objects+=("$object")
@@ -183,11 +162,12 @@ bundled_into() {
 # What the code of includes reads from a program, into the C file `into`. That is the catalog `commands` of its
 # commands, the notes `notes` of its release, and the messages of each folder after them, which join those of includes.
 # The bundler `bundler` is that of library_bundle.c. LIBRARY_FILES holds the words of each table of files that the
-# program bundles, `--files <name> <end> <folder>` for each
+# program bundles, `--files <name> <end> <folder>` for each. LIBRARY_TOOLCHAINS is the list of its toolchains
 LIBRARY_FILES=()
+LIBRARY_TOOLCHAINS=""
 library_bundled() {
     local bundler="$1" into="$2" commands="$3" notes="$4"
     shift 4
-    bundled_into "$bundler" "$into" "$TOP/includes/develop/toolchains/toolchains.json" "$commands" "$notes" \
+    bundled_into "$bundler" "$into" "$LIBRARY_TOOLCHAINS" "$commands" "$notes" \
         ${LIBRARY_FILES[@]+"${LIBRARY_FILES[@]}"} "$BASE_TOP/includes/text/messages/catalogs" "$@"
 }

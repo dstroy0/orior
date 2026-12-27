@@ -14,7 +14,7 @@
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/table_text.h"
+#include "../../../../../../../includes/file_defs/table_text/table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -58,7 +58,7 @@ static const char *const s_query_file_defs[] = {"includes/file_defs/qry/writer/*
                                                 "includes/file_defs/ksg/ksg_seal.c",
                                                 "includes/file_defs/ksg/ksg_writing.c",
                                                 "includes/text/parsers/who.c",
-                                                "src/cu/transpiler/lstar/protocol/table_text.c",
+                                                "includes/file_defs/table_text/table_text.c",
                                                 "includes/file_defs/krep/krep_records/*.c",
                                                 "includes/file_defs/kfile_lines/kfile_lines.c",
                                                 "includes/text/file_paging/file_paging_edit.c",

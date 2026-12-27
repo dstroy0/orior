@@ -11,7 +11,7 @@ source "$FILE_DEFS_SOURCE/../platform/platform.sh"
 FILE_DEFS=("$FILE_DEFS_SOURCE"/qry/writer/*.c
     "${PLATFORM_QRY_RUN[@]}" "$FILE_DEFS_SOURCE"/../text/parsers/line_read.c
     "$FILE_DEFS_SOURCE"/qry/qry_read.c "$FILE_DEFS_SOURCE"/../text/parsers/who.c
-    "$FILE_DEFS_SOURCE"/../../src/cu/transpiler/lstar/protocol/table_text.c
+    "$FILE_DEFS_SOURCE"/../../includes/file_defs/table_text/table_text.c
     "$FILE_DEFS_SOURCE"/krep/krep_records/*.c "$FILE_DEFS_SOURCE"/kfile_lines/kfile_lines.c
     "$FILE_DEFS_SOURCE"/../text/file_paging/file_paging_edit.c
     "$FILE_DEFS_SOURCE"/../text/file_paging/file_paging_index.c

@@ -65,7 +65,7 @@
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/overseer/overseer.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel.h"
 
-#include "../../../../../../../src/cu/transpiler/lstar/protocol/table_text.h"
+#include "../../../../../../../includes/file_defs/table_text/table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
