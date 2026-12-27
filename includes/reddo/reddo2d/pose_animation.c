@@ -292,11 +292,10 @@ static void pose_slot_put(Reddo2dPose *pose, const PoseStep *step)
     }
 }
 
-// the key of the step on a timeline of a constraint put on its values
-static void pose_constraint_put(Reddo2dPose *pose, const PoseStep *step)
+// the key of the step on a timeline of a constraint put on the values of the constraint `index`
+static void pose_constraint_put(Reddo2dPose *pose, const PoseStep *step, unsigned int index)
 {
     const Reddo2dKey *const key = &step->timeline->keys[step->at];
-    const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
     const unsigned int kind = pose->skeleton->constraints[index].kind;
     float *const values = pose->constraint[index];
     static const unsigned int first[REDDO2D_CONSTRAINT_KINDS] = {
@@ -434,7 +433,19 @@ void pose_animation_put(const Reddo2dPoseCfg *args, const PoseMix *mix)
         }
         else if ((key != REDDO2D_NONE) && (kind == REDDO2D_SKELETON_CONSTRAINT))
         {
-            pose_constraint_put(pose, &step);
+            pose_constraint_put(pose, &step, REDDO2D_SKELETON_INDEX(keys[at].target));
+        }
+        else if ((key != REDDO2D_NONE) && (kind == REDDO2D_SKELETON_EVERY))
+        {
+            // the key goes to each physics constraint whose value is global
+            for (unsigned int each = 0u; each < skeleton->count.constraints; each += 1u)
+            {
+                if (EMBED_CALL(reddo2d_skeleton.global, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                               .constraint = each, .timeline = line))
+                {
+                    pose_constraint_put(pose, &step, each);
+                }
+            }
         }
         at = end;
     }

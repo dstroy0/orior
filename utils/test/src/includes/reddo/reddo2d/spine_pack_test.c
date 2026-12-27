@@ -277,6 +277,7 @@ static const CheckBinary s_late_binaries[] = {
     {"../spine_samples/4.3/diamond/diamond-pro.skel", "diamond43-skel"},
     {"../spine_samples/4.3/hero/hero-pro.skel", "hero43-skel"},
     {"../spine_samples/4.3/snowglobe/snowglobe-pro.skel", "snowglobe43-skel"},
+    {"../spine_samples/4.3/celestial-circus/celestial-circus-pro.skel", "celestial-circus43-skel"},
     {"../spine_samples/4.3/dragon/dragon-ess.skel", "dragon43-skel"}};
 
 // the import of each of the `count` binary samples `binaries` and the import of its export give the same lines

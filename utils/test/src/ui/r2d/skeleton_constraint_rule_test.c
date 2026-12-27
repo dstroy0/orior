@@ -44,13 +44,14 @@ static const char s_text[] = "skeleton limb\n"
                              "ik reach bones root.leg target hand mix 0\n"
                              "transform follow bones root.leg target hand mixRotate 0 mixX 0 mixScaleX 0 mixShearY 0\n"
                              "path ride bones root.leg target root.rail mixRotate 0 mixX 0\n"
-                             "physics swing bone root.leg\n"
+                             "physics swing bone root.leg gravityGlobal true\n"
                              "slider glide animation sway time 0.3\n"
                              "slider lean animation sway bone hand property scaleX from 2 to 0.5 scale 0.25 max 1\n"
                              "animation sway\n"
                              "time 0\n"
                              "reach.mix(0 0)\n"
                              "swing.reset()\n"
+                             "physics gravity(2)\n"
                              "time 1\n"
                              "reach.mix(0 0)\n"
                              "end\n";
@@ -123,6 +124,8 @@ static void read_checked(void)
               "a timeline has its bit at the frame of a key alone, and none in setup mode");
     cli_check((ik.physics == (1ULL << CHECK_PHYSICS)) && (ik.reset == (1ULL << CHECK_PHYSICS)),
               "the read has the physics constraints and their reset keys");
+    cli_check((constraint_at(CHECK_PHYSICS, 1, 0u).keyed & R2D_CONSTRAINT_BIT(REDDO2D_TIMELINE_GRAVITY)) != 0u,
+              "a global value of a constraint has the key that all of them share");
 }
 
 static void states_checked(void)

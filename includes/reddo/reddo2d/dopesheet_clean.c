@@ -180,7 +180,8 @@ static int clean_rested(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
                                            .key_read = key, .values_out = values);
     EMBED_CALL(reddo2d_skeleton.rested, Reddo2dSkeletonCfg, .skeleton_read = skeleton, .key_read = key,
                .values_out = setup, .setup = 1);
-    int same = curves != 0u;
+    // the setup pose of each global constraint can be another one, and thus its key stays
+    int same = (curves != 0u) && (REDDO2D_SKELETON_KIND(key->target) != REDDO2D_SKELETON_EVERY);
     for (unsigned int curve = 0u; curve < curves; curve += 1u)
     {
         same = same && (values[curve] == setup[curve]);
@@ -189,8 +190,9 @@ static int clean_rested(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
     const int dark = (key->timeline == REDDO2D_TIMELINE_RGBA2) || (key->timeline == REDDO2D_TIMELINE_RGB2);
     same = same && (!dark || ((skeleton->slots[index].given & (1u << REDDO2D_SLOT_DARK)) != 0u));
     // the bend, the compress and the stretch of an ik have no curve
-    const int bends =
-        (key->timeline == REDDO2D_TIMELINE_MIX) && (skeleton->constraints[index].kind == REDDO2D_CONSTRAINT_IK);
+    const int bends = (key->timeline == REDDO2D_TIMELINE_MIX) &&
+                      (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_CONSTRAINT) &&
+                      (skeleton->constraints[index].kind == REDDO2D_CONSTRAINT_IK);
     for (unsigned int value = curves; bends && (value < 5u); value += 1u)
     {
         same = same && (key->value[value] == skeleton->constraints[index].value[REDDO2D_IK_MIX + value]);

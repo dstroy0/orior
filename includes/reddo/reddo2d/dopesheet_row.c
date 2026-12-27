@@ -55,7 +55,8 @@ _Static_assert((REDDO2D_CONSTRAINT_IK == 0u) && (REDDO2D_CONSTRAINT_TRANSFORM ==
 static const char *row_word(const Reddo2dSkeleton *skeleton, const Reddo2dDopesheetRow *row)
 {
     const unsigned int index = REDDO2D_SKELETON_INDEX(row->target);
-    if ((row->timeline == REDDO2D_TIMELINE_MIX) && (index < skeleton->count.constraints))
+    if ((row->timeline == REDDO2D_TIMELINE_MIX) &&
+        (REDDO2D_SKELETON_KIND(row->target) == REDDO2D_SKELETON_CONSTRAINT) && (index < skeleton->count.constraints))
     {
         // the read gives each constraint a kind of the table
         return s_mix_words[skeleton->constraints[index].kind];
@@ -158,7 +159,15 @@ static void row_folder_put(const Reddo2dSkeleton *skeleton, unsigned int target,
 static void row_item_put(const Reddo2dSkeleton *skeleton, unsigned int target, VerbaLinea *out)
 {
     const unsigned int kind = REDDO2D_SKELETON_KIND(target);
-    if (target > REDDO2D_DOPESHEET_DRAW_ORDER)
+    if (kind == REDDO2D_SKELETON_EVERY)
+    {
+        // the index of such a target is its timeline
+        const unsigned int timeline = REDDO2D_SKELETON_INDEX(target);
+        (void)mmgr_line_put(out, (timeline == REDDO2D_TIMELINE_MIX) ? s_mix_words[REDDO2D_CONSTRAINT_PHYSICS]
+                                                                    : s_words[timeline % REDDO2D_TIMELINES]);
+        (void)mmgr_line_put(out, ": Global");
+    }
+    else if (target > REDDO2D_DOPESHEET_DRAW_ORDER)
     {
         row_folder_put(skeleton, target, out);
     }
@@ -188,9 +197,9 @@ void reddo2d_dopesheet_row_named(const Reddo2dDopesheetRowCfg *args)
         row_item_put(skeleton, row->target, args->out);
         return;
     }
-    if (row->timeline == REDDO2D_TIMELINE_FOLDER)
+    if ((row->timeline == REDDO2D_TIMELINE_FOLDER) || (REDDO2D_SKELETON_KIND(row->target) == REDDO2D_SKELETON_EVERY))
     {
-        // the word of the draw order stands before the path of a folder
+        // the word of the draw order stands before the path of a folder, and that of a global value before `Global`
         row_item_put(skeleton, row->target, args->out);
         return;
     }

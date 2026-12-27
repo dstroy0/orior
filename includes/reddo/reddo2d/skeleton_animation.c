@@ -278,18 +278,21 @@ static unsigned int skeleton_folder_key(SkeletonRead *read, const StatementWord 
 static unsigned int skeleton_mixes_read(const Reddo2dSkeleton *skeleton, const Reddo2dChain *chain, unsigned int place,
                                         double *values)
 {
-    const Reddo2dConstraint *const constraint = &skeleton->constraints[REDDO2D_SKELETON_INDEX(place)];
-    const unsigned int first = s_mix_first[constraint->kind];
-    const unsigned int count = s_mix_count[constraint->kind];
+    const int every = REDDO2D_SKELETON_KIND(place) == REDDO2D_SKELETON_EVERY;
+    const Reddo2dConstraint *const constraint = every ? NULL : &skeleton->constraints[REDDO2D_SKELETON_INDEX(place)];
+    const unsigned int kind = every ? REDDO2D_CONSTRAINT_PHYSICS : constraint->kind;
+    const unsigned int first = s_mix_first[kind];
+    const unsigned int count = s_mix_count[kind];
     if ((chain->arguments == 0u) || (chain->arguments > count))
     {
         return REDDO2D_WORD_COUNT;
     }
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        values[at] = constraint->value[first + at];
+        // a physics constraint has one mix, and the check above holds its word
+        values[at] = every ? 0.0 : constraint->value[first + at];
         // the bend, the compress and the stretch of an ik are truths
-        const int truth = (constraint->kind == REDDO2D_CONSTRAINT_IK) && (at >= 2u);
+        const int truth = (kind == REDDO2D_CONSTRAINT_IK) && (at >= 2u);
         const StatementWord word = skeleton_argument(chain, at);
         const unsigned int answer = (at >= chain->arguments) ? REDDO2D_READ
                                     : truth                  ? statement_truth(word, &values[at])
@@ -466,12 +469,20 @@ static unsigned int skeleton_values_read(const SkeletonRead *read, const Reddo2d
 
 // The place of the thing that the key `line` is about, for the timeline `timeline`. The answer is REDDO2D_READ with the
 // place in `place_out`, REDDO2D_NAME_UNKNOWN where nothing has the name, or REDDO2D_UNKNOWN where the timeline is not
-// one of the thing. It is REDDO2D_TWICE where the name alone names two constraints with that timeline
+// one of the thing. It is REDDO2D_TWICE where the name alone names two constraints with that timeline. The word
+// `physics` with no name is each physics constraint whose value is global
 static unsigned int skeleton_key_named(const Reddo2dSkeleton *skeleton, const SkeletonKeyLine *line,
                                        unsigned int timeline, unsigned int *place_out)
 {
     const SkeletonTimeline *const rule = &s_rules[timeline];
     const int constrained = rule->kind == REDDO2D_SKELETON_CONSTRAINT;
+    const int every = constrained && (line->kind == REDDO2D_CONSTRAINT_PHYSICS) && (line->name[0] == '\0') &&
+                      ((rule->constraints & SKELETON_PHYSICS_BIT) != 0u);
+    if (every)
+    {
+        *place_out = REDDO2D_SKELETON_GLOBAL(timeline);
+        return REDDO2D_READ;
+    }
     const unsigned int own = (line->kind != REDDO2D_NONE) ? REDDO2D_SCOPE_BIT(line->kind) : ~0u;
     unsigned int kinds = 0u;
     *place_out = REDDO2D_NONE;

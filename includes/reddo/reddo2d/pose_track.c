@@ -86,7 +86,17 @@ static void track_resets_passed(const Reddo2dSkeleton *skeleton, const Reddo2dAn
         const int wrapped = (keys[run_end - 1u].time > last) || (keys[run].time <= now);
         if (wraps ? wrapped : straight)
         {
-            pose_physics_reset(&physics->constraints[REDDO2D_SKELETON_INDEX(target)], track_time);
+            // a reset with no name goes to each physics constraint
+            const int every = REDDO2D_SKELETON_KIND(target) == REDDO2D_SKELETON_EVERY;
+            const unsigned int from = every ? 0u : REDDO2D_SKELETON_INDEX(target);
+            const unsigned int to = every ? skeleton->count.constraints : (from + 1u);
+            for (unsigned int each = from; each < to; each += 1u)
+            {
+                if (skeleton->constraints[each].kind == REDDO2D_CONSTRAINT_PHYSICS)
+                {
+                    pose_physics_reset(&physics->constraints[each], track_time);
+                }
+            }
         }
         run = run_end;
     }

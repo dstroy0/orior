@@ -45,6 +45,36 @@ static void skeleton_channels(double packed, unsigned int count, float *values)
     }
 }
 
+_Static_assert((REDDO2D_TIMELINE_GRAVITY == (REDDO2D_TIMELINE_INERTIA + 5u)) &&
+                   (REDDO2D_PHYSICS_MIX == (REDDO2D_PHYSICS_INERTIA + 6u)),
+               "skeleton_curve.c: the global values go in the order of the timelines, and the mix comes last");
+
+int reddo2d_skeleton_global(const Reddo2dSkeletonCfg *args)
+{
+    const Reddo2dConstraint *const constraint = &args->skeleton_read->constraints[args->constraint];
+    const int mixed = args->timeline == REDDO2D_TIMELINE_MIX;
+    const int valued = (args->timeline >= REDDO2D_TIMELINE_INERTIA) && (args->timeline <= REDDO2D_TIMELINE_GRAVITY);
+    if ((constraint->kind != REDDO2D_CONSTRAINT_PHYSICS) || (!mixed && !valued))
+    {
+        return 0;
+    }
+    const unsigned int value = mixed ? 6u : (args->timeline - REDDO2D_TIMELINE_INERTIA);
+    return constraint->value[REDDO2D_PHYSICS_INERTIA_GLOBAL + value] != 0.0;
+}
+
+unsigned int reddo2d_skeleton_keyed_place(const Reddo2dSkeletonCfg *args)
+{
+    return reddo2d_skeleton_global(args) ? REDDO2D_SKELETON_GLOBAL(args->timeline)
+                                         : REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, args->constraint);
+}
+
+unsigned int skeleton_key_constraint_kind(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key)
+{
+    return (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_EVERY)
+               ? REDDO2D_CONSTRAINT_PHYSICS
+               : skeleton->constraints[REDDO2D_SKELETON_INDEX(key->target)].kind;
+}
+
 unsigned int reddo2d_skeleton_curves(const Reddo2dSkeletonCfg *args)
 {
     const Reddo2dKey *const key = args->key_read;
@@ -53,9 +83,8 @@ unsigned int reddo2d_skeleton_curves(const Reddo2dSkeletonCfg *args)
         return 0u;
     }
     const unsigned int line = key->timeline;
-    const unsigned int kind = (line == REDDO2D_TIMELINE_MIX)
-                                  ? args->skeleton_read->constraints[REDDO2D_SKELETON_INDEX(key->target)].kind
-                                  : 0u;
+    const unsigned int kind =
+        (line == REDDO2D_TIMELINE_MIX) ? skeleton_key_constraint_kind(args->skeleton_read, key) : 0u;
     const unsigned int count = (line == REDDO2D_TIMELINE_MIX) ? s_curve_mixes[kind] : s_curve_counts[line];
     float values[REDDO2D_CURVES] = {0.0f};
     // the seventh curve is a channel of a dark color, which the channels below give
@@ -208,9 +237,11 @@ void reddo2d_skeleton_rested(const Reddo2dSkeletonCfg *args)
     }
     if (mixed || held)
     {
-        const unsigned int kind = skeleton->constraints[index].kind;
-        const double *const from = (args->setup != 0) ? skeleton->constraints[index].value
-                                                      : skeleton_rules(SKELETON_RULES_IK + kind)->defaults;
+        const unsigned int kind = skeleton_key_constraint_kind(skeleton, key);
+        // a key of each global constraint has no one setup pose, and it takes the default
+        const int own = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_CONSTRAINT;
+        const double *const from = ((args->setup != 0) && own) ? skeleton->constraints[index].value
+                                                               : skeleton_rules(SKELETON_RULES_IK + kind)->defaults;
         // The place of the first curve. That is the first mix of the kind, or the place or the spacing of a path.
         // Else it is the time of a slider, or a value of the physics in the order of its timelines
         const unsigned int first = mixed                                     ? s_curve_mix_first[kind]

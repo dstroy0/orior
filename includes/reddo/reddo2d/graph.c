@@ -150,7 +150,8 @@ const char *reddo2d_graph_name(const Reddo2dGraphCfg *args)
     case REDDO2D_TIMELINE_RGB2:
         return s_dark[value];
     case REDDO2D_TIMELINE_MIX:
-        return (args->skeleton_read->constraints[REDDO2D_SKELETON_INDEX(key->target)].kind == REDDO2D_CONSTRAINT_IK)
+        return ((REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_CONSTRAINT) &&
+                (args->skeleton_read->constraints[REDDO2D_SKELETON_INDEX(key->target)].kind == REDDO2D_CONSTRAINT_IK))
                    ? s_ik[value]
                    : s_transform[value];
     default:

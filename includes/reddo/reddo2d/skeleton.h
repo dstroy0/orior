@@ -58,6 +58,10 @@ typedef struct
 #define REDDO2D_SKELETON_PLACE(kind_, index_) (((kind_) << 24u) | (index_))
 #define REDDO2D_SKELETON_KIND(place_) ((place_) >> 24u)
 #define REDDO2D_SKELETON_INDEX(place_) ((place_) & 0xffffffu)
+// The place that a key of all the physics constraints with a global value has as its target, one for each timeline
+// `timeline_`. No name of the table of names has the kind REDDO2D_SKELETON_EVERY
+#define REDDO2D_SKELETON_EVERY 10u
+#define REDDO2D_SKELETON_GLOBAL(timeline_) REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_EVERY, (timeline_))
 
 // The scopes of the table of names. Two things of one scope do not share a name, and two of different scopes can. The
 // bones and the `slot` records share the scope of the chains. Each kind of constraint has a scope, and so do the
@@ -682,6 +686,13 @@ void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args);
 // The place in the table of names of the thing that `name` names, REDDO2D_NONE where none has it. `scopes` has the bits
 // of the scopes that the search looks in, from the first scope on, and 0 looks in each
 unsigned int reddo2d_skeleton_found(const Reddo2dSkeletonCfg *args);
+// Whether the value of the timeline `timeline` is global in the constraint `constraint` of `skeleton_read`. That is a
+// value of a physics constraint with its key of `Global`, and one key then holds it for each such constraint
+// (skeleton_curve.c)
+int reddo2d_skeleton_global(const Reddo2dSkeletonCfg *args);
+// The place that a key of the timeline `timeline` of the constraint `constraint` has as its target. That is
+// REDDO2D_SKELETON_GLOBAL for a global value, and the constraint itself for another one (skeleton_curve.c)
+unsigned int reddo2d_skeleton_keyed_place(const Reddo2dSkeletonCfg *args);
 // The attachment of `skeleton_read` in the skin `skin` and the `slot` `slot` whose name is `name`, by a binary search,
 // REDDO2D_NONE where none has it
 unsigned int reddo2d_skeleton_attachment(const Reddo2dSkeletonCfg *args);
@@ -715,6 +726,7 @@ struct Reddo2dSkeletonCfg
     unsigned int way;
     const char *name;
     unsigned int scopes;
+    unsigned int constraint;
     unsigned int skin;
     unsigned int slot;
     unsigned int timeline;
@@ -742,9 +754,11 @@ typedef struct
     const char *(*timeline)(const Reddo2dSkeletonCfg *args);
     unsigned int (*curves)(const Reddo2dSkeletonCfg *args);
     void (*rested)(const Reddo2dSkeletonCfg *args);
+    int (*global)(const Reddo2dSkeletonCfg *args);
+    unsigned int (*keyed_place)(const Reddo2dSkeletonCfg *args);
 } Reddo2dSkeletonNs;
 EMBED_TABLE_LAYOUT(Reddo2dSkeletonNs, counted, bytes, laid, read, keyed, put, keys_put, pieces_put, copied, found,
-                   attachment, timeline, curves, rested);
+                   attachment, timeline, curves, rested, global, keyed_place);
 EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .counted = reddo2d_skeleton_counted,
     .bytes = reddo2d_skeleton_bytes,
@@ -760,6 +774,8 @@ EMBED_TABLE_STORAGE Reddo2dSkeletonNs reddo2d_skeleton EMBED_UNUSED = {
     .timeline = reddo2d_skeleton_timeline,
     .curves = reddo2d_skeleton_curves,
     .rested = reddo2d_skeleton_rested,
+    .global = reddo2d_skeleton_global,
+    .keyed_place = reddo2d_skeleton_keyed_place,
 };
 
 #endif

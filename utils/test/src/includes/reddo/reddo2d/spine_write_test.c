@@ -27,6 +27,7 @@ static const char *const s_parts[] = {
     "\"translate\":[{\"curve\":[0.125,0,0.375,10,0.125,0,0.375,-20]},{\"time\":0.5,\"x\":10,\"y\":-20}]",
     "\"rotate\":[{\"curve\":[0.1,0,0.4,-20]},{\"time\":0.5,\"value\":-40}]",
     "\"drawOrder\":[{\"offsets\":[{\"slot\":",
+    "\"\":{\"gravity\":[{\"value\":-3}],\"reset\":[{\"time\":",
     "{\"slot\":\"mask\",\"offset\":0}",
     "\"events\":[{\"name\":\"step\",\"float\":0.5}]"};
 

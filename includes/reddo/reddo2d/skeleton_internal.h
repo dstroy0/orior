@@ -141,6 +141,8 @@ const char *skeleton_key_bracket(StatementLine line);
 // The place of the thing that the key `line` is about. It is REDDO2D_NONE where its name or its timeline names none. It
 // is REDDO2D_NONE too where the name alone names two constraints (skeleton_animation.c)
 unsigned int skeleton_key_target(const Reddo2dSkeleton *skeleton, const SkeletonKeyLine *line);
+// The kind of the constraint of the key `key`, which is physics for a key of each global one (skeleton_curve.c)
+unsigned int skeleton_key_constraint_kind(const Reddo2dSkeleton *skeleton, const Reddo2dKey *key);
 // The word of the kind `kind` of a constraint, and the kind of the word `word`, REDDO2D_NONE for another word
 // (skeleton_key_line.c)
 const char *skeleton_constraint_word(unsigned int kind);

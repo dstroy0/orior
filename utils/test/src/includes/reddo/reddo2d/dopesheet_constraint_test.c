@@ -24,7 +24,8 @@ static const char s_head[] = "skeleton o\n"
                              "ik reach bones root.leg target hand\n"
                              "transform follow bones root.leg target hand\n"
                              "path ride bones root.leg target root.rail\n"
-                             "physics swing bone root.leg rotate 1\n"
+                             "physics swing bone root.leg rotate 1 windGlobal true\n"
+                             "physics other bone root.leg rotate 1 windGlobal true\n"
                              "slider glide animation rest\n"
                              "animation rest\nend\n"
                              "animation go\n";
@@ -33,7 +34,8 @@ static const char s_head[] = "skeleton o\n"
 #define CHECK_TRANSFORM 1u
 #define CHECK_PATH 2u
 #define CHECK_PHYSICS 3u
-#define CHECK_SLIDER 4u
+#define CHECK_OTHER 4u
+#define CHECK_SLIDER 5u
 // the place of the animation go, after the one that the slider applies
 #define CHECK_GO 1u
 
@@ -128,6 +130,12 @@ static void keys_checked(void)
                   key_matches(s_start, CHECK_PHYSICS, REDDO2D_TIMELINE_RESET, s_mixes,
                               "time 0\nroot.rotate(deg 0)\ntime 0.4\nswing.reset()\nend\n"),
               "a physics constraint has a key for each value, and a reset with no value");
+    cli_check(key_matches(s_start, CHECK_PHYSICS, REDDO2D_TIMELINE_WIND, s_mixes,
+                          "time 0\nroot.rotate(deg 0)\ntime 0.4\nphysics wind(0.5)\nend\n") &&
+                  key_matches("time 0.4\nphysics wind(7) curve stepped\n", CHECK_OTHER, REDDO2D_TIMELINE_WIND, s_mixes,
+                              "time 0.4\nphysics wind(0.5) curve stepped\nend\n") &&
+                  (s_skeleton.keys[0].target == REDDO2D_SKELETON_GLOBAL(REDDO2D_TIMELINE_WIND)),
+              "the constraints with a global value share one key, which has the kind and no name");
     static const double s_seconds[1] = {4.0 / 30.0};
     cli_check(key_matches(s_start, CHECK_SLIDER, REDDO2D_TIMELINE_TIME, s_seconds,
                           "time 0\nroot.rotate(deg 0)\ntime 0.4\nglide.time(0.133333333)\nend\n") &&

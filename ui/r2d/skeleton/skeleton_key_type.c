@@ -71,6 +71,10 @@ unsigned int r2d_skeleton_key_type_of(const R2dSkeletonKeyTypeCfg *args)
         return R2D_SKELETON_KEY_MIXED;
     }
     const unsigned int index = REDDO2D_SKELETON_INDEX(args->target);
+    if (REDDO2D_SKELETON_KIND(args->target) == REDDO2D_SKELETON_EVERY)
+    {
+        return R2D_SKELETON_KEY_PHYSICS;
+    }
     if ((args->timeline == REDDO2D_TIMELINE_MIX) &&
         (REDDO2D_SKELETON_KIND(args->target) == REDDO2D_SKELETON_CONSTRAINT) &&
         (index < args->skeleton_read->count.constraints))
@@ -88,6 +92,10 @@ unsigned int r2d_skeleton_key_type_row(const R2dSkeletonKeyTypeCfg *args)
         return r2d_skeleton_key_type_of(args);
     }
     const unsigned int kind = REDDO2D_SKELETON_KIND(args->target);
+    if (kind == REDDO2D_SKELETON_EVERY)
+    {
+        return R2D_SKELETON_KEY_PHYSICS;
+    }
     if ((args->kind == REDDO2D_DOPESHEET_OVERVIEW) || (kind < REDDO2D_SKELETON_EVENT))
     {
         return R2D_SKELETON_KEY_MIXED;

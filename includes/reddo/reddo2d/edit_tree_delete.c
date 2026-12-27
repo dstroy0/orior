@@ -255,6 +255,11 @@ static int tree_key_lost(const TreeDelete *tree, const Reddo2dKey *key)
     const TreeGone *const gone = &tree->gone;
     const unsigned int at = REDDO2D_SKELETON_INDEX(key->target);
     const unsigned int kind = REDDO2D_SKELETON_KIND(key->target);
+    if (kind == REDDO2D_SKELETON_EVERY)
+    {
+        // a key of each global constraint stays, as in Spine
+        return 0;
+    }
     if (kind != REDDO2D_SKELETON_SLOT)
     {
         const unsigned char *const marks = (kind == REDDO2D_SKELETON_BONE)

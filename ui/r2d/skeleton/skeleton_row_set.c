@@ -154,6 +154,26 @@ int r2d_skeleton_row_set_shows(const R2dSkeletonRowSetCfg *args)
     {
         return places->drawn != 0u;
     }
+    // a key of each global constraint shows with the bone of any one of them
+    const Reddo2dSkeleton *const skeleton = args->skeleton_read;
+    const int every = REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_EVERY;
+    int shows = 0;
+    for (unsigned int at = 0u; every && !shows && (at < skeleton->count.constraints); at += 1u)
+    {
+        const int global = (EMBED_CALL(reddo2d_skeleton.keyed_place, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                       .constraint = at, .timeline = key->timeline) == key->target) ||
+                           ((key->timeline == REDDO2D_TIMELINE_RESET) &&
+                            (skeleton->constraints[at].kind == REDDO2D_CONSTRAINT_PHYSICS));
+        const unsigned int bone =
+            EMBED_CALL(reddo2d_dopesheet_row.owner, Reddo2dDopesheetRowCfg, .skeleton_read = skeleton,
+                       .target = REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, at));
+        shows = global && EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = places->places,
+                                     .count = places->count, .bytes = sizeof(unsigned int), .name = bone);
+    }
+    if (every)
+    {
+        return shows;
+    }
     const unsigned int owner = EMBED_CALL(reddo2d_dopesheet_row.owner, Reddo2dDopesheetRowCfg,
                                           .skeleton_read = args->skeleton_read, .target = key->target);
     return EMBED_CALL(r2d_skeleton_sorted.held, R2dSkeletonSortedCfg, .src = places->places, .count = places->count,

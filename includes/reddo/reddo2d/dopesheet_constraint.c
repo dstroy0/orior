@@ -21,7 +21,7 @@ _Static_assert((REDDO2D_TIMELINE_POSITION == (REDDO2D_TIMELINE_MIX + 1u)) &&
                    (REDDO2D_TIMELINE_RESET == (REDDO2D_TIMELINE_MIX + 9u)) &&
                    (REDDO2D_TIMELINE_TIME == (REDDO2D_TIMELINE_MIX + 10u)),
                "dopesheet_constraint.c: the timelines of a constraint stand in one run");
-_Static_assert((CONSTRAINT_GROUPS + (REDDO2D_CONSTRAINTS * CONSTRAINT_TIMELINES)) <=
+_Static_assert((CONSTRAINT_GROUPS + ((REDDO2D_CONSTRAINTS + 1u) * CONSTRAINT_TIMELINES)) <=
                    (REDDO2D_KEY_GROUPS + (REDDO2D_BONES * REDDO2D_TOOLS) + 8192u),
                "dopesheet_constraint.c: the groups of the constraints stay under the groups of a paste");
 
@@ -56,11 +56,17 @@ static unsigned int constraint_values(const Reddo2dDopesheetCfg *args)
     return (args->timeline == REDDO2D_TIMELINE_MIX) ? s_mix_values[kind] : alone;
 }
 
+// the target of the key of the put, which all the constraints with a global value share
+static unsigned int constraint_target(const Reddo2dDopesheetCfg *args)
+{
+    return EMBED_CALL(reddo2d_skeleton.keyed_place, Reddo2dSkeletonCfg, .skeleton_read = args->skeleton_read,
+                      .constraint = args->constraint, .timeline = args->timeline);
+}
+
 // whether the key `key` is a key of the constraint of the put on its timeline
 static int dopesheet_constraint_hit(const Reddo2dDopesheetCfg *args, const Reddo2dKey *key)
 {
-    return (key->target == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, args->constraint)) &&
-           (key->timeline == args->timeline);
+    return (key->target == constraint_target(args)) && (key->timeline == args->timeline);
 }
 
 // the statement of the key of the constraint of the put
@@ -68,8 +74,19 @@ static int dopesheet_constraint_put(const Reddo2dDopesheetCfg *args, VerbaLinea 
 {
     const Reddo2dConstraint *const constraint = &args->skeleton_read->constraints[args->constraint];
     const unsigned int count = constraint_values(args);
-    skeleton_constraint_put(out, args->skeleton_read, args->constraint);
-    mmgr_line_put(out, s_constraint_verbs[args->timeline - REDDO2D_TIMELINE_MIX]);
+    const char *const verb = s_constraint_verbs[args->timeline - REDDO2D_TIMELINE_MIX];
+    const int every = REDDO2D_SKELETON_KIND(constraint_target(args)) == REDDO2D_SKELETON_EVERY;
+    if (every)
+    {
+        // a key of each global constraint has the kind and no name, and thus no dot
+        mmgr_line_put(out, skeleton_constraint_word(REDDO2D_CONSTRAINT_PHYSICS));
+        mmgr_line_ch(out, ' ');
+    }
+    else
+    {
+        skeleton_constraint_put(out, args->skeleton_read, args->constraint);
+    }
+    mmgr_line_put(out, every ? (verb + 1) : verb);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const int truth = (constraint->kind == REDDO2D_CONSTRAINT_IK) && (at >= s_mix_curves[REDDO2D_CONSTRAINT_IK]);
@@ -109,8 +126,10 @@ int reddo2d_dopesheet_constrained(const Reddo2dDopesheetCfg *args)
     }
     // the timeline of a key is the place of its first key in the animation, or a group of its own with no key yet
     const Reddo2dAnimation *const animation = &skeleton->animations[args->animation];
-    entry->group =
-        CONSTRAINT_GROUPS + (args->constraint * CONSTRAINT_TIMELINES) + (args->timeline - REDDO2D_TIMELINE_MIX);
+    // the constraints with a global value share one group
+    const int every = REDDO2D_SKELETON_KIND(constraint_target(args)) == REDDO2D_SKELETON_EVERY;
+    const unsigned int own = every ? REDDO2D_CONSTRAINTS : args->constraint;
+    entry->group = CONSTRAINT_GROUPS + (own * CONSTRAINT_TIMELINES) + (args->timeline - REDDO2D_TIMELINE_MIX);
     for (unsigned int key = animation->keys; key > 0u; key -= 1u)
     {
         const unsigned int place = animation->first_key + key - 1u;

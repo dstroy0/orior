@@ -79,6 +79,8 @@ static unsigned int spine_group(const Reddo2dSkeleton *skeleton, const Reddo2dKe
         return SPINE_GROUP_BONES;
     case REDDO2D_SKELETON_SLOT:
         return SPINE_GROUP_SLOTS;
+    case REDDO2D_SKELETON_EVERY:
+        return SPINE_GROUP_IK + REDDO2D_CONSTRAINT_PHYSICS;
     default:
         // the kinds of a constraint and their groups go in one order
         return SPINE_GROUP_IK + skeleton->constraints[REDDO2D_SKELETON_INDEX(key->target)].kind;
@@ -396,6 +398,11 @@ static unsigned int spine_timeline_found(SpineWrite *write, unsigned int group, 
 static const char *spine_target_name(const SpineWrite *write, unsigned int group, const Reddo2dKey *key)
 {
     const unsigned int index = REDDO2D_SKELETON_INDEX(key->target);
+    if (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_EVERY)
+    {
+        // the name of all the global constraints is empty
+        return "";
+    }
     return (group == SPINE_GROUP_BONES)
                ? write->bones[index].name
                : ((group == SPINE_GROUP_SLOTS) ? write->slots[index].name : write->skeleton->constraints[index].name);
@@ -411,7 +418,11 @@ static unsigned int spine_run_shared(SpineRun run, int timed)
     while (count < run.count)
     {
         const Reddo2dKey *const key = run.keys[count].key;
-        const int same = (attached ? (spine_attached_order(first, key) == 0) : (first->target == key->target)) &&
+        // the keys of all the global constraints share the record with the empty name
+        const int every = (REDDO2D_SKELETON_KIND(first->target) == REDDO2D_SKELETON_EVERY) &&
+                          (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_EVERY);
+        const int own = every || (first->target == key->target);
+        const int same = (attached ? (spine_attached_order(first, key) == 0) : own) &&
                          (!timed || (first->timeline == key->timeline));
         if (!same)
         {

@@ -43,21 +43,23 @@ static const CheckSample s_samples[] = {{"3.5/spineboy", "spineboy.json", "spine
                                         {"stretchyman", "stretchyman-pro.json", "stretchyman"}};
 
 // the samples of version 4.3, which go out by its ruleset alone
-static const CheckSample s_late_samples[] = {{"4.3/spineboy", "spineboy-pro.json", "spineboy43"},
-                                             {"4.3/alien", "alien-pro.json", "alien43"},
-                                             {"4.3/cloud-pot", "cloud-pot.json", "cloud-pot43"},
-                                             {"4.3/coin", "coin-pro.json", "coin43"},
-                                             {"4.3/goblins", "goblins-pro.json", "goblins43"},
-                                             {"4.3/mix-and-match", "mix-and-match-pro.json", "mix-and-match43"},
-                                             {"4.3/owl", "owl-pro.json", "owl43"},
-                                             {"4.3/raptor", "raptor-pro.json", "raptor43"},
-                                             {"4.3/stretchyman", "stretchyman-pro.json", "stretchyman43"},
-                                             {"4.3/tank", "tank-pro.json", "tank43"},
-                                             {"4.3/vine", "vine-pro.json", "vine43"},
-                                             {"4.3/diamond", "diamond-pro.json", "diamond43"},
-                                             {"4.3/hero", "hero-pro.json", "hero43"},
-                                             {"4.3/snowglobe", "snowglobe-pro.json", "snowglobe43"},
-                                             {"4.3/dragon", "dragon-ess.json", "dragon43"}};
+static const CheckSample s_late_samples[] = {
+    {"4.3/spineboy", "spineboy-pro.json", "spineboy43"},
+    {"4.3/alien", "alien-pro.json", "alien43"},
+    {"4.3/cloud-pot", "cloud-pot.json", "cloud-pot43"},
+    {"4.3/coin", "coin-pro.json", "coin43"},
+    {"4.3/goblins", "goblins-pro.json", "goblins43"},
+    {"4.3/mix-and-match", "mix-and-match-pro.json", "mix-and-match43"},
+    {"4.3/owl", "owl-pro.json", "owl43"},
+    {"4.3/raptor", "raptor-pro.json", "raptor43"},
+    {"4.3/stretchyman", "stretchyman-pro.json", "stretchyman43"},
+    {"4.3/tank", "tank-pro.json", "tank43"},
+    {"4.3/vine", "vine-pro.json", "vine43"},
+    {"4.3/diamond", "diamond-pro.json", "diamond43"},
+    {"4.3/hero", "hero-pro.json", "hero43"},
+    {"4.3/snowglobe", "snowglobe-pro.json", "snowglobe43"},
+    {"4.3/celestial-circus", "celestial-circus-pro.json", "celestial-circus43"},
+    {"4.3/dragon", "dragon-ess.json", "dragon43"}};
 
 // A skeleton with each kind of record. Two bones and two `slot` records have the link `hand`. One `time` gives a curve
 // that its keys share, and one key gives a curve of its own
@@ -119,6 +121,7 @@ static const char s_skeleton[] = "skeleton whole\n"
                                  "reach.mix(1 0 false false false)\n"
                                  "slide.position(0.5)\n"
                                  "sway.wind(2)\n"
+                                 "physics gravity(-3)\n"
                                  "event step float 0.5\n"
                                  "time 0.5\n"
                                  "root.left.translate(px 10 20)\n"
@@ -128,6 +131,7 @@ static const char s_skeleton[] = "skeleton whole\n"
                                  "root.right.hand.glove.deform(net)\n"
                                  "reach.mix(0.5 2 true false false)\n"
                                  "sway.reset\n"
+                                 "physics reset\n"
                                  "end\n";
 
 // A skeleton with the things that version 4.3 has and version 4.2 does not have. They are maps of a transform, a scale

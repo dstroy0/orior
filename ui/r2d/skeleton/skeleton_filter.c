@@ -106,7 +106,9 @@ int r2d_skeleton_filter_row_passed(const R2dSkeletonFilterRowCfg *args)
     const int constraint =
         (REDDO2D_SKELETON_KIND(sheet->target) == REDDO2D_SKELETON_CONSTRAINT) && (index < skeleton->count.constraints);
     // the read gives a kind under REDDO2D_CONSTRAINT_KINDS
-    const unsigned int mix = constraint ? s_filter_mix[skeleton->constraints[index].kind] : 0u;
+    const int every = REDDO2D_SKELETON_KIND(sheet->target) == REDDO2D_SKELETON_EVERY;
+    const unsigned int kind = constraint ? skeleton->constraints[index].kind : REDDO2D_CONSTRAINT_PHYSICS;
+    const unsigned int mix = (constraint || every) ? s_filter_mix[kind] : 0u;
     const unsigned int bit =
         (timeline == REDDO2D_TIMELINE_MIX) ? mix : s_filter_curve[timeline][(unsigned int)(args->value != 0u)];
     const unsigned int mask = args->filter.mask;

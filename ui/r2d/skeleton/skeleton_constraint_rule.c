@@ -317,11 +317,15 @@ static void constraint_keys_read(const R2dSkeletonConstraintRuleCfg *args, R2dSk
         const Reddo2dKey *const key = &skeleton->keys[at];
         const unsigned int place =
             EMBED_CALL(reddo2d_dopesheet_rate.placed, Reddo2dDopesheetCfg, .seconds = key->time, .fps = skeleton->fps);
-        const int own = (place == args->place) &&
-                        (key->target == REDDO2D_SKELETON_PLACE(REDDO2D_SKELETON_CONSTRAINT, args->constraint));
+        const unsigned int target =
+            EMBED_CALL(reddo2d_skeleton.keyed_place, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                       .constraint = args->constraint, .timeline = key->timeline);
+        const int every = key->target == REDDO2D_SKELETON_GLOBAL(REDDO2D_TIMELINE_RESET);
+        const int own = (place == args->place) && ((key->target == target) || every);
         const unsigned long long resets = (place == args->place) && (key->timeline == REDDO2D_TIMELINE_RESET);
         read->keyed |= own ? R2D_CONSTRAINT_BIT(key->timeline) : 0u;
-        read->reset |= resets << (REDDO2D_SKELETON_INDEX(key->target) % 64u);
+        read->reset |=
+            every ? ((resets != 0ULL) ? read->physics : 0ULL) : (resets << (REDDO2D_SKELETON_INDEX(key->target) % 64u));
     }
 }
 
@@ -578,9 +582,19 @@ void r2d_skeleton_constraint_rule_posed(const R2dSkeletonConstraintRuleCfg *args
                                                   .kind = skeleton->constraints[at].kind,
                                                   .timeline = REDDO2D_TIMELINE_MIX + line, .count_out = &count);
             const int own = ((args->changed_read[at] >> line) & 1u) != 0u;
-            for (unsigned int value = first; own && (value < (first + count)); value += 1u)
+            // the change of a global value goes to each constraint that has it global
+            const int every = own && EMBED_CALL(reddo2d_skeleton.global, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                                .constraint = at, .timeline = REDDO2D_TIMELINE_MIX + line);
+            for (unsigned int to = every ? 0u : at; own && (to < (every ? skeleton->count.constraints : (at + 1u)));
+                 to += 1u)
             {
-                args->pose_out->constraint[at][value] = args->change[at][value];
+                const int takes =
+                    !every || EMBED_CALL(reddo2d_skeleton.global, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                         .constraint = to, .timeline = REDDO2D_TIMELINE_MIX + line);
+                for (unsigned int value = first; takes && (value < (first + count)); value += 1u)
+                {
+                    args->pose_out->constraint[to][value] = args->change[at][value];
+                }
             }
         }
     }

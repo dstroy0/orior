@@ -210,9 +210,13 @@ static unsigned int spine_records_walked(SpineImport *import, unsigned int group
     unsigned int answer = REDDO2D_READ;
     for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < spine_count(import, group)); at += 1u)
     {
-        unsigned int place = 0u;
-        answer = spine_record_named(import, key, NULL, targets->table, &place);
-        if ((answer == REDDO2D_READ) && (targets->table == SPINE_CONSTRAINTS))
+        // the empty name is that of all the physics constraints with a global value
+        const embed_bool every = (targets->table == SPINE_CONSTRAINTS) &&
+                                 (targets->kind == REDDO2D_CONSTRAINT_PHYSICS) &&
+                                 (import->tokens[key].start == import->tokens[key].end);
+        unsigned int place = REDDO2D_NONE;
+        answer = every ? REDDO2D_READ : spine_record_named(import, key, NULL, targets->table, &place);
+        if (!every && (answer == REDDO2D_READ) && (targets->table == SPINE_CONSTRAINTS))
         {
             place = spine_kind_found(import, place, targets->kind);
             answer = (place != REDDO2D_NONE) ? REDDO2D_READ : REDDO2D_NAME_UNKNOWN;
@@ -516,7 +520,7 @@ static unsigned int spine_channels_read(SpineImport *import, const SpineKey *key
         *count += channels;
     }
     values[0] += (key->timeline == REDDO2D_TIMELINE_ROTATE) ? key->turns[(node == key->next) ? 1u : 0u] : 0.0;
-    const embed_bool mixed = (key->timeline == REDDO2D_TIMELINE_MIX) &&
+    const embed_bool mixed = (key->timeline == REDDO2D_TIMELINE_MIX) && (key->target != REDDO2D_NONE) &&
                              (import->records[SPINE_CONSTRAINTS][key->target].kind == REDDO2D_CONSTRAINT_TRANSFORM);
     // A mix of y takes the mix of x as the key gives it, and so the mask comes after each read. A mix of a property
     // that the map of a transform leaves out is 0
@@ -853,16 +857,25 @@ static unsigned int spine_key_put(SpineImport *import, const SpineKey *key)
                                : ((key->timeline >= REDDO2D_TIMELINE_MIX) && (key->timeline <= REDDO2D_TIMELINE_TIME))
                                    ? SPINE_CONSTRAINTS
                                    : SPINE_SLOTS;
-    const SpineRecord *const record = &import->records[table][key->target];
     const embed_bool constrained = table == SPINE_CONSTRAINTS;
+    const embed_bool every = constrained && (key->target == REDDO2D_NONE);
+    const SpineRecord *const record = every ? NULL : &import->records[table][key->target];
     // a key gives the kind of its constraint where another kind has the name too
-    const embed_bool shared =
-        constrained && (((key->target != 0u) && spine_named_same(import, key->target - 1u, key->target)) ||
-                        spine_named_same(import, key->target + 1u, key->target));
-    mmgr_line_put(import->out, shared ? spine_kind_words[record->kind] : "");
-    mmgr_line_put(import->out, shared ? " " : "");
-    statement_name_put(import->out, constrained ? record->name : record->chain);
-    mmgr_line_ch(import->out, '.');
+    const embed_bool shared = constrained && !every &&
+                              (((key->target != 0u) && spine_named_same(import, key->target - 1u, key->target)) ||
+                               spine_named_same(import, key->target + 1u, key->target));
+    if (every)
+    {
+        mmgr_line_put(import->out, spine_kind_words[REDDO2D_CONSTRAINT_PHYSICS]);
+        mmgr_line_ch(import->out, ' ');
+    }
+    else
+    {
+        mmgr_line_put(import->out, shared ? spine_kind_words[record->kind] : "");
+        mmgr_line_put(import->out, shared ? " " : "");
+        statement_name_put(import->out, constrained ? record->name : record->chain);
+        mmgr_line_ch(import->out, '.');
+    }
     mmgr_line_put(import->out, EMBED_CALL(reddo2d_skeleton.timeline, Reddo2dSkeletonCfg, .timeline = key->timeline));
     const embed_bool bare = (key->timeline == REDDO2D_TIMELINE_RESET) ||
                             ((key->timeline == REDDO2D_TIMELINE_ATTACHMENT) &&

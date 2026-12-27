@@ -249,7 +249,7 @@ static unsigned int offers_duplicated(const Reddo2dEditTreeCfg *args)
     {
         const Reddo2dKey *const key = &skeleton->keys[at];
         int keyed = (REDDO2D_SKELETON_KIND(key->target) == REDDO2D_SKELETON_CONSTRAINT) &&
-                    copies.constraint[REDDO2D_SKELETON_INDEX(key->target)];
+                    (copies.constraint[REDDO2D_SKELETON_INDEX(key->target)] != 0u);
         for (unsigned int node = 0u; !keyed && (node < args->nodes); node += 1u)
         {
             keyed = offers_keyed(skeleton, key, args->nodes_read[node]);

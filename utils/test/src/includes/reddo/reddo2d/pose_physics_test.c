@@ -251,6 +251,29 @@ static void resets_checked(void)
     cli_check(place_near(arm()->world_y, 0.0, 1e-4), "a step that passes a reset key brings its constraint to rest");
 }
 
+// the keys of each constraint with a global value, and those of one constraint
+static void globals_checked(void)
+{
+    (void)read_of(text_of(" windGlobal true\nphysics b bone root windGlobal true wind 4\nphysics c bone root wind 1",
+                          "animation blow\ntime 0\nphysics wind(2)\nb.gravity(6)\ntime 1\nphysics wind(6)\nend\n"));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_pose, .src = &s_setup, .bytes = sizeof(s_pose));
+    EMBED_CALL(reddo2d_pose.animated, Reddo2dPoseCfg, .pose = &s_pose, .animation = 0u, .time = 0.5);
+    cli_check(place_near(s_pose.constraint[0][REDDO2D_PHYSICS_WIND], 4.0, 1e-5) &&
+                  place_near(s_pose.constraint[1][REDDO2D_PHYSICS_WIND], 4.0, 1e-5) &&
+                  place_near(s_pose.constraint[2][REDDO2D_PHYSICS_WIND], 1.0, 1e-5),
+              "a key with no name goes to each constraint whose value is global, and to no other");
+    cli_check(place_near(s_pose.constraint[1][REDDO2D_PHYSICS_GRAVITY], 6.0, 1e-5) &&
+                  place_near(s_pose.constraint[0][REDDO2D_PHYSICS_GRAVITY], 0.0, 1e-5),
+              "a value that is not global has a key of its own constraint");
+    (void)read_of(text_of(" y 1 gravity 10 damping 0.9", "animation fall\ntime 2\nphysics reset\nend\n"));
+    begun();
+    (void)played(0.0, 1.95);
+    const double low = (double)arm()->world_y;
+    (void)played(2.0, 2.0);
+    cli_check((low > 9.0) && place_near(arm()->world_y, 0.0, 1e-4),
+              "a reset with no name brings each constraint to rest");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -261,6 +284,7 @@ int program_main(int word_count, char **words)
     moves_checked();
     starts_checked();
     resets_checked();
+    globals_checked();
     forwards_checked();
     failures_checked();
     return cli_on_check();

@@ -418,6 +418,15 @@ transform sway.mix(0.5)
 physics sway.mix(0.25)
 ```
 
+A physics constraint with a key such as `windGlobal true` has that value global. A key with the word `physics`, the
+timeline and no name then goes to each constraint with that value global, as in Spine. `physics reset` brings each
+physics constraint to rest.
+
+```
+physics wind(-15)
+physics reset
+```
+
 | Of | Timeline | Values |
 |---|---|---|
 | a bone | `rotate` | `deg` or `rad` and the turn |

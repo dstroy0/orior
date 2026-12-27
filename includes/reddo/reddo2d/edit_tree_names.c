@@ -135,6 +135,9 @@ const char *tree_names_new(const TreeNames *names, unsigned int place)
         return names->event[at];
     case REDDO2D_SKELETON_SKIN:
         return names->skin[at];
+    case REDDO2D_SKELETON_EVERY:
+        // the key of each global constraint names none
+        return NULL;
     default:
         return names->animation[at];
     }

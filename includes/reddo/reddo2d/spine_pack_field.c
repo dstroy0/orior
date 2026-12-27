@@ -816,8 +816,12 @@ static void pack_field(SpinePack *pack, SpineRules fields, unsigned int at, Spin
         pack_bytes(pack, pack_color(pack, item, field->member, field, 6u), 3u);
         break;
     case REDDO2D_FIELD_PLACE: {
-        const unsigned int place = pack_place(pack, item, field, found, pack_row(item->rows, field->member));
-        spine_pack_varint(pack, pack_whole(pack, (double)place + field->more));
+        const CfgJsonToken *const token = &pack->json.tokens[found];
+        // the empty name of all the global physics constraints is 0, and the first of them is 1
+        const embed_bool every = (found != 0u) && (field->more != 0.0) && (token->start == token->end);
+        const unsigned int place =
+            every ? 0u : pack_place(pack, item, field, found, pack_row(item->rows, field->member));
+        spine_pack_varint(pack, every ? 0u : pack_whole(pack, (double)place + field->more));
         break;
     }
     case REDDO2D_FIELD_PLACES:
