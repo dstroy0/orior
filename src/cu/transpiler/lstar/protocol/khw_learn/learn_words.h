@@ -18,7 +18,7 @@
 //   - [--discover] widens it a round and keeps what it finds, with its fields not queried;
 //   - [--turns] queries the turns of what a discover left;
 //   - [--registers] queries the register-runs that the turns found;
-//   - [--costs] times every form that the machine file names on the timer register (P6). It stores the cost and
+//   - [--costs] counts the cycles of each form that the machine file names (P6). It stores the cost and
 //     spread of each in the .ksc of the part.
 //   - [--stale <schema>] counts the stale reads of a word that another block wrote, through each load, over a
 //     delay. The forms come from the part's ruleset, and the fixed registers from the ruleset `<schema>`.

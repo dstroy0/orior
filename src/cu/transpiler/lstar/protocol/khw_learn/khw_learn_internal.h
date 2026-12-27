@@ -54,7 +54,7 @@
 #define KHW_LAUNCHES 100u
 
 // how many times a costs question writes a form, one copy to a place after the probe place. These are the many links
-// of one query, which raise the cost of a form above the own cost of a launch (P6, Q5)
+// of one query, which raise the cost of a form above the two reads of the counter (P6, Q5)
 #define KHW_COST_COPIES 2048u
 
 // The rows of cases that one round holds, and the answers with them. A pooled question takes its rows after those of

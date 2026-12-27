@@ -154,22 +154,6 @@ void khw_turns_printed(unsigned int turned, unsigned long long queries)
     khw_line_ended(output_line);
 }
 
-void khw_costs_printed(unsigned int timed, unsigned long long queries, const char *path)
-{
-    VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  costs: ");
-    mmgr_line_decimal(output_line, timed, 1u);
-    mmgr_line_put(output_line, " form(s) timed over ");
-    mmgr_line_decimal(output_line, KHW_COST_COPIES, 1u);
-    mmgr_line_put(output_line, " copies and ");
-    mmgr_line_decimal(output_line, KHW_LAUNCHES, 1u);
-    mmgr_line_put(output_line, " launches each on the timer register, ");
-    mmgr_line_decimal(output_line, queries, 1u);
-    mmgr_line_put(output_line, " queries; stored in ");
-    mmgr_line_put(output_line, path);
-    khw_line_ended(output_line);
-}
-
 void khw_registers_put_printed(unsigned int kept)
 {
     VerbaLinea *const output_line = platform_line_out();

@@ -10,65 +10,154 @@
 #include "memoria_operor/memoria_operor.h"
 #include "runs_cases.h"
 
-// the code of a costs question. It has the kernel places before the position, then `copies` of the form `low` and
-// `high` from the position on. Then come the kernel places after the position. Where `copies` is 0, it is the kernel as
-// the part accepted it
-static unsigned char s_cost_code[(KHW_PLACES + KHW_COST_COPIES) * KHW_INSTRUCTION];
+// The costs pass. A question reads the cycle counter of the part, runs the copies of a form, and reads the counter
+// again. Each thread stores the difference. The same question with no copy gives the cycles of the two reads alone
 
-// A form timed on the timer register. The call puts the costs question of `copies` copies over `count` cases from
-// `word` at the position, for KHW_LAUNCHES launches. The advance of the clock in the least launch and in the max launch
-// goes into `least` and `max`. `clock_address` is the address of the timer register where the call timed the launches
-// on it. It is 0 where the call used the event timer of the driver.
-//
-// The return is 1 where the part answered. It is 0 where the part refused, the gate stopped it, or nothing carried it
-static int khw_cost_timed(const KhwPassCfg *args, unsigned int copies, unsigned long long low, unsigned long long high,
-                          const unsigned int word[][2], unsigned int count, unsigned long long *least,
-                          unsigned long long *max, unsigned int *clock_address)
+// The shape of a costs question: the threads of a block, its blocks, and a case for each thread
+#define KHW_COST_THREADS 256u
+#define KHW_COST_BLOCKS 4u
+#define KHW_COST_CASES (KHW_COST_THREADS * KHW_COST_BLOCKS)
+
+// The texts of a costs question. The first two go before the copies, and the last two after them
+typedef enum
+{
+    KHW_COST_BEGIN,
+    KHW_COST_SETTLE,
+    KHW_COST_END,
+    KHW_COST_TAKE,
+    KHW_COST_TEXTS
+} KhwCostText;
+
+// The two reads of the counter. Register 80 of the special registers is the low word of the cycles of the
+// multiprocessor (SR_CLOCKLO). The first read goes in the register that the kernel does not write (KHW_FREE_REGISTER)
+#define KHW_COST_BEGIN_TEXT "S2R R6, R80\n"
+#define KHW_COST_END_TEXT "S2R R7, R80\n"
+
+// The forms around the reads. The first adds nothing to R7. It waits for the first read, and thus the copies start
+// after that read is back. The second takes the first read from the second, and the store of the kernel writes R7
+static const KhwComposedForm s_cost_forms[] = {
+    {KHW_COST_SETTLE, "word_add", {"R7", "R7", "RZ"}, 3u},
+    {KHW_COST_TAKE, "word_sub", {"R7", "R7", "R6"}, 3u},
+};
+
+// the code of each text as the vendor's writer assembled it, and its count of places
+static unsigned char s_cost_piece[KHW_COST_TEXTS][KHW_COMPOSED_PLACES * KHW_INSTRUCTION];
+static unsigned int s_cost_places[KHW_COST_TEXTS];
+
+// The code of a costs question. The places of the kernel before the probe come first. The four texts around the copies
+// come next, and then the places of the kernel after the probe
+static unsigned char
+    s_cost_code[(KHW_PLACES + KHW_COST_COPIES + (KHW_COST_TEXTS * KHW_COMPOSED_PLACES)) * KHW_INSTRUCTION];
+
+// the text `text` put in the code from the place `place`, and the place after it
+static unsigned int khw_cost_put(unsigned int place, unsigned int text)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_cost_code[place * KHW_INSTRUCTION], .src = s_cost_piece[text],
+               .bytes = (size_t)s_cost_places[text] * KHW_INSTRUCTION);
+    return place + s_cost_places[text];
+}
+
+// The texts of a costs question composed from the ruleset of the part and assembled. The result is 1, or 0 with the
+// reason printed
+static int khw_cost_composed(const KhwPassCfg *args)
+{
+    static char s_texts[KHW_COST_TEXTS][KHW_COMPOSED_TEXT_BYTES];
+    const unsigned char *ruleset = NULL;
+    unsigned long long ruleset_size = 0ULL;
+    // no form of the question takes a fixed register of the schema
+    if (!qry_member_file_blob(args->krs_path, &ruleset, &ruleset_size) ||
+        !khw_forms_composed((const char *)ruleset, (size_t)ruleset_size, "", 0u, s_cost_forms,
+                            (unsigned int)(sizeof(s_cost_forms) / sizeof(s_cost_forms[0])), s_texts, KHW_COST_TEXTS))
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  costs: ");
+        mmgr_line_put(output_line, args->krs_path);
+        mmgr_line_put(output_line, " composes no costs question, and nothing is asked");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_texts[KHW_COST_BEGIN], .src = KHW_COST_BEGIN_TEXT,
+               .bytes = sizeof(KHW_COST_BEGIN_TEXT));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_texts[KHW_COST_END], .src = KHW_COST_END_TEXT,
+               .bytes = sizeof(KHW_COST_END_TEXT));
+    if (!khw_texts_assembled(args->writer_read, s_texts, KHW_COST_TEXTS, s_cost_piece, s_cost_places))
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  costs: the vendor's writer did not assemble the texts (" ASSEMBLED_BLOB_REASON
+                                   "), and nothing is asked");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+        return 0;
+    }
+    return 1;
+}
+
+// The costs question of `copies` copies of the form `low` and `high` put. The least cycles that a thread stored go in
+// `*least`, and the most in `*max`. The result is 1 where the part answered
+static int khw_cost_counted(const KhwPassCfg *args, unsigned int copies, unsigned long long low,
+                            unsigned long long high, unsigned int *least, unsigned int *max)
 {
     static RunQuestion s_cost_question;
     static RunRows s_cost_rows;
     const unsigned int after = args->kernel_places - args->probe_place - 1u;
-    unsigned int places = args->kernel_places;
     khw_kernel_put(s_cost_code);
-    if (copies != 0u)
+    unsigned int place = khw_cost_put(args->probe_place, KHW_COST_BEGIN);
+    place = khw_cost_put(place, KHW_COST_SETTLE);
+    for (unsigned int copy = 0u; copy < copies; copy += 1u)
     {
-        for (unsigned int copy = 0u; copy < copies; copy += 1u)
-        {
-            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg,
-                             .dst = &s_cost_code[(args->probe_place + copy) * KHW_INSTRUCTION], .val = low,
-                             .width = MMGR_ENDIAN_64);
-            (void)EMBED_CALL(parva_extremitas.wr, EndianCfg,
-                             .dst = &s_cost_code[(args->probe_place + copy) * KHW_INSTRUCTION] + 8u, .val = high,
-                             .width = MMGR_ENDIAN_64);
-        }
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_cost_code[(args->probe_place + copies) * KHW_INSTRUCTION],
-                   .src = &args->kernel_text[(args->probe_place + 1u) * KHW_INSTRUCTION],
-                   .bytes = (size_t)after * KHW_INSTRUCTION);
-        places = args->probe_place + copies + after;
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_cost_code[place * KHW_INSTRUCTION], .val = low,
+                         .width = MMGR_ENDIAN_64);
+        (void)EMBED_CALL(parva_extremitas.wr, EndianCfg, .dst = &s_cost_code[place * KHW_INSTRUCTION] + 8u, .val = high,
+                         .width = MMGR_ENDIAN_64);
+        place += 1u;
     }
+    place = khw_cost_put(place, KHW_COST_END);
+    place = khw_cost_put(place, KHW_COST_TAKE);
+    const unsigned int composed = place - args->probe_place;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &s_cost_code[place * KHW_INSTRUCTION],
+               .src = &args->kernel_text[(args->probe_place + 1u) * KHW_INSTRUCTION],
+               .bytes = (size_t)after * KHW_INSTRUCTION);
+    place += after;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_cost_question, .bytes = sizeof(s_cost_question), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_cost_rows.word, .bytes = sizeof(s_cost_rows.word[0]) * KHW_COST_CASES,
+               .val = 0);
     s_cost_question.word = s_cost_rows.word;
     s_cost_question.answered = s_cost_rows.answered;
     s_cost_question.code = s_cost_code;
-    s_cost_question.code_size = (unsigned long long)places * KHW_INSTRUCTION;
+    s_cost_question.code_size = (unsigned long long)place * KHW_INSTRUCTION;
     s_cost_question.registers = args->registers;
-    s_cost_question.cases = count;
+    s_cost_question.cases = KHW_COST_CASES;
     s_cost_question.place = args->probe_place;
-    s_cost_question.launches = KHW_LAUNCHES;
-    for (unsigned int place = 0u; place < count; place += 1u)
-    {
-        s_cost_question.word[place][0] = word[place][0];
-        s_cost_question.word[place][1] = word[place][1];
-    }
+    // a timed question is never answered from R, and the counter gives another word at each launch
+    s_cost_question.launches = 1u;
+    s_cost_question.threads = KHW_COST_THREADS;
+    s_cost_question.blocks = KHW_COST_BLOCKS;
+    s_cost_question.composed_places = composed;
     *args->query_count += 1ULL;
     unsigned long long before[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     run_channel_clocks(&before[0], &before[1], &before[2], &before[3]);
     const int answered = run_channel_put(&s_cost_question);
     khw_round_printed(1u, before);
-    *least = s_cost_question.least;
-    *max = s_cost_question.max;
-    *clock_address = s_cost_question.clock_address;
-    return answered && (s_cost_question.max != 0ULL);
+    if (!answered)
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  costs: not answered: ");
+        mmgr_line_put(output_line, s_cost_question.refused);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+        return 0;
+    }
+    *least = 0xffffffffu;
+    *max = 0u;
+    for (unsigned int item = 0u; item < KHW_COST_CASES; item += 1u)
+    {
+        // The low word of an answer is R7. The counter goes round at 32 bits, and the difference is right across that
+        const unsigned int cycles = (unsigned int)(s_cost_rows.answered[item] & 0xffffffffULL);
+        *least = (cycles < *least) ? cycles : *least;
+        *max = (cycles > *max) ? cycles : *max;
+    }
+    return 1;
 }
 
 unsigned int khw_costs_queried(const KhwPassCfg *args)
@@ -77,9 +166,6 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
     static unsigned long long s_high[KHW_FORMS];
     static unsigned long long s_least[KHW_FORMS];
     static unsigned long long s_spread[KHW_FORMS];
-    static unsigned int s_word[RUN_CASES_MAX][2];
-    static unsigned int s_plain[RUN_CASES_MAX];
-    static unsigned int s_signed[RUN_CASES_MAX];
     static unsigned int s_to_time[KHW_FORMS];
     unsigned int timed = 0u;
     // the machine file as the run carried it in, the first blob of its name. The gate uses the file as the run stores
@@ -119,9 +205,9 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
     for (unsigned int at = 0u; at < args->names; at += 1u)
     {
         const KhwAnswered *const form = &args->named_read[at];
-        const int fragment = (form->frame == (unsigned int)FRAME_RELATION_COUNT) &&
-                             !khw_places_whole(form->place, form->runs, s_ladder_words[form->anchor]);
-        if ((form->phase == KHW_PHASE_CLASSIFIED) && !fragment &&
+        const int counted = (form->frame == (unsigned int)FRAME_RELATION_COUNT) && !khw_form_is_wide(form) &&
+                            khw_places_whole(form->place, form->runs, s_ladder_words[form->anchor]);
+        if ((form->phase == KHW_PHASE_CLASSIFIED) && counted &&
             khw_form_listed(machine, machine_size, form->low, form->high))
         {
             s_to_time[to_time] = at;
@@ -129,67 +215,44 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
         }
     }
     khw_plan_passed("costs", (unsigned long long)to_time + 1ULL);
-    // the kernel alone, the reference, over the kernel's own relation's cases
-    const unsigned int kernel_count =
-        (args->names != 0u)
-            ? khw_anchor_cases(args->named_read[s_to_time[0]].anchor, args->named_read[s_to_time[0]].swapped, s_word,
-                               s_plain, s_signed)
-            : 0u;
-    unsigned long long kernel_least = 0ULL;
-    unsigned long long kernel_max = 0ULL;
-    unsigned int clock_address = 0u;
-    if ((to_time == 0u) ||
-        !khw_cost_timed(args, 0u, 0ULL, 0ULL, s_word, kernel_count, &kernel_least, &kernel_max, &clock_address))
+    if ((to_time == 0u) || !khw_cost_composed(args))
     {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  costs: the kernel alone could not be timed, and no form is");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
         return 0u;
     }
-    if (clock_address == 0u)
+    // The two reads of the counter with no copy between them, the reference. A register that is no counter gives one
+    // word at both reads, and their difference is 0
+    unsigned int alone_least = 0u;
+    unsigned int alone_max = 0u;
+    if (!khw_cost_counted(args, 0u, 0ULL, 0ULL, &alone_least, &alone_max) || (alone_least == 0u))
     {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  costs: the launches were timed on the driver's clock, the part having named "
-                                       "none; query the clock first (learn clock), and no cost is stored");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  costs: the two reads of the counter alone gave no cycles, and no form counts");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
         return 0u;
     }
     {
         VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  costs: the kernel alone, the least launch ");
-        mmgr_line_decimal(output_line, kernel_least, 1u);
-        mmgr_line_put(output_line, " and the max ");
-        mmgr_line_decimal(output_line, kernel_max, 1u);
-        mmgr_line_put(output_line, " on the timer register");
+        mmgr_line_put(output_line, "  costs: the two reads of the counter alone, the least ");
+        mmgr_line_decimal(output_line, alone_least, 1u);
+        mmgr_line_put(output_line, " cycles and the max ");
+        mmgr_line_decimal(output_line, alone_max, 1u);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
     for (unsigned int each = 0u; each < to_time; each += 1u)
     {
         const KhwAnswered *const form = &args->named_read[s_to_time[each]];
-        if (form->frame != (unsigned int)FRAME_RELATION_COUNT)
-        {
-            continue;
-        }
-        const unsigned int count = khw_anchor_cases(form->anchor, form->swapped, s_word, s_plain, s_signed);
-        unsigned long long least = 0ULL;
-        unsigned long long max = 0ULL;
-        if (!khw_cost_timed(args, KHW_COST_COPIES, form->low, form->high, s_word, count, &least, &max,
-                            &clock_address) ||
-            (clock_address == 0u))
+        unsigned int least = 0u;
+        unsigned int max = 0u;
+        if (!khw_cost_counted(args, KHW_COST_COPIES, form->low, form->high, &least, &max))
         {
             continue;
         }
         s_low[timed] = form->low;
         s_high[timed] = form->high;
-        s_least[timed] = (least > kernel_least) ? (least - kernel_least) : 0ULL;
-        s_spread[timed] = max - least;
+        s_least[timed] = (least > alone_least) ? (unsigned long long)(least - alone_least) : 0ULL;
+        s_spread[timed] = (unsigned long long)(max - least);
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  cost: ");
@@ -198,9 +261,9 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
             mmgr_line_hex(output_line, form->high, 16u);
             mmgr_line_put(output_line, ", ");
             mmgr_line_decimal(output_line, s_least[timed], 1u);
-            mmgr_line_put(output_line, " over ");
+            mmgr_line_put(output_line, " cycles over ");
             mmgr_line_decimal(output_line, KHW_COST_COPIES, 1u);
-            mmgr_line_put(output_line, " copies above the kernel alone, the spread ");
+            mmgr_line_put(output_line, " copies, the spread ");
             mmgr_line_decimal(output_line, s_spread[timed], 1u);
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
@@ -218,9 +281,8 @@ unsigned int khw_costs_queried(const KhwPassCfg *args)
     for (unsigned int at = 0u; at < timed; at += 1u)
     {
         // The part's .ksc keeps the cost of a form under the row `run answers <least> cost <low> <high> <spread>`.
-        // Each number is in hex, as every run row writes it. The word is the least launch's advance of the clock that
-        // the part names over the copies, less the kernel's alone. The question is the form and the spread of the
-        // launches.
+        // Each number is in hex, as every run row writes it. The word is the least cycles over the copies, less those
+        // of the two reads alone. The question is the form and the spread of the threads
         VerbaLinea row = mmgr_line_over(s_rows[at], sizeof(s_rows[at]));
         mmgr_line_put(&row, "run answers ");
         mmgr_line_hex(&row, s_least[at], 16u);

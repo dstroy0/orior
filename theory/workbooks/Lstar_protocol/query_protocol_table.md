@@ -306,7 +306,7 @@ Over the bridge the survivors are S(σ). The rank stays at σ, with the part and
   - Two of the six take forms share the least, and each pair sits inside the spread. The rule gives `word_sub` no form.
   - The reading is the driver's clock, and not the ask's (Q1). Its rows in `sm_86.ksc` are in the driver's ticks. `orior_krs_write` separates no two forms off them.
   - A cost that P6 can rank a form by comes from the part's clock over many turns of the form. The monolith and `pairs cost` read `SR_CLOCKLO` around sixteen repeats, and separate single instructions at 4 cycles. The ask's own clock (Q1, Open 4) is the timer register.
-  - The timer register and the stamps count nanoseconds, and the part's core clock moves between 375 MHz and 1770 MHz. Thus one form reads two costs from one run to the next, and P6 ranks nothing off either (the ladder's words, the costs).
+  - The timer register and the stamps count nanoseconds, and the part's core clock moves between 375 MHz and 1770 MHz. Thus one form reads two costs from one run to the next. The costs pass counts core cycles instead, with a spread of 6 to 8 over 10240 (the ladder's words, the costs).
 
 ### P7. A form asked of the part (Q16)
 
@@ -1457,7 +1457,7 @@ An operator is a chain of primitives, and the chain can change its arrangement. 
    - It goes through the channel in Open 1, with the censored-sample mark and the reference ask beside it.
    - Its answer carries one bit a check, 128 an ask, and never one bit over a set (Q15).
    - The costs of the part's forms wait on this half. The cost that the protocol names is the advance of the word on the bus across the ask (Q1).
-   - Each cost in cycles read on the part so far is a clock read by hand, the monolith's and the identity's `SR_CLOCKLO`. The timer register and the stamps read a launch in nanoseconds, and not a form in cycles (P6, measured).
+   - Each cost in cycles read on the part so far is a clock read by hand. That is the `SR_CLOCKLO` of the monolith, of the identity and of the costs pass. The timer register and the stamps read a launch in nanoseconds, and not a form in cycles (P6, measured).
 
 5. **Stem membership has a written rule, and nothing reads it.** A set rests on two members that share a stem. Pairwise agreement inside a floor cannot decide it.
 
@@ -2134,39 +2134,37 @@ The turning case is the first case of the relation whose readings stand apart. I
 
 The pass is the order's many links in one ask (Q5).
 - Each form goes KHW_COST_COPIES times over from the position on, in a question of its own. The kernel's places before and after it stay as the part accepted them, over its relation's cases.
-- The timer register times it over KHW_LAUNCHES launches, read through the BAR0 driver around each launch.
-- The kernel alone gets the same clock first: the reference for each form's reading (Q2).
+- The question reads `SR_CLOCKLO`, the cycle counter of the multiprocessor, before the copies and after them, each through `S2R`. Each thread stores the difference.
+- An add of nothing waits for the first read before the copies start. The same question with no copy goes first: the reference for each form's reading (Q2).
 
 The gate holds a second instruction that no form holds, and a costs question holds thousands of one. So, before the questions, the vendor's writer lays the gate's file out again, in its `costs` mode.
 - The kernel's places go as its `gate` mode lays them, then the forms that the part answered for, as `final` does.
 - Each copy reads as stored whole.
 
-A form's cost is the least launch's advance less the kernel's own, in the clock's count over the copies. Its spread is the most launch's advance less the least.
+A form's cost is the least count of its 1024 threads less that of the reference, in cycles over the copies. Its spread is the most count less the least.
 - Each is a row of the part's .ksc: `run answers <least> cost <low> <high> <spread>`.
 - Each cost row before goes to the .krf, since one reading stands for each form.
-- Where the part named no clock, the launches are the driver's reading. The pass then keeps nothing, and says to ask the clock first.
+- Where the two reads alone give no cycles, the register is no counter, and the pass keeps nothing.
 
-**The unit of a cost is a core cycle.** The rule stands in P13, and the costs pass does not hold to it yet. The part spends a count of cycles on a form, and that count is the same at each speed of the core clock. A count of nanoseconds is not.
-- **Measured** live, `learn costs --leave all`, through the timer register. The kernel alone reads 99552 at the least, and each of three add and take forms reads 0 above it. The two reads of the BAR0 driver around each launch hide the 2048 copies. `sm_86.ksc` holds the three rows at 0, and they are no cost.
-- **Measured** live, `learn costs --leave none`, between the two stamps, in nanoseconds for 2048 copies less the kernel alone. The kernel alone reads 8192 to 9216.
+**The unit of a cost is a core cycle** (P13). The part spends a count of cycles on a form, and that count is the same at each speed of the core clock. A count of nanoseconds is not: the core clock is 375 MHz at rest and 1770 MHz under load.
 
-| run | `IADD3` add | `IADD3` take, second word | `IADD3` take, first word |
+**The part answers the read of the counter.** The `S2R` form of `sm_86.khw` holds the whole number of the special register, bits 72 to 79. The part answered it for the lane (`R33`) and the block (`R37`). The costs question puts it at `R80`, and the two reads advance.
+
+- **Built.** `costs_pass.c` composes the question from the part's ruleset, as the stale and the late passes do.
+- **Measured** live, `learn costs --leave none`, `IADD3 R7, R0, R7, RZ` at 11 counts of copies: 0, then 4 doubled to 2048. The least is 41 cycles and 5 for each copy, with no remainder at any count. The spread of 1024 threads is 3 to 9 cycles.
+
+| copies | least | less 41 | a copy |
 |---|---|---|---|
-| 1 | 7168 | 7168 | 10240 |
-| 2 | 18432 | 5120 | 6144 |
-| 3 | 5120 | 9216 | 7168 |
-| 4 | 9216 | 10240 | 5120 |
-| 5, the least of 8 loads | 5120 | 36864 | 36864 |
-| 6, the least of 8 loads | 6144 | 5120 | 25600 |
-| 7, the least of 8 loads | 6144 | 5120 | 5120 |
+| 0 | 41 | 0 | |
+| 4 | 61 | 20 | 5 |
+| 64 | 361 | 320 | 5 |
+| 512 | 2601 | 2560 | 5 |
+| 2048 | 10281 | 10240 | 5 |
 
-- **Read.** The 8 loads of one question in one process agree in most questions, and two processes do not. The load of the code is thus not the cause.
-- **Measured**, the clocks of the part read each 50 ms beside run 7. The core clock is 375 MHz at rest, and 1770 MHz over the whole pass. The schedule of each copy stalls 5 cycles. Thus 2048 copies take 10240 cycles, 5785 ns at 1770 MHz, and each cost of run 7 is within one step of it.
-- **Read.** The high costs of runs 5 and 6 fit 10240 cycles at a core clock near 280 MHz and 400 MHz. No run holds the clocks beside a high cost, and thus nothing proves this cause yet.
-- **Open.** The costs question must read `SR_CLOCKLO` before the copies and after them, and store the difference. Its cost is that difference less the difference of two reads with nothing between them.
-  - The `S2R` form of `sm_86.khw` holds the whole number of the special register, bits 72 to 79. The part answered it for the lane (`R33`) and the block (`R37`) only.
-  - No question asked it for the clock. `frame_relation.h` has no relation for a clock: two reads advance, and no host answer gives the word.
-  - `S2R` comes back late, and takes a write barrier. The monolith reads the clock through `CS2R`, a fixed operation of 6 cycles, and `sm_86.khw` holds no form of it.
+- **Measured** live, `learn costs --leave none`, then `--leave all`, with no fault. The add and the two takes of `IADD3` each cost 10240 cycles over 2048 copies in both runs, at a spread of 6 to 8. `sm_86.ksc` holds the three rows.
+- **Measured**, the same copies in nanoseconds, between two stamps of the part's clock. One form reads 5120 in one run and 36864 in the next. Through the timer register, the reads of the BAR0 driver hide the copies, and each form reads 0.
+- **Read.** The encoding of each form sets a stall of 5 cycles, and its cost is that stall. The cost does not tell whether the part can give the result sooner.
+- **Open.** The pass counts the ladder forms of the working set. It leaves the stored forms that the working set does not hold, the wide forms and the frame forms.
 
 `pairs cost` costs the vendor's placed forms the identity's own way: `SR_CLOCKLO` around sixteen repeats, at a link of a chain of ours. It stops at the ruleset read until the ruleset reads whole (Open 6, item 6).
 
@@ -2229,7 +2227,7 @@ The reader `mmio_read_check` proves BAR0 live by the chip name at offset 0.
   - `learn registers --leave none` from the window (query140), with the carrier reading that word around each launch. The kernel's relation over 100 launches reads 7097600 counts together: the least launch 42336, and the most 331744. The answer carries `clock address 9400`.
   - The register pass classifies 377 forms over 6066 asks, with no fault.
   - A launch read this way carries the BAR0 driver's two reads in its count, about forty microseconds. The reference ask takes that off (Q2).
-  - `learn costs` through this register reads no cost of a form (the ladder's words, the costs). The count is of nanoseconds, and the two reads take more than the copies do.
+  - This register times a launch, and `learn costs` does not read it (the ladder's words, the costs).
 
 ## The airlock holds the run (the pass stop)
 

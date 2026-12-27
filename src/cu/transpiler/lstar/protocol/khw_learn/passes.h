@@ -20,19 +20,17 @@ unsigned int khw_branch_queried(const KhwPassCfg *args);
 void khw_branch_form(KhwAnswered *form);
 
 // The cost of every form that the machine file names, queried (P6). The call takes each classified form whose runs
-// carry every place of its relation, and which the carried-in machine file names. It takes one form for each operation
-// and operand shape. It writes the form KHW_COST_COPIES times from the position on, in a question of its own, over the
-// cases of its relation. It times the question over KHW_LAUNCHES launches on the timer register, read through the BAR0
-// driver around each launch (cubin_run_clock.c of the carrier).
+// carry every place of its relation, and which the carried-in machine file names. A frame form and a wide form go
+// uncounted, because their copies write a register that the count holds.
 //
-// The call first times the kernel alone in the same way, the reference that it reads every form against. The cost of a
-// form is the advance of its least launch less that of the kernel, in clock counts over the copies. Its spread is the
-// advance of the max launch less that of the least.
+// Each question reads the cycle counter of the part, runs KHW_COST_COPIES copies of the form from the probe place on,
+// and reads the counter again. The texts around the copies come from the part's ruleset. The same question with no copy
+// comes first, the reference. The cost of a form is its least count less that of the reference, in cycles over the
+// copies. Its spread is its max count less its least, over the threads of the launch. The cost holds the stall that
+// the encoding of the form sets.
 //
 // Each is a row of the .ksc of the part. The call lets go every cost row that the file kept before to the .krf beside
-// it, because one reading is for every form. Where the call timed the launches on the clock of the driver, because the
-// part named no clock, it stores nothing. The program queries the clock first (learn clock). The return is the count
-// timed
+// it, because one reading is for every form. The return is the count of forms counted
 unsigned int khw_costs_queried(const KhwPassCfg *args);
 
 // The late questions put, one for each load that the .ksc does not answer late yet. Each answered question is a row of

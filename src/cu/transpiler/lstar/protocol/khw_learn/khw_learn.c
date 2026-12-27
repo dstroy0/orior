@@ -144,10 +144,10 @@ static unsigned int khw_frame_pooled(unsigned long long low, unsigned long long 
 static int khw_frame_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form);
 static const KhwAnswered *khw_probe_form(void);
 static KhwPassCfg khw_pass_read(const char *ksc_path, const char *krs_path, const char *schema_path);
-// The pass `pass_name` run: the branch, the late, the reach or the stale pass, whose questions are `queried`. The texts
-// of its questions come from the part's ruleset at `krs_path` and the fixed registers of the schema at `schema_path`.
-// The vendor's writer assembles them against the gate's file. The rows go in the .ksc at `ksc_path`. The result is the
-// exit code of the program
+// The pass `pass_name` run: the branch, the costs, the late, the reach or the stale pass, with its questions `queried`.
+// Their texts come from the part's ruleset at `krs_path` and the fixed registers of the schema at `schema_path`. The
+// costs pass takes no fixed register, and its `schema_path` is NULL. The vendor's writer assembles the texts against
+// the gate's file. The rows go in the .ksc at `ksc_path`. The result is the exit code of the program
 static int khw_composed_run(const char *pass_name, unsigned int (*queried)(const KhwPassCfg *args),
                             const char *ksc_path, const char *krs_path, const char *schema_path);
 
@@ -317,30 +317,6 @@ static int khw_turns_run(void)
     return 0;
 }
 
-// The costs pass: every form that the machine file names, timed on the timer register. Its cost and spread go in the
-// .ksc of the part at `ksc_path`, beside the machine file. A costs question writes a form many times over from the
-// position, and the gate then holds a second instruction that no form holds. Thus the writer of the vendor writes the
-// file of the gate again before the queries (`costs`). The file holds the places of the kernel and the forms that the
-// part answered for. After, the vendor arranges the machine file again from the forms that the part answered for, as
-// the registers pass leaves it
-static int khw_costs_run(const char *ksc_path)
-{
-    if (!khw_answers_written(s_named, s_names) || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))
-    {
-        run_channel_close();
-        return 1;
-    }
-    const KhwPassCfg pass = khw_pass_read(ksc_path, NULL, NULL);
-    const unsigned int timed = khw_costs_queried(&pass);
-    run_channel_close();
-    if (!khw_answers_written(s_named, s_names) || !khw_vendor_run(&s_writer, "final", KHW_FORMS_NAME))
-    {
-        return 1;
-    }
-    khw_costs_printed(timed, s_query_count, ksc_path);
-    return 0;
-}
-
 // The registers pass: the register-runs of every turned form, queried at once in shared rounds. The program records its
 // operand runs and classifies its phase. Then the vendor arranges what the part answered for whole
 static int khw_registers_run(void)
@@ -436,7 +412,9 @@ static int khw_split_run(const KhwLearnWords *asked, const char *ksc_path)
     }
     if (asked->costs != 0)
     {
-        return khw_costs_run(ksc_path);
+        char krs_path[1024];
+        khw_path_beside(s_writer.path, ".krs", krs_path, sizeof(krs_path));
+        return khw_composed_run("costs", khw_costs_queried, ksc_path, krs_path, NULL);
     }
     return khw_registers_run();
 }
@@ -1619,7 +1597,7 @@ static int khw_composed_run(const char *pass_name, unsigned int (*queried)(const
     }
     // The gate's file holds the kernel's places and every form of the machine file, and the writer assembles against
     // it. After the questions, the working set goes back as the pass read it. The writer then arranges the machine
-    // file from it, as the costs pass leaves it
+    // file from it
     const unsigned int working = s_names;
     const unsigned int named = khw_kept_forms_named();
     if (!khw_answers_written(s_named, s_names) || !khw_vendor_run(&s_writer, "costs", KHW_FORMS_NAME))

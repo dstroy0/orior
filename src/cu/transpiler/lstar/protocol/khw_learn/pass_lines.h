@@ -37,8 +37,6 @@ void khw_frames_answered_printed(unsigned int framed, unsigned long long queries
 void khw_discover_printed(unsigned int seeded, unsigned int found, unsigned int names, unsigned long long queries);
 // a turns pass at its end
 void khw_turns_printed(unsigned int turned, unsigned long long queries);
-// a costs pass at its end, with its rows in the .ksc at `path`
-void khw_costs_printed(unsigned int timed, unsigned long long queries, const char *path);
 // the kept forms that a registers pass put in the working set
 void khw_registers_put_printed(unsigned int kept);
 // the classified forms that a registers pass asks again
