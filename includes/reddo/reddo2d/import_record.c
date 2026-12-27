@@ -438,6 +438,31 @@ unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args)
     return answer;
 }
 
+void reddo2d_import_record_cleared(const Reddo2dImportRecordCfg *args)
+{
+    Reddo2dImportRecord *const record = args->record;
+    for (unsigned int at = 0u; at < record->count; at += 1u)
+    {
+        Reddo2dImportFile *const file = &record->files[at];
+        if ((file->put != 0u) || !EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = file->path, .cap = REDDO2D_ART_PATH,
+                                             .other = args->path))
+        {
+            continue;
+        }
+        Reddo2dImportRecordCfg own = *args;
+        own.path = file->path;
+        unsigned int state = RECORD_CHANGED;
+        char path[REDDO2D_ART_PATH];
+        if ((record_state(&own, file, NULL, &state) == REDDO2D_READ) && (state == RECORD_FREE) &&
+            record_joined(path, record->folder, file->path, ""))
+        {
+            // the line goes out, also where the disk has no such file
+            (void)platform_file_removed(path);
+            file->put = 1u;
+        }
+    }
+}
+
 unsigned int reddo2d_import_record_ended(const Reddo2dImportRecordCfg *args)
 {
     Reddo2dImportRecord *const record = args->record;

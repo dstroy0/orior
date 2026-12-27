@@ -9,6 +9,7 @@
 #include "../../../../../../includes/reddo/reddo2d/png_art.h"
 #include "../../../../../../includes/reddo/reddo2d/psd_import.h"
 #include "../../../../../../includes/reddo/reddo2d/sheet.h"
+#include "../../../../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../ui/cli/cli_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -180,6 +181,12 @@ static const char *path_of(const char *name)
     return s_path;
 }
 
+// The skeleton that takes the import and its text, NULL for a new skeleton. Then come the two ends of the lines that
+// change
+static const Reddo2dSkeleton *s_into;
+static const char *s_into_text;
+static unsigned int s_places[2];
+
 // the file of the check imported as the skeleton `hero`, with its text into s_text. The answer of the import
 static unsigned int file_imported(void)
 {
@@ -194,7 +201,11 @@ static unsigned int file_imported(void)
     answer = EMBED_CALL(reddo2d_psd_import.made, Reddo2dPsdImportCfg, .bytes = s_file, .size = s_size, .name = "hero",
                         .images = "./images/", .settings_read = &s_settings, .text_out = &text, .record = &record,
                         .owner = g_view_owner, .read_out = &s_read, .layer_out = s_layer, .written_out = &s_written,
-                        .kept_out = &s_kept);
+                        .kept_out = &s_kept, .skeleton_read = s_into, .text = s_into_text,
+                        .length = (s_into != NULL)
+                                      ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_into_text, .cap = CHECK_ROOM)
+                                      : 0ULL,
+                        .places_out = s_places);
     cli_check(EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = &record,
                          .path = (answer == REDDO2D_READ) ? path_of("hero.import") : NULL,
                          .owner = g_view_owner) == REDDO2D_READ,
@@ -350,6 +361,118 @@ static void masks_checked(void)
               "a mask of a group cuts its layers, and a layer with no pixel left has no image");
 }
 
+// The skeleton `text` with the file of the check imported into it, whole into s_text. 1 where both read
+static int file_merged(const char *text, unsigned int replaces)
+{
+    static char s_whole[CHECK_ROOM];
+    Reddo2dSkeletonCounts counts;
+    Reddo2dSkeleton skeleton;
+    unsigned int line = 0u;
+    // the text of the check is short, and fits an unsigned int
+    const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_ROOM);
+    if (EMBED_CALL(reddo2d_skeleton.counted, Reddo2dSkeletonCfg, .text = text, .length = length,
+                   .counts_out = &counts) != REDDO2D_READ)
+    {
+        return 0;
+    }
+    const unsigned long long bytes = EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts);
+    void *const cell = g_platform_guard->temporary_buf_alloc((size_t)bytes, g_view_owner);
+    EMBED_CALL(reddo2d_skeleton.laid, Reddo2dSkeletonCfg, .counts = &counts, .cell = cell, .skeleton = &skeleton);
+    int whole = EMBED_CALL(reddo2d_skeleton.read, Reddo2dSkeletonCfg, .text = text, .length = length,
+                           .skeleton = &skeleton, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ;
+    s_into = &skeleton;
+    s_into_text = text;
+    s_settings.replace = replaces;
+    whole = whole && (file_imported() == REDDO2D_READ);
+    s_into = NULL;
+    g_platform_guard->buf_release(cell, g_view_owner);
+    // the lines between the two places go out, and those of the import come in
+    const char *const end = text + length;
+    const char *from[2] = {end, end};
+    for (unsigned int at = 0u; whole && (at < 2u); at += 1u)
+    {
+        from[at] = (s_places[at] != 0u) ? EMBED_CALL(reddo2d_skeleton_line.passed, Reddo2dSkeletonLineCfg, .text = text,
+                                                     .end = end, .lines = s_places[at] - 1u)
+                                        : end;
+    }
+    VerbaLinea out = mmgr_line_over(s_whole, sizeof(s_whole));
+    mmgr_line_put_n(&out, text, (size_t)(from[0] - text));
+    mmgr_line_put(&out, s_text);
+    mmgr_line_put_n(&out, from[1], (size_t)(end - from[1]));
+    whole = whole && (mmgr_line_finish(&out) != 0u);
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_text, .src = s_whole, .cap = sizeof(s_text));
+    return whole;
+}
+
+// 1 where s_text is the terminated `text`
+static int text_is(const char *text)
+{
+    const int same = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_text, .other = text, .cap = sizeof(s_text));
+    if (!same)
+    {
+        cli_check(0, s_text);
+    }
+    return same;
+}
+
+// the import into a skeleton that is there
+static void merges_checked(void)
+{
+    static const char s_hero[] = "skeleton hero\nsize 40 40\nimages ./images/\nbone root\n"
+                                 "bone root.arm x 10 rotation 90 scaleX 2 scaleY 2\n; a word of a person\n"
+                                 "slot root.arm.hand attachment hand\nslot root.body attachment body\n"
+                                 "skin default\nattachment root.arm.hand.hand region x 9 y 9 width 1 height 1\n"
+                                 "attachment root.body.body mesh width 4 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"
+                                 "triangles 0 1 2 0 2 3\nvertices 0 0 4 0 4 4 0 4\nend\nend\n"
+                                 "animation wave\ntime 0\nroot.arm.rotate(deg 5)\nend\n";
+    settings_begun();
+    FILE_MADE(40u, 40u, {"hat [bone]", 18, 2, 4, 4, 0xffff0000u, 0, NULL}, {">[skin:red]", 0, 0, 0, 0, 0u, 0, NULL},
+              {"hand", 28, 23, 4, 2, 0xffff0000u, 0, NULL}, {"<", 0, 0, 0, 0, 0u, 0, NULL},
+              {"body", 16, 16, 8, 8, 0xff00ff00u, 0, NULL}, {">arm [bone] [slot:hand]", 0, 0, 0, 0, 0u, 0, NULL},
+              {"hand", 28, 23, 4, 2, 0xff0000ffu, 0, NULL}, {"thumb", 28, 23, 4, 2, 0xff0000ffu, 0, NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, NULL});
+    cli_check(file_merged(s_hero, 0u) &&
+                  text_is("skeleton hero\nsize 40 40\nimages ./images/\nbone root\n"
+                          "bone root.arm x 10 rotation 90 scaleX 2 scaleY 2\nbone root.hat x 0 y -16\n"
+                          "; a word of a person\nslot root.arm.hand attachment hand\n"
+                          "slot root.body attachment body\nslot root.hat.hat attachment hat\n"
+                          "skin default\nattachment root.arm.hand.hand region x 9 y 9 width 1 height 1\n"
+                          "attachment root.body.body mesh width 4 height 4 hull 4\nuvs 0 0 1 0 1 1 0 1\n"
+                          "triangles 0 1 2 0 2 3\nvertices 0 0 4 0 4 4 0 4\nend\n"
+                          "attachment root.arm.hand.thumb region x 2 y 0 rotation -90 scaleX 0.5 scaleY 0.5 width 4 "
+                          "height 2\nattachment root.hat.hat.hat region x 0 y 0 width 4 height 4\nend\n"
+                          "skin red\nattachment root.arm.hand.hand region path red/hand x 2 y 0 rotation -90 "
+                          "scaleX 0.5 scaleY 0.5 width 4 height 2\nend\n"
+                          "animation wave\ntime 0\nroot.arm.rotate(deg 5)\nend\n"),
+              "a skeleton gets what it does not have, through the turn and the scale of its bones, and keeps the rest");
+    cli_check(file_merged(s_hero, 1u) &&
+                  text_has("attachment root.arm.hand.hand region x 2 y 0 rotation -90 scaleX 0.5 scaleY 0.5 width 4 "
+                           "height 2\nattachment root.body.body region x 0 y 0 width 8 height 8\nattachment "
+                           "root.arm.hand.thumb") &&
+                  text_has("bone root.arm x 10 rotation 90 scaleX 2 scaleY 2\n"),
+              "with Replace, each new attachment takes the place of the old one, and the bones stay");
+    static char s_once[CHECK_ROOM];
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_once, .src = s_text, .cap = sizeof(s_once));
+    cli_check(file_merged(s_once, 0u) && text_is(s_once) && (s_places[0] == 0u) && (s_places[1] == 0u),
+              "a second import with Ignore changes nothing");
+    cli_check(file_merged(s_once, 1u) && text_is(s_once), "a second import with Replace gives the same text");
+    FILE_MADE(40u, 40u, {">arm [bone]", 0, 0, 0, 0, 0u, 0, NULL}, {"arm", 18, 18, 4, 4, 0xffff0000u, 0, NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, NULL}, {"arm [slot] [path:low]", 18, 18, 4, 4, 0xffff0000u, 0, NULL});
+    cli_check(file_imported() == REDDO2D_TWICE, "one placeholder of one slot twice is a refusal here too");
+    FILE_MADE(40u, 40u, {">leg [bone]", 0, 0, 0, 0, 0u, 0, NULL}, {"foot", 18, 18, 4, 4, 0xffff0000u, 0, NULL},
+              {"<", 0, 0, 0, 0, 0u, 0, NULL}, {"leg", 18, 18, 4, 4, 0xffff0000u, 0, NULL});
+    cli_check((file_imported() == REDDO2D_READ) &&
+                  text_has("slot root.leg2 attachment leg\nslot root.leg.foot attachment foot\n") &&
+                  text_has("attachment root.leg2.leg region"),
+              "a slot with the chain of a bone takes the first number that is free");
+    cli_check(file_merged("skeleton bare\nsize 4 4\nbone root", 0u) &&
+                  text_is("skeleton bare\nsize 4 4\nimages ./images/\nbone root\nbone root.leg x 0 y 0\n"
+                          "slot root.leg2 attachment leg\nslot root.leg.foot attachment foot\nskin default\n"
+                          "attachment root.leg2.leg region x 0 y 0 width 4 height 4\n"
+                          "attachment root.leg.foot.foot region x 0 y 0 width 4 height 4\nend\n"),
+              "a skeleton with no images and no skin gets both, after a last line with no end");
+}
+
 static void refusals_checked(void)
 {
     settings_begun();
@@ -384,6 +507,12 @@ static void again_checked(void)
                   platform_file_size(path_of("images/own.png"), &size) && (size == 4ULL) &&
                   image_is("images/new.png", 4u, 4u, 0u, 0u, 0xff00ff00u),
               "the next import writes the other one alone");
+    s_settings.clears = 1u;
+    FILE_MADE(20u, 20u, {"last", 0, 0, 4, 4, 0xff00ff00u, 0, NULL});
+    cli_check((file_imported() == REDDO2D_READ) && !platform_file_size(path_of("images/new.png"), &size) &&
+                  platform_file_size(path_of("images/own.png"), &size) &&
+                  platform_file_size(path_of("images/last.png"), &size),
+              "with the delete, an image that no layer gives goes, and that of a person stays");
 }
 
 static void page_passed(void *context, unsigned int page, const Raster *raster)
@@ -431,6 +560,7 @@ int program_main(int word_count, char **words)
     changed_checked();
     merged_checked();
     masks_checked();
+    merges_checked();
     refusals_checked();
     again_checked();
     // the bake reads each image of its folder

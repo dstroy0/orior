@@ -16,18 +16,25 @@
 #include "embed_dispatch_layout.h"
 #include "import_record.h"
 #include "locus_carcerum/locus_carcerum.h"
-#include "reddo2d.h"
+#include "skeleton.h"
 
 typedef struct Reddo2dPsdImportCfg Reddo2dPsdImportCfg;
 
 // The settings of Import PSD: the scale of each image, and its padding in pixels. `trim` is 1 to trim its whitespace,
-// and `hidden` is 1 to leave out what does not show
+// and `hidden` is 1 to leave out what does not show.
+//
+// `clears` is 1 to delete the images of the last import that this one does not write. `into` asks for the import into
+// an open skeleton, and the caller then gives that skeleton. `replace` is 1 where the new attachments take the place of
+// those that the skeleton has
 typedef struct
 {
     float scale;
     unsigned int pad;
     unsigned int trim;
     unsigned int hidden;
+    unsigned int clears;
+    unsigned int into;
+    unsigned int replace;
 } Reddo2dPsdSettings;
 
 // the settings of an import that a person did not change into `settings`
@@ -40,12 +47,18 @@ void reddo2d_psd_import_begun(const Reddo2dPsdImportCfg *args);
 // REDDO2D_READ, or a refusal with its layer in `layer_out`, REDDO2D_CHAIN_BYTES bytes, empty where it names none. It is
 // one of reddo2d_psd_layers_read, or one of these, and it cuts `text_out` back:
 // - REDDO2D_MARKUP for a file that is no PSD, or whose bytes do not fit the format.
-// - REDDO2D_UNREAD for a file with another depth than 8 bits, or with other colors than RGB and gray. `read_out` has
-// the
-//   PSD_READ_* of the file (psd_read.h).
+// - REDDO2D_UNREAD for a file with another depth than 8 bits, or with other colors than RGB and gray. The PSD_READ_* of
+//   the file (psd_read.h) goes into `read_out`.
 // - REDDO2D_NAME_UNKNOWN for a linked mesh with no mesh of its name.
 // - REDDO2D_RANGE for an image with more pixels than a PNG file of the art takes.
 // - REDDO2D_UNWRITTEN, REDDO2D_NO_CELL, and the refusals of the record.
+//
+// With `skeleton_read`, the import goes into that skeleton, whose text is the `length` bytes at `text`. It gets each
+// bone, `slot`, skin and attachment that it does not have, by their names. What it has stays, and with `replace` the
+// new attachments take the place of its own. A mesh that a linked mesh or a deform key needs stays.
+//
+// `text_out` then has the lines that take the place of those between the two lines of `places_out` from 1, each 0 for
+// the end of the text. It is empty where nothing changes (psd_import_merge.c)
 unsigned int reddo2d_psd_import_made(const Reddo2dPsdImportCfg *args);
 
 struct Reddo2dPsdImportCfg
@@ -63,6 +76,10 @@ struct Reddo2dPsdImportCfg
     char *layer_out;
     unsigned int *written_out;
     unsigned int *kept_out;
+    const Reddo2dSkeleton *skeleton_read;
+    const char *text;
+    unsigned long long length;
+    unsigned int *places_out;
 };
 
 typedef struct

@@ -698,13 +698,17 @@ static void psds_checked(Work *work, const WindowFrame *frame)
     psd_typed(work, frame, 1u, "0");
     psd_typed(work, frame, 2u, "(3");
     (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_OPTION);
-    (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_OPTION + 1u);
+    for (unsigned int at = 1u; at < R2D_SKELETONVIEW_TEXTURE_OPTIONS; at += 1u)
+    {
+        (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_OPTION + at);
+    }
     (void)pressed(work, frame, psd + R2D_SKELETONVIEW_TEXTURE_RUN);
     texture_path("skel/hero.psd", path);
     cli_check((s_psd_imports == 1u) &&
                   EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_psd_path, .other = path, .cap = sizeof(s_psd_path)) &&
                   (s_psd_settings.scale == 0.25f) && (s_psd_settings.pad == 3u) && (s_psd_settings.trim == 0u) &&
-                  (s_psd_settings.hidden == 0u),
+                  (s_psd_settings.hidden == 0u) && (s_psd_settings.into == 1u) && (s_psd_settings.replace == 1u) &&
+                  (s_psd_settings.clears == 1u),
               "Import takes the file with its scale, its padding and its checks, and a number that is odd stays out");
     EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PSD);
 }

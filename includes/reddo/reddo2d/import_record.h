@@ -77,6 +77,9 @@ unsigned int reddo2d_import_record_renamed(const Reddo2dImportRecordCfg *args);
 // - REDDO2D_UNKNOWN for a path that leaves the folder of the record or holds a line end, and REDDO2D_TEXT_LONG.
 // - REDDO2D_UNREAD where the file that is there does not read, REDDO2D_UNWRITTEN, and REDDO2D_NO_CELL.
 unsigned int reddo2d_import_record_put(const Reddo2dImportRecordCfg *args);
+// Each file of the last record whose path begins with `path`, and that the new import did not put, deleted with its
+// line. A file that a person changed stays, and so does its line
+void reddo2d_import_record_cleared(const Reddo2dImportRecordCfg *args);
 // The new record written to the whole path `path`, and each cell of the record given back. A `path` of NULL writes
 // nothing, for an import that stopped. The answer is REDDO2D_READ, REDDO2D_UNWRITTEN, or REDDO2D_NO_CELL where the pool
 // had no room for the text
@@ -106,8 +109,9 @@ typedef struct
     unsigned int (*renamed)(const Reddo2dImportRecordCfg *args);
     unsigned int (*put)(const Reddo2dImportRecordCfg *args);
     unsigned int (*ended)(const Reddo2dImportRecordCfg *args);
+    void (*cleared)(const Reddo2dImportRecordCfg *args);
 } Reddo2dImportRecordNs;
-EMBED_TABLE_LAYOUT(Reddo2dImportRecordNs, begun, changed, lined, renamed, put, ended);
+EMBED_TABLE_LAYOUT(Reddo2dImportRecordNs, begun, changed, lined, renamed, put, ended, cleared);
 EMBED_TABLE_STORAGE Reddo2dImportRecordNs reddo2d_import_record EMBED_UNUSED = {
     .begun = reddo2d_import_record_begun,
     .changed = reddo2d_import_record_changed,
@@ -115,6 +119,7 @@ EMBED_TABLE_STORAGE Reddo2dImportRecordNs reddo2d_import_record EMBED_UNUSED = {
     .renamed = reddo2d_import_record_renamed,
     .put = reddo2d_import_record_put,
     .ended = reddo2d_import_record_ended,
+    .cleared = reddo2d_import_record_cleared,
 };
 
 #endif

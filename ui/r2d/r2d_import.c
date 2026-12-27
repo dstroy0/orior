@@ -240,7 +240,7 @@ int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type)
 // The import `command` run with the `count` words at `words`, R2D_IMPORT_WORDS at most. The first is the whole path of
 // the file, and it goes on as its path from the top of the tree. A file outside the tree is a refusal. 1, or 0 with the
 // reason shown
-#define R2D_IMPORT_WORDS 8u
+#define R2D_IMPORT_WORDS 10u
 static int r2d_import_whole(R2d *r2d, const char *command, const char *const *words, unsigned int count)
 {
     char relative[PATH_MAX_LEN] = {0};
@@ -281,15 +281,19 @@ int r2d_import_chosen(const char *path, const Reddo2dPsdSettings *settings)
                .text_out = pad);
     const char *words[R2D_IMPORT_WORDS] = {path, "--scale", scale, "--pad", pad};
     unsigned int count = 5u;
-    if (settings->trim == 0u)
+    const struct
     {
-        words[count] = "--no-trim";
-        count += 1u;
-    }
-    if (settings->hidden == 0u)
+        const char *word;
+        int on;
+    } options[5] = {{"--no-trim", settings->trim == 0u},
+                    {"--hidden", settings->hidden == 0u},
+                    {"--delete", settings->clears != 0u},
+                    {"--into", settings->into != 0u},
+                    {"--replace", settings->replace != 0u}};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
     {
-        words[count] = "--hidden";
-        count += 1u;
+        words[count] = options[at].word;
+        count += options[at].on ? 1u : 0u;
     }
     return r2d_import_whole(r2d_state(), "import-psd", words, count);
 }

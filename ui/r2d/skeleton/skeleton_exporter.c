@@ -415,8 +415,10 @@ void r2d_skeleton_exporter_packing(const R2dSkeletonExporterCfg *args)
 
 void r2d_skeleton_exporter_checked(const R2dSkeletonExporterCfg *args)
 {
-    unsigned int *const check = (args->at == 0u) ? &s_exporter.psd.trim : &s_exporter.psd.hidden;
-    *check ^= 1u;
+    Reddo2dPsdSettings *const psd = &s_exporter.psd;
+    // New project is on where the import does not go into the open skeleton
+    unsigned int *const checks[5] = {&psd->trim, &psd->hidden, &psd->into, &psd->replace, &psd->clears};
+    *checks[args->at % 5u] ^= 1u;
 }
 
 void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args)

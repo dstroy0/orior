@@ -118,6 +118,9 @@ int r2d_skeleton_files_browsed(const R2dSkeletonEditorCfg *args);
 // Refresh of Spine: the files under Images and Audio read again, and the rows of the tree with them. A change of a file
 // beside the skeleton does this too
 void r2d_skeleton_files_refreshed(const R2dSkeletonEditorCfg *args);
+// The lines that `lines` gives for the open skeleton of the view `key` put into its text, as one step of undo. The
+// files read again, as for Refresh. 1, or 0 where the call refuses or the text does not read
+int r2d_skeleton_files_merged(const R2dSkeletonEditorCfg *args);
 
 // The file of the row `at` put into the selection of files, or taken out of it, as a press with Ctrl does. With `every`
 // each file on show from the pick to that row goes in, as a press with Shift does, and with `adds` the others stay
@@ -141,8 +144,9 @@ typedef struct
     void (*lit)(const R2dSkeletonEditorCfg *args);
     unsigned int (*dropped)(const R2dSkeletonEditorCfg *args);
     unsigned int (*placed)(const R2dSkeletonEditorCfg *args);
+    int (*merged)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonFilesNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonFilesNs, browsing, browsed, refreshed, lit, dropped, placed);
+EMBED_TABLE_LAYOUT(R2dSkeletonFilesNs, browsing, browsed, refreshed, lit, dropped, placed, merged);
 EMBED_TABLE_STORAGE R2dSkeletonFilesNs r2d_skeleton_files EMBED_UNUSED = {
     .browsing = r2d_skeleton_files_browsing,
     .browsed = r2d_skeleton_files_browsed,
@@ -150,6 +154,7 @@ EMBED_TABLE_STORAGE R2dSkeletonFilesNs r2d_skeleton_files EMBED_UNUSED = {
     .lit = r2d_skeleton_files_lit,
     .dropped = r2d_skeleton_files_dropped,
     .placed = r2d_skeleton_files_placed,
+    .merged = r2d_skeleton_files_merged,
 };
 
 // New of a constraint of the kind `at`, REDDO2D_CONSTRAINT_*, for the selected bones of the view `key`. The next press

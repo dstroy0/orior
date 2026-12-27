@@ -1136,8 +1136,15 @@ The command opens the pane Import PSD, with the file, the scale, the padding, `T
 layers`. The scale and the padding take math, as each number field does. Import makes the skeleton, and it opens in a
 window of its own.
 
+With `New project` off, the import goes into the open skeleton, as one step of undo. That skeleton gets each bone,
+`slot`, skin and attachment that it does not have, by their names. Its bones and its animations stay. An attachment that
+it has stays too, and `Replace attachments` puts the new one in its place. A mesh with deform keys or a linked mesh stays.
+
+The images go into the folder that the skeleton names. `Delete previous PNG files` deletes each image of the last import
+that this one does not write, but not an image that you changed.
+
 The file needs 8 bits for each channel, in RGB or in gray. At the command line, `imp r2d import-psd <psd>` takes
-`--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not show. An image has a padding
+`--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not show. `--delete`, `--into` and `--replace` are the three checks above. An image has a padding
 of 1 pixel where no option gives another.
 
 A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`).

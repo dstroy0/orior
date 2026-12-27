@@ -312,7 +312,10 @@ int r2d_refused(const R2dCfg *args);
 int r2d_import_files(const R2dCfg *args);
 // The files at `words`, each a PSD at its path from the top of the tree, imported in the same way (psd_import.h). The
 // options after them are `--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not
-// show. The answer is that of the call above
+// show. `--delete` deletes the images of the last import that this one does not write.
+//
+// With `--into` the import goes into the skeleton of the view, and `--replace` replaces the attachments that it has.
+// The answer is that of the call above
 int r2d_import_psds(const R2dCfg *args);
 // The PSD file at the whole path `path` imported with `settings`, for the pane Import PSD. A file outside the tree is a
 // refusal. 1, or 0 with each reason shown (r2d_import.c)

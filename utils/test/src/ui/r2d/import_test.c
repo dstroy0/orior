@@ -196,6 +196,32 @@ static int psds_imported(const char *const *words, unsigned int count)
     return answer;
 }
 
+// the view of r2d put on the file `name` of the tree, with the text `text` in the file
+static void package_viewed(const char *name, const char *text)
+{
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    file_made(name, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_FILE_BYTES));
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = s_r2d.path);
+    s_r2d.viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_r2d.root, .path = name, .key_out = s_r2d.view_key,
+                              .err_msg = &why);
+    cli_check(s_r2d.viewed, "the skeleton of the package opens");
+}
+
+static void view_text_put(const EachTextLengthCfg *args)
+{
+    // the texts of the check are short, and fit a size
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_file, .src = args->text, .bytes = (size_t)args->length);
+    s_file[args->length] = '\0';
+}
+
+// the text of the view read into s_file
+static void view_read(void)
+{
+    s_file[0] = '\0';
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = s_r2d.view_key, .each = view_text_put);
+}
+
 // Import PSD: a skeleton beside the file, and an image for each layer. The options change the images
 static void psds_checked(void)
 {
@@ -227,6 +253,37 @@ static void psds_checked(void)
         refused = refused && (psds_imported(s_odd[at], 3u) == 0) && text_has(s_shown, "Usage: r2d import-psd <psd>");
     }
     cli_check(refused && (psds_imported(s_odd[0], 2u) == 0), "an option that does not read shows the usage");
+    // the skeleton of the view takes the import, and an undo takes it back
+    static const char s_open[] = "skeleton open\nsize 8 8\nimages ./parts\nbone root\nslot root.body attachment body\n"
+                                 "skin default\nattachment root.body.body region x 7 y 7 width 1 height 1\nend\n";
+    package_viewed("art/open.skeleton", s_open);
+    cli_check(EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = s_r2d.view_key) &&
+                  (psds_imported((const char *const[]){"art/knight.psd", "--into"}, 2u) == 1) &&
+                  text_has(s_shown, "Images: 2 written") && !text_has(s_shown, "Imported "),
+              "Import PSD goes into the open skeleton, and starts no other one");
+    view_read();
+    cli_check(text_has(s_file, "slot root.body attachment body\nslot root.head attachment \"Layer 1\"\nskin default\n"
+                               "attachment root.body.body region x 7 y 7 width 1 height 1\n") &&
+                  text_has(s_file, "attachment \"root.head.Layer 1\" region x 0 y 0 width 6 height 6\nend\n"),
+              "the skeleton gets the new slot, and its own attachment stays");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "art/parts/body.png",
+               .joined = path);
+    cli_check(platform_file_size(path, &size), "the images go into the folder that the skeleton names");
+    cli_check(psds_imported((const char *const[]){"art/knight.psd", "--into", "--replace"}, 3u) == 1,
+              "a second import can replace");
+    view_read();
+    cli_check(text_has(s_file, "attachment root.body.body region x 0 y 0 width 6 height 6\n"),
+              "with Replace, the attachment is that of the PSD");
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    (void)EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_r2d.view_key, .name = "undo", .err_msg = &why);
+    (void)EMBED_CALL(r2d_text.stepped, R2dTextCfg, .key = s_r2d.view_key, .name = "undo", .err_msg = &why);
+    view_read();
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_file, .other = s_open, .cap = CHECK_FILE_BYTES),
+              "each import is one step of undo");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = s_r2d.view_key);
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = s_r2d.view_key);
+    s_r2d.viewed = 0;
     psd_made("art/twin.psd", "arm", "arm");
     cli_check((psds_imported((const char *const[]){"art/twin.psd"}, 1u) == 0) &&
                   text_has(s_shown, "refused art/twin.psd: layer arm: a name"),
@@ -323,18 +380,6 @@ static int zip_has(const unsigned char *zip, unsigned long long length, const ch
                  : length;
     }
     return found;
-}
-
-// the view of r2d put on the file `name` of the tree, with the text `text` in the file
-static void package_viewed(const char *name, const char *text)
-{
-    char why_text[ERR_MSG_MAX_LEN];
-    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
-    file_made(name, text, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = CHECK_FILE_BYTES));
-    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = name, .joined = s_r2d.path);
-    s_r2d.viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_r2d.root, .path = name, .key_out = s_r2d.view_key,
-                              .err_msg = &why);
-    cli_check(s_r2d.viewed, "the skeleton of the package opens");
 }
 
 // Package Project. The archive has the skeleton with its unsaved change, and the images and the sounds of its folders.

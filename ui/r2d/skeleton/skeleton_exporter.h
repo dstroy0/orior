@@ -117,7 +117,8 @@ void r2d_skeleton_exporter_straightened(const R2dSkeletonExporterCfg *args);
 // worker starts. Pack and Unpack answer 0 too where a text that they need is empty. Import of Import PSD runs inside
 // this call, as it opens the window of the skeleton
 int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args);
-// Trim whitespace of Import PSD turned for an `at` of 0, and Ignore hidden layers for 1
+// A check of Import PSD turned: Trim whitespace for an `at` of 0, then Ignore hidden layers, New project, Replace
+// attachments and Delete previous PNG files
 void r2d_skeleton_exporter_checked(const R2dSkeletonExporterCfg *args);
 // The export of the format on show, or that of the last export where `again` is 1. It takes a copy of the
 // skeleton `skeleton_read`. The current animation is `animation`, and the current skins are `skin` with the `pins`

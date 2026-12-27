@@ -26,7 +26,10 @@
 #include "console.h"
 #include "r2d.h"
 #include "r2d_project.h"
+#include "r2d_started.h"
+#include "skeleton/skeleton_editor_tree.h"
 #include "skeleton/skeleton_number.h"
+#include "skeleton/skeleton_run.h"
 
 // The ends of the names of a binary, of a JSON, of a skeleton and of a record, and the bytes of the first two
 static const char s_binary_end[] = ".skel";
@@ -409,29 +412,131 @@ static int r2d_import_psd_refused(R2d *r2d, const R2dImport *import, unsigned in
     return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = shown) == 0;
 }
 
-// The layers of the PSD file of `import` put as images, and the skeleton into its text. The count of the images that it
-// put goes into `images`. 1, or 0 with the reason shown
+// An Import PSD as it runs: the import, the answer with its layer and its PSD_READ_*, and the counts of the images
+typedef struct
+{
+    R2dImport *import;
+    unsigned int answer;
+    unsigned int read;
+    char layer[REDDO2D_CHAIN_BYTES];
+    unsigned int written;
+    unsigned int kept;
+} R2dImportLayers;
+
+// The import of `layers`, into the skeleton of `into` where that is not NULL. Its lines go onto `out`. 1, or 0 for a
+// refusal
+static int r2d_import_layers_made(R2dImportLayers *layers, const R2dSkeletonLinesCfg *into, PlatformText *out)
+{
+    R2dImport *const import = layers->import;
+    // Explicit cast reads the bytes of the file with no sign
+    Reddo2dPsdImportCfg made = {.bytes = (const unsigned char *)import->bytes,
+                                .size = import->size,
+                                .name = import->name,
+                                .images = import->images,
+                                .settings_read = import->psd,
+                                .text_out = out,
+                                .record = &import->record,
+                                .owner = g_skeleton_owner,
+                                .read_out = &layers->read,
+                                .layer_out = layers->layer,
+                                .written_out = &layers->written,
+                                .kept_out = &layers->kept};
+    if (into != NULL)
+    {
+        made.skeleton_read = into->skeleton_read;
+        made.text = into->text;
+        made.length = into->length;
+        made.places_out = into->places_out;
+    }
+    layers->answer = reddo2d_psd_import.made(&made);
+    return layers->answer == REDDO2D_READ;
+}
+
+// the lines of the import at the context for the open skeleton
+static int r2d_import_layers_given(const R2dSkeletonLinesCfg *args)
+{
+    return r2d_import_layers_made((R2dImportLayers *)args->context, args, args->lines_out);
+}
+
+// The layers of the PSD file of `import` put as images, and the skeleton into its text or into the open skeleton. The
+// count of the images that it put goes into `images`. 1, or 0 with the reason shown
 static int r2d_import_layers(R2d *r2d, R2dImport *import, unsigned int *images)
 {
-    char layer[REDDO2D_CHAIN_BYTES] = {'\0'};
-    unsigned int read = PSD_READ_WHOLE;
-    unsigned int written = 0u;
-    unsigned int kept = 0u;
-    // Explicit cast reads the bytes of the file with no sign
-    const unsigned int answer =
-        EMBED_CALL(reddo2d_psd_import.made, Reddo2dPsdImportCfg, .bytes = (const unsigned char *)import->bytes,
-                   .size = import->size, .name = import->name, .images = s_images, .settings_read = import->psd,
-                   .text_out = &import->text, .record = &import->record, .owner = g_skeleton_owner, .read_out = &read,
-                   .layer_out = layer, .written_out = &written, .kept_out = &kept);
-    *images = written + kept;
+    R2dImportLayers layers = {.import = import, .answer = REDDO2D_UNREAD, .read = PSD_READ_WHOLE};
+    const int made = (import->psd->into != 0u)
+                         ? EMBED_CALL(r2d_skeleton_files.merged, R2dSkeletonEditorCfg, .key = r2d->view_key,
+                                      .lines = r2d_import_layers_given, .context = &layers)
+                         : r2d_import_layers_made(&layers, NULL, &import->text);
+    // lines that the text does not take are a write that did not go
+    layers.answer = (!made && (layers.answer == REDDO2D_READ)) ? REDDO2D_UNWRITTEN : layers.answer;
+    *images = layers.written + layers.kept;
     if (*images != 0u)
     {
         r2d_import_message_put(&(MessageCfg){.id = "r2d.import-spine-images",
                                              .number_names = (const char *const[]){"written", "kept"},
-                                             .numbers = (const unsigned long long[]){written, kept},
+                                             .numbers = (const unsigned long long[]){layers.written, layers.kept},
                                              .number_count = 2u});
     }
-    return (answer == REDDO2D_READ) || r2d_import_psd_refused(r2d, import, answer, read, layer);
+    return made || r2d_import_psd_refused(r2d, import, layers.answer, layers.read, layers.layer);
+}
+
+// the path of the images of `skeleton` put into the text at `context`, of REDDO2D_CHAIN_BYTES bytes
+static void r2d_import_images_read(const Reddo2dSkeleton *skeleton, void *context)
+{
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = (char *)context, .src = skeleton->images,
+               .cap = REDDO2D_CHAIN_BYTES);
+}
+
+// The folder of the images of `import`, and the folder of its record. A new skeleton stands beside its file. The images
+// for the open skeleton go into the folder that it names, and the record stands beside that skeleton. Where that folder
+// is outside of the folder of the skeleton, the record stands in it. 1, or 0 with the reason shown
+static int r2d_import_images_placed(R2d *r2d, R2dImport *import)
+{
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = import->images, .src = s_images, .cap = sizeof(import->images));
+    if (import->psd->into == 0u)
+    {
+        return 1;
+    }
+    if (r2d->game)
+    {
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.import-psd-game")) == 0;
+    }
+    char named[REDDO2D_CHAIN_BYTES] = {'\0'};
+    char folder[PATH_MAX_LEN];
+    R2dSkeletonRunUse use = {.use = r2d_import_images_read, .context = named, .owner = g_skeleton_owner};
+    (void)EMBED_CALL(r2d_text.whole, R2dTextCfg, .key = r2d->view_key, .each = r2d_skeleton_run_used, .context = &use);
+    if (!use.read || !EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = r2d->path, .out = folder))
+    {
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.import-psd-unread")) == 0;
+    }
+    if (r2d_path_ends(named, ".svg"))
+    {
+        return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.import-psd-svg")) == 0;
+    }
+    r2d_path_slashed(folder);
+    r2d_path_slashed(named);
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
+    const int slashed = (length != 0u) && (named[length - 1u] == '/');
+    const int outside =
+        EMBED_CALL(reddo2d_art.rooted, Reddo2dArtCfg, .images = named) ||
+        EMBED_CALL(cellul.has, CatenaFinitaCfg, .src = named, .cap = sizeof(named), .other = "..", .other_len = 2u);
+    char whole[REDDO2D_ART_PATH];
+    const int fits = EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = named, .folder = folder, .name_out = whole);
+    if (!fits || ((length + 2u) > sizeof(import->images)))
+    {
+        return r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_TEXT_LONG);
+    }
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = import->folder, .src = outside ? whole : folder,
+               .cap = sizeof(import->folder));
+    if (length != 0u)
+    {
+        VerbaLinea images = mmgr_line_over(import->images, sizeof(import->images));
+        mmgr_line_put(&images, outside ? "" : named);
+        mmgr_line_put(&images, (outside || slashed) ? "" : "/");
+        (void)mmgr_line_finish(&images);
+    }
+    return !outside || platform_folders_made(whole, 0755u) ||
+           r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_UNWRITTEN);
 }
 
 // The text of the skeleton put through the record, and the files named. The path of the skeleton from the top of the
@@ -491,6 +596,10 @@ static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
         // a file that is not there names no atlas
         return 0;
     }
+    if (layered && !r2d_import_images_placed(r2d, import))
+    {
+        return 0;
+    }
     char record[PATH_MAX_LEN];
     const int fits = r2d_import_joined(record, import->folder, "/", import->name, s_record_end);
     const unsigned int begun = EMBED_CALL(
@@ -507,9 +616,11 @@ static int r2d_import_done(R2d *r2d, R2dImport *import, char *opened)
                                                     .owner = g_skeleton_owner, .line_out = &line)
                                        : REDDO2D_READ;
         const int cut = layered ? r2d_import_layers(r2d, import, &files) : r2d_import_cut(r2d, import, read, &files);
-        const int put = read && (cut || !layered) && r2d_import_put(r2d, import, opened);
+        // an import into the open skeleton has its text there
+        const int own = !layered || (import->psd->into == 0u);
+        const int put = read && own && (cut || !layered) && r2d_import_put(r2d, import, opened);
         files += put ? 1u : 0u;
-        whole = cut && put && (boxed == REDDO2D_READ);
+        whole = cut && (put || !own) && (boxed == REDDO2D_READ);
         if (boxed != REDDO2D_READ)
         {
             (void)r2d_import_refused(r2d, put ? opened : import->source, put ? line : 0u, 0u, boxed);
@@ -584,11 +695,13 @@ int r2d_import_files(const R2dCfg *args)
 // The option `word` of Import PSD with the word `value` after it put into `settings`. The answer is the count of the
 // words that the option takes. It is 0 for a word that is no option, and R2D_IMPORT_ODD for a value that does not read
 #define R2D_IMPORT_ODD 3u
+#define R2D_IMPORT_OPTIONS 7u
 static unsigned int r2d_import_option(const char *word, const char *value, Reddo2dPsdSettings *settings)
 {
-    static const char *const s_options[4] = {"--scale", "--pad", "--no-trim", "--hidden"};
+    static const char *const s_options[R2D_IMPORT_OPTIONS] = {"--scale",  "--pad",  "--no-trim", "--hidden",
+                                                              "--delete", "--into", "--replace"};
     unsigned int option = 0u;
-    while ((option < 4u) &&
+    while ((option < R2D_IMPORT_OPTIONS) &&
            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word, .other = s_options[option], .cap = LABEL_MAX_LEN))
     {
         option += 1u;
@@ -597,7 +710,10 @@ static unsigned int r2d_import_option(const char *word, const char *value, Reddo
     {
         settings->trim = (option == 2u) ? 0u : settings->trim;
         settings->hidden = (option == 3u) ? 0u : settings->hidden;
-        return (option < 4u) ? 1u : 0u;
+        settings->clears = (option == 4u) ? 1u : settings->clears;
+        settings->into = (option == 5u) ? 1u : settings->into;
+        settings->replace = (option == 6u) ? 1u : settings->replace;
+        return (option < R2D_IMPORT_OPTIONS) ? 1u : 0u;
     }
     char act = '=';
     float number = 0.0f;

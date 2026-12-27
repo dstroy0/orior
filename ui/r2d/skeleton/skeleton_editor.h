@@ -206,6 +206,20 @@ void r2d_skeleton_editor_released(const R2dSkeletonEditorCfg *args);
 // where the store holds no such page, or the row passes the page
 int r2d_skeleton_editor_row(const WindowImageRowCfg *args);
 
+// The open skeleton for a call that changes it: its records and its text. The new lines go onto `lines_out`, in the
+// place of those between the two lines at `places_out` from 1, each 0 for the end of the text
+typedef struct
+{
+    const Reddo2dSkeleton *skeleton_read;
+    const char *text;
+    unsigned long long length;
+    PlatformText *lines_out;
+    unsigned int *places_out;
+    void *context;
+} R2dSkeletonLinesCfg;
+// the call: 1, or 0 where it refuses
+typedef int(R2dSkeletonLinesGiven)(const R2dSkeletonLinesCfg *args);
+
 struct R2dSkeletonEditorCfg
 {
     const char *key;
@@ -249,6 +263,8 @@ struct R2dSkeletonEditorCfg
     unsigned int part;
     const Reddo2dBakeView *view_read;
     R2dSheetFrame *frame_out;
+    R2dSkeletonLinesGiven *lines;
+    void *context;
 };
 
 typedef struct

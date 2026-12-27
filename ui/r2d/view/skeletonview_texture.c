@@ -8,8 +8,8 @@
 // opens the Pack Settings pane over the settings of this packer, and Pack. The unpacker takes the file of an atlas and
 // the folder of the output. Its foot has the check Unpremultiply alpha, and Unpack. A refusal shows under the foot.
 //
-// Import PSD takes the file, the scale and the padding. Its foot has the checks Trim whitespace and Ignore hidden
-// layers, and Import
+// Import PSD takes the file, the scale and the padding. Its foot has two checks on each row, and Import. With New
+// project off, the import goes into the open skeleton, and Replace attachments counts
 #include "skeletonview_internal.h"
 
 // the width of the pane, of the label of a row and of a button of the foot, in pixels of the page
@@ -42,7 +42,7 @@ static const TexturePane s_packer_pane = {
      {"Output folder", R2D_SKELETON_EXPORTER_PACKED, R2D_SKELETON_EXPORTER_PACK_OUTPUT},
      {"Atlas name", R2D_SKELETON_EXPORTER_NAME, R2D_SKELETON_EXPORTER_NONE}},
     3u,
-    {"Settings", NULL},
+    {"Settings"},
     "Pack",
     R2D_SKELETON_EXPORTER_PACK,
     R2D_SKELETON_EXPORTER_PACKS};
@@ -51,19 +51,32 @@ static const TexturePane s_unpacker_pane = {
     {{"Atlas file", R2D_SKELETON_EXPORTER_ATLAS, R2D_SKELETON_EXPORTER_UNPACK_ATLAS},
      {"Output folder", R2D_SKELETON_EXPORTER_UNPACKED, R2D_SKELETON_EXPORTER_UNPACK_OUTPUT}},
     2u,
-    {"Unpremultiply alpha", NULL},
+    {"Unpremultiply alpha"},
     "Unpack",
     R2D_SKELETON_EXPORTER_UNPACK,
     R2D_SKELETON_EXPORTER_UNPACKS};
 
-static const TexturePane s_psd_pane = {{{"PSD file", R2D_SKELETON_EXPORTER_PSD_PATH, R2D_SKELETON_EXPORTER_PSD_FILE},
-                                        {"Scale", R2D_SKELETON_EXPORTER_PSD_SCALE, R2D_SKELETON_EXPORTER_NONE},
-                                        {"Padding", R2D_SKELETON_EXPORTER_PSD_PAD, R2D_SKELETON_EXPORTER_NONE}},
-                                       3u,
-                                       {"Trim whitespace", "Ignore hidden layers"},
-                                       "Import",
-                                       R2D_SKELETON_EXPORTER_PSD,
-                                       R2D_SKELETON_EXPORTER_PSDS};
+static const TexturePane s_psd_pane = {
+    {{"PSD file", R2D_SKELETON_EXPORTER_PSD_PATH, R2D_SKELETON_EXPORTER_PSD_FILE},
+     {"Scale", R2D_SKELETON_EXPORTER_PSD_SCALE, R2D_SKELETON_EXPORTER_NONE},
+     {"Padding", R2D_SKELETON_EXPORTER_PSD_PAD, R2D_SKELETON_EXPORTER_NONE}},
+    3u,
+    {"Trim whitespace", "Ignore hidden layers", "New project", "Replace attachments", "Delete previous PNG files"},
+    "Import",
+    R2D_SKELETON_EXPORTER_PSD,
+    R2D_SKELETON_EXPORTER_PSDS};
+
+// the rows of the foot of the pane `own`, with two options on each
+static int texture_foot(const TexturePane *own)
+{
+    unsigned int options = 0u;
+    while ((options < R2D_SKELETONVIEW_TEXTURE_OPTIONS) && (own->options[options] != NULL))
+    {
+        options += 1u;
+    }
+    // the options are a few, far inside an int
+    return (int)((options + 1u) / 2u);
+}
 
 // the record of the pane `pane`
 static const TexturePane *texture_pane(unsigned int pane)
@@ -88,9 +101,9 @@ static void texture_laid(const SkeletonviewCtx *args, unsigned int pane)
     const int step = bar - gap;
     const int high = step - gap;
     // the rows are a few, far inside an int. The foot and the refusal have a row each
-    const Rect content =
-        EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
-                   .laid_out = args->laid_out, .at = pane, .rect = {0, 0, width, ((int)own->count + 2) * step});
+    const Rect content = EMBED_CALL(skeletonview_pane_framed, SkeletonviewCtx, .work = work, .shown = args->shown,
+                                    .laid_out = args->laid_out, .at = pane,
+                                    .rect = {0, 0, width, ((int)own->count + texture_foot(own) + 1) * step});
     for (unsigned int row = 0u; row < own->count; row += 1u)
     {
         const int y = content.y + ((int)row * step);
@@ -105,9 +118,11 @@ static void texture_laid(const SkeletonviewCtx *args, unsigned int pane)
     {
         const int has = own->options[at] != NULL;
         parts[R2D_SKELETONVIEW_TEXTURE_OPTION + at] =
-            (Rect){content.x + ((int)at * option), foot, has ? (option - gap) : 0, has ? high : 0};
+            (Rect){content.x + ((int)(at % 2u) * option), foot + ((int)(at / 2u) * step), has ? (option - gap) : 0,
+                   has ? high : 0};
     }
-    parts[R2D_SKELETONVIEW_TEXTURE_RUN] = (Rect){content.x + content.width - button, foot, button, high};
+    parts[R2D_SKELETONVIEW_TEXTURE_RUN] =
+        (Rect){content.x + content.width - button, foot + ((texture_foot(own) - 1) * step), button, high};
 }
 
 // the press on the part of the pane `pane`
@@ -171,7 +186,8 @@ static void texture_draw(const SkeletonviewCtx *args, unsigned int pane)
     const int psd = pane == R2D_SKELETON_PANE_PSD;
     const int first = (pane == R2D_SKELETON_PANE_PACKER) ? set : (exporter->straight != 0u);
     const int on[R2D_SKELETONVIEW_TEXTURE_OPTIONS] = {psd ? (exporter->psd.trim != 0u) : first,
-                                                      exporter->psd.hidden != 0u};
+                                                      exporter->psd.hidden != 0u, exporter->psd.into == 0u,
+                                                      exporter->psd.replace != 0u, exporter->psd.clears != 0u};
     for (unsigned int at = 0u; (at < R2D_SKELETONVIEW_TEXTURE_OPTIONS) && (own->options[at] != NULL); at += 1u)
     {
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work,
@@ -183,7 +199,7 @@ static void texture_draw(const SkeletonviewCtx *args, unsigned int pane)
                .lit = (exporter->task == own->task) ? 1ULL : 0ULL);
     const Rect option = parts[R2D_SKELETONVIEW_TEXTURE_OPTION];
     EMBED_CALL(skeletonview_refusal_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .at = own->dialog,
-               .rect = (Rect){option.x, option.y, run.x + run.width - option.x, option.height});
+               .rect = (Rect){option.x, run.y, run.x + run.width - option.x, option.height});
 }
 
 void skeletonview_packer_laid(const SkeletonviewCtx *args)
