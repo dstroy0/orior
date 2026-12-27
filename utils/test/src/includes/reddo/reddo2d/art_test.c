@@ -34,7 +34,7 @@ static void file_written(const char *relative, const void *bytes, unsigned long 
 }
 
 // the file `relative` written as a PNG of one row of `width` pixels, each `color`
-static void png_written(const char *relative, unsigned int width, Color color)
+static void png_file_put(const char *relative, unsigned int width, Color color)
 {
     Color pixels[4] = {color, color, color, color};
     const Raster raster = {.width = width, .height = 1u, .pixels = pixels};
@@ -102,9 +102,9 @@ static void png_checked(void)
     cli_check(platform_folder_made(path), "the folder of the parts is made");
     path_of("parts/hero", path);
     cli_check(platform_folder_made(path), "the folder of the hero is made");
-    png_written("parts/hero/walk_1.png", 2u, 0xff00ff00u);
-    png_written("parts/hero/walk_0.png", 1u, 0xffff0000u);
-    png_written("parts/arm.png", 3u, 0xff0000ffu);
+    png_file_put("parts/hero/walk_1.png", 2u, 0xff00ff00u);
+    png_file_put("parts/hero/walk_0.png", 1u, 0xffff0000u);
+    png_file_put("parts/arm.png", 3u, 0xff0000ffu);
     file_written("parts/notes.txt", "notes", 5u);
     Reddo2dArt art;
     unsigned int line = 0u;
@@ -123,7 +123,7 @@ static void png_checked(void)
     Reddo2dArtStamp before = {0};
     cli_check((art_stamp("parts", &before) == REDDO2D_READ) && (before.count == 3u) && (before.newest != 0ULL),
               "the stamp of a folder counts its PNG files and keeps the newest time");
-    png_written("parts/hero/walk_2.png", 1u, 0xffff0000u);
+    png_file_put("parts/hero/walk_2.png", 1u, 0xffff0000u);
     Reddo2dArtStamp after = {0};
     cli_check((art_stamp("parts", &after) == REDDO2D_READ) && (after.count == 4u),
               "a new PNG file changes the stamp of its folder");
@@ -153,7 +153,7 @@ static void sequence_checked(void)
     cli_check(platform_folder_made(path), "the folder of the arm is made");
     for (unsigned int at = 0u; at < (EMBED_SIZEOF(s_files) / EMBED_SIZEOF(s_files[0])); at += 1u)
     {
-        png_written(s_files[at], 1u, 0xffff0000u);
+        png_file_put(s_files[at], 1u, 0xffff0000u);
     }
     cli_check(sequence_is("run", "leg", 3u, 8u, 2u), "a sequence goes on while the next number has a file");
     cli_check(sequence_is("run", "arm.up_", 2u, 3u, 0u) && sequence_is("run", "arm/up_", 2u, 3u, 0u),

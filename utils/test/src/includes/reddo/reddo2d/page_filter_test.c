@@ -51,7 +51,7 @@ static void text_written(const char *relative, const char *text)
 }
 
 // a PNG of 2 by 2 pixels written to the file `relative`, its left column in `left` and its right column in `right`
-static void png_written(const char *relative, Color left, Color right)
+static void png_file_put(const char *relative, Color left, Color right)
 {
     Color pixels[4] = {left, right, left, right};
     const Raster raster = {2u, 2u, pixels, EMBED_NULL, 0ULL, 0ULL, {0, 0, 0, 0}};
@@ -141,7 +141,7 @@ static void filters_checked(void)
 // another size stops the game
 static void normals_checked(void)
 {
-    png_written("a_n.png", PAGE_FLAT, PAGE_FLAT);
+    png_file_put("a_n.png", PAGE_FLAT, PAGE_FLAT);
     cli_check(page_shown("game page\nview 8 4\natlas a a.atlas\nlight sky global\nobject hero sprite_index a.hero\n"
                          "object sun light sky\ninstance hero 2 3\ninstance sun 0 0\n",
                          PAGE_ATLAS("Linear, Linear")) &&
@@ -180,7 +180,7 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     cli_check_folder("page_filter_tree", s_root);
-    png_written("a.png", PAGE_RED, PAGE_BLUE);
+    png_file_put("a.png", PAGE_RED, PAGE_BLUE);
     filters_checked();
     normals_checked();
     tiles_checked();

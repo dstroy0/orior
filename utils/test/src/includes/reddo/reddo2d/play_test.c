@@ -129,7 +129,7 @@ static void text_written(const char *relative, const char *text)
 }
 
 // a PNG of `width` by `height` in `color` written to the file `relative` of the folder of the check
-static void png_written(const char *relative, unsigned int width, unsigned int height, Color color)
+static void png_file_put(const char *relative, unsigned int width, unsigned int height, Color color)
 {
     for (unsigned int at = 0u; at < width * height; at += 1u)
     {
@@ -218,8 +218,8 @@ static void made_checked(void)
     text_written("dot.skeleton", s_skeleton);
     text_written("maps/one.tmx", s_map);
     text_written("tiles.tsx", s_tileset);
-    png_written("a.png", 8u, 4u, CHECK_RED_HALF);
-    png_written("tiles.png", 8u, 8u, CHECK_GRAY);
+    png_file_put("a.png", 8u, 4u, CHECK_RED_HALF);
+    png_file_put("tiles.png", 8u, 8u, CHECK_GRAY);
     cli_check(play_of() == REDDO2D_READ, "the play reads its game, its atlases, its skeleton and its map");
     cli_check((s_play.scene.sprites_count == 2u) &&
                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_play.scene.sprites[1].name, .other = "dot.dot.move",
@@ -319,8 +319,8 @@ static void companions_checked(void)
     text_written("game.game", s_face_game);
     text_written("dot.skeleton", s_skeleton);
     text_written("face.skeleton", s_face_skeleton);
-    png_written("faces/face.png", 4u, 4u, CHECK_GRAY);
-    png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
+    png_file_put("faces/face.png", 4u, 4u, CHECK_GRAY);
+    png_file_put("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
     const embed_word before = mmgr_owner_in_use(g_view_owner);
     cli_check((play_of() == REDDO2D_READ) && (s_play.companions_count == 1u),
               "a play keeps the page of normals that a bake gives, and no page of masks");
@@ -347,8 +347,8 @@ static void companions_checked(void)
     EMBED_CALL(reddo2d_play.ended, Reddo2dPlayCfg, .play = &s_play, .owner = g_view_owner);
     cli_check((s_play.companions_count == 0u) && (mmgr_owner_in_use(g_view_owner) == before),
               "the end of the play gives back each companion");
-    png_written("faces/face_n.png", 4u, 4u, CHECK_FLAT);
-    png_written("faces/face_m.png", 4u, 4u, CHECK_MASK);
+    png_file_put("faces/face_n.png", 4u, 4u, CHECK_FLAT);
+    png_file_put("faces/face_m.png", 4u, 4u, CHECK_MASK);
     const unsigned int masked = play_of();
     cli_check((masked == REDDO2D_READ) && (s_play.companions_count == 1u) &&
                   (s_play.images[normals].pixels == EMBED_NULL) && (s_play.images[mask].pixels != EMBED_NULL) &&
@@ -374,9 +374,9 @@ static void companion_pages_checked(void)
     text_written("game.game", "game play\nview 32 24\natlas wide wide.skeleton\n"
                               "object hero sprite_index wide.wide.move\n");
     text_written("wide.skeleton", s_wide_skeleton);
-    png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
-    png_written("faces/twin.png", 4u, 4u, CHECK_RED);
-    png_written("faces/twin_n.png", 4u, 4u, CHECK_LEFT);
+    png_file_put("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
+    png_file_put("faces/twin.png", 4u, 4u, CHECK_RED);
+    png_file_put("faces/twin_n.png", 4u, 4u, CHECK_LEFT);
     const embed_word before = mmgr_owner_in_use(g_view_owner);
     const Color normal[2] = {CHECK_RIGHT, CHECK_LEFT};
     const Reddo2dScene *const scene = &s_play.scene;
@@ -438,8 +438,8 @@ static void companions_shared_checked(void)
     mmgr_line_put(&line, "object hero sprite_index face0.face.still\n");
     cli_check(mmgr_line_finish(&line) != 0u, "the text of the game fits the check");
     text_written("game.game", game);
-    png_written("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
-    png_written("faces/face_m.png", 4u, 4u, CHECK_MASK);
+    png_file_put("faces/face_n.png", 4u, 4u, CHECK_RIGHT);
+    png_file_put("faces/face_m.png", 4u, 4u, CHECK_MASK);
     const embed_word before = mmgr_owner_in_use(g_view_owner);
     const unsigned int made = play_of();
     cli_check((made == REDDO2D_READ) && (s_play.scene.bases == 1u) && (s_play.companions_count == 2u),
@@ -549,7 +549,7 @@ static void spine_checked(void)
     char square[PATH_MAX_LEN];
     path_of("art/square.png", square);
     (void)platform_file_removed(square);
-    png_written("hero.png", 8u, 8u, CHECK_GRAY);
+    png_file_put("hero.png", 8u, 8u, CHECK_GRAY);
     text_written("hero.atlas", "hero.png\nsize: 8, 8\nsquare\n  bounds: 0, 0, 8, 8\n");
     text_written("hero.json", s_spine);
     text_written("game.game", "game play\nview 32 24\natlas hero hero.json\n"
@@ -578,7 +578,7 @@ static void spine_beside_checked(void)
     char folder[PATH_MAX_LEN];
     path_of("beside", folder);
     (void)platform_folder_made(folder);
-    png_written("beside/a.png", 8u, 8u, CHECK_GRAY);
+    png_file_put("beside/a.png", 8u, 8u, CHECK_GRAY);
     text_written("beside/a.atlas", "a.png\nsize: 8, 8\nsquare\n  bounds: 0, 0, 8, 8\n");
     text_written("beside/b.atlas", "b.png\nsize: 8, 8\nother\n  bounds: 0, 0, 8, 8\n");
     text_written("beside/hero.json",
