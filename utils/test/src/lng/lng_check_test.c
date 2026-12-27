@@ -380,8 +380,6 @@ static void use_set(LngUse *use, const char *word, const char *where)
 
 int program_main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
     LngNotes defects = {0};
     LngNotes findings = {0};
     LngTable table = {0};
@@ -730,21 +728,19 @@ int program_main(int argc, char **argv)
 
     {
         // a .ksc with lines of its own, a who line and a block of the ruleset's language. The ksc reads its own lines
-        // and the ruleset reads the lines of the block. Each line keeps its number
+        // and the ruleset reads the lines of the block. Each line keeps its number. The test has no run. The lines
+        // come from a file, as those of lng_check do
         static KfileLines s_file;
-        static const char *const s_lines[7] = {
-            "channel probe_sm",
-            "who 00000000000000000000000000000000",
-            "__krs__(",
-            "form word_add w = {to} = {left} + {right};",
-            "bank wide 8",
-            ")__krs__",
-            "count probe_sm three 3",
-        };
-        for (unsigned int at = 0u; at < 7u; at += 1u)
-        {
-            kfile_lines_line_add(&s_file, s_lines[at]);
-        }
+        static const char s_lines[] = "channel probe_sm\n"
+                                      "who 00000000000000000000000000000000\n"
+                                      "__krs__(\n"
+                                      "form word_add w = {to} = {left} + {right};\n"
+                                      "bank wide 8\n"
+                                      ")__krs__\n"
+                                      "count probe_sm three 3\n";
+        const int read = (argc == 2) && platform_file_written(argv[1], s_lines, EMBED_SIZEOF(s_lines) - 1u) &&
+                         kfile_lines_read(&s_file, argv[1]);
+        expect_count("the lines of the ksc read from its file", read ? s_file.lines : 0u, 7u);
         LngUses used = {EMBED_NULL, 0ULL, 0ULL};
         lng_ksc_words("x.ksc", &s_file, &used);
         static const char *const s_ksc_words[5] = {"channel", "count", "probe", "sm", "three"};

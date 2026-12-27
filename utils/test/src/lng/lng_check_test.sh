@@ -16,8 +16,9 @@ source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/file_defs/file_defs.sh"
 source "$TOP/includes/base/exact_types/exact_types.sh"
 OUT="$TOP/build/lng"
-# the objects, in a folder that the LTO flags name, so that an object of other flags is not current
-OBJECTS="$OUT/lng_check_test_objects_$FILE_DEFS_LTO_KEY"
+# The objects hold machine code and not LTO data. The linker of leanc cannot read the LTO data of gcc. It then finds no
+# main in the objects and links the main of a Lean tool in its place
+OBJECTS="$OUT/lng_check_test_objects"
 LNG="$TOP/theory/lng"
 mkdir -p "$OUT" "$OBJECTS"
 
@@ -55,11 +56,12 @@ place=0
 for source in "${sources[@]}"; do
     # the place in front of the name keeps two sources with one name apart
     object="$OBJECTS/${place}_$(basename "${source%.c}").o"
-    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${flags[@]}" -c -o "$object" "$source" ||
+    cc -std=c11 "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${flags[@]}" -c -o "$object" "$source" ||
         { echo "  build failed: $(basename "$source") did not compile"; exit 2; }
     objects+=("$object")
     place=$((place + 1))
 done
 "$LEAN_PREFIX/bin/leanc" -o "$OUT/lng_check_test" "${objects[@]}" "$ARCHIVE" \
     "${libraries[@]}" || { echo "  build failed: lng_check_test did not link"; exit 2; }
-"$OUT/lng_check_test"
+# the test writes the lines of a .ksc into the file that it gets, and reads them back
+"$OUT/lng_check_test" "$OUT/lng_check_test.ksc"
