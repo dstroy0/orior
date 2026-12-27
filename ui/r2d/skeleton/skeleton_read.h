@@ -96,7 +96,7 @@ typedef struct
 
 // the find `find` with `.kinds`, `.kind` and the like in the rows of the tree on show
 #define SKELETON_READ_FOUND(find_, ...)                                                                                \
-    EMBED_CALL(find_, R2dSkeletonTreeFindCfg, .rows_read = args->state->tree->tree,                                  \
+    EMBED_CALL(find_, R2dSkeletonTreeFindCfg, .rows_read = args->state->tree->tree,                                    \
                .places_read = args->state->tree->tree_places, .count = args->state->tree->rows, __VA_ARGS__)
 
 // The row of the kind `kind` at the place `place`, or the count of the rows for none. For a constraint it is the row
@@ -500,6 +500,8 @@ int skeleton_read_ghosts_checked(const SkeletonReadCfg *args);
 int skeleton_read_ghosts_wanted(const SkeletonReadCfg *args);
 // 1 where the ghosts show some bones alone
 int skeleton_read_ghosts_boned(const SkeletonReadCfg *args);
+// 1 where the viewport shows the sharp frame: a frame is on show, and Pixel grid is off
+int skeleton_read_sharp_wanted(const SkeletonReadCfg *args);
 // 1 while the ghosts need the pose bake to stay open
 int skeleton_read_ghosts_posing(const SkeletonReadCfg *args);
 // 1 where the frame `frame` needs the pose bake, as the bake of the servers does not have its pose

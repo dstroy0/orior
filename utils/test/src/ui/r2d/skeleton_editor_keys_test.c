@@ -1622,6 +1622,40 @@ static void graph_dots_checked(Work *work, const WindowFrame *frame)
     view_ended(key);
 }
 
+// Pixel grid off and on, with a disc of 5 units at a zoom of 32. Two places on a diagonal lie 4.9 and 5.1 units from
+// its middle, inside one pixel of the skeleton. The viewport draws the disc at the pixels of the window, and thus one
+// place has the red of the disc and the other the ground. With Pixel grid on, the two show that one pixel of the
+// skeleton
+static void sharp_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_disc[] =
+        "skeleton disc\nx -8\ny -8\nsize 16 16\nfps 2\nbone root\nslot root.hand attachment disc\n"
+        "skin default\nattachment root.hand.disc region\ncircle 0 0 5 color ff0000ff\nend\nend\n";
+    file_written("skel/disc.skeleton", s_disc);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/disc.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/disc.skeleton", s_disc, 1ULL);
+    (void)editor_stepped(key, "skel/disc.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 32.0f, .x = 8.0f, .y = 8.0f);
+    const Rect box = arm_box(frame);
+    drawn(raster, work, frame, palette);
+    const Color inside = pixel_at(raster, box.x + 64 + 110, box.y + 64 + 110);
+    const Color outside = pixel_at(raster, box.x + 64 + 116, box.y + 64 + 116);
+    cli_check((inside == 0xffff0000u) && (outside != inside) && ((outside & 0x00ff0000u) < 0x00800000u),
+              "the viewport draws a shape at the pixels of the window");
+    setting_put(R2D_SKELETON_SETTING_PIXEL_GRID, 1);
+    drawn(raster, work, frame, palette);
+    const Color grid = pixel_at(raster, box.x + 64 + 110, box.y + 64 + 110);
+    cli_check((grid == pixel_at(raster, box.x + 64 + 116, box.y + 64 + 116)) && (grid != inside),
+              "with Pixel grid on, the viewport shows the pixels of the skeleton");
+    setting_put(R2D_SKELETON_SETTING_PIXEL_GRID, 0);
+    EMBED_CALL(r2d_skeleton_camera.placed, R2dSkeletonEditorCfg, .zoom = 0.0f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -1642,5 +1676,6 @@ int program_main(int word_count, char **words)
     position_checked(&room.raster, &room.work, &room.frame, room.palette);
     camera_checked(&room.raster, &room.work, &room.frame, room.palette);
     reset_checked(&room.work, &room.frame);
+    sharp_checked(&room.raster, &room.work, &room.frame, room.palette);
     return room_ended(&room);
 }

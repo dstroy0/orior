@@ -79,7 +79,8 @@ static const char *const s_spine_keys[R2D_SKELETON_SETTINGS] = {"spine.toolbar",
                                                                 "spine.highlight-attachments",
                                                                 "spine.highlight-smoothing",
                                                                 "spine.pan-momentum",
-                                                                "spine.smooth-scrolling"};
+                                                                "spine.smooth-scrolling",
+                                                                "spine.pixel-grid"};
 
 const char *r2d_spine_key(unsigned int at)
 {

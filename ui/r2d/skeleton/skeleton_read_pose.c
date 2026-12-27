@@ -152,8 +152,14 @@ unsigned int skeleton_read_pose_outlined(const SkeletonReadCfg *args)
 int skeleton_read_highlight_wanted(const SkeletonReadCfg *args)
 {
     return skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_HIGHLIGHT}) &&
-           args->state->viewport->framed && (args->state->viewport->outline_count != 0u) && !skeleton_read_mesh_viewed(args) &&
-           !skeleton_read_picture_viewed(args);
+           args->state->viewport->framed && (args->state->viewport->outline_count != 0u) &&
+           !skeleton_read_mesh_viewed(args) && !skeleton_read_picture_viewed(args);
+}
+
+int skeleton_read_sharp_wanted(const SkeletonReadCfg *args)
+{
+    return !skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_PIXEL_GRID}) &&
+           args->state->viewport->framed && (args->state->editor->head.refusal_length == 0u);
 }
 
 int skeleton_read_highlight_posing(const SkeletonReadCfg *args)
@@ -219,10 +225,10 @@ int skeleton_read_ghosts_outlined(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
     // the frame is a whole number inside the animation
-    const int held = EMBED_CALL(r2d_sheets.outlines, CliServersSheetsCfg, .path = editor->path,
-                                .puts = editor->head.puts, .at = args->state->play->span.first + (unsigned int)args->frame,
-                                .outlines_out = args->shape_out->outlines, .places_out = args->shape_out->places,
-                                .count = REDDO2D_SLOTS, .room = R2D_SKELETON_OUTLINE_VERTICES);
+    const int held = EMBED_CALL(
+        r2d_sheets.outlines, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
+        .at = args->state->play->span.first + (unsigned int)args->frame, .outlines_out = args->shape_out->outlines,
+        .places_out = args->shape_out->places, .count = REDDO2D_SLOTS, .room = R2D_SKELETON_OUTLINE_VERTICES);
     args->shape_out->count = held ? editor->head.outlines : 0u;
     return held;
 }

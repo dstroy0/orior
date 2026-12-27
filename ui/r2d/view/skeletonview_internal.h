@@ -251,11 +251,15 @@ EMBED_INLINE int skeletonview_scaled(const SkeletonviewCtx *args)
                       .scale = args->work->frame->scale);
 }
 
-// an image of the skeleton drawn by `draw`, with the settings Smoothing, Anisotropic filtering and Keep edges
+// An image of the skeleton drawn by `draw`, with the settings Smoothing, Anisotropic filtering and Keep edges. With
+// Pixel grid on, each pixel of the image shows as it is
 EMBED_INLINE void skeletonview_image_draw(WindowImageCfg draw)
 {
-    draw.smoothing =
-        RASTER_SMOOTHED(EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_SMOOTHING));
+    const int grid =
+        EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_PIXEL_GRID);
+    draw.smoothing = grid ? 0u
+                          : RASTER_SMOOTHED(EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg,
+                                                       .at = R2D_SKELETON_SIZE_SMOOTHING));
     draw.means = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_ANISOTROPIC);
     draw.keeps_edges = EMBED_CALL(r2d_skeleton_sheet.setting, R2dSkeletonEditorCfg, .at = R2D_SKELETON_SETTING_EDGES);
     window_image.draw(&draw);

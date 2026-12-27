@@ -62,6 +62,21 @@ EMBED_TABLE_STORAGE R2dSkeletonExportsNs r2d_skeleton_exports EMBED_UNUSED = {
     .ran = r2d_skeleton_exports_ran,
 };
 
+// The pose on show drawn at the pixels of the window through the view `view_read`, whose size is that of the viewport.
+// `now_ms` is the time now. The covered part goes into `frame_out`, and the row of the editor reads its pixels. 1, or 0
+// where the frame of the store shows: with Pixel grid on, and in a play or a drag whose frames take too long
+// (skeleton_editor.c)
+int r2d_skeleton_sharp_drawn(const R2dSkeletonEditorCfg *args);
+
+typedef struct
+{
+    int (*drawn)(const R2dSkeletonEditorCfg *args);
+} R2dSkeletonSharpNs;
+EMBED_TABLE_LAYOUT(R2dSkeletonSharpNs, drawn);
+EMBED_TABLE_STORAGE R2dSkeletonSharpNs r2d_skeleton_sharp EMBED_UNUSED = {
+    .drawn = r2d_skeleton_sharp_drawn,
+};
+
 // The floating pane `at` of R2D_SKELETON_PANE_* opened over the other panes, or closed. A close of the Preview ends its
 // pose bake, and the tracks keep their animations (skeleton_editor.c)
 void r2d_skeleton_panes_turned(const R2dSkeletonEditorCfg *args);

@@ -94,9 +94,11 @@ static void bake_measured(const Reddo2dBakeCfg *args, BakeMeasure *measure)
     unsigned long long *const parts = measure->parts;
     parts[0u] = bake_part_bytes(1ULL, sizeof(Bake));
     parts[1u] = bake_part_bytes(pixels, sizeof(Color));
-    parts[2u] = parts[1u];
+    // The layer and the cover of a pose bake last as long as the draw of a pose. Thus they are not parts of its cell
+    const int whole = args->pose_bake == NULL;
+    parts[2u] = whole ? parts[1u] : 0ULL;
     // the cover is that of a clip, and a skeleton with no point of a clip needs none
-    parts[3u] = (measure->points > 1u) ? bake_part_bytes(pixels, sizeof(float)) : 0ULL;
+    parts[3u] = (whole && (measure->points > 1u)) ? bake_part_bytes(pixels, sizeof(float)) : 0ULL;
     parts[4u] = bake_part_bytes(measure->points, sizeof(VectorPoint));
     parts[5u] = bake_part_bytes(measure->points, sizeof(VectorFillWork));
     parts[6u] = parts[5u];
@@ -450,10 +452,6 @@ void reddo2d_bake_pose_ended(const Reddo2dBakeCfg *args)
         return;
     }
     Bake *const bake = (Bake *)pose_bake->cell;
-    if (bake->room != NULL)
-    {
-        g_platform_guard->buf_release(bake->room, args->owner);
-    }
     bake_meshes_ended(bake);
     bake_art_ended(bake);
     g_platform_guard->buf_release(pose_bake->cell, args->owner);
@@ -522,11 +520,7 @@ unsigned int reddo2d_bake_pose_begun(const Reddo2dBakeCfg *args)
     if (answer != REDDO2D_READ)
     {
         reddo2d_bake_pose_ended(args);
-        return answer;
     }
-    // One room serves each paint of each pose, and it lasts as long as the pose bake: the persistent tier. Without it,
-    // a paint takes its own cells and draws the same pixels. The bytes are those of a few frames, which a size holds
-    bake->room = g_platform_guard->persistent_buf_alloc((size_t)bake_room_bytes(bake), args->owner);
     return answer;
 }
 
@@ -543,10 +537,30 @@ unsigned int reddo2d_bake_posed(const Reddo2dBakeCfg *args)
     {
         bake_viewed(bake, args->view_read);
     }
+    // The layer, the cover of a clip and the room of the paints last as long as this draw. Their bytes are those of a
+    // few frames, which a size holds
+    const size_t pixels = (size_t)bake->width * bake->height;
+    const size_t layer = ((pixels * sizeof(Color)) + 7u) & ~(size_t)7u;
+    const size_t cover = (bake->measure->points > 1u) ? (((pixels * sizeof(float)) + 7u) & ~(size_t)7u) : 0u;
+    unsigned char *const planes =
+        g_platform_guard->temporary_buf_alloc(layer + cover + (size_t)bake_room_bytes(bake), bake->args->owner);
+    if (planes == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = planes, .val = 0u, .bytes = layer + cover);
+    // Explicit casts take the start of the planes as the layer, and the place after it as the cover
+    bake->layer.pixels = (Color *)(void *)planes;
+    bake->cover = (float *)(void *)(planes + layer);
+    bake->room = planes + layer + cover;
     bake_cleared(&bake->frame, pose_bake->box);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &bake->pose, .src = args->pose_read, .bytes = sizeof(Reddo2dPose));
     bake->refused = 0u;
     const unsigned int answer = bake_frame_posed(bake, pose_bake->box);
+    bake->layer.pixels = NULL;
+    bake->cover = NULL;
+    bake->room = NULL;
+    g_platform_guard->buf_release(planes, bake->args->owner);
     *args->refused_out = bake->refused;
     return answer;
 }

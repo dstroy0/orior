@@ -386,6 +386,9 @@ typedef struct
 // the page of a frame that names the edges of Highlight attachments, after the page of the ghosts
 #define SKELETON_EDITOR_HIGHLIGHT_PAGE (REDDO2D_PAGES + 4u)
 
+// the page of a frame that names the sharp frame of the viewport, after the page of those edges
+#define SKELETON_EDITOR_SHARP_PAGE (REDDO2D_PAGES + 5u)
+
 typedef struct
 {
     unsigned int node;
@@ -1040,6 +1043,36 @@ typedef struct
     size_t room;
 } SkeletonHighlight;
 
+// what the sharp frame of the viewport shows: the pose, the view of the viewport on it, and Smoothing
+typedef struct
+{
+    HighlightPose pose;
+    Reddo2dBakeView view;
+    unsigned int smoothing;
+} SharpKey;
+
+// The time in nanoseconds past which the sharp frame waits for a rest of the viewport, and that rest in milliseconds
+#define SHARP_MOST_NS 20000000ULL
+#define SHARP_REST_MS 120ULL
+
+// The sharp frame of the viewport: the pose on show, drawn from its images at the pixels of the window
+// (skeleton_act_pose.c). First come what the viewport asked for last, with its time, and what the frame shows. Then
+// come whether that draw gave a frame, and the frame.
+//
+// Then come the time that the last open of the pose bake took, and that of the last draw. Last comes the time when a
+// frame that waits is due, 0 for none
+typedef struct
+{
+    SharpKey asked;
+    unsigned long long asked_ms;
+    SharpKey key;
+    int drawn;
+    R2dSheetFrame frame;
+    unsigned long long open_ns;
+    unsigned long long draw_ns;
+    unsigned long long due_ms;
+} SkeletonSharp;
+
 // the outlines of a pose, their count and their vertices
 typedef struct
 {
@@ -1641,6 +1674,7 @@ typedef struct
     const SkeletonHandles *handles;
     const SkeletonHidden *hidden;
     const SkeletonHighlight *highlight;
+    const SkeletonSharp *sharp;
     const SkeletonInherit *inherit;
     const SkeletonMetrics *metrics;
     const SkeletonPathNew *new;
@@ -1816,6 +1850,7 @@ typedef struct
     SkeletonHandles *handles;
     SkeletonHidden *hidden;
     SkeletonHighlight *highlight;
+    SkeletonSharp *sharp;
     SkeletonInherit *inherit;
     SkeletonKeyPicks *key_picks;
     R2dSkeletonTake *keys_take;

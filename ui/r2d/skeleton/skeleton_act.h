@@ -245,6 +245,10 @@ void skeleton_act_pose_begun_used(const EachTextLengthCfg *args);
 int skeleton_act_pose_sheet_drawn(const SkeletonActCfg *args);
 // the pose bake begun from the text of the view where it is not open. 1 where it is open
 int skeleton_act_pose_sheet_opened(const SkeletonActCfg *args);
+// The sharp frame of the viewport for the view of the call, drawn where the last draw does not show it. A play, a drag
+// or a zoom asks for a new one each few milliseconds. Where a draw takes longer than SHARP_MOST_NS, it waits for their
+// end. 1 with the frame, or 0 where the frame of the store shows
+int skeleton_act_sharp_drawn(const SkeletonActCfg *args);
 // The bones on show posed from the changes or in the active skin. The pose bake begins where it is not open, and its
 // frame shows. Else, or where the pose bake does not begin, the bones come from a read of the text of the view
 void skeleton_act_pose_bones_posed(const SkeletonActCfg *args);

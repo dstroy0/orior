@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_act_pose.c: the changes of the previews and the layers of the pose
+#include "../../../includes/graphics/raster/raster_smooth.h"
 #include "skeleton_act.h"
+#include "skeleton_size.h"
 
 void skeleton_act_picture_changed(const SkeletonActCfg *args)
 {
@@ -191,6 +193,85 @@ int skeleton_act_pose_sheet_opened(const SkeletonActCfg *args)
         args->owns->viewport->posed_puts = editor->head.puts;
     }
     return args->owns->viewport->pose_sheet.pose_bake.cell != NULL;
+}
+
+// The pose on show drawn into the view of the pose bake by `key`, and its frame onto the sharp frame. The answer is
+// that of the draw
+static unsigned int act_sharp_posed(const SkeletonActCfg *args, const SharpKey *key)
+{
+    Reddo2dSheet *const sheet = &args->owns->viewport->pose_sheet;
+    Reddo2dPose *const pose = skeleton_work_pose_shown_made(
+        &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .skeleton = &sheet->skeleton});
+    if (pose == NULL)
+    {
+        return REDDO2D_NO_CELL;
+    }
+    skeleton_read_hidden_posed(&(SkeletonReadCfg){.state = args->state, .pose_out = pose});
+    skeleton_read_mesh_posed(&(SkeletonReadCfg){.state = args->state, .skeleton = &sheet->skeleton, .pose_out = pose});
+    skeleton_read_picture_posed(
+        &(SkeletonReadCfg){.state = args->state, .skeleton = &sheet->skeleton, .pose_out = pose});
+    unsigned int line = 0u;
+    const unsigned int answer =
+        EMBED_CALL(reddo2d_sheet.viewed, Reddo2dSheetCfg, .sheet = sheet, .pose_read = pose, .view_read = &key->view,
+                   .smoothing = key->smoothing, .owner = g_skeleton_owner, .line_out = &line,
+                   .missing = skeleton_read_missing(&(SkeletonReadCfg){.state = args->state}),
+                   .culled = skeleton_read_culled(&(SkeletonReadCfg){.state = args->state}));
+    g_platform_guard->buf_release(pose, g_skeleton_owner);
+    const unsigned int *const box = sheet->view_bake.box;
+    args->owns->sharp->frame = (R2dSheetFrame){
+        .page = SKELETON_EDITOR_SHARP_PAGE, .x = box[0], .y = box[1], .width = box[2], .height = box[3]};
+    return answer;
+}
+
+int skeleton_act_sharp_drawn(const SkeletonActCfg *args)
+{
+    SkeletonSharp *const sharp = args->owns->sharp;
+    const R2dSkeletonEditorCfg *const asked = args->args;
+    sharp->due_ms = 0ULL;
+    // the frame of the store has the springs of the physics, and a pose of one frame alone does not
+    const int springs = (args->state->physics->sprung != 0ULL) && !args->state->viewport->posed;
+    if (!skeleton_read_sharp_wanted(&(SkeletonReadCfg){.state = args->state}) || springs)
+    {
+        return 0;
+    }
+    SharpKey key;
+    // the compare reads each byte, and so the bytes between the parts are clear too
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &key, .val = 0, .bytes = sizeof(key));
+    skeleton_call_highlight_pose_read(&(SkeletonCallCfg){.state = args->state, .out_out_out = &key.pose});
+    key.view = *asked->view_read;
+    key.smoothing =
+        RASTER_SMOOTHED(EMBED_CALL(r2d_skeleton_size.value, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_SMOOTHING));
+    if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &sharp->asked, .bytes = sizeof(key)) != 0)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sharp->asked, .src = &key, .bytes = sizeof(key));
+        sharp->asked_ms = asked->now_ms;
+    }
+    const int open = args->state->viewport->pose_sheet.pose_bake.cell != NULL;
+    const int same =
+        open && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &key, .other = &sharp->key, .bytes = sizeof(key)) == 0);
+    const unsigned long long cost = sharp->draw_ns + (open ? 0ULL : sharp->open_ns);
+    const int moves = (args->state->play->playing != 0) || (asked->now_ms < (sharp->asked_ms + SHARP_REST_MS));
+    if (!same && moves && (cost > SHARP_MOST_NS))
+    {
+        sharp->due_ms = (args->state->play->playing != 0) ? 0ULL : (sharp->asked_ms + SHARP_REST_MS);
+        return 0;
+    }
+    if (!same)
+    {
+        const unsigned long long begun = platform_clock_ns();
+        const int opened = skeleton_act_pose_sheet_opened(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
+        const unsigned long long drawing = platform_clock_ns();
+        const unsigned int answer = opened ? act_sharp_posed(args, &key) : REDDO2D_RANGE;
+        sharp->drawn = answer == REDDO2D_READ;
+        sharp->open_ns = open ? sharp->open_ns : (drawing - begun);
+        sharp->draw_ns = platform_clock_ns() - drawing;
+        // another thread can hold the planes of the temporary tier, and the draw then comes again after a rest
+        sharp->due_ms = (answer == REDDO2D_NO_CELL) ? (asked->now_ms + SHARP_REST_MS) : 0ULL;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &sharp->key, .src = &key, .bytes = sizeof(key));
+        sharp->key.smoothing = (answer == REDDO2D_NO_CELL) ? 0u : key.smoothing;
+    }
+    *asked->frame_out = sharp->frame;
+    return sharp->drawn;
 }
 
 void skeleton_act_pose_bones_posed(const SkeletonActCfg *args)

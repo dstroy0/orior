@@ -150,7 +150,8 @@ void skeleton_make_shown(const SkeletonMakeCfg *args, R2dSkeletonEditorShown *sh
                  &(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_HIGHLIGHT_SMOOTH}),
              skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_MOMENTUM}),
              skeleton_read_setting_on(
-                 &(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_SMOOTH_SCROLL})},
+                 &(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_SMOOTH_SCROLL}),
+             skeleton_read_setting_on(&(SkeletonReadCfg){.state = args->state, .at = R2D_SKELETON_SETTING_PIXEL_GRID})},
         .bones_shown = args->state->tree->bones_viewed,
         .field_open = args->state->field->field_open,
         .field = args->state->field->field,

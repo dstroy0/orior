@@ -247,6 +247,8 @@ struct R2dSkeletonEditorCfg
     unsigned int to;
     int steps;
     unsigned int part;
+    const Reddo2dBakeView *view_read;
+    R2dSheetFrame *frame_out;
 };
 
 typedef struct

@@ -29,7 +29,8 @@ typedef struct Reddo2dSheetCfg Reddo2dSheetCfg;
 // vertices come next, in one cell. The count of the outlines of a frame and the room of its vertices follow them. Then
 // comes the image of each attachment in a cell of its own, NULL where the sheet has no bones.
 //
-// Last comes the pose bake of the bake
+// Last comes the pose bake of the bake, and then its view with its Smoothing. The view is a
+// pose bake of the same skeleton and art, whose frame has the size of a viewport
 typedef struct
 {
     Reddo2dSkeleton skeleton;
@@ -47,6 +48,8 @@ typedef struct
     unsigned int outline_room;
     Reddo2dBakeImage *images;
     Reddo2dPoseBake pose_bake;
+    Reddo2dPoseBake view_bake;
+    unsigned int view_smoothing;
 } Reddo2dSheet;
 
 // The `length` bytes at `text`, the text of a skeleton in the folder `folder`, made into `sheet`. Where `skeleton_read`
@@ -80,6 +83,11 @@ unsigned int reddo2d_sheet_pose_begun(const Reddo2dSheetCfg *args);
 // The pose `pose_read` of the skeleton of `sheet` drawn into the frame of the pose bake of the sheet (bake.h). The
 // answer is REDDO2D_READ, or the refusal of a paint at the line in `line_out`
 unsigned int reddo2d_sheet_posed(const Reddo2dSheetCfg *args);
+// The pose `pose_read` drawn at the scale and the place of the view `view_read` into the frame of the view of `sheet`,
+// whose pose bake is open. An image between its pixels goes by `smoothing`, a word of RASTER_SMOOTHED
+// (raster_smooth.h). The view begins with its first draw, and again where the size of the view or `smoothing` changes.
+// It ends with the pose bake. The answer is REDDO2D_READ, or a refusal of a begin or a paint at the line in `line_out`
+unsigned int reddo2d_sheet_viewed(const Reddo2dSheetCfg *args);
 // the pose bake of `sheet` ended, each of its cells given back to `owner`. A sheet with no pose bake open does nothing
 void reddo2d_sheet_pose_ended(const Reddo2dSheetCfg *args);
 // The cells of `sheet` given back to `owner`, in the reverse order of their takes. The tables then hold no records.
@@ -127,6 +135,8 @@ struct Reddo2dSheetCfg
     const Reddo2dPose *pose_read;
     unsigned int missing;
     unsigned int culled;
+    const Reddo2dBakeView *view_read;
+    unsigned int smoothing;
 };
 
 typedef struct
@@ -135,17 +145,19 @@ typedef struct
     unsigned int (*read)(const Reddo2dSheetCfg *args);
     unsigned int (*pose_begun)(const Reddo2dSheetCfg *args);
     unsigned int (*posed)(const Reddo2dSheetCfg *args);
+    unsigned int (*viewed)(const Reddo2dSheetCfg *args);
     void (*pose_ended)(const Reddo2dSheetCfg *args);
     void (*ended)(const Reddo2dSheetCfg *args);
     unsigned int (*written)(const Reddo2dSheetCfg *args);
     void (*refusal_put)(const Reddo2dSheetCfg *args);
 } Reddo2dSheetNs;
-EMBED_TABLE_LAYOUT(Reddo2dSheetNs, made, read, pose_begun, posed, pose_ended, ended, written, refusal_put);
+EMBED_TABLE_LAYOUT(Reddo2dSheetNs, made, read, pose_begun, posed, viewed, pose_ended, ended, written, refusal_put);
 EMBED_TABLE_STORAGE Reddo2dSheetNs reddo2d_sheet EMBED_UNUSED = {
     .made = reddo2d_sheet_made,
     .read = reddo2d_sheet_read,
     .pose_begun = reddo2d_sheet_pose_begun,
     .posed = reddo2d_sheet_posed,
+    .viewed = reddo2d_sheet_viewed,
     .pose_ended = reddo2d_sheet_pose_ended,
     .ended = reddo2d_sheet_ended,
     .written = reddo2d_sheet_written,

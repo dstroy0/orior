@@ -221,6 +221,7 @@
             { "label": "menu.preferences.spine.highlight-attachments", "command": "highlight-attachments", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.highlight-smoothing", "command": "highlight-smoothing", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.missing-images", "command": "missing-images", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.pixel-grid", "command": "pixel-grid", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.default-timeline-fps", "command": "default-timeline-fps", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.automatic-backup", "command": "automatic-backup", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },

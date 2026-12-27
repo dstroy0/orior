@@ -22,15 +22,19 @@ int skeleton_edit_row_called(const SkeletonEditCfg *args)
     {
         return skeleton_work_highlight_row(&(SkeletonWorkCfg){.state = args->state, .args_read = args->args_read});
     }
-    if (args->args_read->page != SKELETON_EDITOR_POSED_PAGE)
+    if ((args->args_read->page != SKELETON_EDITOR_POSED_PAGE) && (args->args_read->page != SKELETON_EDITOR_SHARP_PAGE))
     {
         return EMBED_CALL(r2d_sheets.row, CliServersSheetsCfg, .path = editor->path, .puts = editor->head.puts,
                           .page = args->args_read->page, .x = args->args_read->x, .y = args->args_read->y,
                           .width = args->args_read->width, .row_out = args->args_read->out);
     }
-    const Raster *const frame = &args->state->viewport->pose_sheet.pose_bake.frame;
-    const int inside = args->state->viewport->posed && (args->args_read->y < frame->height) &&
-                       (args->args_read->x <= frame->width) &&
+    // the caller of the sharp frame reads it right after its draw, and the pose bake is then open
+    const int sharp = args->args_read->page == SKELETON_EDITOR_SHARP_PAGE;
+    const Reddo2dSheet *const sheet = &args->state->viewport->pose_sheet;
+    const Raster *const frame = sharp ? &sheet->view_bake.frame : &sheet->pose_bake.frame;
+    const int drawn =
+        sharp ? (args->state->sharp->drawn && (sheet->view_bake.cell != NULL)) : args->state->viewport->posed;
+    const int inside = drawn && (args->args_read->y < frame->height) && (args->args_read->x <= frame->width) &&
                        (args->args_read->width <= (frame->width - args->args_read->x));
     if (inside)
     {

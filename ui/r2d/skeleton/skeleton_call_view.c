@@ -170,7 +170,7 @@ unsigned long long skeleton_call_deadline_ms_called(const SkeletonCallCfg *args)
     const unsigned long long previewed = skeleton_read_preview_deadline(&(SkeletonReadCfg){.state = args->state});
     // the sounds of a play that stopped end at once, and the time 1 is long past
     const int sounds = !plays && EMBED_CALL(r2d_skeleton_audio.sounding, R2dSkeletonAudioCfg, .event = 0u);
-    const unsigned long long times[9] = {
+    const unsigned long long times[10] = {
         played,
         previewed,
         EMBED_CALL(r2d_skeleton_glide.deadline, R2dSkeletonGlideCfg, .glide_read = args->state->glide),
@@ -179,8 +179,9 @@ unsigned long long skeleton_call_deadline_ms_called(const SkeletonCallCfg *args)
         skeleton_read_outline_deadline(&(SkeletonReadCfg){.state = args->state}),
         sounds ? 1ULL : 0ULL,
         EMBED_CALL(r2d_skeleton_toast.deadline, R2dSkeletonToastCfg, .shown_read = args->state->toast),
-        plays ? 0ULL : skeleton_call_physics_deadline(args)};
-    return EMBED_CALL(r2d_skeleton_play.soonest, R2dSkeletonPlayCfg, .times_read = times, .count = 9u);
+        plays ? 0ULL : skeleton_call_physics_deadline(args),
+        args->state->sharp->due_ms};
+    return EMBED_CALL(r2d_skeleton_play.soonest, R2dSkeletonPlayCfg, .times_read = times, .count = 10u);
 }
 
 const R2dSkeletonPosition *skeleton_call_positions(const SkeletonCallCfg *args)

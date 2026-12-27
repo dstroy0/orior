@@ -232,6 +232,7 @@ static unsigned int s_paths_sources[REDDO2D_EDIT_VERTICES];
 static SkeletonPathNew s_new;
 static SkeletonReplace s_replace = {.settings = {.types = REDDO2D_FIND_ALL}};
 static SkeletonHighlight s_highlight = {.hovered = REDDO2D_NONE};
+static SkeletonSharp s_sharp;
 static SkeletonGhosts s_ghosts = {
     .settings = {.colors = {0xff200fa0u, 0x0f20ffa0u, 0xffffffc0u, 0xffffffc0u, 0xff200fa0u, 0x0f20ffffu},
                  .looks = {R2D_SKELETON_GHOST_IMAGES, R2D_SKELETON_GHOST_NONE, R2D_SKELETON_GHOST_IMAGES,
@@ -555,7 +556,8 @@ int r2d_skeleton_editor_step(const R2dSkeletonEditorCfg *args)
     const int faded =
         skeleton_work_event_faded(&(SkeletonWorkCfg){.state = &s_state, .owns = &s_own, .now_ms = args->now_ms}) |
         skeleton_work_outline_faded(&(SkeletonWorkCfg){.state = &s_state, .owns = &s_own, .now_ms = args->now_ms}) |
-        EMBED_CALL(r2d_skeleton_toast.faded, R2dSkeletonToastCfg, .shown = &s_toast, .now_ms = args->now_ms);
+        EMBED_CALL(r2d_skeleton_toast.faded, R2dSkeletonToastCfg, .shown = &s_toast, .now_ms = args->now_ms) |
+        ((s_sharp.due_ms != 0ULL) && (args->now_ms >= s_sharp.due_ms));
     const int advanced =
         skeleton_step_advanced(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .now_ms = args->now_ms}) | faded |
         skeleton_work_camera_glided(&(SkeletonWorkCfg){.state = &s_state, .owns = &s_own, .now_ms = args->now_ms});
@@ -580,6 +582,11 @@ void r2d_skeleton_editor_picked(const R2dSkeletonEditorCfg *args)
 unsigned long long r2d_skeleton_editor_press(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_move_press_called(&(SkeletonMoveCfg){.state = &s_state, .args = args});
+}
+
+int r2d_skeleton_sharp_drawn(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_act_sharp_drawn(&(SkeletonActCfg){.state = &s_state, .owns = &s_own, .args = args});
 }
 
 int r2d_skeleton_editor_row(const WindowImageRowCfg *args)
@@ -2507,8 +2514,10 @@ static void skeleton_editor_changes_followed(void)
         skeleton_read_picture_viewed(&s_read) ||
         (s_tree.bones_skinned &&
          !skeleton_read_setting_on(&(SkeletonReadCfg){.state = &s_state, .at = R2D_SKELETON_SETTING_VIEWPORT_SKIN}));
-    // the ghosts keep the pose bake open where they show poses that the bake does not have, and so do the edges
-    const int kept = posing || skeleton_read_ghosts_posing(&s_read) || skeleton_read_highlight_posing(&s_read);
+    // the ghosts keep the pose bake open where they show poses that the bake does not have. The edges and the sharp
+    // frame keep it open too
+    const int kept = posing || skeleton_read_ghosts_posing(&s_read) || skeleton_read_highlight_posing(&s_read) ||
+                     skeleton_read_sharp_wanted(&s_read);
     if (!kept || ((s_viewport.posed_puts != editor->head.puts) &&
                   !skeleton_work_mesh_still(&(SkeletonWorkCfg){.state = &s_state, .owns = &s_own})))
     {
@@ -3713,6 +3722,7 @@ static const SkeletonState s_state = {
     .handles = &s_handles,
     .hidden = &s_hidden,
     .highlight = &s_highlight,
+    .sharp = &s_sharp,
     .inherit = &s_inherit,
     .metrics = &s_metrics,
     .new = &s_new,
@@ -3884,6 +3894,7 @@ static const SkeletonOwn s_own = {
     .handles = &s_handles,
     .hidden = &s_hidden,
     .highlight = &s_highlight,
+    .sharp = &s_sharp,
     .inherit = &s_inherit,
     .key_picks = &s_key_picks,
     .keys_take = &s_keys_take,

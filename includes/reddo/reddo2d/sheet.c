@@ -239,6 +239,7 @@ unsigned int reddo2d_sheet_made(const Reddo2dSheetCfg *args)
 void reddo2d_sheet_pose_ended(const Reddo2dSheetCfg *args)
 {
     Reddo2dSheet *const sheet = args->sheet;
+    EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = &sheet->view_bake, .owner = args->owner);
     EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = &sheet->pose_bake, .owner = args->owner);
     reddo2d_sheet_ended(args);
 }
@@ -276,4 +277,36 @@ unsigned int reddo2d_sheet_posed(const Reddo2dSheetCfg *args)
 {
     return EMBED_CALL(reddo2d_bake.posed, Reddo2dBakeCfg, .pose_bake = &args->sheet->pose_bake,
                       .pose_read = args->pose_read, .refused_out = args->line_out);
+}
+
+unsigned int reddo2d_sheet_viewed(const Reddo2dSheetCfg *args)
+{
+    Reddo2dSheet *const sheet = args->sheet;
+    Reddo2dPoseBake *const view_bake = &sheet->view_bake;
+    const Reddo2dArt *const art = &sheet->art;
+    *args->line_out = 0u;
+    if (sheet->pose_bake.cell == NULL)
+    {
+        return REDDO2D_RANGE;
+    }
+    const int sized = (view_bake->cell != NULL) && (view_bake->frame.width == args->view_read->width) &&
+                      (view_bake->frame.height == args->view_read->height) &&
+                      (sheet->view_smoothing == args->smoothing);
+    unsigned int answer = REDDO2D_READ;
+    if (!sized)
+    {
+        // the old cells go back first, and the new ones can take their place
+        EMBED_CALL(reddo2d_bake.pose_ended, Reddo2dBakeCfg, .pose_bake = view_bake, .owner = args->owner);
+        sheet->view_smoothing = args->smoothing;
+        answer = EMBED_CALL(reddo2d_bake.pose_begun, Reddo2dBakeCfg, .skeleton_read = &sheet->skeleton,
+                            .art_read = (art->kind == REDDO2D_ART_SVG) ? &art->svg.document : NULL,
+                            .parts_read = art->parts, .parts_count = art->parts_count, .rasters = art->raster_list,
+                            .skin = REDDO2D_NONE, .owner = args->owner, .refused_out = args->line_out,
+                            .pose_bake = view_bake, .missing = args->missing, .culled = args->culled,
+                            .view_read = args->view_read, .smoothing = args->smoothing);
+    }
+    return (answer == REDDO2D_READ)
+               ? EMBED_CALL(reddo2d_bake.posed, Reddo2dBakeCfg, .pose_bake = view_bake, .view_read = args->view_read,
+                            .pose_read = args->pose_read, .refused_out = args->line_out)
+               : answer;
 }

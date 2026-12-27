@@ -170,7 +170,26 @@ void skeletonview_frame_draw(const SkeletonviewCtx *args)
         EMBED_CALL(skeletonview_ghosts_layer_draw, SkeletonviewCtx, .work = work, .shown = shown, .laid = laid,
                    .at = 0u);
     }
-    if (!EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
+    const Rect port = laid->viewport;
+    const int ported = ghosts && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = port);
+    // the sides of a viewport are above 0, and the place of the frame in it is a few thousand pixels at most
+    const Reddo2dBakeView view = {.width = ported ? (unsigned int)port.width : 1u,
+                                  .height = ported ? (unsigned int)port.height : 1u,
+                                  .scale = laid->units,
+                                  .x = (float)(laid->box.x - port.x),
+                                  .y = (float)(laid->box.y - port.y)};
+    R2dSheetFrame sharp = {0};
+    const int sharpened = ported && EMBED_CALL(r2d_skeleton_sharp.drawn, R2dSkeletonEditorCfg, .view_read = &view,
+                                               .now_ms = clock_milliseconds(), .frame_out = &sharp);
+    if (sharpened && (sharp.width != 0u) && (sharp.height != 0u))
+    {
+        // the frame lies inside the viewport, a pixel of it for each pixel of the window
+        EMBED_CALL(window_image.draw, WindowImageCfg, .raster = work->raster,
+                   .place = {port.x + (int)sharp.x, port.y + (int)sharp.y, (int)sharp.width, (int)sharp.height},
+                   .clip = port, .source = {sharp.page, sharp.x, sharp.y, sharp.width, sharp.height},
+                   .row = r2d_skeleton_editor_row);
+    }
+    if (!sharpened && !EMBED_CALL(glass_raster_rect.rect_empty, RasterRectCfg, .rect = place))
     {
         skeletonview_image_draw(
             (WindowImageCfg){.raster = work->raster,

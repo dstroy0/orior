@@ -206,6 +206,14 @@ static void pose_bake_checked(void)
                   (box[0] == 4u) && (box[1] == 4u) && (box[2] == 8u) && (box[3] == 8u) &&
                   (posed_pixel(8u, 8u) == 0xffff0000u),
               "a pose_bake draws the setup pose, and its box holds the square");
+    // the square of 8 by 8 from 4, 4 stands at 11, 13 of a view of 40 by 30 at the scale 3, and the pose bake stays
+    const Reddo2dBakeView view = {.width = 40u, .height = 30u, .scale = 3.0f, .x = -1.0f, .y = 1.0f};
+    const unsigned int *const seen = s_sheet.view_bake.box;
+    cli_check((EMBED_CALL(reddo2d_sheet.viewed, Reddo2dSheetCfg, .sheet = &s_sheet, .pose_read = &pose,
+                          .view_read = &view, .owner = g_view_owner, .line_out = &line) == REDDO2D_READ) &&
+                  (seen[0] == 11u) && (seen[1] == 13u) && (seen[2] == 24u) && (seen[3] == 17u) &&
+                  (s_sheet.view_bake.frame.width == 40u) && (box[0] == 4u) && (box[2] == 8u),
+              "a view of a pose bake draws the pose at its scale and place, cut at its edge");
     // a second pose bake takes a copy of the skeleton, and draws the same square with no text
     static Reddo2dSheet s_copy;
     const unsigned int *const other = s_copy.pose_bake.box;
