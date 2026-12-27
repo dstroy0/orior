@@ -964,6 +964,9 @@ the names of its tools beside their icons, or hides them. Automatic hides them w
 
 With Interface animations off, the buttons, the panes and the ground of the window do not move. It is on at the start.
 
+The Audio pane keeps its volume, its mute and its output for the next start of r2d. Where the system has the output no
+more, the default one plays.
+
 Smoothing goes from 0 to 11, and it is the Smoothing of an export. At 0, a larger image shows its nearest pixels. With
 Anisotropic filtering, a smaller image takes the mean of the pixels that each pixel covers. With Keep edges, a pixel
 that is not whole has no smoothing. Color bleed of Spine has no setting here. Each color takes its alpha before the

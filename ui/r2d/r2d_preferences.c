@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // r2d_preferences.c: Preferences of r2d, its window and the settings that it applies
 #include "r2d_parts.h"
+#include "skeleton/skeleton_audio.h"
 #include "skeleton/skeleton_editor_keys.h"
 
 // Preferences of r2d, the window that tab opens (ui/gui/src/preferences_view.c). Its rows come from
@@ -115,6 +116,85 @@ static int r2d_play_applied(const char *key, const char *value)
     return 1;
 }
 
+// The keys of the sound of the skeleton editor in orior's folder. They are the volume in percent, the mute and the id
+// of the output, empty for the default one. Then what the folder has of each
+#define AUDIO_KEY_VOLUME "r2d.audio-volume"
+#define AUDIO_KEY_MUTE "r2d.audio-mute"
+#define AUDIO_KEY_DEVICE "r2d.audio-device"
+typedef struct
+{
+    unsigned int volume;
+    unsigned int muted;
+    char output[AUDIO_OUTPUT_BYTES];
+} R2dAudioSaved;
+static R2dAudioSaved s_audio_saved = {.volume = R2D_SKELETON_AUDIO_VOLUME_MOST};
+
+// the sound of the skeleton editor as it is now
+static R2dAudioSaved r2d_audio_now(void)
+{
+    R2dSkeletonAudioShown shown;
+    EMBED_CALL(r2d_skeleton_audio.view, R2dSkeletonAudioCfg, .shown_out = &shown);
+    R2dAudioSaved now = {.volume = shown.volume, .muted = shown.muted};
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = now.output, .src = shown.output, .cap = AUDIO_OUTPUT_BYTES);
+    return now;
+}
+
+// The sound of the skeleton editor taken from the setting `key`. 1 where the key names a part of it, or 0
+static int r2d_audio_applied(const char *key, const char *value)
+{
+    const R2dAudioSaved now = r2d_audio_now();
+    const int device =
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = AUDIO_KEY_DEVICE, .cap = LABEL_MAX_LEN);
+    const int volume =
+        EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = AUDIO_KEY_VOLUME, .cap = LABEL_MAX_LEN);
+    const int mute = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = key, .other = AUDIO_KEY_MUTE, .cap = LABEL_MAX_LEN);
+    if (device)
+    {
+        EMBED_CALL(r2d_skeleton_audio.named, R2dSkeletonAudioCfg, .output = value);
+    }
+    if (volume || mute)
+    {
+        unsigned int percent = now.volume;
+        if (volume)
+        {
+            EMBED_CALL(window_preferences_view_percent_read, WindowPreferencesViewCfg, .value = value,
+                       .percent_out = &percent);
+        }
+        const int muted = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = value, .other = "true", .cap = LABEL_MAX_LEN);
+        EMBED_CALL(r2d_skeleton_audio.loudness, R2dSkeletonAudioCfg, .volume = percent,
+                   .muted = mute ? (unsigned int)(muted != 0) : now.muted);
+    }
+    s_audio_saved = r2d_audio_now();
+    return device || volume || mute;
+}
+
+// each part of the sound of the skeleton editor that changed saved in orior's folder
+static void r2d_audio_kept(void)
+{
+    const R2dAudioSaved now = r2d_audio_now();
+    if (now.volume != s_audio_saved.volume)
+    {
+        char number[16];
+        VerbaLinea line = mmgr_line_over(number, sizeof(number));
+        mmgr_line_decimal(&line, now.volume, 1u);
+        (void)mmgr_line_finish(&line);
+        EMBED_CALL(window_preferences_view.setting_save, WindowPreferencesViewCfg, .key = AUDIO_KEY_VOLUME,
+                   .value = number);
+    }
+    if (now.muted != s_audio_saved.muted)
+    {
+        EMBED_CALL(window_preferences_view.setting_save, WindowPreferencesViewCfg, .key = AUDIO_KEY_MUTE,
+                   .value = (now.muted != 0u) ? "true" : "false");
+    }
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = now.output, .other = s_audio_saved.output,
+                    .cap = AUDIO_OUTPUT_BYTES))
+    {
+        EMBED_CALL(window_preferences_view.setting_save, WindowPreferencesViewCfg, .key = AUDIO_KEY_DEVICE,
+                   .value = now.output);
+    }
+    s_audio_saved = now;
+}
+
 // The number of the skeleton editor taken from the setting `key`. 1 where the key names one, or 0
 static int r2d_number_applied(const char *key, const char *value)
 {
@@ -166,6 +246,7 @@ void r2d_preferences_play_saved(void)
                        .value = s_play_values[at][number]);
         }
     }
+    r2d_audio_kept();
     // a button of the skeleton editor can turn a view setting too, as Auto scroll does
     const unsigned int on = r2d_spine_states();
     for (unsigned int at = 0u; at < R2D_SKELETON_SETTINGS; at += 1u)
@@ -226,8 +307,9 @@ static void r2d_preferences_applied(const WindowPreferencesViewCfg *args)
         EMBED_CALL(r2d_preferences_layout, WindowPreferencesViewCfg, .view = args->view, .on = 0);
         return;
     }
-    if (r2d_panel_applied(args->key, args->value) || r2d_play_applied(args->key, args->value) ||
-        r2d_number_applied(args->key, args->value) || r2d_ground_applied(args->key, args->value))
+    if (r2d_audio_applied(args->key, args->value) || r2d_panel_applied(args->key, args->value) ||
+        r2d_play_applied(args->key, args->value) || r2d_number_applied(args->key, args->value) ||
+        r2d_ground_applied(args->key, args->value))
     {
         r2d->owed = 1;
         return;

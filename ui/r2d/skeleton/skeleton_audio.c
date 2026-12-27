@@ -333,8 +333,12 @@ void r2d_skeleton_audio_chosen(const R2dSkeletonAudioCfg *args)
         return;
     }
     s_outputs.choosing = 0;
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_outputs.id, .src = s_outputs.outputs[args->row].id,
-                     .cap = AUDIO_OUTPUT_BYTES);
+    EMBED_CALL(r2d_skeleton_audio.named, R2dSkeletonAudioCfg, .output = s_outputs.outputs[args->row].id);
+}
+
+void r2d_skeleton_audio_named(const R2dSkeletonAudioCfg *args)
+{
+    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_outputs.id, .src = args->output, .cap = AUDIO_OUTPUT_BYTES);
     r2d_skeleton_audio_stopped(args);
 }
 

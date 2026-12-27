@@ -84,6 +84,9 @@ unsigned int r2d_skeleton_audio_picked(const R2dSkeletonAudioCfg *args);
 void r2d_skeleton_audio_choosing(const R2dSkeletonAudioCfg *args);
 // The output in the row `row` of the list chosen, and the keys on show again. The next sound opens it
 void r2d_skeleton_audio_chosen(const R2dSkeletonAudioCfg *args);
+// The output with the id `output` chosen, empty for the default one. The default one plays where the system has it no
+// more
+void r2d_skeleton_audio_named(const R2dSkeletonAudioCfg *args);
 // the list on show scrolled by `rows` rows
 void r2d_skeleton_audio_scrolled(const R2dSkeletonAudioCfg *args);
 // the volume `volume` from a drag of the slider, which holds it up to the release
@@ -110,6 +113,7 @@ struct R2dSkeletonAudioCfg
     unsigned int sound;
     unsigned int from;
     unsigned int to;
+    const char *output;
     const CellOwner *owner;
 };
 
@@ -126,13 +130,14 @@ typedef struct
     unsigned int (*picked)(const R2dSkeletonAudioCfg *args);
     void (*choosing)(const R2dSkeletonAudioCfg *args);
     void (*chosen)(const R2dSkeletonAudioCfg *args);
+    void (*named)(const R2dSkeletonAudioCfg *args);
     void (*scrolled)(const R2dSkeletonAudioCfg *args);
     void (*slid)(const R2dSkeletonAudioCfg *args);
     void (*released)(const R2dSkeletonAudioCfg *args);
     float (*peak)(const R2dSkeletonAudioCfg *args);
 } R2dSkeletonAudioNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonAudioNs, read, played, stopped, sounding, loudness, ended, hidden, view, picked, choosing,
-                   chosen, scrolled, slid, released, peak);
+                   chosen, named, scrolled, slid, released, peak);
 EMBED_TABLE_STORAGE R2dSkeletonAudioNs r2d_skeleton_audio EMBED_UNUSED = {
     .read = r2d_skeleton_audio_read,
     .played = r2d_skeleton_audio_played,
@@ -145,6 +150,7 @@ EMBED_TABLE_STORAGE R2dSkeletonAudioNs r2d_skeleton_audio EMBED_UNUSED = {
     .picked = r2d_skeleton_audio_picked,
     .choosing = r2d_skeleton_audio_choosing,
     .chosen = r2d_skeleton_audio_chosen,
+    .named = r2d_skeleton_audio_named,
     .scrolled = r2d_skeleton_audio_scrolled,
     .slid = r2d_skeleton_audio_slid,
     .released = r2d_skeleton_audio_released,
