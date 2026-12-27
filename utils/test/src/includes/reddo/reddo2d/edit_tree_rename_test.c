@@ -206,6 +206,30 @@ static void chain_checked(void)
               "two slots change their names with each other at once");
 }
 
+// Records that take each other's names, and one that takes the name that another one gives up. Those are bones with
+// their own bones and slots, skins, animations and events
+static void places_changed(void)
+{
+    (void)begun("skeleton t\nbone root\nbone root.a x 1\nbone root.a.tip x 2\nbone root.b x 3\nbone root.c x 4\n"
+                "slot root.a.s\nslot root.b.s\nevent one int 1\nevent two int 2\n"
+                "ik root.reach bones root.a target root.c\nskin default\nend\nskin red bones root.a\nend\n"
+                "skin blue bones root.b\nend\nanimation run\ntime 0\nroot.a.rotate(deg 1)\nroot.b.rotate(deg 2)\n"
+                "event one\nend\nanimation walk\ntime 0\nroot.a.tip.rotate(deg 3)\nevent two\nend\n");
+    const unsigned int bones[3] = {named("root.a"), named("root.b"), named("root.c")};
+    const char *const around[3] = {"b", "c", "a"};
+    cli_check(renamed(bones, around, 3u, 0u) && said("bone root.b x 1\nbone root.b.tip x 2\nbone root.c x 3\n") &&
+                  said("bone root.a x 4\nslot root.b.s\nslot root.c.s\n") && said("bones root.b target root.a\n") &&
+                  said("root.b.rotate(deg 1)\nroot.c.rotate(deg 2)\n"),
+              "three bones pass their names on, and what is under them goes with them");
+    const unsigned int things[6] = {named("red"),  named("blue"), named("run"),
+                                    named("walk"), named("one"),  named("two")};
+    const char *const turned[6] = {"blue", "red", "walk", "run", "two", "one"};
+    cli_check(renamed(things, turned, 6u, 0u) && said("event two int 1\nevent one int 2\n") &&
+                  said("skin blue bones root.b\nend\nskin red bones root.c\n") &&
+                  said("animation walk\ntime 0\nroot.b"),
+              "skins, animations and events change their names with each other");
+}
+
 static void attachment_checked(void)
 {
     (void)begun(s_whole);
@@ -316,12 +340,12 @@ int program_main(int word_count, char **words)
     (void)words;
     (void)pool_made(POOL_BYTES);
     chain_checked();
+    places_changed();
     attachment_checked();
     same_checked();
     others_checked();
     early_checked();
     long_checked();
-    cli_check((s_pieces_put != 0u) && (s_pieces_left == 1u),
-              "only two names that change places need a read of the whole text");
+    cli_check((s_pieces_put != 0u) && (s_pieces_left == 0u), "no rename needs a read of the whole text");
     return cli_on_check();
 }

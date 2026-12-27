@@ -260,25 +260,57 @@ void skeleton_text_followed(const char *key)
     s_kept.serial = r2d_text_marks(key, &marks) ? marks.serial : 0ULL;
 }
 
+// whether `at` is the end of the text `key`, after the last byte of its last line
+static int text_ends_at(const char *key, Position at)
+{
+    R2dTextMarks marks;
+    if (!r2d_text_marks(key, &marks) || (marks.lines != (at.line + 1ULL)))
+    {
+        return 0;
+    }
+    R2dSkeletonRun run = {.key = key, .lines = skeleton_text_lines, .owner = g_skeleton_owner};
+    unsigned long long length = 0ULL;
+    unsigned long long units = 0ULL;
+    // the lines of a text under REDDO2D_FILE_BYTES fit an unsigned int
+    const unsigned int last = (unsigned int)marks.lines;
+    char *const text = EMBED_CALL(r2d_skeleton_run.taken, R2dSkeletonRunCfg, .run = &run, .line = last, .last = last,
+                                  .length_out = &length);
+    if (text == NULL)
+    {
+        return 0;
+    }
+    (void)EMBED_CALL(r2d_skeleton_run.end, R2dSkeletonRunCfg, .text = text, .length = length, .units_out = &units);
+    g_platform_guard->buf_release(text, g_skeleton_owner);
+    return units == at.col;
+}
+
 int skeleton_text_replaced(const R2dTextCfg *input)
 {
     Reddo2dSkeleton *const kept = skeleton_text_kept(input->key);
+    // the text ends its last line where the replace ends at the start of one
+    const int whole = (input->length == 0ULL) || (input->text[input->length - 1ULL] == '\n');
+    const int plain = (input->from.col == 0ULL) && (whole == (input->to.col == 0ULL));
+    // Lines that come after a last line with no line end begin with that line end, and the last line stays. A last line
+    // that the replace takes out can also come in with a line end or with none
+    const int ends = (kept != NULL) && !plain && text_ends_at(input->key, input->to);
+    const int opens = ends && (input->from.line == input->to.line) && (input->from.col == input->to.col) &&
+                      (input->from.col != 0ULL) && (input->length > 1ULL) && (input->text[0] == '\n');
     if (!r2d_text.replaced(input))
     {
         return 0;
     }
     // the line that the replace ends in goes out too, but where the replace ends at its start
-    const unsigned long long lines = (input->to.line - input->from.line) + ((input->to.col != 0ULL) ? 1ULL : 0ULL);
-    // the text ends its last line where the replace ends at the start of one
-    const int whole = (input->length == 0ULL) || (input->text[input->length - 1ULL] == '\n');
-    if ((kept != NULL) && (input->from.col == 0ULL) && (whole == (input->to.col == 0ULL)) &&
+    const unsigned long long lines =
+        opens ? 0ULL : ((input->to.line - input->from.line) + ((input->to.col != 0ULL) ? 1ULL : 0ULL));
+    const unsigned long long first = input->from.line + (opens ? 2ULL : 1ULL);
+    const unsigned long long skipped = opens ? 1ULL : 0ULL;
+    if ((kept != NULL) && (plain || opens || (ends && (input->from.col == 0ULL))) &&
         (input->length < REDDO2D_FILE_BYTES) &&
         // the lines and the bytes of a text under REDDO2D_FILE_BYTES fit an unsigned int. The lines of a skeleton count
         // from 1, and those of a view from 0
-        (EMBED_CALL(reddo2d_skeleton.put, Reddo2dSkeletonCfg, .skeleton = kept,
-                    .line = (unsigned int)input->from.line + 1u, .lines_count = (unsigned int)lines,
-                    .text = input->text, .length = (unsigned int)input->length,
-                    .owner = g_skeleton_owner) == REDDO2D_READ))
+        (EMBED_CALL(reddo2d_skeleton.put, Reddo2dSkeletonCfg, .skeleton = kept, .line = (unsigned int)first,
+                    .lines_count = (unsigned int)lines, .text = input->text + skipped,
+                    .length = (unsigned int)(input->length - skipped), .owner = g_skeleton_owner) == REDDO2D_READ))
     {
         skeleton_text_followed(input->key);
     }

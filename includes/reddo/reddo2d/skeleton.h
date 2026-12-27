@@ -564,8 +564,8 @@ unsigned int reddo2d_skeleton_put(const Reddo2dSkeletonCfg *args);
 // REDDO2D_PIECES_RENAME, each record that comes in is the record of its line, and it keeps its place under its new
 // name.
 //
-// The answer is REDDO2D_READ. Else the skeleton is not whole, and only a read of the whole text makes it so. Two
-// records that take each other's names are such an edit (skeleton_put_pieces.c)
+// The answer is REDDO2D_READ. Else the skeleton is not whole, and only a read of the whole text makes it so
+// (skeleton_put_pieces.c)
 unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args);
 // A copy of `skeleton_read` laid in the cell `cell` as `skeleton`. The cell has the bytes that reddo2d_skeleton_bytes
 // gives for the counts of `skeleton_read`, and the tables of the copy have no more room. With `counts`, the cell and

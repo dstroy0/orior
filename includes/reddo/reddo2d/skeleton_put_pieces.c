@@ -463,6 +463,101 @@ static unsigned int pieces_run_put(const Reddo2dSkeletonCfg *args, const Reddo2d
     return pieces_lines_put(args, line, piece->out, piece->from, piece->bytes);
 }
 
+// the line of the statement of the record at `place`, 0 for a place of no such record
+static unsigned int pieces_record_line(const Reddo2dSkeleton *skeleton, unsigned int place)
+{
+    const unsigned int at = REDDO2D_SKELETON_INDEX(place);
+    switch (REDDO2D_SKELETON_KIND(place))
+    {
+    case REDDO2D_SKELETON_BONE:
+        return skeleton->bones[at].line;
+    case REDDO2D_SKELETON_SLOT:
+        return skeleton->slots[at].line;
+    case REDDO2D_SKELETON_CONSTRAINT:
+        return skeleton->constraints[at].line;
+    case REDDO2D_SKELETON_EVENT:
+        return skeleton->events[at].line;
+    case REDDO2D_SKELETON_SKIN:
+        return skeleton->skins[at].line;
+    case REDDO2D_SKELETON_ANIMATION:
+        return skeleton->animations[at].line;
+    default:
+        return 0u;
+    }
+}
+
+// The name that the pieces of a rename give the statement at the line `line`, into `name` of REDDO2D_CHAIN_BYTES: 1, or
+// 0 where no piece has that line alone
+static int pieces_name_found(const Reddo2dSkeletonCfg *args, unsigned int line, char *name)
+{
+    unsigned int low = 0u;
+    unsigned int high = args->pieces_count;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) >> 1u);
+        const int below = args->pieces_read[middle].line < line;
+        low = below ? (middle + 1u) : low;
+        high = below ? high : middle;
+    }
+    const Reddo2dSkeletonPiece *const piece = (low < args->pieces_count) ? &args->pieces_read[low] : NULL;
+    if ((piece == NULL) || (piece->line != line) || (piece->out != 1u) || (piece->bytes == 0u))
+    {
+        return 0;
+    }
+    StatementWord words[REDDO2D_WORDS];
+    unsigned int count = 0u;
+    // a text under REDDO2D_FILE_BYTES fits an unsigned int
+    const StatementLine come = statement_line(args->text + piece->from, (unsigned int)piece->bytes, 0u);
+    return (statement_words_split(come.text, come.length, words, &count) == REDDO2D_READ) && (count > 1u) &&
+           (statement_name_set(name, words[1]) == REDDO2D_READ);
+}
+
+// Two records of a rename can take each other's names, and one can take the name that another one gives up. The pieces
+// come in one after another, and for a time two records would have one name. Thus each record with a new name first
+// gives its old one up in the table of names. It has a name there that no text can give until its piece comes.
+//
+// The table stays as it is where no new name stands in it. 1, or 0 where the pool has no cell
+static int pieces_names_freed(const Reddo2dSkeletonCfg *args)
+{
+    Reddo2dSkeleton *const skeleton = args->skeleton;
+    const unsigned int count = skeleton->count.names;
+    Reddo2dNameKey *const spare =
+        g_platform_guard->temporary_buf_alloc(((size_t)count + 1u) * (sizeof(Reddo2dNameKey) + 1u), args->owner);
+    if (spare == NULL)
+    {
+        return 0;
+    }
+    unsigned char *const changes = (unsigned char *)(spare + count);
+    int taken = 0;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        char name[REDDO2D_CHAIN_BYTES];
+        const Reddo2dNameKey *const own = &skeleton->names[at];
+        const int changed =
+            pieces_name_found(args, pieces_record_line(skeleton, own->place), name) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = own->name, .bytes = REDDO2D_CHAIN_BYTES) != 0);
+        changes[at] = changed ? 1u : 0u;
+        taken = taken || (changed && (EMBED_CALL(reddo2d_skeleton.found, Reddo2dSkeletonCfg, .skeleton_read = skeleton,
+                                                 .name = name) != REDDO2D_NONE));
+    }
+    for (unsigned int at = 0u; taken && (at < count); at += 1u)
+    {
+        if (changes[at] != 0u)
+        {
+            Reddo2dNameKey *const own = &skeleton->names[at];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = own->name, .val = 0, .bytes = REDDO2D_CHAIN_BYTES);
+            VerbaLinea line = mmgr_line_over(own->name, REDDO2D_CHAIN_BYTES);
+            // no word of a text has this byte
+            mmgr_line_ch(&line, '\n');
+            mmgr_line_decimal(&line, at, 1u);
+        }
+    }
+    const int sorted = !taken || (EMBED_CALL(reddo2d_chain.names_sorted, Reddo2dChainCfg, .keys = skeleton->names,
+                                             .names_count = count, .scratch = spare) == 0u);
+    g_platform_guard->buf_release(spare, args->owner);
+    return sorted;
+}
+
 unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args)
 {
     Reddo2dSkeleton *const skeleton = args->skeleton;
@@ -474,7 +569,8 @@ unsigned int reddo2d_skeleton_pieces_put(const Reddo2dSkeletonCfg *args)
         return REDDO2D_NO_CELL;
     }
     const int goes = args->way == REDDO2D_PIECES_GO;
-    unsigned int answer = REDDO2D_READ;
+    unsigned int answer =
+        ((args->way != REDDO2D_PIECES_RENAME) || pieces_names_freed(args)) ? REDDO2D_READ : REDDO2D_NO_CELL;
     unsigned int count = 0u;
     unsigned int lines = 0u;
     unsigned int animation = 0u;

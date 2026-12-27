@@ -318,6 +318,53 @@ static void run_checked(void)
     view_ended(key);
 }
 
+// The writes at the end of a text whose last line has no line end: new lines after it, and the line itself again
+static void open_checked(void)
+{
+    static const char s_open[] = "skeleton t\nbone a\nanimation walk\ntime 0\na.rotate(deg 1)\nend\nbone a.b x 1";
+    file_written("skel/open.skeleton", s_open);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/open.skeleton", key_text);
+    const unsigned int first = 5u;
+    (void)keys_held(key, &first, 1u, 0);
+    r2d_skeleton_held.released();
+    const R2dTextCfg line = {.key = key,
+                             .text = "bone a.b x 2\n",
+                             .length = 13ULL,
+                             .from = {6ULL, 0ULL},
+                             .to = {6ULL, 12ULL},
+                             .drag = VIEW_DRAG_NONE};
+    const R2dTextCfg back = {.key = key,
+                             .text = "bone a.b x 3",
+                             .length = 12ULL,
+                             .from = {6ULL, 0ULL},
+                             .to = {7ULL, 0ULL},
+                             .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&line) && view_holds(key, "bone a.b x 2\n") && kept_stands(key),
+              "the last line comes in with a line end, and no read comes");
+    cli_check(skeleton_text_replaced(&back) && view_holds(key, "end\nbone a.b x 3") && kept_stands(key),
+              "the last line comes in with no line end, and no read comes");
+    const R2dTextCfg after = {.key = key,
+                              .text = "\nbone a.c x 4\n",
+                              .length = 14ULL,
+                              .from = {6ULL, 12ULL},
+                              .to = {6ULL, 12ULL},
+                              .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&after) && view_holds(key, "bone a.b x 3\nbone a.c x 4\n") && kept_stands(key) &&
+                  (skeleton_text_kept(key)->count.bones == 3u),
+              "a new bone comes after a last line with no line end, and no read comes");
+    // the same bytes inside of a line are no new line after it
+    const R2dTextCfg inside = {.key = key,
+                               .text = "\nbone d",
+                               .length = 7ULL,
+                               .from = {6ULL, 8ULL},
+                               .to = {6ULL, 8ULL},
+                               .drag = VIEW_DRAG_NONE};
+    cli_check(skeleton_text_replaced(&inside) && (skeleton_text_kept(key) == NULL),
+              "after a write inside of a line the next use reads the text");
+    view_ended(key);
+}
+
 // The writes inside of a skin, as r2d makes them: a statement with the end of its line, and a whole block
 static void skin_checked(void)
 {
@@ -515,6 +562,7 @@ int program_main(int word_count, char **words)
     replace_checked();
     picked_checked();
     run_checked();
+    open_checked();
     skin_checked();
     large_checked();
     return room_ended(&room);
