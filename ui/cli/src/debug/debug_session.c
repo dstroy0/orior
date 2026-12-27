@@ -3046,8 +3046,8 @@ static int cli_debug_adapter(const CliDebugErrMsgCtx *args)
         const int fits = (cellul.len(&(CatenaFinitaCfg){.src = tool_name, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN) &&
                          (cellul.len(&(CatenaFinitaCfg){.src = tool_id, .cap = NAME_MAX_LEN}) < NAME_MAX_LEN);
         if (fits && (found_tool.folder[0] != '\0') &&
-            EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found_tool.folder, .names = names,
-                       .count = 1u, .path = args->program))
+            EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found_tool.folder,
+                       .found = found_tool.program, .names = names, .count = 1u, .path = args->program))
         {
             *spec = EMBED_CALL(json_tree_node.json_copy_from, JsonTreeNodeCfg, .to = json, .from = &manifest_json,
                                .node = specs[at]);
@@ -3177,8 +3177,8 @@ EMBED_INLINE int find_build_words(const DebugFindCtx *args)
             mmgr_line_put_n(&name_line, text + 1, length - 2ULL);
             mmgr_line_finish(&name_line);
             const char *const names[1] = {name};
-            if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
-                            .path = found))
+            if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .found = args->program,
+                            .names = names, .count = 1u, .path = found))
             {
                 const char *const toolchain =
                     EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,

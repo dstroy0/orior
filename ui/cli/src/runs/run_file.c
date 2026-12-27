@@ -200,8 +200,8 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
     {
         const char *const names[1] = {key};
         char other[PATH_MAX_LEN];
-        if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = args->filling->folder, .names = names,
-                        .count = 1u, .path = other))
+        if (!EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = args->filling->folder,
+                        .found = args->filling->program, .names = names, .count = 1u, .path = other))
         {
             command_line_message_put(
                 &(MessageCfg){.id = "run-file.no",

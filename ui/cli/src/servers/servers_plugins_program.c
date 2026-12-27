@@ -55,8 +55,8 @@ int servers_plugin_program(const ServersErrMsgJsonCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const char *const names[1] = {name};
     if ((tool == JSON_NONE) || (found.folder[0] == '\0') ||
-        !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder, .names = names, .count = 1u,
-                    .path = args->program))
+        !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder, .found = found.program,
+                    .names = names, .count = 1u, .path = args->program))
     {
         command_line_message_put(&(MessageCfg){.id = "servers-plugins-program.not-found-file-toolchains",
                                                .out = err_msg,

@@ -28,8 +28,8 @@ EMBED_INLINE int jobs_choose(const QueryJobsCtx *args)
     const char *const names[1] = {args->program};
     return EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = args->tool, .path = chosen) &&
            EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = chosen, .out = folder) &&
-           EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
-                      .path = path);
+           EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .found = chosen, .names = names,
+                      .count = 1u, .path = path);
 }
 
 // the program of `role` as the toolchains give it, else as the PATH does, into `path`, sized for `capacity`. 1, or 0

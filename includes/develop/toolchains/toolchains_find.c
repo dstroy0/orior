@@ -478,8 +478,9 @@ int toolchains_where(const ToolchainsIdProgramCfg *args)
         char beside[PATH_MAX_LEN];
         const char *const program = (args->program == NULL) ? found.program : beside;
         done = found.has_program &&
-               ((args->program == NULL) || EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder,
-                                                      .names = &args->program, .count = 1u, .path = beside));
+               ((args->program == NULL) ||
+                EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = found.folder, .found = found.program,
+                           .names = &args->program, .count = 1u, .path = beside));
         if (done)
         {
             mmgr_line_put(args->out, program);

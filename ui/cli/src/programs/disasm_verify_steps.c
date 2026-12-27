@@ -103,8 +103,8 @@ int cli_disasm_adjacent(const CliDisasmVerifyPathCfg *args)
         count += 1u;
     }
     if (EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->compiler, .out = folder) &&
-        EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = names, .count = count,
-                   .path = path))
+        EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .found = args->compiler, .names = names,
+                   .count = count, .path = path))
     {
         return 1;
     }

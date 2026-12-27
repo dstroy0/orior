@@ -83,8 +83,8 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->program, .cap = POOL_BYTES}) + 1u});
     }
     else if (!EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = args->program, .out = folder) ||
-             !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .names = &first, .count = 1u,
-                         .path = runs))
+             !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folder, .found = args->program,
+                         .names = &first, .count = 1u, .path = runs))
     {
         command_line_message_put(&(MessageCfg){.id = "validate-run.no-beside",
                                                .out = args->err_msg,

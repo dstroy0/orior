@@ -170,14 +170,15 @@ unsigned int toolchains_for_system(const ToolchainsJsonMapCfg *args)
                                             .object = args->map, .name = "any");
 }
 
-int toolchains_program_in(const ToolchainsDirCfg *args)
+// one of the programs of `args` found in the folder `dir` alone
+static int toolchains_program_in_folder(const ToolchainsDirCfg *args, const char *dir)
 {
     for (unsigned int name = 0u; name < args->count; name += 1u)
     {
         for (unsigned int form = 0u; form < system_facts()->program_end_count; form += 1u)
         {
             VerbaLinea line = {args->path, PATH_MAX_LEN, 0ULL};
-            mmgr_line_put(&line, args->dir);
+            mmgr_line_put(&line, dir);
             mmgr_line_ch(&line, '/');
             mmgr_line_put(&line, args->names[name]);
             mmgr_line_put(&line, system_facts()->program_ends[form]);
@@ -189,6 +190,18 @@ int toolchains_program_in(const ToolchainsDirCfg *args)
         }
     }
     return 0;
+}
+
+int toolchains_program_in(const ToolchainsDirCfg *args)
+{
+    char real[PATH_MAX_LEN];
+    char folder[PATH_MAX_LEN];
+    return toolchains_program_in_folder(args, args->dir) ||
+           ((args->found != NULL) &&
+            EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->found, .full = real,
+                       .capacity = PATH_MAX_LEN) &&
+            EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = real, .out = folder) &&
+            toolchains_program_in_folder(args, folder));
 }
 
 int toolchains_tool_program_in(const ToolchainsJsonDirCfg *args)

@@ -66,7 +66,10 @@ unsigned int toolchains_tool(const ToolchainsJsonManifestCfg *args);
 // the member of a map this system's key names, else its "any", JSON_NONE where it has neither
 unsigned int toolchains_for_system(const ToolchainsJsonMapCfg *args);
 // the first of the programs `names`, `count` of them, that is a file in the folder `dir`, into `path`, sized for
-// PATH_MAX_LEN. Returns 1, or 0 where the folder contains none (toolchains.c)
+// PATH_MAX_LEN. `found` is the program of the tool found in `dir`, or NULL. Where `dir` contains none of the names and
+// `found` is a link, the folder of the file that it leads to comes next. A Linux system links /usr/bin/clang into the
+// folder of its version, and the other programs of LLVM are only there. Returns 1, or 0 where no folder contains one
+// (toolchains.c)
 int toolchains_program_in(const ToolchainsDirCfg *args);
 // the same for a tool's `programs` (toolchains.c)
 int toolchains_tool_program_in(const ToolchainsJsonDirCfg *args);
@@ -191,6 +194,7 @@ struct ToolchainsFolderCfg
 struct ToolchainsDirCfg
 {
     const char *dir;
+    const char *found;
     const char *const *names;
     unsigned int count;
     char *path;

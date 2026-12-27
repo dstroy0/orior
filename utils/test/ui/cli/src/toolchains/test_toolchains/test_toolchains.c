@@ -9,6 +9,9 @@
 #include "includes/develop/toolchains/toolchains_internal.h"
 #include "includes/program/command_line/command_line_base.h"
 #include "includes/text/text.h"
+#if !defined(_WIN32)
+#include "includes/platform/posix/posix_kernel.h"
+#endif
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/runs/run_file.h"
@@ -354,6 +357,48 @@ void test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems
         EMBED_CALL(toolchains_id_path.chosen_program, ToolchainsIdPathCfg, .id = "no-such-tool", .path = path));
 }
 
+// the program `name` looked for in the folder `dir`, beside `found`: whether the lookup found it, with its path in
+// `path`
+static int program_beside(const char *dir, const char *found, const char *name, char *path)
+{
+    return EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = dir, .found = found, .names = &name,
+                      .count = 1u, .path = path);
+}
+
+void test_a_program_beside_the_file_that_a_tools_link_leads_to_is_found(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("a link on Windows needs the right to make one");
+#else
+    char version[PATH_MAX_LEN];
+    char bin[PATH_MAX_LEN];
+    cli_unity_folder("toolchains_version", version);
+    cli_unity_folder("toolchains_bin", bin);
+    cli_unity_file(version, "tool", "x");
+    cli_unity_file(version, "beside", "x");
+    cli_unity_file(bin, "own", "x");
+    char target[PATH_MAX_LEN];
+    char link[PATH_MAX_LEN];
+    char own[PATH_MAX_LEN];
+    // the link leads to its file by a path from its own folder, as a package of a system writes it
+    VerbaLinea to = {target, sizeof(target), 0ULL};
+    mmgr_line_put(&to, "../toolchains_version/tool");
+    (void)mmgr_line_finish(&to);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = bin, .relative = "tool", .joined = link);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = bin, .relative = "own", .joined = own);
+    TEST_ASSERT_EQUAL_INT(0, kernel_symlink(target, link));
+    char path[PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(program_beside(bin, link, "beside", path));
+    CLI_TEST_ASSERT_CONTAINS("toolchains_version/beside", path);
+    // the folder of the link comes first
+    TEST_ASSERT_TRUE(program_beside(bin, link, "own", path));
+    TEST_ASSERT_EQUAL_STRING(own, path);
+    TEST_ASSERT_FALSE_MESSAGE(program_beside(bin, link, "no-such-program", path), "a program in neither folder");
+    TEST_ASSERT_FALSE_MESSAGE(program_beside(bin, NULL, "beside", path), "no program found to follow");
+    TEST_ASSERT_FALSE_MESSAGE(program_beside(bin, own, "beside", path), "a program found that is no link");
+#endif
+}
+
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_debug[] = {"test_c_and_rust_have_a_build_and_python_does_not",
@@ -368,6 +413,7 @@ static const char *const s_fixture_toolchains[] = {
     "test_versions_sort_as_numbers",
     "test_a_tool_in_a_chosen_folder_is_found_there_first",
     "test_a_tools_program_is_found_in_a_folder_and_a_maps_member_is_this_systems_or_any",
+    "test_a_program_beside_the_file_that_a_tools_link_leads_to_is_found",
     NULL};
 
 // whether the case that runs is among `cases`

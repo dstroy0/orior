@@ -930,8 +930,8 @@ Lsp *servers_launch(const ServersRootCtx *args)
     char program[PATH_MAX_LEN];
     const char *const names[1] = {args->spec_read->program};
     if ((launching->found.folder[0] == '\0') ||
-        !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = launching->found.folder, .names = names,
-                    .count = 1u, .path = program))
+        !EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = launching->found.folder,
+                    .found = launching->found.program, .names = names, .count = 1u, .path = program))
     {
         command_line_message_put(
             &(MessageCfg){.id = "servers-launch.not-found-use-file",
