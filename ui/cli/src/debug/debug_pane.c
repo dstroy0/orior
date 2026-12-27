@@ -545,9 +545,21 @@ DebugSink debug_pane_sink(const DebugPaneViewCfg *args)
     return (DebugSink){pane_emitted, &s_debug_pane};
 }
 
+// whether the events wait for the end of a start. The view's thread alone reads and writes it
+static int s_events_held;
+
+void debug_pane_hold(const DebugPaneViewCfg *args)
+{
+    s_events_held = args->on;
+}
+
 int debug_pane_step(const DebugPaneViewCfg *args)
 {
     int changed = 0;
+    if (s_events_held)
+    {
+        return 0;
+    }
     for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
     {
         // the event's head read first, then the cell whole into one cell of this call, its name and body with their
@@ -575,7 +587,7 @@ unsigned long long debug_pane_deadline_ms(const DebugPaneViewCfg *args)
 {
     // an event that waits at the next ticket that the step pops
     embed_word stamp = 0u;
-    return ticket_order_pushed(&s_events, s_event_taken, &stamp) ? args->now_ms : 0ULL;
+    return (!s_events_held && ticket_order_pushed(&s_events, s_event_taken, &stamp)) ? args->now_ms : 0ULL;
 }
 
 unsigned int debug_pane_displayed(const DebugPaneViewCfg *args)

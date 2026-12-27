@@ -28,14 +28,38 @@ static unsigned long long s_followed;
 // whether the processes wait as the rows of a menu
 static int s_menu;
 
-// One start of a session. `start` is its JSON object. `below` is 1 where the session attaches below one that the
-// reader began, and Restart does not start it again. `session` gets the number of the session, 0 for none
+// the bytes of the JSON object of a start: a path and a name, each of which a quote can double
+#define DEBUG_START_TEXT ((2ULL * PATH_MAX_LEN) + (2ULL * NAME_MAX_LEN) + 64ULL)
+
+// One start of a session. `start` is its JSON object, and `request` the start with the options of the tree around it,
+// `size` bytes in a movable cell. `below` is 1 where the session attaches below one that the reader began. `mixed` is 1
+// where the step follows the session for its process. Its events go to `sink`
 typedef struct
 {
-    const char *start;
+    char start[DEBUG_START_TEXT];
+    char root[PATH_MAX_LEN];
+    const CarcerMovableEntry *request;
+    unsigned long long size;
     int below;
+    int mixed;
+    DebugSink sink;
+} DebugStart;
+
+// The starts, one at a time on a thread. The thread reads `one` and writes `begun`, `session` and `why`, and `ended` is
+// 1 at the end. The window's thread alone touches the rest, and the answer once `ended` is 1. `next` is the start that
+// waits, where `waits` is 1, and `going` is 1 until the step takes the end
+static struct
+{
+    DebugStart one;
+    DebugStart next;
+    int waits;
+    int going;
+    Thread thread;
+    embed_atomic_u32 ended;
+    int begun;
     unsigned long long session;
-} DebugBegin;
+    char why[ERR_MSG_MAX_LEN];
+} s_start;
 
 // a list of the debugger as JSON: the cell of its text, its nodes, and its root, JSON_NONE where it does not read
 typedef struct
@@ -140,44 +164,94 @@ static unsigned int debug_listed_at(const DebugListed *listed, unsigned int at)
                                                     .json_read = &listed->json, .array = listed->root, .index = at);
 }
 
-// The request of `begin` started: its start, with the options of the tree around it. The session stops at the
-// breakpoints of the tree and sends its events to the Debug pane. 1, or 0 with why not in `err_msg`
-static int debug_requested(DebugBegin *begin, const char *text, unsigned long long length, VerbaLinea *err_msg)
+// The start of `s_start` run on a thread. The adapter can take seconds to answer, and a file of C compiles first. The
+// session stops at the breakpoints of the tree and sends its events to the Debug pane. The run holds a pass of the pool
+static void debug_start_run(void *context)
 {
+    (void)context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
+    const DebugStart *const one = &s_start.one;
+    VerbaLinea err_msg = {s_start.why, sizeof(s_start.why), 0ULL};
     // what the session is, its number first. A long list of its filters cuts off its end, which this call does not read
     char started[ERR_MSG_MAX_LEN];
     VerbaLinea out = {started, sizeof(started), 0ULL};
     Json json;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int root = debug_json_read(&json, text, length, err_msg);
-    const char *const tree = command_line_root();
-    const int begun =
+    char *const text = g_platform_guard->temporary_buf_alloc(one->size + 1ULL, g_debug_owner);
+    unsigned int root = JSON_NONE;
+    if (text != NULL)
+    {
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = one->request, .offset = 0ULL, .dst = text, .bytes = (embed_word)one->size});
+        text[one->size] = '\0';
+        root = debug_json_read(&json, text, one->size, &err_msg);
+    }
+    s_start.begun =
         (root != JSON_NONE) &&
-        EMBED_CALL(debug_root.start, DebugRootCfg, .root = tree, .json = &json,
+        EMBED_CALL(debug_root.start, DebugRootCfg, .root = (one->root[0] != '\0') ? one->root : NULL, .json = &json,
                    .start = debug_member(&json, root, "start"), .options = debug_member(&json, root, "options"),
-                   .sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = tree), .out = &out,
-                   .err_msg = err_msg);
+                   .sink = one->sink, .out = &out, .err_msg = &err_msg);
     g_platform_guard->buf_release(json.node, g_debug_owner);
+    g_platform_guard->buf_release(text, g_debug_owner);
+    (void)mmgr_line_finish(&err_msg);
     // the number of the session follows `{"id":`, the first member that its record writes
-    if (begun && (out.at > 6ULL))
+    s_start.session = 0ULL;
+    if (s_start.begun && (out.at > 6ULL))
     {
         started[(out.at < sizeof(started)) ? out.at : (sizeof(started) - 1u)] = '\0';
-        begin->session = cellul.to_ulong(&(TransfiguroCfg){.src = started + 6});
+        s_start.session = cellul.to_ulong(&(TransfiguroCfg){.src = started + 6});
     }
-    return begun;
+    EMBED_ATOMIC_STORE(&s_start.ended, 1u);
+    platform_pool_pass_left(&pass);
 }
 
-// The session of `begin` started, and the Debug pane shown. 1, or 0 with a notice that tells why not
-static int debug_begun(DebugBegin *begin)
+// The start that waits given to a thread, where no start goes on. The pane keeps the events of the sessions until the
+// start ends, because a stop can come before the debugger lists its session
+static void debug_start_next(void)
 {
+    if (s_start.going || !s_start.waits)
+    {
+        return;
+    }
+    s_start.waits = 0;
+    s_start.going = 1;
+    s_start.one = s_start.next;
+    s_start.why[0] = '\0';
+    EMBED_ATOMIC_STORE(&s_start.ended, 0u);
+    EMBED_CALL(debug_pane_view.hold, DebugPaneViewCfg, .on = 1);
+    s_start.thread = (Thread){debug_start_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_start.thread))
+    {
+        // the jobs' ring cannot start a thread, and this thread runs the start
+        debug_start_run(NULL);
+    }
+}
+
+// The session of the JSON object `start` asked for, with the options of the tree around it. With `below`, it attaches
+// below a session that the reader began, and Restart does not start it again. With `mixed`, the step follows it for
+// its process. 1 where a thread starts it, or it waits for the start before it. 0 with a notice, or where a start
+// waits already
+static int debug_begun(const char *start, int below, int mixed)
+{
+    if (s_start.waits)
+    {
+        return 0;
+    }
+    DebugStart *const next = &s_start.next;
+    VerbaLinea kept = {next->start, sizeof(next->start), 0ULL};
+    mmgr_line_put(&kept, start);
     // the JSON of the breakpoints, the start and the options around them. A quote can double each text
     const unsigned long long one =
         (2ULL * (PATH_MAX_LEN + CLI_BREAKPOINT_CONDITION + CLI_BREAKPOINT_HITS + CLI_BREAKPOINT_LOG)) + 96ULL;
     const unsigned long long options = 2ULL * DEBUG_OPTION_TEXTS * (NAME_MAX_LEN + 3u);
     const unsigned long long bytes = ((unsigned long long)cli_breakpoints_count() * one) +
-                                     cellul.len(&(CatenaFinitaCfg){.src = begin->start, .cap = ERR_MSG_MAX_LEN}) +
-                                     options + 256ULL;
+                                     cellul.len(&(CatenaFinitaCfg){.src = start, .cap = DEBUG_START_TEXT}) + options +
+                                     256ULL;
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_debug_owner);
     if (text == NULL)
     {
@@ -185,35 +259,72 @@ static int debug_begun(DebugBegin *begin)
     }
     VerbaLinea request = {text, bytes, 0ULL};
     mmgr_line_put(&request, "{\"start\":");
-    mmgr_line_put(&request, begin->start);
+    mmgr_line_put(&request, start);
     mmgr_line_put(&request, ",\"options\":{\"breakpoints\":");
     EMBED_CALL(cli_breakpoints.json, CliBreakpointsCfg, .out = &request);
     EMBED_CALL(debug_pane_commands.options, DebugPaneCommandCfg, .out = &request);
     mmgr_line_put(&request, "}}");
-    const unsigned long long length = mmgr_line_finish(&request);
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int begun = (length != 0ULL) && debug_requested(begin, text, length, &err_msg);
-    g_platform_guard->buf_release(text, g_debug_owner);
-    if (!begun)
+    next->size = mmgr_line_finish(&request);
+    const int whole = (next->size != 0ULL) && (mmgr_line_finish(&kept) != 0ULL);
+    // the thread reads the request out of a cell that the step gives back
+    next->request = whole ? g_platform_guard->movable_buf_alloc((embed_word)next->size, g_debug_owner) : NULL;
+    if (next->request != NULL)
     {
-        const char *const known =
-            (mmgr_line_finish(&err_msg) != 0ULL) ? why : command_line_message("window-notice.debug-not-started");
-        notice_post(&(NoticesCfg){.text = known, .failed = 1});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = next->request, .offset = 0ULL, .src = text, .bytes = (embed_word)next->size});
+    }
+    g_platform_guard->buf_release(text, g_debug_owner);
+    if (next->request == NULL)
+    {
+        return debug_refused(whole ? "debug.no-memory" : "window-notice.debug-not-started");
+    }
+    const char *const tree = command_line_root();
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = next->root, .src = (tree != NULL) ? tree : "", .cap = sizeof(next->root)});
+    next->below = below;
+    next->mixed = mixed;
+    next->sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = tree);
+    s_start.waits = 1;
+    debug_start_next();
+    return 1;
+}
+
+// The start that ended shown in the Debug pane, or its refusal in a notice, and the start that waits begun. 1 where one
+// ended
+static int debug_start_ended(void)
+{
+    if (!s_start.going || (EMBED_ATOMIC_LOAD(&s_start.ended) == 0u))
+    {
         return 0;
     }
-    if (!begin->below)
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_start.thread);
+    s_start.going = 0;
+    EMBED_CALL(debug_pane_view.hold, DebugPaneViewCfg, .on = 0);
+    (void)g_platform_guard->movable_buf_release(s_start.one.request, g_debug_owner);
+    if (s_start.begun)
     {
-        EMBED_CALL(debug_pane_bar.started, DebugPaneBarCfg, .root = command_line_root(), .start = begin->start);
+        if (!s_start.one.below)
+        {
+            EMBED_CALL(debug_pane_bar.started, DebugPaneBarCfg, .root = command_line_root(),
+                       .start = s_start.one.start);
+        }
+        s_followed = s_start.one.mixed ? s_start.session : s_followed;
+        debug_shown(DEBUG_VIEW_FRAMES);
     }
-    debug_shown(DEBUG_VIEW_FRAMES);
+    else
+    {
+        const char *const known =
+            (s_start.why[0] != '\0') ? s_start.why : command_line_message("window-notice.debug-not-started");
+        notice_post(&(NoticesCfg){.text = known, .failed = 1});
+    }
+    debug_start_next();
     return 1;
 }
 
 // the session of the JSON object that `object` holds, started where the object fits its bound
 static int debug_object_begun(VerbaLinea *object, const char *start)
 {
-    return (mmgr_line_finish(object) != 0ULL) && debug_begun(&(DebugBegin){.start = start});
+    return (mmgr_line_finish(object) != 0ULL) && debug_begun(start, 0, 0);
 }
 
 // the path of the file on display and the line of its cursor. 1, or 0 where no file is on display
@@ -259,17 +370,14 @@ static int debug_file(const CliViewCommandsCfg *args)
     {
         return debug_refused(record ? "window-notice.record-debug-python" : "window-notice.debug-c-python");
     }
-    char start[(2ULL * PATH_MAX_LEN) + (2ULL * NAME_MAX_LEN) + 64ULL];
+    char start[DEBUG_START_TEXT];
     VerbaLinea object = {start, sizeof(start), 0ULL};
     mmgr_line_put(&object, record ? "{\"type\":\"record\",\"path\":" : "{\"type\":\"file\",\"path\":");
     debug_quoted(&object, path, sizeof(path));
     mmgr_line_put(&object, ",\"language\":");
     debug_quoted(&object, language, sizeof(language));
     mmgr_line_ch(&object, '}');
-    DebugBegin begin = {.start = start};
-    const int begun = (mmgr_line_finish(&object) != 0ULL) && debug_begun(&begin);
-    s_followed = (begun && mixed) ? begin.session : s_followed;
-    return begun;
+    return (mmgr_line_finish(&object) != 0ULL) && debug_begun(start, 0, mixed);
 }
 
 static int debug_test(const CliViewCommandsCfg *args)
@@ -421,7 +529,7 @@ static int debug_bar_step(const CliViewCommandsCfg *args, unsigned int step)
         (void)mmgr_line_finish(&kept);
         // Stop acts only on a session that the pane follows
         (void)EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .root = root, .at = DEBUG_STEP_STOP);
-        return debug_begun(&(DebugBegin){.start = start});
+        return debug_begun(start, 0, 0);
     }
     const int ran = EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = root, .name = args->name);
     if (!ran)
@@ -500,8 +608,17 @@ int cli_debug_commands_menu_taken(void)
     return menu;
 }
 
+int cli_debug_commands_waits(void)
+{
+    return s_start.going || s_start.waits;
+}
+
 int cli_debug_commands_step(void)
 {
+    if (debug_start_ended())
+    {
+        return 1;
+    }
     DebugListed listed;
     if ((s_followed == 0ULL) || !debug_list_read(debug_sessions, &listed))
     {
@@ -533,5 +650,6 @@ int cli_debug_commands_step(void)
     mmgr_line_decimal(&object, parent, 1u);
     mmgr_line_ch(&object, '}');
     (void)mmgr_line_finish(&object);
-    return debug_begun(&(DebugBegin){.start = start, .below = 1});
+    (void)debug_begun(start, 1, 0);
+    return 0;
 }

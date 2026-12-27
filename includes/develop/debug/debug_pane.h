@@ -198,6 +198,9 @@ DebugSink debug_pane_sink(const DebugPaneViewCfg *args);
 int debug_pane_step(const DebugPaneViewCfg *args);
 // when the next step falls: `now_ms` while events wait, else 0
 unsigned long long debug_pane_deadline_ms(const DebugPaneViewCfg *args);
+// With `on` 1 the events wait, and the step reads none, until a call with `on` 0. A session that starts sends events
+// before the debugger lists it, and the requests about them need it in the list
+void debug_pane_hold(const DebugPaneViewCfg *args);
 // how many rows `view` has, with a notice's among them where it has none of its own
 unsigned int debug_pane_rows(const DebugPaneViewCfg *args);
 // the row `at` of `view` into `row`. 1, or 0 past the last
@@ -221,6 +224,7 @@ struct DebugPaneViewCfg
     const DebugPaneRequestsNs *requests;
     unsigned int view;
     unsigned int at;
+    int on;
     DebugPaneRow *row;
     DebugPaneOpen *open_out;
     unsigned long long *length_out;
@@ -239,8 +243,10 @@ typedef struct
     unsigned int (*view)(const DebugPaneViewCfg *args);
     void (*view_set)(const DebugPaneViewCfg *args);
     const char *(*label)(const DebugPaneViewCfg *args);
+    void (*hold)(const DebugPaneViewCfg *args);
 } DebugPaneViewNs;
-EMBED_TABLE_LAYOUT(DebugPaneViewNs, begin, sink, step, deadline_ms, rows, row, toggle, press, view, view_set, label);
+EMBED_TABLE_LAYOUT(DebugPaneViewNs, begin, sink, step, deadline_ms, rows, row, toggle, press, view, view_set, label,
+                   hold);
 EMBED_TABLE_STORAGE DebugPaneViewNs debug_pane_view EMBED_UNUSED = {
     .begin = debug_pane_begin,
     .sink = debug_pane_sink,
@@ -253,6 +259,7 @@ EMBED_TABLE_STORAGE DebugPaneViewNs debug_pane_view EMBED_UNUSED = {
     .view = debug_pane_displayed,
     .view_set = debug_pane_view_set,
     .label = debug_pane_label,
+    .hold = debug_pane_hold,
 };
 
 // the bar's step `at` into `item`. 1, or 0 past the last

@@ -11,8 +11,11 @@
 int cli_debug_commands_command(const CliViewCommandsCfg *args);
 // whether a command left the processes of the machine as the rows of a menu to open, once for each command
 int cli_debug_commands_menu_taken(void);
-// The session of Debug File with Its C followed, in each step of the view. Once it reports its process, a session of C
-// attaches to that process. 1 where that session began, else 0
+// whether a session starts on a thread, or waits to start
+int cli_debug_commands_waits(void);
+// The session that started shown in the Debug pane, or its refusal in a notice, in each step of the view. The session
+// of Debug File with Its C followed. Once it reports its process, a session of C attaches to that process. 1 where a
+// start ended, else 0
 int cli_debug_commands_step(void);
 
 #endif

@@ -1192,7 +1192,7 @@ static void window_step_called(const GuiWindowCfg *args)
     // the free pages go back on a tick that runs for another reason
     EMBED_CALL(gui_memory.release, GuiMemoryCfg, .now_ms = now_ms);
     EMBED_CALL(busy_running.work, BusyRunningCfg,
-               .running = servers_problems_checking() || cli_symbol_commands_waits() ||
+               .running = servers_problems_checking() || cli_symbol_commands_waits() || cli_debug_commands_waits() ||
                           EMBED_CALL(cli_review_opening.reading, CliReviewOpenCfg, .root = NULL) ||
                           EMBED_CALL(cli_diff_view_source_err_msg.reading, CliDiffViewSourceErrMsgCfg, .root = NULL) ||
                           EMBED_CALL(cli_merge.working, CliMergeCfg, .at = 0u) || cli_history_commands_waits() ||

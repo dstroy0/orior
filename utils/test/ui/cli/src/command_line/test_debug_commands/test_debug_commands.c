@@ -35,8 +35,7 @@ static void called(const char *word)
 // whether `text` holds `part`
 static int holds(const char *text, const char *part)
 {
-    return cellul.has(
-        &(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
+    return cellul.has(&(CatenaFinitaCfg){.src = text, .cap = POOL_BYTES, .other = part, .other_cap = POOL_BYTES});
 }
 
 // the words that a command asks for, and the answer
@@ -122,8 +121,8 @@ static const char *s_started;
 // the member `name` of the object `object` of `json`, as text into `out`, empty where there is none
 static void member_text(const Json *json, unsigned int object, const char *name, char *out, unsigned long long size)
 {
-    const unsigned int member = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json,
-                                           .object = object, .name = name);
+    const unsigned int member =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = object, .name = name);
     unsigned long long length = 0ULL;
     const char *text = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = json,
                                   .node = member, .length_pointer = &length);
@@ -202,29 +201,47 @@ static MinimumSecurityGuard s_guard;
 static const MinimumSecurityGuard *const s_test_guard = &s_guard;
 static size_t s_refused_size;
 
-// a cell of `s_filled_after` bytes given, after which the owner's pool fills, so that the next cell finds no room
-static size_t s_filled_after;
-
 static void *temporary_refused(size_t size, const CellOwner *owner)
 {
-    void *const cell =
-        ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
-    if ((cell != NULL) && (s_filled_after != 0u) && (size == s_filled_after))
-    {
-        s_filled_after = 0u;
-        cli_unity_pool_filled(owner);
-    }
-    return cell;
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static const struct
 {
     int (*ask)(const CliViewCommandsCfg *args);
 } s_test_view = {ask_given};
+
+// Whether the events of the pane wait. The start of a thread: with `s_later` the case runs the job itself, and else the
+// call that starts it runs it
+static int s_held;
+static int s_later;
+static const Thread *s_job;
+
+static void hold_given(const DebugPaneViewCfg *args)
+{
+    s_held = args->on;
+}
+
+static int job_start_given(const ThreadCtx *args)
+{
+    s_job = s_later ? args->thread : NULL;
+    return s_later;
+}
+
+static void job_waited_given(const ThreadCtx *args)
+{
+    (void)args;
+}
+
+static const struct
+{
+    int (*job_start)(const ThreadCtx *args);
+    void (*job_waited)(const ThreadCtx *args);
+} s_test_threads = {job_start_given, job_waited_given};
 static const DebugRootNs s_test_debug_root = {.start = start_given};
 static const DebugPaneCommandNs s_test_pane_commands = {
     .command_is = command_is_given, .least = least_given, .command = command_given, .options = options_given};
-static const DebugPaneViewNs s_test_pane_view = {.sink = sink_given, .view_set = view_set_given};
+static const DebugPaneViewNs s_test_pane_view = {.sink = sink_given, .view_set = view_set_given, .hold = hold_given};
 static const PluginsLanguagesPathNs s_test_languages = {.language_for = language_given};
 
 #define g_platform_guard s_test_guard
@@ -237,6 +254,7 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #define debug_root s_test_debug_root
 #define debug_pane_commands s_test_pane_commands
 #define debug_pane_view s_test_pane_view
+#define thread_internal s_test_threads
 #include "ui/cli/src/command_line/debug_commands.c"
 #undef g_platform_guard
 #undef notice_post
@@ -248,6 +266,7 @@ static const PluginsLanguagesPathNs s_test_languages = {.language_for = language
 #undef debug_root
 #undef debug_pane_commands
 #undef debug_pane_view
+#undef thread_internal
 
 // ---- the fixture ----
 
@@ -266,7 +285,6 @@ void setUp(void)
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
     s_refused_size = 0u;
-    s_filled_after = 0u;
     cli_view_panes_begin();
     cli_unity_folder("build/debug_tree", s_tree);
     s_calls[0] = '\0';
@@ -286,6 +304,11 @@ void setUp(void)
     s_command_runs = 1;
     s_followed = 0ULL;
     s_menu = 0;
+    s_held = 0;
+    s_later = 0;
+    s_job = NULL;
+    s_start.going = 0;
+    s_start.waits = 0;
     // no breakpoint stays from an earlier case
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = NULL);
 }
@@ -302,6 +325,15 @@ static int debug_ran(const char *name, const char *const *words, unsigned int co
     (void)cli_debug_commands_command(
         &(CliViewCommandsCfg){.name = name, .words = words, .count = count, .root = s_tree, .ran_out = &answer});
     return answer;
+}
+
+// the command `name` as debug_ran runs it, whose start ends in the step after it
+static void started(const char *name, const char *const *words, unsigned int count)
+{
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, debug_ran(name, words, count), name);
+    TEST_ASSERT_TRUE(cli_debug_commands_waits());
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, cli_debug_commands_step(), name);
+    TEST_ASSERT_FALSE(cli_debug_commands_waits());
 }
 
 // the file `name` of the tree on display
@@ -354,13 +386,13 @@ void test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_p
     // the file on display, and a start that refuses with why and with no why
     displayed("main.c");
     s_start_why = "no debugger here";
-    TEST_ASSERT_EQUAL_INT(0, debug_ran("debug", NULL, 0u));
+    started("debug", NULL, 0u);
     TEST_ASSERT_EQUAL_STRING("file", s_start_type);
     TEST_ASSERT_EQUAL_STRING("c", s_start_language);
     TEST_ASSERT_EQUAL_STRING("no debugger here", s_notice);
     s_start_why = "";
     const char *const py[1] = {"tool.py"};
-    TEST_ASSERT_EQUAL_INT(0, debug_ran("record", py, 1u));
+    started("record", py, 1u);
     TEST_ASSERT_EQUAL_STRING("record", s_start_type);
     TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.debug-not-started"), s_notice);
 }
@@ -370,7 +402,7 @@ void test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_proce
     s_starts = 1;
     s_started = "{\"id\":7}";
     const char *const py[1] = {"tool.py"};
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug-mixed", py, 1u));
+    started("debug-mixed", py, 1u);
     TEST_ASSERT_TRUE(pane_footed() && holds(s_calls, "pane-view"));
     TEST_ASSERT_EQUAL_UINT64(7ULL, s_followed);
     // the session reports no process yet: the step follows it still
@@ -381,6 +413,7 @@ void test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_proce
     s_sessions = "[{\"id\":7,\"process\":4321}]";
     (void)cli_debug_commands_step();
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_followed);
+    TEST_ASSERT_EQUAL_INT(1, cli_debug_commands_step());
     TEST_ASSERT_EQUAL_STRING("process", s_start_type);
     TEST_ASSERT_EQUAL_STRING("c", s_start_language);
     TEST_ASSERT_EQUAL_STRING("7", s_start_parent);
@@ -390,7 +423,7 @@ void test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_proce
     TEST_ASSERT_EQUAL_STRING("", s_calls);
     // a record shorter than its number starts all the same
     s_started = "{}";
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug-mixed", py, 1u));
+    started("debug-mixed", py, 1u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_followed);
 }
 
@@ -414,7 +447,7 @@ void test_a_session_with_no_cell_for_its_request_does_not_start(void)
     TEST_ASSERT_EQUAL_INT(0, debug_ran("test-debug", test, 1u));
     TEST_ASSERT_EQUAL_STRING(command_line_message("debug.no-memory"), s_notice);
     s_refused_size = 0u;
-    TEST_ASSERT_EQUAL_INT(0, debug_ran("test-debug", test, 1u));
+    started("test-debug", test, 1u);
     TEST_ASSERT_EQUAL_STRING("test", s_start_type);
     // no test named: the command asks for the words
     s_calls[0] = '\0';
@@ -448,6 +481,7 @@ static void attached(const char *pid, const char *language)
     const char *const words[2] = {pid, language};
     s_start_language[0] = '\0';
     (void)debug_ran("attach-process", words, (language != NULL) ? 2u : 1u);
+    (void)cli_debug_commands_step();
 }
 
 void test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other(void)
@@ -555,7 +589,7 @@ void test_a_plain_debug_that_starts_follows_no_process_and_a_long_record_starts(
     s_starts = 1;
     s_started = "{\"id\":7}";
     const char *const py[1] = {"tool.py"};
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug", py, 1u));
+    started("debug", py, 1u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_followed);
     TEST_ASSERT_EQUAL_STRING("file", s_start_type);
     // a record of the session longer than the call reads
@@ -563,27 +597,30 @@ void test_a_plain_debug_that_starts_follows_no_process_and_a_long_record_starts(
     memor.set(&(MemoriaCfg){.dst = s_record, .val = '9', .bytes = sizeof(s_record) - 1u});
     memor.cpy(&(MemoriaCfg){.dst = s_record, .src = "{\"id\":", .bytes = 6u});
     s_started = s_record;
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug-mixed", py, 1u));
+    started("debug-mixed", py, 1u);
 }
 
 void test_a_request_that_the_pool_has_no_room_to_read_starts_nothing(void)
 {
-    const unsigned long long options = 2ULL * DEBUG_OPTION_TEXTS * (NAME_MAX_LEN + 3u);
-    s_filled_after = options + 256ULL + CLI_UNITY_LENGTH("{\"type\":\"test\",\"id\":\"t1\"}");
+    s_starts = 1;
+    s_later = 1;
     const char *const test[1] = {"t1"};
-    const int ran = debug_ran("test-debug", test, 1u);
-    cli_unity_pool_emptied();
-    TEST_ASSERT_EQUAL_INT(0, ran);
+    TEST_ASSERT_EQUAL_INT(1, debug_ran("test-debug", test, 1u));
+    // the pool refuses the cell of the thread, and the step gives the notice
+    s_refused_size = (size_t)s_start.one.size + 1u;
+    s_job->run(s_job->context);
+    s_refused_size = 0u;
+    TEST_ASSERT_EQUAL_INT(1, cli_debug_commands_step());
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.debug-not-started"), s_notice);
     TEST_ASSERT_EQUAL_STRING("", s_start_type);
 }
-
 
 // ---- Attach to Address ----
 
 void test_an_attach_to_an_address_starts_at_its_host_and_port_with_the_folder_of_its_tree(void)
 {
     const char *const words[2] = {"10.0.0.2:5678", "/srv/app"};
-    (void)debug_ran("attach-address", words, 2u);
+    started("attach-address", words, 2u);
     TEST_ASSERT_EQUAL_STRING("address", s_start_type);
     TEST_ASSERT_EQUAL_STRING("10.0.0.2", s_start_host);
     TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
@@ -591,7 +628,7 @@ void test_an_attach_to_an_address_starts_at_its_host_and_port_with_the_folder_of
     // the host is the text before the last colon, and no folder is no remote
     const char *const host_six[1] = {"[::1]:5678"};
     s_start_remote[0] = '\0';
-    (void)debug_ran("attach-address", host_six, 1u);
+    started("attach-address", host_six, 1u);
     TEST_ASSERT_EQUAL_STRING("[::1]", s_start_host);
     TEST_ASSERT_EQUAL_STRING("5678", s_start_port);
     TEST_ASSERT_EQUAL_STRING("", s_start_remote);
@@ -603,7 +640,7 @@ void test_an_attach_to_an_address_with_no_port_has_none_and_one_with_no_words_as
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         s_start_port[0] = '\0';
-        (void)debug_ran("attach-address", &s_portless[at], 1u);
+        started("attach-address", &s_portless[at], 1u);
         TEST_ASSERT_EQUAL_STRING("", s_start_port);
     }
     s_calls[0] = '\0';
@@ -625,8 +662,40 @@ void test_restart_begins_the_last_start_again(void)
     s_starts = 1;
     s_started = "{\"id\":7}";
     const char *const test[1] = {"t1"};
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("test-debug", test, 1u));
+    started("test-debug", test, 1u);
     s_start_type[0] = '\0';
-    TEST_ASSERT_EQUAL_INT(1, debug_ran("restart-debug", NULL, 0u));
+    started("restart-debug", NULL, 0u);
     TEST_ASSERT_EQUAL_STRING("test", s_start_type);
+}
+
+void test_a_start_on_a_thread_keeps_the_events_of_the_pane_and_the_next_start_waits(void)
+{
+    s_starts = 1;
+    s_started = "{\"id\":7}";
+    s_later = 1;
+    const char *const py[1] = {"tool.py"};
+    const char *const test[1] = {"t1"};
+    TEST_ASSERT_EQUAL_INT(1, debug_ran("debug-mixed", py, 1u));
+    // the call returns before the debugger gets the start, and the step waits for the end
+    TEST_ASSERT_EQUAL_STRING("", s_start_type);
+    TEST_ASSERT_TRUE(s_held);
+    TEST_ASSERT_EQUAL_INT(0, cli_debug_commands_step());
+    TEST_ASSERT_FALSE(pane_footed());
+    // the next start waits for this one, and the module refuses one more
+    TEST_ASSERT_EQUAL_INT(1, debug_ran("test-debug", test, 1u));
+    TEST_ASSERT_EQUAL_INT(0, debug_ran("debug", py, 1u));
+    const Thread *const first = s_job;
+    s_job = NULL;
+    first->run(first->context);
+    TEST_ASSERT_EQUAL_STRING("file", s_start_type);
+    TEST_ASSERT_EQUAL_INT(1, cli_debug_commands_step());
+    TEST_ASSERT_TRUE(pane_footed());
+    TEST_ASSERT_EQUAL_UINT64(7ULL, s_followed);
+    // the second start goes on now, and the events wait for it
+    TEST_ASSERT_TRUE(s_held && cli_debug_commands_waits());
+    TEST_ASSERT_NOT_NULL(s_job);
+    s_job->run(s_job->context);
+    TEST_ASSERT_EQUAL_STRING("test", s_start_type);
+    TEST_ASSERT_EQUAL_INT(1, cli_debug_commands_step());
+    TEST_ASSERT_FALSE(s_held || cli_debug_commands_waits());
 }

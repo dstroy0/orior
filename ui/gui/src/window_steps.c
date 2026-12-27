@@ -307,7 +307,8 @@ void window_reports_step(const GuiWindowCtx *args)
     // the Debug pane's events read as its sessions' adapters report them
     EMBED_CALL(gui_redraw.owe_where, GuiRedrawCfg,
                .on = EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = command_line_root(), .now_ms = now_ms));
-    // a session of Debug File with Its C followed until it reports its process, then its native code attached
+    // A session that started shown. A session of Debug File with Its C followed until it reports its process, then its
+    // native code attached
     if (cli_debug_commands_step())
     {
         EMBED_CALL(window_view_result_shown, GuiWindowCtx, .window_read = window);
