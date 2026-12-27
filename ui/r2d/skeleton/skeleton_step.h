@@ -43,6 +43,7 @@ typedef struct
     double number;
     const char *text;
     unsigned long long length;
+    const R2dSkeletonTransformGrid *grid_read;
     R2dSkeletonFieldOwner own;
     unsigned int row;
     float y;
@@ -236,6 +237,15 @@ int skeleton_step_constraint_keyed_called(const SkeletonStepCfg *args);
 int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_constraint_pasted` (skeleton_editor.h)
 unsigned int skeleton_step_constraint_pasted_called(const SkeletonStepCfg *args);
+// The grid `grid_read` put into the statement of the picked transform constraint, whose grid is that of the read. The
+// property of the bones of a new wire gets a mix of 1 where its mix is 0. With no wire left, each mix gets 0. 1 where
+// the text changed (skeleton_step_grid.c)
+int skeleton_step_grid_put(const SkeletonStepCfg *args);
+// the text `text` typed into the number `at` of the grid, and a step of `steps` of that number (skeleton_step_grid.c)
+int skeleton_step_grid_typed(const SkeletonStepCfg *args);
+int skeleton_step_grid_stepped(const SkeletonStepCfg *args);
+// the work of `r2d_skeleton_constraint_mapped` (skeleton_editor.h)
+int skeleton_step_constraint_mapped_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_constraint_globaled` (skeleton_editor.h)
 int skeleton_step_constraint_globaled_called(const SkeletonStepCfg *args);
 // the order of `ordered` put into the text of the view `key`. 1 where the text changed

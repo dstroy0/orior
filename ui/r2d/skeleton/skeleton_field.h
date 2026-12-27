@@ -8,7 +8,7 @@
 
 // What a field belongs to: the bar of the Dopesheet, a transform tool, and Length of a bone. Then come the digits of a
 // color, the count of Split, the name of Rename, the search of the tree, and Find and replace. Slot Color, an event, a
-// constraint, the Export pane and a slider of a floating pane follow
+// constraint, the Export pane and a slider of a floating pane follow. Last is the grid of a transform constraint
 #define R2D_SKELETON_FIELD_OF_BAR 0u
 #define R2D_SKELETON_FIELD_OF_VALUE 1u
 #define R2D_SKELETON_FIELD_OF_LENGTH 2u
@@ -22,6 +22,7 @@
 #define R2D_SKELETON_FIELD_OF_CONSTRAINT 10u
 #define R2D_SKELETON_FIELD_OF_EXPORT 11u
 #define R2D_SKELETON_FIELD_OF_SLIDER 12u
+#define R2D_SKELETON_FIELD_OF_GRID 13u
 
 typedef struct R2dSkeletonFieldCfg R2dSkeletonFieldCfg;
 

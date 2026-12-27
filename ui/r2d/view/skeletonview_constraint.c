@@ -26,7 +26,7 @@ static int s_constraint_top;
 static int constraint_labelled(const R2dSkeletonConstraintRow *row)
 {
     return (row->type == R2D_SKELETON_CONSTRAINT_NAME) || (row->type == R2D_SKELETON_CONSTRAINT_NUMBER) ||
-           (row->type == R2D_SKELETON_CONSTRAINT_KEY);
+           (row->type == R2D_SKELETON_CONSTRAINT_KEY) || (row->type == R2D_SKELETON_CONSTRAINT_MAP);
 }
 
 // the count of the lines of the rows of `shown`
@@ -50,14 +50,16 @@ int skeletonview_constraint_height(const SkeletonviewCtx *args)
     return (shows > 0) ? (shows * bar) : 0;
 }
 
-// the width of the widest label at the left of a line
-static int constraint_column(const SkeletonviewCtx *args)
+// The width of the widest label at the left of a line. The lines of the grid of a transform, for a `mapped` of 1, have
+// a column of their own. Their short labels leave more room to their numbers
+static int constraint_column(const SkeletonviewCtx *args, int mapped)
 {
     int most = 0;
     for (unsigned int at = 0u; at < args->shown->constraint.rows; at += 1u)
     {
         const R2dSkeletonConstraintRow *const row = &args->shown->constraint.row[at];
-        const int first = (row->beside == 0) && constraint_labelled(row);
+        const int alike = (row->type == R2D_SKELETON_CONSTRAINT_MAP) == mapped;
+        const int first = alike && (row->beside == 0) && constraint_labelled(row);
         const int own =
             first ? EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = args->work, .text = row->label) : 0;
         most = (own > most) ? own : most;
@@ -107,9 +109,15 @@ static int constraint_property_laid(const SkeletonviewCtx *args)
     const int gap = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = work, .pixels = R2D_SKELETONVIEW_GAP);
     const Rect line = args->rect;
     const int label = (row->beside == 0)
-                          ? (constraint_column(args) + gap)
+                          ? (constraint_column(args, row->type == R2D_SKELETON_CONSTRAINT_MAP) + gap)
                           : EMBED_CALL(skeletonview_word_width, SkeletonviewCtx, .work = work, .text = row->label);
     parts[CONSTRAINT_LABEL] = (Rect){args->start, line.y, label, line.height};
+    if (row->type == R2D_SKELETON_CONSTRAINT_MAP)
+    {
+        EMBED_CALL(skeletonview_grid_laid, SkeletonviewCtx, .work = work, .laid_out = args->laid_out, .at = args->at,
+                   .start = args->start + label, .rect = line);
+        return line.x + line.width;
+    }
     int right = line.x + line.width;
     if ((row->state != R2D_SKELETON_EDITOR_KEY_OFF) || (row->edits != 0u))
     {
@@ -219,6 +227,11 @@ unsigned int skeletonview_constraint_press(const SkeletonviewCtx *args)
     }
     const unsigned int at = place / R2D_SKELETONVIEW_CONSTRAINT_PARTS;
     const unsigned int part = place % R2D_SKELETONVIEW_CONSTRAINT_PARTS;
+    if (shown->row[at].type == R2D_SKELETON_CONSTRAINT_MAP)
+    {
+        const SkeletonviewCtx own = {.work = args->work, .shown = args->shown, .at = at};
+        return skeletonview_grid_press(&own, part);
+    }
     if ((shown->row[at].edits != 0u) &&
         ((part == R2D_SKELETONVIEW_CONSTRAINT_PENCIL) || (part == R2D_SKELETONVIEW_CONSTRAINT_CLEAR)))
     {
@@ -351,6 +364,13 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
                        .rect = parts[CONSTRAINT_MAIN], .text = row->label, .lit = row->lit);
             continue;
         }
+        if (row->type == R2D_SKELETON_CONSTRAINT_MAP)
+        {
+            EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = label, .text = row->label);
+            EMBED_CALL(skeletonview_grid_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = laid,
+                       .at = at);
+            continue;
+        }
         const int numbers = row->type == R2D_SKELETON_CONSTRAINT_NUMBER;
         EMBED_CALL(skeletonview_word_draw, SkeletonviewCtx, .work = work, .rect = label, .text = row->label,
                    .lit = numbers ? (unsigned long long)row->lit : 0ULL);
@@ -392,4 +412,5 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
                        .rect = parts[R2D_SKELETONVIEW_CONSTRAINT_KEYING], .at = row->state);
         }
     }
+    EMBED_CALL(skeletonview_grid_wires_draw, SkeletonviewCtx, .work = work, .shown = args->shown, .laid = laid);
 }

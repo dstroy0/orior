@@ -644,6 +644,12 @@ static unsigned int skeletonview_moved(const WorkCfg *args)
     {
         return WORK_TAKEN;
     }
+    const unsigned int wired =
+        EMBED_CALL(skeletonview_grid_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
+    if (wired != WORK_PASSED)
+    {
+        return wired;
+    }
     const unsigned int tinted =
         EMBED_CALL(skeletonview_tint_moved, SkeletonviewCtx, .work = args, .shown = &shown, .laid = &laid);
     if (tinted != WORK_PASSED)
@@ -800,6 +806,7 @@ static void skeletonview_released(const WorkCfg *args)
     EMBED_CALL(r2d_skeleton_editor.view, R2dSkeletonEditorCfg, .shown_out = &shown);
     (void)EMBED_CALL(skeletonview_parent_released, SkeletonviewCtx, .work = args, .shown = &shown);
     (void)skeletonview_drawn_released();
+    skeletonview_grid_released();
     EMBED_CALL(skeletonview_weights_released, SkeletonviewCtx, .work = args, .shown = &shown);
     EMBED_CALL(skeletonview_weights_clicked, SkeletonviewCtx, .work = args, .shown = &shown);
     (void)EMBED_CALL(r2d_skeleton_playback.released, R2dSkeletonEditorCfg, .key = shown.key);

@@ -478,8 +478,10 @@ typedef struct
 #define R2D_SKELETON_FIELD_EVENT (R2D_SKELETON_FIELD_TINT + R2D_SKELETON_TINT_FIELDS)
 // the fields of the rows of a constraint (skeleton_editor.c)
 #define R2D_SKELETON_FIELD_CONSTRAINT (R2D_SKELETON_FIELD_EVENT + R2D_SKELETON_EVENT_FIELDS)
+// the fields of the grid of a transform constraint, R2D_SKELETON_GRID_NUMBERS for each line (skeleton_transform_grid.h)
+#define R2D_SKELETON_FIELD_GRID (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
 // the fields of the rows of the Export pane, and then those of the texts of the dialogs (skeleton_exporter.h)
-#define R2D_SKELETON_FIELD_EXPORT (R2D_SKELETON_FIELD_CONSTRAINT + R2D_SKELETON_CONSTRAINT_ROWS)
+#define R2D_SKELETON_FIELD_EXPORT (R2D_SKELETON_FIELD_GRID + R2D_SKELETON_GRID_FIELDS)
 // The fields of the numbers of the sliders of the floating panes: R2D_SKELETON_PANE_SLIDERS for each pane, in the order
 // of the panes (skeleton_editor.c)
 #define R2D_SKELETON_PANE_SLIDERS 16u

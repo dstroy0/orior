@@ -96,6 +96,9 @@ int skeleton_move_field_put(const SkeletonMoveCfg *args)
     case R2D_SKELETON_FIELD_OF_CONSTRAINT:
         return skeleton_step_constraint_typed(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = own.at, .text = text, .length = length});
+    case R2D_SKELETON_FIELD_OF_GRID:
+        return skeleton_step_grid_typed(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = own.at, .text = text, .length = length});
     case R2D_SKELETON_FIELD_OF_EXPORT:
         skeleton_read_field_export_put(&(SkeletonReadCfg){.state = args->state});
         return 0;
@@ -125,6 +128,9 @@ int skeleton_move_field_step_put(const SkeletonMoveCfg *args)
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .field = args->own.at, .steps = share});
     case R2D_SKELETON_FIELD_OF_CONSTRAINT:
         return skeleton_step_constraint_stepped(
+            &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = args->own.at, .steps = share});
+    case R2D_SKELETON_FIELD_OF_GRID:
+        return skeleton_step_grid_stepped(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = args->own.at, .steps = share});
     case R2D_SKELETON_FIELD_OF_SLIDER:
         return skeleton_move_slider_stepped(

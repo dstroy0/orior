@@ -135,6 +135,20 @@ void skeleton_call_constraint_followed(const SkeletonCallCfg *args)
                    .text_out = args->owns->constraint->texts[at]);
     }
     args->owns->constraint->row_count = count;
+    for (unsigned int at = 0u; read->found && (at < R2D_SKELETON_GRID_FIELDS); at += 1u)
+    {
+        const unsigned int line = at / R2D_SKELETON_GRID_NUMBERS;
+        const unsigned int number = at % R2D_SKELETON_GRID_NUMBERS;
+        const int wired = EMBED_CALL(r2d_skeleton_transform_grid.wired, R2dSkeletonTransformGridCfg,
+                                     .grid_read = &read->grid, .from = line, .number = number);
+        // a number with no wire shows no text
+        args->owns->constraint->grid_texts[at][0] = '\0';
+        if (wired)
+        {
+            EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = read->grid.numbers[line][number],
+                       .places = R2D_CONSTRAINT_PLACES, .text_out = args->owns->constraint->grid_texts[at]);
+        }
+    }
 }
 
 unsigned int skeleton_call_constraint_name_chosen(const SkeletonCallCfg *args)
@@ -166,7 +180,8 @@ void skeleton_call_constraint_shown(const SkeletonCallCfg *args)
     const int found = read->constraint < REDDO2D_CONSTRAINTS;
     EMBED_CALL(r2d_skeleton_constraint_rule.rowed, R2dSkeletonConstraintRuleCfg,
                .rules_read = args->owns->constraint->rows, .rules = args->owns->constraint->row_count,
-               .read_from = read, .texts = args->owns->constraint->texts, .links = args->owns->constraint->linked,
+               .read_from = read, .texts = args->owns->constraint->texts,
+               .grid_texts = args->owns->constraint->grid_texts, .links = args->owns->constraint->linked,
                .changed = found ? args->owns->constraint->changed[read->constraint] : 0u,
                .setup = args->state->editor->mode == R2D_SKELETON_EDITOR_SETUP,
                .animates = skeleton_read_inherit_animates(&(SkeletonReadCfg){.state = args->state}),
@@ -202,6 +217,17 @@ const char *skeleton_call_constraint_text(const SkeletonCallCfg *args)
                : NULL;
 }
 
+const char *skeleton_call_grid_text(const SkeletonCallCfg *args)
+{
+    skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+    const R2dSkeletonConstraintRead *const read = &args->owns->constraint->read;
+    const int takes = read->found && (read->kind == REDDO2D_CONSTRAINT_TRANSFORM) &&
+                      (args->state->editor->mode == R2D_SKELETON_EDITOR_SETUP) && (args->at < R2D_SKELETON_GRID_FIELDS);
+    return (takes && (args->owns->constraint->grid_texts[args->at][0] != '\0'))
+               ? args->owns->constraint->grid_texts[args->at]
+               : NULL;
+}
+
 int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args)
 {
     skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
@@ -210,6 +236,7 @@ int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args)
     if (args->owns->copied->held)
     {
         args->owns->copied->kind = read->kind;
+        args->owns->copied->grid = read->grid;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->copied->values, .src = read->values,
                    .bytes = sizeof(read->values));
         skeleton_call_toasted(&(SkeletonCallCfg){

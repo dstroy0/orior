@@ -372,6 +372,14 @@ int skeleton_step_constraint_pasted_setup(const SkeletonStepCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = args->state->constraint->rows, .bytes = sizeof(rows));
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = values, .src = args->state->constraint->read.values,
                .bytes = sizeof(values));
+    if (args->state->copied->kind == REDDO2D_CONSTRAINT_TRANSFORM)
+    {
+        now_written |=
+            skeleton_step_grid_put(&(SkeletonStepCfg){.state = args->state,
+                                                      .owns = args->owns,
+                                                      .grid_read = &args->state->copied->grid,
+                                                      .drag = now_written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
+    }
     int led = 0;
     for (unsigned int row = 0u; row < count; row += 1u)
     {

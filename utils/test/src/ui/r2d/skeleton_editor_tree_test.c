@@ -1434,12 +1434,11 @@ static void settings_checked(Raster *raster, Work *work, const WindowFrame *fram
     drawn(raster, work, frame, palette);
     cli_check(key_typed(work, frame, "Mod+C") == (int)WORK_TAKEN, "Ctrl+C copies the settings of a constraint");
     (void)row_pressed(work, frame, REDDO2D_TREE_CONSTRAINT, "twin");
-    cli_check(
-        (key_typed(work, frame, "Mod+V") == (int)WORK_EDITED) &&
-            view_holds(key,
-                       "transform twin bones root.hand target root.goal order 1 local true x 3 mixX 0.5 mixY 0.25\n") &&
-            constraint_shows("Translate X", "3") && constraint_shows("Translate X Mix", "50"),
-        "Ctrl+V gives them to another one, which keeps its bones, its target and its order");
+    cli_check((key_typed(work, frame, "Mod+V") == (int)WORK_EDITED) &&
+                  view_holds(key, "transform twin bones root.hand target root.goal order 1 local true localTarget true "
+                                  "x 3 mixX 0.5 mixY 0.25\n") &&
+                  constraint_shows("Translate X Offset", "3") && constraint_shows("Translate X Mix", "50"),
+              "Ctrl+V gives them to another one, which keeps its bones, its target and its order");
     arm_undone(work, frame, key);
     cli_check(view_holds(key, "transform twin bones root.hand target root.goal order 1\n"),
               "one undo takes back each pasted setting");

@@ -1055,6 +1055,17 @@ void skeletonview_toast_draw(const SkeletonviewCtx *args);
 // five lay the rows out, give the part under the pointer, press it, move the lines for the wheel, and draw them
 int skeletonview_constraint_height(const SkeletonviewCtx *args);
 void skeletonview_constraint_laid(const SkeletonviewCtx *args);
+// The line of the grid of a transform constraint at the row `at`, laid on the line `rect` from the place `start` on.
+// The press of its part `part` comes next, and then its drawing (skeletonview_grid.c)
+void skeletonview_grid_laid(const SkeletonviewCtx *args);
+unsigned int skeletonview_grid_press(const SkeletonviewCtx *args, unsigned int part);
+void skeletonview_grid_draw(const SkeletonviewCtx *args);
+// the wires of the grid, and the one that a drag holds (skeletonview_grid.c)
+void skeletonview_grid_wires_draw(const SkeletonviewCtx *args);
+// A move of the pointer while a press holds a wire of the grid. The wire ends at the first node of the other half. With
+// no wire it gives WORK_PASSED. The release of the press comes next (skeletonview_grid.c)
+unsigned int skeletonview_grid_moved(const SkeletonviewCtx *args);
+void skeletonview_grid_released(void);
 int skeletonview_constraint_hit(const SkeletonviewCtx *args);
 unsigned int skeletonview_constraint_press(const SkeletonviewCtx *args);
 int skeletonview_constraint_wheel(const SkeletonviewCtx *args);

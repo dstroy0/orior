@@ -137,6 +137,9 @@ unsigned int skeleton_call_constraint_choice(const SkeletonCallCfg *args);
 // The text of the number in the row `at`, NULL where it takes no change. The two calls after it put the text of the
 // open field, and step the number. Each gives 1 where the text of the view changed
 const char *skeleton_call_constraint_text(const SkeletonCallCfg *args);
+// The text of the number `at` of the grid of the picked transform constraint. NULL in animate mode, and for a number
+// with no wire (skeleton_call_slot.c)
+const char *skeleton_call_grid_text(const SkeletonCallCfg *args);
 // the work of `r2d_skeleton_constraint_copied` (skeleton_editor.h)
 int skeleton_call_constraint_copied_called(const SkeletonCallCfg *args);
 // the work of `r2d_skeleton_constraint_noted` (skeleton_editor.h)

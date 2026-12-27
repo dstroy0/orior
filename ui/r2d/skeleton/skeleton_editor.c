@@ -1031,6 +1031,11 @@ int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args)
         &(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
 }
 
+int r2d_skeleton_constraint_mapped(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_step_constraint_mapped_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
+}
+
 // The order of the constraints in the tree, as in Spine. The constraint at the top
 // applies first. In setup mode a drag puts a constraint between two others, and Reset of the row Constraints gives an
 // order that fits them (constraint_order.h). Both write the keys `order` as one step of undo

@@ -373,6 +373,14 @@ it from 0 to 1. An ik of two bones has Positive and Softness, and an ik of one b
 Scale Y of an ik and of a physics constraint has the words None, Uniform and Volume. With Uniform a bone that stretches
 keeps its shape, and with Volume it keeps its area.
 
+A transform constraint has the grid of Spine 4.3 (`skeletonview_grid.c`). Each line is a property. Its Min and Max on the
+target are at the left, and those on the bones are at the right. A drag from a node of one side to a node of the other
+side puts a wire there. The same drag takes that wire away. A wire maps the range of its property on the target to the
+range of its property on the bones.
+
+Local Source reads the target in its own space, and Local Target moves the bones in theirs. Additive adds to the pose of
+the bones. Clamp keeps each property inside its range.
+
 Match of a transform constraint sets the offsets, so that they hold the first bone at its place on show. Link sliders
 moves each mix with one of them. A path constraint has the words of its modes under its spacing, its position and its
 rotate mix.

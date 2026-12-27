@@ -9,6 +9,7 @@
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "skeleton_key_state.h"
 #include "skeleton_number.h"
+#include "skeleton_transform_grid.h"
 
 typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 
@@ -23,7 +24,9 @@ typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 #define R2D_SKELETON_CONSTRAINT_KEY 5u
 #define R2D_SKELETON_CONSTRAINT_LINK 6u
 #define R2D_SKELETON_CONSTRAINT_SWITCH 7u
-#define R2D_SKELETON_CONSTRAINT_ROWS 20u
+// a line of the grid of a transform, whose value is one of REDDO2D_PROPERTY_*
+#define R2D_SKELETON_CONSTRAINT_MAP 8u
+#define R2D_SKELETON_CONSTRAINT_ROWS 28u
 #define R2D_SKELETON_CONSTRAINT_CHOICES 4u
 
 // the timelines of a constraint, from `mix` on, each with a bit
@@ -98,7 +101,7 @@ typedef struct
 
 // The read of the constraint of the place `constraint`: whether the text has it, its kind, its line and the count of
 // its bones. Then come its values, the timelines with a key at the frame on show, and its names. The lines of its
-// bones and of its target follow, and the offsets that Match gives.
+// bones and of its target follow, the offsets that Match gives, and the grid of a transform.
 //
 // Last is a bit for each physics constraint of the text. The bits after it are for the constraints with a reset key at
 // the frame on show
@@ -115,6 +118,7 @@ typedef struct
     unsigned int bone_lines[REDDO2D_BONES];
     unsigned int target_line;
     double match[R2D_CONSTRAINT_AMOUNTS];
+    R2dSkeletonTransformGrid grid;
     unsigned long long physics;
     unsigned long long reset;
     // the frames of a second
@@ -144,11 +148,14 @@ typedef struct
 } R2dSkeletonConstraintRow;
 
 // The properties of the picked constraint. A selected region or mesh gives the rows of its sequence there
-// (skeleton_editor.c). There are 0 rows for each other selection
+// (skeleton_editor.c). There are 0 rows for each other selection. `grid` has the wires of a transform, and `grid_texts`
+// the text of each of its numbers, empty for one with no wire. Both are NULL for another constraint
 typedef struct
 {
     unsigned int rows;
     R2dSkeletonConstraintRow row[R2D_SKELETON_CONSTRAINT_ROWS];
+    const R2dSkeletonTransformGrid *grid;
+    const char (*grid_texts)[R2D_SKELETON_FIELD_BYTES];
 } R2dSkeletonConstraintShown;
 
 // The rules of the kind of the read into `rules_out`, a table of R2D_SKELETON_CONSTRAINT_ROWS, and their count. A rule
@@ -233,6 +240,7 @@ struct R2dSkeletonConstraintRuleCfg
     const unsigned int *changed_read;
     const float (*change)[REDDO2D_CONSTRAINT_VALUES];
     const char (*texts)[R2D_SKELETON_FIELD_BYTES];
+    const char (*grid_texts)[R2D_SKELETON_FIELD_BYTES];
     unsigned int switches;
     unsigned int limited;
     unsigned int named;

@@ -365,6 +365,9 @@ const char *skeleton_step_field_text_shown(const SkeletonStepCfg *args)
     case R2D_SKELETON_FIELD_OF_CONSTRAINT:
         return skeleton_call_constraint_text(
             &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->own.at});
+    case R2D_SKELETON_FIELD_OF_GRID:
+        return skeleton_call_grid_text(
+            &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .at = args->own.at});
     case R2D_SKELETON_FIELD_OF_EXPORT:
         return skeleton_read_field_export_text(&(SkeletonReadCfg){.state = args->state, .at = args->own.at});
     case R2D_SKELETON_FIELD_OF_SLIDER:

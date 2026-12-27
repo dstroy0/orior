@@ -1222,7 +1222,7 @@ static void constraints_checked(Raster *raster, Work *work, const WindowFrame *f
     (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + tree_row_found(REDDO2D_TREE_CONSTRAINT, "copy"));
     drawn(raster, work, frame, palette);
     cli_check((constraint_pressed(work, frame, "Match", 0u) == (int)WORK_EDITED) &&
-                  view_holds(key, "mixShearY 0 x -8 y -6\n") && constraint_shows("Translate X", "-8"),
+                  view_holds(key, "mixShearY 0 x -8 y -6\n") && constraint_shows("Translate X Offset", "-8"),
               "Match sets the offsets to the place of the first bone from the target");
     arm_undone(work, frame, key);
     cli_check(view_holds(key, "mixScaleX 0 mixShearY 0\n"), "one undo takes the offsets of Match back");
@@ -1334,6 +1334,89 @@ static void dots_checked(Work *work, const WindowFrame *frame)
     cli_check(shown_read().tree[wave].dot == R2D_SKELETON_TREE_DOT_ON, "a press on its name makes it active too");
     EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+}
+
+// The place of the part `part` of the row with the label `label` of the grid of a transform
+static int grid_part_found(Work *work, const WindowFrame *frame, const char *label, unsigned int part, int *x_out,
+                           int *y_out)
+{
+    return part_found(work, frame,
+                      R2D_SKELETONVIEW_CONSTRAINT + (constraint_row(label) * R2D_SKELETONVIEW_CONSTRAINT_PARTS) + part,
+                      x_out, y_out);
+}
+
+// A drag of a wire from the part `from` of the row `label` to the part `to` of the row `end`. The answer of its move
+static unsigned int grid_wired(Work *work, const WindowFrame *frame, const char *label, unsigned int from,
+                               const char *end, unsigned int to)
+{
+    int x = 0;
+    int y = 0;
+    int last_x = 0;
+    int last_y = 0;
+    if (!grid_part_found(work, frame, label, from, &x, &y) || !grid_part_found(work, frame, end, to, &last_x, &last_y))
+    {
+        return WORK_PASSED;
+    }
+    (void)key_pressed(work, frame,
+                      R2D_SKELETONVIEW_CONSTRAINT + (constraint_row(label) * R2D_SKELETONVIEW_CONSTRAINT_PARTS) + from,
+                      x + 1, y + 1, 0u, 1u);
+    const unsigned int answer = moved_to(work, frame, last_x + 1, last_y + 1, 0u);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    return answer;
+}
+
+// The grid of a transform constraint. A drag between two nodes puts a wire there or takes it away, and its numbers type
+static void grid_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_gantry[] = "skeleton gantry\n"
+                                   "x -8\n"
+                                   "y -8\n"
+                                   "size 32 32\n"
+                                   "bone root\n"
+                                   "bone root.goal x 12 y 6\n"
+                                   "bone root.tail x 4 length 6\n"
+                                   "transform copy bones root.tail target root.goal mixRotate 0 mixX 0 mixScaleX 0 "
+                                   "mixShearY 0\n";
+    file_written("skel/gantry.skeleton", s_gantry);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/gantry.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    baked("skel/gantry.skeleton", s_gantry, 1ULL);
+    (void)editor_stepped(key, "skel/gantry.skeleton");
+    EMBED_CALL(r2d_skeleton_editor.moded, R2dSkeletonEditorCfg, .mode = R2D_SKELETON_EDITOR_SETUP);
+    (void)row_pressed(work, frame, REDDO2D_TREE_CONSTRAINT, "copy");
+    drawn(raster, work, frame, palette);
+    const R2dSkeletonEditorShown shown = shown_read();
+    cli_check((shown.constraint.grid != NULL) && (shown.constraint.grid->wires[REDDO2D_PROPERTY_X] == 0u) &&
+                  (shown.constraint.grid_texts[REDDO2D_PROPERTY_X * R2D_SKELETON_GRID_NUMBERS][0] == '\0'),
+              "a transform with no mix has a grid with no wire, and its numbers show no text");
+    cli_check((grid_wired(work, frame, "Translate X", 2u, "Rotate", 3u) == WORK_EDITED) &&
+                  view_holds(key, "target root.goal mixX 0 mixScaleX 0 mixShearY 0 x.rotate \"0 0 360 3.6\"\n"),
+              "a drag from a node of the target to one of the bones puts a map there, with its mix");
+    drawn(raster, work, frame, palette);
+    (void)constraint_pressed(work, frame, "Translate X", 1u);
+    (void)field_typed(work, frame, "50");
+    cli_check((key_typed(work, frame, "Enter") == (int)WORK_EDITED) &&
+                  view_holds(key, "mixShearY 0 x.rotate \"0 0 360 7.2\"\n"),
+              "the most of the target types, and the scale of the map follows it");
+    cli_check((grid_wired(work, frame, "Scale Y", 3u, "Translate X", 2u) == WORK_EDITED) &&
+                  view_holds(key, "x.scaleY \"0 0 1 0.02\"") && view_holds(key, "x.rotate \"0 0 360 7.2\""),
+              "a drag from the bones to the target puts a second wire on one property");
+    arm_undone(work, frame, key);
+    cli_check(view_holds(key, "mixX 0 mixScaleX 0 mixShearY 0 x.rotate \"0 0 360 7.2\"\n"),
+              "one undo takes back the map and its mix");
+    cli_check((grid_wired(work, frame, "Translate X", 2u, "Rotate", 3u) == WORK_EDITED) &&
+                  view_holds(key, "target root.goal mixX 0 mixScaleX 0 mixShearY 0 mixRotate 0\n"),
+              "the same drag takes the last wire away, and each mix is then 0");
+    arm_undone(work, frame, key);
+    cli_check((constraint_pressed(work, frame, "Clamp", 0u) == (int)WORK_EDITED) && view_holds(key, " clamp true"),
+              "Clamp has a check of its own");
+    arm_undone(work, frame, key);
+    cli_check((constraint_pressed(work, frame, "Local Source", 0u) == (int)WORK_EDITED) &&
+                  view_holds(key, " local true localTarget false") &&
+                  (shown_read().constraint.row[constraint_row("Local Target")].lit == 0u),
+              "Local Source leaves Local Target as it is");
+    view_ended(key);
 }
 
 // The position handle of the selected path: its place, a drag of it in each mode, and a press with Ctrl
@@ -1738,6 +1821,7 @@ int program_main(int word_count, char **words)
     graph_dots_checked(&room.work, &room.frame);
     dots_checked(&room.work, &room.frame);
     position_checked(&room.raster, &room.work, &room.frame, room.palette);
+    grid_checked(&room.raster, &room.work, &room.frame, room.palette);
     camera_checked(&room.raster, &room.work, &room.frame, room.palette);
     reset_checked(&room.work, &room.frame);
     sharp_checked(&room.raster, &room.work, &room.frame, room.palette);

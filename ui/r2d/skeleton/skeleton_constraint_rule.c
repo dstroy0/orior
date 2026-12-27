@@ -45,6 +45,10 @@
     {"Scale Y",    R2D_SKELETON_CONSTRAINT_WORDS,   (value_), "scaleY", 1.0, 0.0, 2.0, 1.0, 0.0,                       \
      REDDO2D_NONE, (flags_) | R2D_CONSTRAINT_SCALED}
 
+// a line of the grid of a transform, for the property `value_`
+#define CONSTRAINT_MAPPED(label_, value_)                                                                              \
+    {(label_), R2D_SKELETON_CONSTRAINT_MAP, (value_), NULL, 1.0, 0.0, 0.0, 1.0, 0.0, REDDO2D_NONE, 0u}
+
 static const R2dSkeletonConstraintRule s_ik_rows[] = {
     CONSTRAINT_NAMED("Parent", R2D_CONSTRAINT_BONES, 0u),
     CONSTRAINT_NAMED("Child", R2D_CONSTRAINT_CHILD, 0u),
@@ -61,19 +65,28 @@ static const R2dSkeletonConstraintRule s_ik_rows[] = {
 static const R2dSkeletonConstraintRule s_transform_rows[] = {
     CONSTRAINT_NAMED("Bones", R2D_CONSTRAINT_BONES, 0u),
     CONSTRAINT_NAMED("Target", R2D_CONSTRAINT_TARGET, 0u),
-    CONSTRAINT_CHECKED("Local", REDDO2D_TRANSFORM_LOCAL, "local", 0.0, REDDO2D_NONE, 0u),
-    CONSTRAINT_CHECKED("Relative", REDDO2D_TRANSFORM_RELATIVE, "relative", 0.0, REDDO2D_NONE, R2D_CONSTRAINT_BESIDE),
+    CONSTRAINT_MAPPED("Rotate", REDDO2D_PROPERTY_ROTATE),
+    CONSTRAINT_MAPPED("Translate X", REDDO2D_PROPERTY_X),
+    CONSTRAINT_MAPPED("Translate Y", REDDO2D_PROPERTY_Y),
+    CONSTRAINT_MAPPED("Scale X", REDDO2D_PROPERTY_SCALE_X),
+    CONSTRAINT_MAPPED("Scale Y", REDDO2D_PROPERTY_SCALE_Y),
+    CONSTRAINT_MAPPED("Shear Y", REDDO2D_PROPERTY_SHEAR_Y),
+    CONSTRAINT_CHECKED("Local Source", REDDO2D_TRANSFORM_LOCAL, "local", 0.0, REDDO2D_NONE, R2D_CONSTRAINT_LEADS),
+    CONSTRAINT_CHECKED("Local Target", REDDO2D_TRANSFORM_LOCAL_TARGET, "localTarget", 0.0, REDDO2D_NONE,
+                       R2D_CONSTRAINT_BESIDE | R2D_CONSTRAINT_KEPT),
+    CONSTRAINT_CHECKED("Additive", REDDO2D_TRANSFORM_RELATIVE, "relative", 0.0, REDDO2D_NONE, R2D_CONSTRAINT_BESIDE),
+    CONSTRAINT_CHECKED("Clamp", REDDO2D_TRANSFORM_CLAMP, "clamp", 0.0, REDDO2D_NONE, R2D_CONSTRAINT_BESIDE),
     CONSTRAINT_NUMBER("Rotate Offset", REDDO2D_TRANSFORM_ROTATION, "rotation", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0,
                       0.0, REDDO2D_NONE, 0u),
-    CONSTRAINT_NUMBER("Translate X", REDDO2D_TRANSFORM_X, "x", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0, REDDO2D_NONE,
-                      0u),
+    CONSTRAINT_NUMBER("Translate X Offset", REDDO2D_TRANSFORM_X, "x", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0,
+                      REDDO2D_NONE, 0u),
     CONSTRAINT_NUMBER("Y", REDDO2D_TRANSFORM_Y, "y", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0, REDDO2D_NONE,
                       R2D_CONSTRAINT_BESIDE),
-    CONSTRAINT_NUMBER("Scale X", REDDO2D_TRANSFORM_SCALE_X, "scaleX", -CONSTRAINT_FAR, CONSTRAINT_FAR, 0.1, 0.0,
+    CONSTRAINT_NUMBER("Scale X Offset", REDDO2D_TRANSFORM_SCALE_X, "scaleX", -CONSTRAINT_FAR, CONSTRAINT_FAR, 0.1, 0.0,
                       REDDO2D_NONE, 0u),
     CONSTRAINT_NUMBER("Y", REDDO2D_TRANSFORM_SCALE_Y, "scaleY", -CONSTRAINT_FAR, CONSTRAINT_FAR, 0.1, 0.0, REDDO2D_NONE,
                       R2D_CONSTRAINT_BESIDE),
-    CONSTRAINT_NUMBER("Shear Y", REDDO2D_TRANSFORM_SHEAR_Y, "shearY", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0,
+    CONSTRAINT_NUMBER("Shear Y Offset", REDDO2D_TRANSFORM_SHEAR_Y, "shearY", -CONSTRAINT_FAR, CONSTRAINT_FAR, 1.0, 0.0,
                       REDDO2D_NONE, 0u),
     {"Match", R2D_SKELETON_CONSTRAINT_ACT, CONSTRAINT_MATCH, NULL, 1.0, 0.0, 0.0, 0.0, 0.0, REDDO2D_NONE,
      R2D_CONSTRAINT_BESIDE},
@@ -366,6 +379,11 @@ R2dSkeletonConstraintRead r2d_skeleton_constraint_rule_read(const R2dSkeletonCon
         constraint_matched(&pose->bones[bone], &pose->bones[target], constraint->value[REDDO2D_TRANSFORM_LOCAL] != 0.0,
                            read.match);
     }
+    if (constraint->kind == REDDO2D_CONSTRAINT_TRANSFORM)
+    {
+        read.grid =
+            EMBED_CALL(r2d_skeleton_transform_grid.read, R2dSkeletonTransformGridCfg, .constraint_read = constraint);
+    }
     return read;
 }
 
@@ -627,6 +645,8 @@ static R2dSkeletonConstraintRow rule_row(const R2dSkeletonConstraintRuleCfg *arg
         const int limits = (read->kind == REDDO2D_CONSTRAINT_PHYSICS) && (rule->value == REDDO2D_PHYSICS_LIMIT);
         row.lit = limits ? args->limited : 0u;
     }
+    // a line of the grid has its property
+    row.lit = (rule->type == R2D_SKELETON_CONSTRAINT_MAP) ? rule->value : row.lit;
     if (named && args->setup)
     {
         const int boned = (read->kind == REDDO2D_CONSTRAINT_SLIDER) && (rule->value == R2D_CONSTRAINT_BONES);
@@ -654,7 +674,10 @@ static R2dSkeletonConstraintRow rule_row(const R2dSkeletonConstraintRuleCfg *arg
 
 void r2d_skeleton_constraint_rule_rowed(const R2dSkeletonConstraintRuleCfg *args)
 {
-    *args->shown_out = (R2dSkeletonConstraintShown){.rows = args->rules};
+    const int mapped = args->read_from->found && (args->read_from->kind == REDDO2D_CONSTRAINT_TRANSFORM);
+    *args->shown_out = (R2dSkeletonConstraintShown){.rows = args->rules,
+                                                    .grid = mapped ? &args->read_from->grid : NULL,
+                                                    .grid_texts = mapped ? args->grid_texts : NULL};
     for (unsigned int at = 0u; at < args->rules; at += 1u)
     {
         args->shown_out->row[at] = rule_row(args, at);

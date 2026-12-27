@@ -194,6 +194,9 @@ unsigned long long r2d_skeleton_constraint_named(const R2dSkeletonEditorCfg *arg
 int r2d_skeleton_constraint_keyed(const R2dSkeletonEditorCfg *args);
 // Global of the row `at` turned in the statement. 1 where the text changed
 int r2d_skeleton_constraint_globaled(const R2dSkeletonEditorCfg *args);
+// A wire of the grid of the picked transform constraint turned on or off, in setup mode. It goes from the
+// property `at` of the target to the property `to` of the bones. 1 where the text changed (skeleton_step_grid.c)
+int r2d_skeleton_constraint_mapped(const R2dSkeletonEditorCfg *args);
 // The constraint of the row `at` under Constraints put into the gap over the row `to`, in setup mode. The row after the
 // last one of the group is the end of the list. The constraint goes into the folder of the gap, and `part` is the depth
 // of the pointer there (skeleton_folder.h). 1 where the text changed (skeleton_editor.c). The next one is Reset, in
@@ -219,20 +222,22 @@ typedef struct
     unsigned long long (*named)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
     int (*globaled)(const R2dSkeletonEditorCfg *args);
+    int (*mapped)(const R2dSkeletonEditorCfg *args);
     int (*ordered)(const R2dSkeletonEditorCfg *args);
     int (*settled)(const R2dSkeletonEditorCfg *args);
     int (*copied)(const R2dSkeletonEditorCfg *args);
     unsigned int (*pasted)(const R2dSkeletonEditorCfg *args);
     unsigned int (*noted)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonConstraintNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, switched, named, keyed, globaled, ordered, settled, copied, pasted,
-                   noted);
+EMBED_TABLE_LAYOUT(R2dSkeletonConstraintNs, pressed, switched, named, keyed, globaled, mapped, ordered, settled, copied,
+                   pasted, noted);
 EMBED_TABLE_STORAGE R2dSkeletonConstraintNs r2d_skeleton_constraint EMBED_UNUSED = {
     .pressed = r2d_skeleton_constraint_pressed,
     .switched = r2d_skeleton_constraint_switched,
     .named = r2d_skeleton_constraint_named,
     .keyed = r2d_skeleton_constraint_keyed,
     .globaled = r2d_skeleton_constraint_globaled,
+    .mapped = r2d_skeleton_constraint_mapped,
     .ordered = r2d_skeleton_constraint_ordered,
     .settled = r2d_skeleton_constraint_settled,
     .copied = r2d_skeleton_constraint_copied,

@@ -713,16 +713,18 @@ typedef struct
     R2dSkeletonConstraintRead read;
     const R2dSkeletonConstraintRule *rows[R2D_SKELETON_CONSTRAINT_ROWS];
     char texts[R2D_SKELETON_CONSTRAINT_ROWS][R2D_SKELETON_FIELD_BYTES];
+    char grid_texts[R2D_SKELETON_GRID_FIELDS][R2D_SKELETON_FIELD_BYTES];
     unsigned int row_count;
     int linked;
 } SkeletonConstraint;
 
-// the copied settings: whether there are any, the kind of their constraint, and its values
+// the copied settings: whether there are any, the kind of their constraint, its values, and the grid of a transform
 typedef struct
 {
     int held;
     unsigned int kind;
     double values[REDDO2D_CONSTRAINT_VALUES];
+    R2dSkeletonTransformGrid grid;
 } ConstraintCopied;
 
 // The properties of the groups Images and Audio, as rows of the same view. The first is the check Limit scanning, and
