@@ -431,7 +431,8 @@ static void mount_readdir(const MountCtx *ctx, const struct fuse_in_header *in, 
         {
             continue;
         }
-        const embed_word entry = FUSE_DIRENT_ALIGN(FUSE_NAME_OFFSET + (embed_word)name_bytes);
+        // FUSE_NAME_OFFSET of the kernel takes offsetof of the C library, and this is the same offset
+        const embed_word entry = FUSE_DIRENT_ALIGN(EMBED_OFFSETOF(struct fuse_dirent, name) + (embed_word)name_bytes);
         if ((used + entry) > room)
         {
             break;
