@@ -17,7 +17,7 @@
 
 static char s_folder[PLATFORM_PATH_BYTES];
 
-static char s_text[1u << 17u];
+static char s_text[1u << 18u];
 
 static FilePaged s_paged;
 
@@ -209,4 +209,126 @@ void test_a_close_removes_the_shadow_that_a_put_wrote(void)
     EMBED_CALL(file_paging_close, FilePagingCfg, .paged = &s_paged);
     s_open = 0;
     TEST_ASSERT_FALSE(platform_file_size(shadow, &size));
+}
+
+// `count` lines "line <number>" in s_text: their bytes
+static unsigned long long lines_written(unsigned int count)
+{
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    for (unsigned int number = 0u; number < count; number += 1u)
+    {
+        mmgr_line_put(&text, "line ");
+        mmgr_line_decimal(&text, number, 1u);
+        mmgr_line_ch(&text, '\n');
+    }
+    TEST_ASSERT_TRUE(mmgr_line_ok(&text));
+    return text.at;
+}
+
+// the lines that take an edit of their own, each apart from the next. Their pieces pass 16384
+#define SCATTERED 8400u
+// the edits of those that go in as one list, and the rest go in one by one
+#define SCATTERED_LISTED 8190u
+
+void test_scattered_puts_past_16384_pieces_lose_no_line(void)
+{
+    file_opened("scattered.txt", s_text, lines_written(2u * SCATTERED));
+    static FilePageEdit s_edits[SCATTERED_LISTED];
+    for (unsigned int at = 0u; at < SCATTERED_LISTED; at += 1u)
+    {
+        s_edits[at] = (FilePageEdit){2ULL * at, (2ULL * at) + 1ULL, "put\n", 4ULL};
+    }
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = &s_paged,
+                                                     .edit = s_edits, .count = SCATTERED_LISTED));
+    for (unsigned int at = SCATTERED_LISTED; at < SCATTERED; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(2ULL * at, (2ULL * at) + 1ULL, "put\n"));
+    }
+    TEST_ASSERT_TRUE(s_paged.pieces > 16384u);
+    TEST_ASSERT_EQUAL_UINT64((2ULL * SCATTERED) + 1ULL, total_whole());
+    line_is(0ULL, "put");
+    line_is(1ULL, "line 1");
+    line_is((2ULL * SCATTERED) - 2ULL, "put");
+    line_is((2ULL * SCATTERED) - 1ULL, "line 16799");
+    line_is(2ULL * SCATTERED, "");
+}
+
+void test_a_put_that_cuts_a_shadow_cut_short_is_refused(void)
+{
+    file_opened("short.txt", "one\ntwo\n", 8ULL);
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, 1ULL, "a\nb\nc\n"));
+    char shadow[PLATFORM_PATH_BYTES];
+    path_joined("shadow.~", shadow);
+    unsigned long long size = 0ULL;
+    char bytes[16];
+    TEST_ASSERT_TRUE(platform_file_read(shadow, bytes, sizeof(bytes), &size));
+    // another program cuts the shadow to its first line
+    TEST_ASSERT_TRUE(platform_file_written(shadow, bytes, 2ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_SHADOW_UNREAD, put(1ULL, 2ULL, "x\n"));
+    // the text is as it was once the shadow is back
+    TEST_ASSERT_TRUE(platform_file_written(shadow, bytes, size));
+    TEST_ASSERT_EQUAL_UINT64(5ULL, total_whole());
+    line_is(0ULL, "a");
+    line_is(1ULL, "b");
+    line_is(2ULL, "c");
+    line_is(3ULL, "two");
+}
+
+void test_a_put_before_the_index_is_whole_keeps_the_lines_that_it_did_not_read(void)
+{
+    char path[PLATFORM_PATH_BYTES];
+    char shadow[PLATFORM_PATH_BYTES];
+    path_joined("early.txt", path);
+    path_joined("shadow.~", shadow);
+    TEST_ASSERT_TRUE(platform_file_written(path, "one\ntwo\nthree\n", 14ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, EMBED_CALL(file_paging_open, FilePagingOpenCfg, .paged = &s_paged,
+                                                     .path = path, .shadow = shadow, .owner = g_checks_owner));
+    s_open = 1;
+    // the index knows the first line alone
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(0ULL, 1ULL, "uno\n"));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1ULL, 1ULL, "due\n"));
+    EMBED_CALL(file_paging_index_read, FilePagingCfg, .paged = &s_paged);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, total_whole());
+    line_is(0ULL, "uno");
+    line_is(1ULL, "due");
+    line_is(2ULL, "two");
+    line_is(3ULL, "three");
+}
+
+// `count` edits put as one list
+static FilePageAnswer edits_put(const FilePageEdit *edit, unsigned long long count)
+{
+    return EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = &s_paged, .edit = edit, .count = count);
+}
+
+void test_a_list_of_edits_goes_in_as_one_put_by_the_lines_before_it(void)
+{
+    file_opened("list.txt", "one\ntwo\nthree\nfour\nfive\n", 24ULL);
+    // a piece of the shadow that the list then cuts at two places
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, put(1ULL, 2ULL, "a\nb\nc\nd\ne\n"));
+    const FilePageEdit edits[5] = {{0ULL, 0ULL, "zero\n", 5ULL},
+                                   {2ULL, 3ULL, "B\n", 2ULL},
+                                   {4ULL, 7ULL, "D\nto\nthree\n", 11ULL},
+                                   {8ULL, 8ULL, "x\n", 2ULL},
+                                   {8ULL, 9ULL, "", 0ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(edits, 5ULL));
+    static const char *const s_lines[10] = {"zero", "one", "a", "B", "c", "D", "to", "three", "four", "x"};
+    TEST_ASSERT_EQUAL_UINT64(11ULL, total_whole());
+    for (unsigned int at = 0u; at < 10u; at += 1u)
+    {
+        line_is(at, s_lines[at]);
+    }
+    line_is(10ULL, "");
+}
+
+void test_a_list_out_of_order_or_past_the_text_changes_nothing(void)
+{
+    file_opened("order.txt", "one\ntwo\nthree\n", 14ULL);
+    const FilePageEdit crossed[2] = {{1ULL, 2ULL, "x\n", 2ULL}, {0ULL, 1ULL, "y\n", 2ULL}};
+    const FilePageEdit past[2] = {{1ULL, 2ULL, "x\n", 2ULL}, {3ULL, 5ULL, "y\n", 2ULL}};
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, edits_put(crossed, 2ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_PAST_TEXT, edits_put(past, 2ULL));
+    TEST_ASSERT_EQUAL_INT(FILE_PAGE_DONE, edits_put(NULL, 0ULL));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, total_whole());
+    line_is(1ULL, "two");
 }

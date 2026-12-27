@@ -23,17 +23,17 @@ typedef struct FilePagingLinesCfg FilePagingLinesCfg;
 typedef struct FilePagingReadCfg FilePagingReadCfg;
 typedef struct FilePagingBlockCfg FilePagingBlockCfg;
 typedef struct FilePagingPutCfg FilePagingPutCfg;
+typedef struct FilePagingPutEachCfg FilePagingPutEachCfg;
 typedef struct FilePagingPieceCfg FilePagingPieceCfg;
 typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 
 // How many lines apart the index records a start, and how many bytes apart at max. Thus a read of long lines starts
-// near them. Also the max starts that the index records, and the lines that a write reads at a time. Also the max
-// pieces of a text, and the max lines and bytes that one read gives
+// near them. Also the max starts that the index records, and the lines that a write reads at a time. Also the max lines
+// and bytes that one read gives
 #define FILE_PAGE_STEP 1024ULL
 #define FILE_PAGE_SPAN (64ULL * 1024ULL)
 #define FILE_PAGE_STARTS (1u << 18u)
 #define FILE_PAGE_BLOCK 16384ULL
-#define FILE_PAGE_PIECES 16384u
 #define FILE_PAGE_READ_LINES (1u << 15u)
 #define FILE_PAGE_READ_TEXT (1u << 24u)
 
@@ -41,16 +41,16 @@ typedef struct FilePagingCopyCfg FilePagingCopyCfg;
 #define FILE_PAGE_CHUNK (1ULL << 20u)
 #define FILE_PAGE_HEAD (64ULL * 1024ULL)
 
-// the max bytes of the lines of one put, and the bytes that a write stages before each write to its file
+// the max bytes of the lines of one edit, and the bytes that a write stages before each write to its file
 #define FILE_PAGE_PUT (1u << 25u)
 #define FILE_PAGE_WRITE_STAGE (1ULL << 20u)
 
 // The answer of a call. FILE_PAGE_DONE is success, and each other value names the refusal. The file did not read,
 // the index has no start yet, or the pool did not meet a cell. The shadow did not read or did not take a write.
 //
-// A line is longer than one read holds, and its number goes into the call's `line`. A put reaches past the text, or
-// holds more than FILE_PAGE_PUT bytes. The index did not read the whole file before a write. The write's file did not
-// take the text
+// A line is longer than one read holds, and its number goes into the call's `line`. A put reaches past the text, or its
+// edits do not go up. An edit of it holds more than FILE_PAGE_PUT bytes. The index did not read the whole file before a
+// write. The write's file did not take the text
 typedef enum
 {
     FILE_PAGE_DONE = 0,
@@ -95,8 +95,8 @@ typedef struct
 } FilePagePiece;
 
 // A file open paged. That is its path and its shadow's, the shadow's bytes, the file's size and the end of line that
-// its first line ends with. Also its index, and its pieces in a movable cell sized to them, no more than
-// FILE_PAGE_PIECES. Also the owner of every cell that the code takes for it
+// its first line ends with. Also its index, and its pieces in a movable cell sized to them. Also the owner of every
+// cell that the code takes for it
 typedef struct
 {
     char path[PLATFORM_PATH_BYTES];
@@ -109,6 +109,15 @@ typedef struct
     unsigned int pieces;
     const CellOwner *owner;
 } FilePaged;
+
+// An edit: the `size` bytes at `text`, lines each ended by "\n", in place of the lines from `from` to before `to`
+typedef struct
+{
+    unsigned long long from;
+    unsigned long long to;
+    const char *text;
+    unsigned long long size;
+} FilePageEdit;
 
 // Lines that a read gives, each with where it starts in the text and its bytes as the file holds them. One cell holds
 // the starts, the lengths and the text, sized to the lines requested and the bytes they take. That is up to
@@ -169,9 +178,10 @@ void file_paging_lines_free(const FilePagingLinesCfg *args);
 // the `size` bytes at `text`, lines each ended by "\n", put in place of the lines of `paged` from `from` to before
 // `to`. The bytes go after the shadow's, and a piece of them takes the place of those lines (file_paging_edit.c)
 FilePageAnswer file_paging_put(const FilePagingPutCfg *args);
-// the byte of the shadow that line `line` of a written piece starts at, and its end past its last line
-// (file_paging_edit.c)
-unsigned long long file_paging_shadow_at(const FilePagingPieceCfg *args);
+// The `count` edits at `edit` put as one put, in one walk over the pieces. The lines of each edit are the lines of the
+// text before the call. No edit starts before the end of the edit before it. Every edit goes in, or the text stays as
+// it is with the refusal given (file_paging_edit.c)
+FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args);
 // every line of `paged` written to the file at `path`, which the call makes or replaces. The lines end in the end of
 // line of the file's first line. The index must be whole (file_paging_edit.c)
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args);
@@ -242,11 +252,16 @@ struct FilePagingPutCfg
     unsigned long long size;
 };
 
+struct FilePagingPutEachCfg
+{
+    FilePaged *paged;
+    const FilePageEdit *edit;
+    unsigned long long count;
+};
+
 struct FilePagingPieceCfg
 {
-    const FilePaged *paged;
     const FilePagePiece *piece;
-    unsigned long long line;
     unsigned long long indexed;
 };
 

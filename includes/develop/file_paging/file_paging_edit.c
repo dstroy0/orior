@@ -4,14 +4,24 @@
 // every piece in turn into a file
 #include "file_paging_internal.h"
 
-// The pieces that a put keeps as it builds them, in a cell of `max`. That is the file's pieces, and the two more that a
-// cut piece's parts about the put add
+// The pieces that a put keeps as it builds them, after the file's pieces in one cell. The cell has room for the most
+// that the edits can make, which is two more for each edit
 typedef struct
 {
+    const FilePagePiece *old;
     FilePagePiece *piece;
-    unsigned int max;
     unsigned int count;
 } FilePagePieces;
+
+// The cuts of one written piece. The first cut inside it reads its bytes of the shadow. The line and the byte are where
+// the last cut came to, and a later cut goes on from there
+typedef struct
+{
+    const unsigned char *bytes;
+    unsigned long long size;
+    unsigned long long line;
+    unsigned long long at;
+} FilePageCuts;
 
 typedef struct
 {
@@ -19,183 +29,207 @@ typedef struct
     const FilePagePiece *piece_read;
     FilePagePiece piece;
     FilePagePieces *pieces;
+    FilePageCuts *cuts;
     unsigned long long first;
     unsigned long long last;
+    const FilePageEdit *edit;
     unsigned long long count;
-    unsigned long long from;
-    unsigned long long to;
+    unsigned long long line;
+    unsigned long long *byte_out;
     const char *text;
     unsigned long long size;
+    unsigned long long shadow_from;
     const char *path;
     VerbaLinea *stage;
 } FilePagingEditCtx;
 
-unsigned long long file_paging_shadow_at(const FilePagingPieceCfg *args)
+// the line ends in the `size` bytes of `text`
+EMBED_INLINE unsigned long long text_lines(const FilePagingEditCtx *args)
 {
-    if (args->line >= args->piece->lines)
+    unsigned long long lines = 0ULL;
+    const char *end = memor.chr(&(MemoriaCfg){.src = args->text, .val = '\n', .bytes = args->size});
+    while (end != NULL)
     {
-        return args->piece->to;
+        lines += 1ULL;
+        // a line end that chr finds lies inside the text
+        const unsigned long long at = (unsigned long long)(end - args->text) + 1ULL;
+        end = memor.chr(&(MemoriaCfg){.src = args->text + at, .val = '\n', .bytes = args->size - at});
     }
-    const unsigned long long whole = args->piece->to - args->piece->from;
-    unsigned long long size = 0ULL;
-    const unsigned char *const bytes =
-        EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->shadow,
-                   .from = args->piece->from, .count = whole, .size = &size, .owner = args->paged->owner);
-    unsigned long long at = 0ULL;
-    for (unsigned long long passed = 0ULL; (bytes != NULL) && (passed < args->line) && (at < size); passed += 1ULL)
+    return lines;
+}
+
+// The byte of the shadow that line `line` of the written piece `piece_read` starts at, into `byte_out`. The lines of
+// the calls for one piece never go down. The return is 1, or 0 where the shadow does not read
+EMBED_INLINE int cut_byte(const FilePagingEditCtx *args)
+{
+    const FilePagePiece *const piece = args->piece_read;
+    FilePageCuts *const cuts = args->cuts;
+    if ((args->line == 0ULL) || (args->line >= piece->lines))
+    {
+        *args->byte_out = (args->line == 0ULL) ? piece->from : piece->to;
+        return 1;
+    }
+    const unsigned long long whole = piece->to - piece->from;
+    if (cuts->bytes == NULL)
+    {
+        cuts->bytes = EMBED_CALL(file_paging_window_alloc, FilePagingWindowCfg, .path = args->paged->shadow,
+                                 .from = piece->from, .count = whole, .size = &cuts->size, .owner = args->paged->owner);
+        cuts->line = 0ULL;
+        cuts->at = 0ULL;
+    }
+    int found = (cuts->bytes != NULL) && (cuts->size == whole);
+    while (found && (cuts->line < args->line))
     {
         const unsigned char *const newline =
-            memor.chr(&(MemoriaCfg){.src = bytes + at, .val = '\n', .bytes = size - at});
-        // a newline found lies in the piece, at or past `at`
-        at = (newline != NULL) ? ((unsigned long long)(newline - bytes) + 1ULL) : size;
+            memor.chr(&(MemoriaCfg){.src = cuts->bytes + cuts->at, .val = '\n', .bytes = whole - cuts->at});
+        found = newline != NULL;
+        // a newline found lies in the piece, at or past the last cut
+        cuts->at = found ? ((unsigned long long)(newline - cuts->bytes) + 1ULL) : cuts->at;
+        cuts->line += 1ULL;
     }
-    g_platform_guard->buf_release((void *)(embed_word)bytes, args->paged->owner);
-    return args->piece->from + at;
+    *args->byte_out = piece->from + cuts->at;
+    return found;
 }
 
 // `piece` put after the kept pieces. A written piece of no lines stays out
 EMBED_INLINE void piece_append(const FilePagingEditCtx *args)
 {
-    FilePagePieces *const pieces = args->pieces;
-    if ((args->piece.written && (args->piece.lines == 0ULL)) || (pieces->count >= pieces->max))
+    if (!args->piece.written || (args->piece.lines != 0ULL))
     {
-        return;
+        args->pieces->piece[args->pieces->count] = args->piece;
+        args->pieces->count += 1u;
     }
-    pieces->piece[pieces->count] = args->piece;
-    pieces->count += 1u;
 }
 
-// the part of the piece `piece_read` of `count` lines from its line `first` to before its line `last`
-EMBED_INLINE FilePagePiece piece_cut(const FilePagingEditCtx *args)
+// The part of the piece `piece_read` of `count` lines from its line `first` to before its line `last`, put after the
+// kept pieces. The return is 1, or 0 where the shadow does not read
+EMBED_INLINE int piece_cut(const FilePagingEditCtx *args)
 {
     const FilePagePiece *const piece = args->piece_read;
-    if (piece->written)
+    const int whole = (args->first == 0ULL) && (args->last == args->count);
+    FilePagePiece part = *piece;
+    if (!whole && piece->written)
     {
-        return (FilePagePiece){1,
-                               EMBED_CALL(file_paging_shadow_at, FilePagingPieceCfg, .paged = args->paged,
-                                          .piece = piece, .line = args->first),
-                               EMBED_CALL(file_paging_shadow_at, FilePagingPieceCfg, .paged = args->paged,
-                                          .piece = piece, .line = args->last),
-                               0, args->last - args->first};
+        part.lines = args->last - args->first;
+        if (!EMBED_CALL(cut_byte, FilePagingEditCtx, .paged = args->paged, .piece_read = piece, .cuts = args->cuts,
+                        .line = args->first, .byte_out = &part.from) ||
+            !EMBED_CALL(cut_byte, FilePagingEditCtx, .paged = args->paged, .piece_read = piece, .cuts = args->cuts,
+                        .line = args->last, .byte_out = &part.to))
+        {
+            return 0;
+        }
     }
-    const int open = (args->last == args->count) && piece->open;
-    return (FilePagePiece){0, piece->from + args->first, open ? 0ULL : (piece->from + args->last), open, 0ULL};
+    else if (!whole)
+    {
+        part.open = (args->last == args->count) && piece->open;
+        part.to = part.open ? 0ULL : (piece->from + args->last);
+        part.from = piece->from + args->first;
+    }
+    EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = args->pieces, .piece = part);
+    return 1;
 }
 
-// The written piece `piece` put in place of the lines from `from` to before `to`. The code builds the pieces in a cell
-// of the temporary tier, sized to the file's pieces and the two more that a cut adds. It writes them into a movable
-// cell sized to them, and gives the cell before back
+// the lines past any that a text has, which end a piece that the index still reads
+#define EDIT_LINES_OPEN (~0ULL >> 1u)
+
+// The pieces of the text with the edits in place, built after `old` in one walk. The bytes of the edits lie one after
+// the other in the shadow from `shadow_from`. While the index still reads the file, its last piece has no known end.
+// Lines that the index did not read thus stay in the text
+EMBED_INLINE FilePageAnswer pieces_built(const FilePagingEditCtx *args)
+{
+    FilePaged *const paged = args->paged;
+    FilePagePieces *const pieces = args->pieces;
+    // the state of the index first, because a count of lines read after a whole index is whole
+    const int whole = (int)EMBED_ATOMIC_LOAD(&paged->index.done);
+    const unsigned long long indexed = EMBED_ATOMIC_LOAD(&paged->index.lines);
+    unsigned long long shadow_at = args->shadow_from;
+    unsigned long long next = 0ULL;
+    unsigned long long at = 0ULL;
+    int placed = 0;
+    int read = 1;
+    for (unsigned int index = 0u; read && (index <= paged->pieces); index += 1u)
+    {
+        // the edits at the end of the text go past the last piece
+        const int past = index == paged->pieces;
+        const FilePagePiece piece = past ? (FilePagePiece){0} : pieces->old[index];
+        const unsigned long long known =
+            past ? 0ULL : EMBED_CALL(file_paging_piece_lines, FilePagingPieceCfg, .piece = &piece, .indexed = indexed);
+        const unsigned long long count = (piece.open && !whole) ? EDIT_LINES_OPEN : known;
+        const unsigned long long end = at + count;
+        unsigned long long done = at;
+        FilePageCuts cuts = {0};
+        while (read && (next < args->count) && (past || (args->edit[next].from < end)))
+        {
+            const FilePageEdit *const edit = &args->edit[next];
+            if (!past && (edit->from > done))
+            {
+                read = EMBED_CALL(piece_cut, FilePagingEditCtx, .paged = paged, .pieces = pieces, .piece_read = &piece,
+                                  .cuts = &cuts, .first = done - at, .last = edit->from - at, .count = count);
+                done = edit->from;
+            }
+            if (!placed)
+            {
+                EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = pieces,
+                           .piece = (FilePagePiece){
+                               1, shadow_at, shadow_at + edit->size, 0,
+                               EMBED_CALL(text_lines, FilePagingEditCtx, .text = edit->text, .size = edit->size)});
+                shadow_at += edit->size;
+            }
+            // an edit that goes on past the piece takes lines of the next one too
+            placed = !past && (edit->to > end);
+            const unsigned long long taken = placed ? end : edit->to;
+            done = (taken > done) ? taken : done;
+            if (placed)
+            {
+                break;
+            }
+            next += 1ULL;
+        }
+        if (read && (done < end))
+        {
+            read = EMBED_CALL(piece_cut, FilePagingEditCtx, .paged = paged, .pieces = pieces, .piece_read = &piece,
+                              .cuts = &cuts, .first = done - at, .last = count, .count = count);
+        }
+        g_platform_guard->buf_release((void *)(embed_word)cuts.bytes, paged->owner);
+        at += count;
+    }
+    return read ? FILE_PAGE_DONE : FILE_PAGE_SHADOW_UNREAD;
+}
+
+// The edits put over the pieces. The old pieces and the new ones share a cell of the temporary tier, sized to the most
+// that there can be. The new ones then go into a movable cell of their count, and the cell before goes back
 EMBED_INLINE FilePageAnswer pieces_replaced(const FilePagingEditCtx *args)
 {
     FilePaged *const paged = args->paged;
-    const unsigned int max = ((paged->pieces + 2u) < FILE_PAGE_PIECES) ? (paged->pieces + 2u) : FILE_PAGE_PIECES;
-    FilePagePieces pieces = {
-        g_platform_guard->temporary_buf_alloc((unsigned long long)max * sizeof(FilePagePiece), paged->owner), max, 0u};
-    if (pieces.piece == NULL)
+    const unsigned long long max = (unsigned long long)paged->pieces + (2ULL * args->count);
+    // the count of the pieces is an unsigned int
+    FilePagePiece *const cell =
+        (max <= (unsigned long long)~0u)
+            ? g_platform_guard->temporary_buf_alloc((paged->pieces + max) * sizeof(FilePagePiece), paged->owner)
+            : NULL;
+    if (cell == NULL)
     {
         return FILE_PAGE_NO_ROOM;
     }
-    const unsigned long long indexed = EMBED_ATOMIC_LOAD(&paged->index.lines);
-    unsigned long long at = 0ULL;
-    int placed = 0;
-    for (unsigned int index = 0u; index < paged->pieces; index += 1u)
-    {
-        FilePagePiece piece = {0};
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = paged->piece, .offset = (embed_word)index * sizeof(piece), .dst = &piece, .bytes = sizeof(piece)});
-        const unsigned long long count =
-            EMBED_CALL(file_paging_piece_lines, FilePagingPieceCfg, .piece = &piece, .indexed = indexed);
-        const unsigned long long end = at + count;
-        const int apart = (end <= args->from) || (at >= args->to);
-        // the put goes before the first piece that starts at or past its end
-        if ((at >= args->to) && !placed)
-        {
-            EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = &pieces, .piece = args->piece);
-            placed = 1;
-        }
-        if (apart)
-        {
-            EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = &pieces, .piece = piece);
-        }
-        // the piece's part before `from` stays, then the put, then the piece's part from `to`
-        if (!apart && (args->from > at))
-        {
-            EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = &pieces,
-                       .piece = EMBED_CALL(piece_cut, FilePagingEditCtx, .paged = paged, .piece_read = &piece,
-                                           .first = 0ULL, .last = args->from - at, .count = count));
-        }
-        if (!apart && !placed)
-        {
-            EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = &pieces, .piece = args->piece);
-            placed = 1;
-        }
-        if (!apart && (args->to < end))
-        {
-            EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = &pieces,
-                       .piece = EMBED_CALL(piece_cut, FilePagingEditCtx, .paged = paged, .piece_read = &piece,
-                                           .first = args->to - at, .last = count, .count = count));
-        }
-        at = end;
-    }
-    if (!placed)
-    {
-        EMBED_CALL(piece_append, FilePagingEditCtx, .pieces = &pieces, .piece = args->piece);
-    }
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = paged->piece, .offset = 0u, .dst = cell, .bytes = (embed_word)paged->pieces * sizeof(FilePagePiece)});
+    FilePagePieces pieces = {cell, cell + paged->pieces, 0u};
+    FilePageAnswer answer = EMBED_CALL(pieces_built, FilePagingEditCtx, .paged = paged, .pieces = &pieces,
+                                       .edit = args->edit, .count = args->count, .shadow_from = args->shadow_from);
+    const embed_word bytes = (embed_word)pieces.count * sizeof(FilePagePiece);
     const CarcerMovableEntry *const kept =
-        g_platform_guard->movable_buf_alloc((embed_word)pieces.count * sizeof(FilePagePiece), paged->owner);
-    if (kept == NULL)
+        (answer == FILE_PAGE_DONE) ? g_platform_guard->movable_buf_alloc(bytes, paged->owner) : NULL;
+    if (kept != NULL)
     {
-        g_platform_guard->buf_release(pieces.piece, paged->owner);
-        return FILE_PAGE_NO_ROOM;
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = kept, .src = pieces.piece, .bytes = bytes});
+        (void)g_platform_guard->movable_buf_release(paged->piece, paged->owner);
+        paged->piece = kept;
+        paged->pieces = pieces.count;
     }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-        .cell = kept, .src = pieces.piece, .bytes = (embed_word)pieces.count * sizeof(FilePagePiece)});
-    (void)g_platform_guard->movable_buf_release(paged->piece, paged->owner);
-    paged->piece = kept;
-    paged->pieces = pieces.count;
-    g_platform_guard->buf_release(pieces.piece, paged->owner);
-    return FILE_PAGE_DONE;
-}
-
-FilePageAnswer file_paging_put(const FilePagingPutCfg *args)
-{
-    FilePaged *const paged = args->paged;
-    int done = 0;
-    const unsigned long long total = EMBED_CALL(file_paging_total, FilePagingCfg, .paged = paged, .done = &done);
-    if ((args->from > args->to) || (args->to > total))
-    {
-        return FILE_PAGE_PAST_TEXT;
-    }
-    if (args->size > FILE_PAGE_PUT)
-    {
-        return FILE_PAGE_PUT_LARGER;
-    }
-    // a file opened with no shadow is for reads alone, and no put changes it
-    if (paged->shadow[0] == '\0')
-    {
-        return FILE_PAGE_SHADOW_UNWRITTEN;
-    }
-    // the put's bytes go after the shadow's, and the shadow starts new where it holds none
-    const unsigned long long from = paged->shadow_used;
-    const int written =
-        (args->size == 0ULL) || ((from == 0ULL) ? platform_file_written(paged->shadow, args->text, args->size)
-                                                : platform_file_appended(paged->shadow, args->text, args->size));
-    if (!written)
-    {
-        // a write cut short leaves the shadow its bytes, and the next put goes after them
-        (void)platform_file_size(paged->shadow, &paged->shadow_used);
-        return FILE_PAGE_SHADOW_UNWRITTEN;
-    }
-    unsigned long long lines = 0ULL;
-    for (const char *at = memor.chr(&(MemoriaCfg){.src = args->text, .val = '\n', .bytes = args->size}); at != NULL;
-         at = memor.chr(&(MemoriaCfg){
-             .src = at + 1, .val = '\n', .bytes = args->size - (unsigned long long)(at + 1 - args->text)}))
-    {
-        lines += 1ULL;
-    }
-    paged->shadow_used = from + args->size;
-    return EMBED_CALL(pieces_replaced, FilePagingEditCtx, .paged = paged, .from = args->from, .to = args->to,
-                      .piece = (FilePagePiece){1, from, paged->shadow_used, 0, lines});
+    answer = ((answer == FILE_PAGE_DONE) && (kept == NULL)) ? FILE_PAGE_NO_ROOM : answer;
+    g_platform_guard->buf_release(cell, paged->owner);
+    return answer;
 }
 
 // the bytes of the stage put after the file at `path`, and the stage emptied: 1, or 0 where the write failed
@@ -206,6 +240,98 @@ EMBED_INLINE int stage_written(const FilePagingEditCtx *args)
         mmgr_line_ok(stage) && ((stage->at == 0ULL) || platform_file_appended(args->path, stage->out, stage->at));
     stage->at = 0ULL;
     return written;
+}
+
+// The `size` bytes of the edits put after the shadow, one edit after the other. They go through a stage, so that a list
+// of small edits makes few writes. One edit goes as it lies. The shadow starts new where it holds none
+EMBED_INLINE FilePageAnswer edits_written(const FilePagingEditCtx *args)
+{
+    FilePaged *const paged = args->paged;
+    if (args->size == 0ULL)
+    {
+        return FILE_PAGE_DONE;
+    }
+    const int staged = args->count > 1ULL;
+    // a line reserves the last byte of its cell for its end
+    const unsigned long long room = ((args->size < FILE_PAGE_WRITE_STAGE) ? args->size : FILE_PAGE_WRITE_STAGE) + 1ULL;
+    char *const cell = staged ? g_platform_guard->temporary_buf_alloc(room, paged->owner) : NULL;
+    if (staged && (cell == NULL))
+    {
+        return FILE_PAGE_NO_ROOM;
+    }
+    VerbaLinea stage = mmgr_line_over(cell, staged ? room : 0ULL);
+    int written = (paged->shadow_used != 0ULL) || platform_file_written(paged->shadow, "", 0ULL);
+    for (unsigned long long at = 0ULL; written && (at < args->count); at += 1ULL)
+    {
+        const FilePageEdit *const edit = &args->edit[at];
+        if (staged && ((stage.at + edit->size) >= room))
+        {
+            written = EMBED_CALL(stage_written, FilePagingEditCtx, .path = paged->shadow, .stage = &stage);
+        }
+        if (!staged || (edit->size >= room))
+        {
+            written =
+                written && ((edit->size == 0ULL) || platform_file_appended(paged->shadow, edit->text, edit->size));
+        }
+        else
+        {
+            mmgr_line_put_n(&stage, edit->text, edit->size);
+        }
+    }
+    written =
+        written && (!staged || EMBED_CALL(stage_written, FilePagingEditCtx, .path = paged->shadow, .stage = &stage));
+    g_platform_guard->buf_release(cell, paged->owner);
+    return written ? FILE_PAGE_DONE : FILE_PAGE_SHADOW_UNWRITTEN;
+}
+
+FilePageAnswer file_paging_put_each(const FilePagingPutEachCfg *args)
+{
+    FilePaged *const paged = args->paged;
+    int done = 0;
+    const unsigned long long total = EMBED_CALL(file_paging_total, FilePagingCfg, .paged = paged, .done = &done);
+    unsigned long long size = 0ULL;
+    unsigned long long before = 0ULL;
+    for (unsigned long long at = 0ULL; at < args->count; at += 1ULL)
+    {
+        const FilePageEdit *const edit = &args->edit[at];
+        if ((edit->from < before) || (edit->from > edit->to) || (edit->to > total))
+        {
+            return FILE_PAGE_PAST_TEXT;
+        }
+        if (edit->size > FILE_PAGE_PUT)
+        {
+            return FILE_PAGE_PUT_LARGER;
+        }
+        before = edit->to;
+        size += edit->size;
+    }
+    if (args->count == 0ULL)
+    {
+        return FILE_PAGE_DONE;
+    }
+    // a file opened with no shadow is for reads alone, and no put changes it
+    if (paged->shadow[0] == '\0')
+    {
+        return FILE_PAGE_SHADOW_UNWRITTEN;
+    }
+    const unsigned long long from = paged->shadow_used;
+    const FilePageAnswer written = EMBED_CALL(edits_written, FilePagingEditCtx, .paged = paged, .edit = args->edit,
+                                              .count = args->count, .size = size);
+    if (written != FILE_PAGE_DONE)
+    {
+        // a write cut short leaves the shadow its bytes, and the next put goes after them
+        (void)platform_file_size(paged->shadow, &paged->shadow_used);
+        return written;
+    }
+    paged->shadow_used = from + size;
+    return EMBED_CALL(pieces_replaced, FilePagingEditCtx, .paged = paged, .edit = args->edit, .count = args->count,
+                      .shadow_from = from);
+}
+
+FilePageAnswer file_paging_put(const FilePagingPutCfg *args)
+{
+    const FilePageEdit edit = {args->from, args->to, args->text, args->size};
+    return EMBED_CALL(file_paging_put_each, FilePagingPutEachCfg, .paged = args->paged, .edit = &edit, .count = 1ULL);
 }
 
 FilePageAnswer file_paging_write(const FilePagingOpenCfg *args)
