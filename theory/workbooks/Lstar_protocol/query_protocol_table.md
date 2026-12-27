@@ -102,7 +102,7 @@ Each file of the protocol, by what it holds. Paths are from the root of the tree
 
 | file | holds |
 |---|---|
-| `khw_learn/`, `khw/khw_write/` | a part's forms learned by asking the part and its `.khw` written from the answers: the position found, the relation asked, the fields turned and the runs set to the two registers, in the passes discover, turns and registers, the frame round, the seeds and the turning case (P8, P9, Q16, Q17) |
+| `khw_learn/`, `khw/khw_write/` | a part's forms learned by asking the part and its `.khw` written from the answers: the position found, the relation asked, the fields turned and the runs set to the two registers, in the passes discover, turns and registers, the composed passes stale, late, branch and reach, the costs, the frame round, the seeds and the turning case (P8, P9, Q16, Q17) |
 | `krs/krs_write.c`, `krs/krs_write/` | the part's ruleset written from the forms the part answered for, each word's forms ranked by P6 off the costs the `.ksc` keeps, the head, the fixed lines and the frame forms from the `.ksc` rows (Step 11) |
 | `ksc/ksc.c`, `gsm/gsm_write.c` | the part's `.ksc` and the `.gsm` written from the verdicts |
 | `kdm/kdm_write.c` | a part's `.kdm`, the arrangements of primitives that produce each operator, found from the relations alone, costs carried forward across a rewrite (Q2) |
@@ -163,6 +163,7 @@ It is one job of the catalog. First it writes the bridge over the two rulesets (
 | `../parser/frame_relation_check.c`, `../parser/turning_check.c` | the frame relations' host answers; a ladder form's turning case and whether its runs are whole (Open 6.4) |
 | `../../vendor_bin_layouts/nvidia/naming_check.c`, `../../vendor_bin_layouts/nvidia/cubin_listing_check.c` | the vendor's writer's texts on forms written by hand (Open 6.4); a cubin's listing cut into each kernel's as the vendor prints it read alone |
 | `../parser/relation_check.c`, `../parser/halted_round_check.c` | the register fields asked whole, the stored forms asked again and the lines they leave; a stage that reaches no part leaves its form as it was (Open 6.4) |
+| `../parser/round_related_check.c`, `../../vendor_bin_layouts/nvidia/assemble_check.c` | what a round answers, read back to each form of it, and the register that a form writes; a text assembled through the machine file and read back (Open 6.4) |
 | `../../vendor_bin_layouts/nvidia/address_check.c` | the address flow of a probe, through general and uniform registers and the descriptor; a load or store at the probe against its registers, its bound and its alignment |
 | `../../vendor_bin_layouts/nvidia/constant_check.c`, `../../vendor_bin_layouts/nvidia/gate_lists_check.c` | the greatest legal stall of a class, the probe's barriers and the constant read's bank and alignment; the gated and admitted lists sorted and searched |
 | `../../vendor_bin_layouts/nvidia/seeds_check.c` | a memory class's address and offset runs learned from the stick's text against its encodings |
@@ -181,7 +182,7 @@ It is one job of the catalog. First it writes the bridge over the two rulesets (
 
 | step | the algebra it holds to | does | wants | tried, and what it gave | status | next |
 |---|---|---|---|---|---|---|
-| **Q1. The ask** | `[address] -> (qualifier) -> [cost] -> bit`. The qualifier asks for a state validation and never a data payload. Over the bridge the address is a key of `Lstar.klq` read through a language's `.klm`, `[key] -> (relation) -> [cost] -> bit`, and the qualifier asks one relation of the entries the key names. A relation of the text carries no cost, and its bit is 1, 0 or gray (P1). | `src/cu/transpiler/lstar/protocol/teacher/run_channel.h` declares the channel and `run_channel/` implements it: a container in, eight words put, four read back, and an outcome of answered, nothing, illegal, withheld or no channel; `run_channel_ask` and `run_channel_ask_many` are what the teacher (`orior_khw_learn`) and the identity (`orior_klq_identity`) put every question through, each round through the airlock first. The channel carries a question through the vendor's driver, and the carrier reads the clock this row names around each launch it times where the part has named one (the timer register, found by asking): the launch's cost is the word's advance in the clock's own count, and the answer says so, `clock address <offset>`. Where the part names none or the BAR0 driver is not reached the launches are timed on the driver's event timer, which ticks about every half microsecond and is the driver's word on a launch. A launch whole is still a launch, and no form's cost is read off one (the ladder's words, the costs): a form's cost is above a launch only over the order's many links (Open 4). | Every ask put with `host_put` and read with `host_read` (`src/cu/transpiler/lstar/protocol/query/host_entry.h`) and nothing between them and the part: no compiler, assembler, disassembler, object reader, vendor runtime or driver library. Where a part's addresses lie is itself asked, an address holding, fixed, live or answering nothing. The SASS probe under `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/` runs through the toolkit and is scaffolding, an answer key and never this channel. An ask at a key carries the key and the language it is read through, and its answer is written to the key's entry in `Lstar.klq`. | **Proved** on the host (`utils/test/src/cu/transpiler/lstar/protocol/query_put_check.c`, run by `utils/maint/engine/chain_check.sh`, 16 checks, 0 failed): `query_put` (`src/cu/transpiler/lstar/protocol/query/query_put.{h,c}`) finds memory the test owns holding and leaves it as it was, reads a written word as that word and no other, reads a register nothing writes as not advancing, and reads a bound with no clock as past the bound. **Measured**: the host's interrupt time at a fixed address advances under the ask, in steps of half a millisecond to a millisecond, and an ask clocked on it reads a cost of a whole step or nothing. A bound from it judges a run of asks. **Proved** from inside the interface (`utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c`, 8 checks, 0 failed): `query_interface_walk` (`src/cu/transpiler/lstar/protocol/query/query_interface.{h,c}`) runs `query_walk` in a probe and retains an ending as the answer of the address that caused it. A read at address 0 ends the asker on an address fault, the page every Windows process shares answers 64 reads in one child and ends the asker on a put at each word, and of its first sixteen words the walk finds the two its layout names as counters, at 0x8 and 0x14. | **proved** (the ask on the host, the walk from the interface), **measured** (the host clock's step) | The run channel made of asks of this form (Open 1, after the algebra): the enumeration space found not by a written address but by its answer, a FIXED identifier beside a LIVE sizing register repeating at one stride, the type from `host_address_ask` and the stride from `period_read`; a region's width read from the mask a LIVE register gives back when written all ones, the part setting it. |
+| **Q1. The ask** | `[address] -> (qualifier) -> [cost] -> bit`. The qualifier asks for a state validation and never a data payload. Over the bridge the address is a key of `Lstar.klq` read through a language's `.klm`, `[key] -> (relation) -> [cost] -> bit`, and the qualifier asks one relation of the entries the key names. A relation of the text carries no cost, and its bit is 1, 0 or gray (P1). | `src/cu/transpiler/lstar/protocol/teacher/run_channel.h` declares the channel and `run_channel/` implements it: a container in, eight words put, four read back, and an outcome of answered, nothing, illegal, withheld or no channel; `run_channel_put` and `run_channel_put_many` are what the teacher (`orior_khw_learn`) and the identity (`orior_klq_identity`) put every question through, each round through the airlock first. The channel carries a question through the vendor's driver, and the carrier reads the clock this row names around each launch it times where the part has named one (the timer register, found by asking): the launch's cost is the word's advance in the clock's own count, and the answer says so, `clock address <offset>`. Where the part names none or the BAR0 driver is not reached the launches are timed by two stamps of the part's own nanosecond clock, one kernel before the launch and one after it, in steps of 1024 ns. A launch whole is still a launch, and no form's cost is read off one (the ladder's words, the costs): a form's cost is above a launch only over the order's many links (Open 4). | Every ask put with `host_put` and read with `host_read` (`src/cu/transpiler/lstar/protocol/query/host_entry.h`) and nothing between them and the part: no compiler, assembler, disassembler, object reader, vendor runtime or driver library. Where a part's addresses lie is itself asked, an address holding, fixed, live or answering nothing. The SASS probe under `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/` runs through the toolkit and is scaffolding, an answer key and never this channel. An ask at a key carries the key and the language it is read through, and its answer is written to the key's entry in `Lstar.klq`. | **Proved** on the host (`utils/test/src/cu/transpiler/lstar/protocol/query_put_check.c`, run by `utils/maint/engine/chain_check.sh`, 16 checks, 0 failed): `query_put` (`src/cu/transpiler/lstar/protocol/query/query_put.{h,c}`) finds memory the test owns holding and leaves it as it was, reads a written word as that word and no other, reads a register nothing writes as not advancing, and reads a bound with no clock as past the bound. **Measured**: the host's interrupt time at a fixed address advances under the ask, in steps of half a millisecond to a millisecond, and an ask clocked on it reads a cost of a whole step or nothing. A bound from it judges a run of asks. **Proved** from inside the interface (`utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c`, 8 checks, 0 failed): `query_interface_walk` (`src/cu/transpiler/lstar/protocol/query/query_interface.{h,c}`) runs `query_walk` in a probe and retains an ending as the answer of the address that caused it. A read at address 0 ends the asker on an address fault, the page every Windows process shares answers 64 reads in one child and ends the asker on a put at each word, and of its first sixteen words the walk finds the two its layout names as counters, at 0x8 and 0x14. | **proved** (the ask on the host, the walk from the interface), **measured** (the host clock's step) | The run channel made of asks of this form (Open 1, after the algebra): the enumeration space found not by a written address but by its answer, a FIXED identifier beside a LIVE sizing register repeating at one stride, the type from `host_address_ask` and the stride from `period_read`; a region's width read from the mask a LIVE register gives back when written all ones, the part setting it. |
 | **Q2. The unbound pass and the baseline** | An ask with no bound returns its cost in place of a bit. The spread of those costs is `.knf`, and every bound after is expressed against it. Over the bridge a cost is retained at the key it was read at, its spread beside it, and a cost read in one language is read at the same key in another. | `monolith_cost` (`src/cu/transpiler/vendor_bin_layouts/nvidia/monolith.cu`) reads the part's clock (`CS2R SR_CLOCKLO`) before and after a chain of each base precept, 100 steps a turn and `turns` turns, every step one PTX instruction under a predicate read from a parameter the assembler cannot see, and each precept again interleaved with every other. `monolith_run` puts it `cost runs` times and reads each section's least m, its spread s and its mean, and holds every chain's last word to `precept_applied` on the host. | A watchdog stop marked as a censored sample and not a cost. A reference ask put alongside each real one, in the same conditions. | **Measured** on the RTX 3070, sm_86 (`monolith_run`, 10000 turns of 100 steps, 16 runs, 315 checks, 0 failed): every single-instruction precept reads m = 4.05 to 4.06 cycles a step, NAND and NOR 8.05, NOP and MOV 0. The spread s reaches 2.22 cycles a step alone and 2.53 interleaved, and the means, 4.14 to 4.45, sit inside it. A chain written plainly comes out of the assembler as one instruction a turn, an empty fence after each step notwithstanding; predicated, every step is retained. | **measured** | The spread written to `.knf` as the part's floor, and the bound Q3 reads off it. |
 | **Q3. The bound pass** | The same ask with a bound returns 1 or 0. A missing address, a false qualifier, a timeout, an error and too many cycles all read 0, and what separates them is retained in the baseline and not in the bit. Over the bridge the bound of an ask at a key is read off the spread retained at that key. | Nothing. | The bound read off Q2 and never written by hand. | Nothing has run. | **theory** | Follows Q2. |
 | **Q4. The gate, as the engine's own descent** | Each candidate arrangement is an alignment, the relation's cases are the needle, and the oracle answers whether arrangement (`corpus_at - needle_at`) gives case `needle_at` the relation's word. `orior_steer_spawn_coarms` places the case that prunes max, stops where the best case prunes nothing, and leaves the survivors as its output. Over the bridge the candidates are the forms a language's `.klm` and the part's machine file give for a key, the cases are the key's in `Lstar.klq`, and the survivors are written back to the key. The reader's relations are a gate of the same form over a set of files: a set holding a witnessed absurd relation is refused, and no order of the files or of their lines changes which sets are refused (P2). | `utils/test/src/cu/transpiler/lstar/protocol/gate_descent.c`, built and run by `utils/maint/engine/chain_check.sh`, over every relation the ladder holds, against `chain_build`'s candidates and its own 512 sweep words. | The descent run on the host before any target is asked, and only the cases it placed put to the target. | **Proved**, every relation: the descent's survivors equal every candidate asked every case, and both equal what `chain_build` retains with its sweep on (add 1,202 of 1,227, take 1,047 of 1,083, up 411 of 698, down 408 of 559, same 0 of 8), 0 lost. A descent with the destroy rule off leaves the same count as one with it on. **Measured**, what decides each relation: one full-width sweep word decides add, take and same, and up and down need a second whose count reads zero (`0x43f96f40`, `0x3ef25a20`). No case the ladder holds is among them. Every impostor the ladder lets through, 507 in all, dies at the first or second case placed. **Measured**, the planning: a level reads every case against every survivor, 924,931 to 1,888,145 questions per relation. It runs on the host for that reason. **Measured** on the part (`descent.txt` of `imp protocol pairs writings`): the cases `gate_descent` places for each relation, one or two, are put to every arrangement it descends over, 3575 of them, on the part alone. What is on the part is on the host for every relation, and no verdict differs. | **proved** (survivors), **measured** (deciding cases, planning cost, the placed cases on the part) | Put the descent ahead of every ask in the loop, and read its survivor count as the reading it is (Q11). |
@@ -305,6 +306,7 @@ Over the bridge the survivors are S(σ). The rank stays at σ, with the part and
   - Two of the six take forms share the least, and each pair sits inside the spread. The rule gives `word_sub` no form.
   - The reading is the driver's clock, and not the ask's (Q1). Its rows in `sm_86.ksc` are in the driver's ticks. `orior_krs_write` separates no two forms off them.
   - A cost that P6 can rank a form by comes from the part's clock over many turns of the form. The monolith and `pairs cost` read `SR_CLOCKLO` around sixteen repeats, and separate single instructions at 4 cycles. The ask's own clock (Q1, Open 4) is the timer register.
+  - The timer register and the stamps count nanoseconds, and the part's core clock moves between 375 MHz and 1770 MHz. Thus one form reads two costs from one run to the next, and P6 ranks nothing off either (the ladder's words, the costs).
 
 ### P7. A form asked of the part (Q16)
 
@@ -642,7 +644,7 @@ and the walk reads one bound, the greatest n that holds.
   - **Measured** on sm_86: the part refuses chains that name up to R21, R69 and R197 at 22, 70 and 198 declared. They answer at 24, 72 and 200.
   - A chain that names up to R13 answers at 8 and at 1. Under some count, the part gives a container more than it declares.
 
-**Step 10. The cost of a task, by the bounced sustain.** c(r, t) is task T's cost, read over 100 launches, at r registers and t threads. The carrier reads it on the driver's event timer, a tick of about half a microsecond. A task of milliseconds is well above that, and a form of a few cycles is not (P6). The ask is
+**Step 10. The cost of a task, by the bounced sustain.** c(r, t) is task T's cost, read over 100 launches, at r registers and t threads. The carrier reads it on the timer register where the part named one. Else it reads two stamps of the part's nanosecond clock, in steps of 1024 ns. Both count time and not cycles, and the part's core clock is not constant (the ladder's words, the costs). A task of milliseconds is well above that, and a form of a few cycles is not (P6). The ask is
 
   `c(r, t) ≤ hi ?`
 
@@ -910,7 +912,7 @@ equality_coherence                every ask: f = g over K
   - Two pairs of one product are one concept, whatever names them and whatever language wrote them. A word, where one exists, is a key on the identity, as a language's `.klm` keys its names to the bridge.
   - `signed_word_shr` is one such. A right shift of a signed word is a concept, whatever chain holds it.
 - **The rounds.** Each pair goes in a thread of its own. The pairs take turns in the order of the bridge. Each runs until it asks, or until the app puts it.
-  - Once each pair left asked, the round's asks go to the part together (`run_channel_ask_many`).
+  - Once each pair left asked, the round's asks go to the part together (`run_channel_put_many`).
   - The mundane ones go in one process. Each dangerous one goes in a process of its own. That is a stand-in that reads or writes memory through an address, or sends control elsewhere.
   - A mundane ask that the part refuses ends its process, and its end is its answer. The asks after it go again.
   - No ask of a round waits on another's answer. A pair asks its next only once its last has an answer. What depends on an answer goes in a later round.
@@ -1455,7 +1457,7 @@ An operator is a chain of primitives, and the chain can change its arrangement. 
    - It goes through the channel in Open 1, with the censored-sample mark and the reference ask beside it.
    - Its answer carries one bit a check, 128 an ask, and never one bit over a set (Q15).
    - The costs of the part's forms wait on this half. The cost that the protocol names is the advance of the word on the bus across the ask (Q1).
-   - Each cost read on the part so far is a clock read by hand. That is the monolith's and the identity's `SR_CLOCKLO`, or the driver's event timer. The event timer reads a launch, and not a form (P6, measured).
+   - Each cost in cycles read on the part so far is a clock read by hand, the monolith's and the identity's `SR_CLOCKLO`. The timer register and the stamps read a launch in nanoseconds, and not a form in cycles (P6, measured).
 
 5. **Stem membership has a written rule, and nothing reads it.** A set rests on two members that share a stem. Pairwise agreement inside a floor cannot decide it.
 
@@ -1732,7 +1734,7 @@ The query starts, joins, carries into, reads, leaves, stops and keeps a run. It 
 | `runs/sweep.c` | the host swept; `platform_host.h` and `files_host.js` written from the sweeps' median |
 | `tools/tools.c` | each C program that a loop runs, a row each: its sources, its includes, its language and flags, how it links, and the folders whose headers make it stale. A stale tool is built into `build/engine/<name>`, the compilers all at once, and the stamp of the last link |
 | `tools/query_programs.c` | the programs, named by role and never by path |
-| `learn/learn.c`, `learn/learn_steps.c`, `learn/learn_files.c` | the part passes: discover, seed, turns, registers, costs, clock, rounds, dry and enumerate |
+| `learn/learn.c`, `learn/learn_steps.c`, `learn/learn_files.c` | the part passes: discover, seed, turns, registers, costs, stale, late, branch, reach, clock, rounds, dry and enumerate |
 | `learn/course.c` | the course: the whole protocol as one job and one run |
 | `learn/cross.c` | the cross alone, over the latest listed questions, carried into a run of its own; it reaches no part |
 | `learn/pairs.c`, `learn/pairs_modes.c`, `learn/pairs_judged.c` | the bridge's pairs put to the part, and the other modes of `orior_klq_identity` |
@@ -1780,7 +1782,7 @@ A run that the loop started, and did not join, stops its writer however the loop
 | `decode --table <table> <run.qry>`, `decode [--latest] --blob <name> <run.qry>` | `orior_kdecode` | none | nothing | a run's table as `orior_kdecode` selects it, or a blob of the run by its name printed whole |
 | `tables [<arch>...]` | `orior_tables_funnel` | `build/vendor/nvidia/qry` | the key cubins, the vendor's disassembler for Linux and the captures under `build/vendor/nvidia`; leaves the two tables of each architecture under `build/vendor/nvidia/tables` | nvcc over the key kernel for each architecture it lists, the disassembler in the harness's Ubuntu image with `tables_intercept.so` loaded before the C library, `tables_capture.sh`, and the funnel over each capture, each teed through the writer, the capture as `tables_capture.console` and the funnel as `orior_tables_funnel.console`; the step's own lines go to the run as `tables.console` as each is said |
 | `course [--from <step>]` | each step's own | each step's own | each step's own; `--leave` holds for every step | the steps in order: vendor tables, discover, turns, registers, write krs, stick engine, pairs stick, pairs past, costs, write krs, and it stops at the first that does not end with 0 |
-| `learn discover`, `seed`, `turns`, `registers`, `costs`, each `[--base <cu>]` | the writer, the carrier, the cross, `orior_khw_learn`, `orior_khw_machine_write`; `seed` also `orior_sass_listing_seeds` | `build/engine/khw/qry` | carries `forms_work.txt`, `forms.txt`, `overseer.txt`; reads the part's `.khw`, `.ksc`, `.kqr` and `.faulted.txt` and the three tsv; passes the seeds, and the base through nvcc and cuobjdump | `orior_khw_learn` with the pass's words and the carrier's, teed as `orior_khw_learn.console` |
+| `learn discover`, `seed`, `turns`, `registers`, `costs`, `stale`, `late`, `branch`, `reach`, each `[--base <cu>]` | the writer, the carrier, the cross, `orior_khw_learn`, `orior_khw_machine_write`; `seed` also `orior_sass_listing_seeds` | `build/engine/khw/qry` | carries `forms_work.txt`, `forms.txt`, `overseer.txt`; reads the part's `.khw`, `.ksc`, `.kqr` and `.faulted.txt` and the three tsv; passes the seeds, and the base through nvcc and cuobjdump | `orior_khw_learn` with the pass's words and the carrier's, teed as `orior_khw_learn.console` |
 | `learn clock [<from> [<words>]]` | `orior_bus_clock` | `build/engine/khw/qry` | the part's .ksc | the ADVANCES qualifier at each register of the span through the BAR0 driver, the first that advances kept as `run answers <offset> clock address` (the timer register, found by asking) |
 | `learn rounds <n>`, `learn dry [<n>]`, `learn enumerate <place>` | the same | the same | the same, the machine file under `build/engine/khw` for `dry` and `enumerate` | `orior_khw_learn` with the rounds; for `dry`, `-- dry`, then the vendor's writer in its `gate` mode to `sm_86_gate.khw` under the working folder, the carrier `--dry --list questions.txt` against that file, and the gate's counts read off `dry.txt` |
 | `cross [--base <cu>]` | the writer, the carrier, the cross | `build/engine/khw/qry` | the latest run holding `questions.txt` carried in with every code and cases it lists; `forms_work.txt`, `forms.txt`, `gated.txt` | the carrier `--dry --full --list`, then the cross over it |
@@ -2144,6 +2146,28 @@ A form's cost is the least launch's advance less the kernel's own, in the clock'
 - Each cost row before goes to the .krf, since one reading stands for each form.
 - Where the part named no clock, the launches are the driver's reading. The pass then keeps nothing, and says to ask the clock first.
 
+**The unit of a cost is a core cycle.** The rule stands in P13, and the costs pass does not hold to it yet. The part spends a count of cycles on a form, and that count is the same at each speed of the core clock. A count of nanoseconds is not.
+- **Measured** live, `learn costs --leave all`, through the timer register. The kernel alone reads 99552 at the least, and each of three add and take forms reads 0 above it. The two reads of the BAR0 driver around each launch hide the 2048 copies. `sm_86.ksc` holds the three rows at 0, and they are no cost.
+- **Measured** live, `learn costs --leave none`, between the two stamps, in nanoseconds for 2048 copies less the kernel alone. The kernel alone reads 8192 to 9216.
+
+| run | `IADD3` add | `IADD3` take, second word | `IADD3` take, first word |
+|---|---|---|---|
+| 1 | 7168 | 7168 | 10240 |
+| 2 | 18432 | 5120 | 6144 |
+| 3 | 5120 | 9216 | 7168 |
+| 4 | 9216 | 10240 | 5120 |
+| 5, the least of 8 loads | 5120 | 36864 | 36864 |
+| 6, the least of 8 loads | 6144 | 5120 | 25600 |
+| 7, the least of 8 loads | 6144 | 5120 | 5120 |
+
+- **Read.** The 8 loads of one question in one process agree in most questions, and two processes do not. The load of the code is thus not the cause.
+- **Measured**, the clocks of the part read each 50 ms beside run 7. The core clock is 375 MHz at rest, and 1770 MHz over the whole pass. The schedule of each copy stalls 5 cycles. Thus 2048 copies take 10240 cycles, 5785 ns at 1770 MHz, and each cost of run 7 is within one step of it.
+- **Read.** The high costs of runs 5 and 6 fit 10240 cycles at a core clock near 280 MHz and 400 MHz. No run holds the clocks beside a high cost, and thus nothing proves this cause yet.
+- **Open.** The costs question must read `SR_CLOCKLO` before the copies and after them, and store the difference. Its cost is that difference less the difference of two reads with nothing between them.
+  - The `S2R` form of `sm_86.khw` holds the whole number of the special register, bits 72 to 79. The part answered it for the lane (`R33`) and the block (`R37`) only.
+  - No question asked it for the clock. `frame_relation.h` has no relation for a clock: two reads advance, and no host answer gives the word.
+  - `S2R` comes back late, and takes a write barrier. The monolith reads the clock through `CS2R`, a fixed operation of 6 cycles, and `sm_86.khw` holds no form of it.
+
 `pairs cost` costs the vendor's placed forms the identity's own way: `SR_CLOCKLO` around sixteen repeats, at a link of a chain of ours. It stops at the ruleset read until the ruleset reads whole (Open 6, item 6).
 
 **The words.** `orior_krs_write` writes `word_sub` from the take forms, and `word_shl` and `word_shr` from the shift forms. It writes `signed_word_shr` where the part answers `down` read signed. `product` writes no word of the web, and stands in `sm_86.khw` as MUL or MAD.
@@ -2187,7 +2211,7 @@ The span is where the asks start, and not an answer. The part answers which word
 **The carrier reads it.** With the clock named, the carrier opens the BAR0 driver as it reads the machine file. It reads the word before and after each launch that it times (`cubin_run/cubin_run_clock.c`).
 - The launch's cost is the advance, in the clock's count.
 - The answer carries `clock address <offset>` after its `timed` line. The channel keeps that as the question's `clock_address`.
-- Where the part names none, or the BAR0 driver is out of reach, the driver's event timer times the launches as before. The answer then carries no such line.
+- Where the part names none, or the BAR0 driver is out of reach, two stamps of the part's nanosecond clock time each launch. One kernel writes a stamp before the launch, and one after it (`platform_device_bounded_nanoseconds`). The answer then carries no such line.
 - The teacher says which clock timed the kernel's relation.
 
 **The BAR0 driver for the next person.** The query reads the service controller before it asks (`QUERY_LISTENER`). Where the service `GpuBar0` is not running, it says the one command that installs it: `pwsh -File install_bar0.ps1 -Sign`. That runs elevated, with the machine in test-signing mode.
@@ -2205,6 +2229,7 @@ The reader `mmio_read_check` proves BAR0 live by the chip name at offset 0.
   - `learn registers --leave none` from the window (query140), with the carrier reading that word around each launch. The kernel's relation over 100 launches reads 7097600 counts together: the least launch 42336, and the most 331744. The answer carries `clock address 9400`.
   - The register pass classifies 377 forms over 6066 asks, with no fault.
   - A launch read this way carries the BAR0 driver's two reads in its count, about forty microseconds. The reference ask takes that off (Q2).
+  - `learn costs` through this register reads no cost of a form (the ladder's words, the costs). The count is of nanoseconds, and the two reads take more than the copies do.
 
 ## The airlock holds the run (the pass stop)
 
@@ -2379,6 +2404,10 @@ The pool of the program is 256 MB and holds no round.
 
 **The cross holds the tables to the part's known answers at start.** The cross builds 4 variants of each class, and holds them against `build/vendor/nvidia/tables/sm_86_known.txt`. Each line must agree in kind, and a text line in guard, operation, registers, memory, control and addresses. A difference is exit 2, with a note that names the encoding and both answers. The file stays in `build/`, as its data is the vendor's.
 
+**A live run needs the instruction set of the part.** Rules 13 and 14 of the gate and the greatest legal stall read `build/vendor/nvidia/tables/sm_86_instructions.txt`. Without that file, the two rules hold nothing back. Thus the carrier refuses a live run without it, exits 2, and names the command that pulls it: `imp protocol tables sm_86 --leave all`. A dry run goes on.
+- **Built.** The carrier checks it before it opens the clock or the part (`cubin_safe_tables_read`).
+- **Open.** No run without the file checked the refusal.
+
 **The safety word keeps the probe legal.** The carrier's safety word sets the probe's stall. A stall of 15 reads illegal in many classes: SHF reads legal at stalls 1 to 11 only. Thus the carrier sets the greatest stall that the class reads legal (`cubin_stall_longest`). Rule 2 holds an instruction that no form matches to that stall. The cross's report prints the word that the cross judged.
 
 - **Built.** `tables_read_check` holds four defects of the reader: a starred list, a starred number, a dotted name and a size list's constant. `constant_check` holds the stall, 21 checks. `chain_check.sh` passes.
@@ -2547,7 +2576,7 @@ It asks the frame relation of its encoding in a round of its own (`khw_frame_rel
 
 - **Built.** `assemble_check` holds a round trip of a ladder form and of a frame form, and the refusal of `S2R R10` against a one-bit run, 4 checks. `relation_check` holds the frame load's destination and lane register whole, with its address, guard and offset kept. It holds the settings of a whole field and a form of no frame. It holds the stored `S2R` block line asked, kept on its own relation and left on another, the whole line not asked, and `EXIT` not asked, 132 checks. `chain_check.sh` passes.
 - **Measured.** `learn seed`, `learn turns` and `learn registers`, live, exit 0 with no fault. The seed asks 20837 queries and the frame round answers 0 places of 94 variants. The registers pass classifies 54 forms in 240 queries. Every frame form of `sm_86.khw` holds its destination whole at 16-23: `S2R R7, R37`, `S2R R7`, `MOV R7, 0x20`, `MOV R7, c[0x0][0x0]`, `MOV R7, c[0x0][0x160+0x10]`, `LD.E R7, [R2.64], 0x0, R0`, `LD.E.CONSTANT R7, [R2.64], 0x0, R0`, and `ST.E [R4.64], R7, 0x1` at 32-39. The line of `EXIT` stays.
-- **Open.** The frame round answers no place. `EXIT` and the frame forms of `S2R` and `MOV` come from the stored lines alone.
+- **Open.** The frame round answers no place until the register pass classifies the position's own form. In the next discover, 6 places answer (the stored line and the later answer).
 
 ## The compares of the stick
 
@@ -2572,7 +2601,7 @@ The engine counts a trial as assembled only where each encoding reads back throu
 
 **A load with no write barrier faults the chain.** `pairs past` put chain 0272 to the part at 12 registers. The part faulted with `CUDA_ERROR_ILLEGAL_ADDRESS`. `LD.64` set no write barrier, and `IMAD.WIDE.U32` read its result before it was back. Thus the `LDG` after it read through an address that no case gave.
 
-**The teacher asks whether a load is late.** `learn late` composes a question of its own (`khw_learn.c`), and the part answers it (Doug: "Ask the part"). R0 holds 1, then `LD.64 R0, c[0x0][0x160+0x0]` loads the address of the cases into R0 and R1. A word operation reads R0 as data, never as an address, at the longest stall and with no barrier. The store writes that word to the cases. Where the part's word is 1, the read came before the load was back, and the operation is late.
+**The teacher asks whether a load is late.** `learn late` composes a question of its own (`late_pass.c`), and the part answers it (Doug: "Ask the part"). R0 holds 1, then `LD.64 R0, c[0x0][0x160+0x0]` loads the address of the cases into R0 and R1. A word operation reads R0 as data, never as an address, at the longest stall and with no barrier. The store writes that word to the cases. Where the part's word is 1, the read came before the load was back, and the operation is late.
 
 The question names R0 to R11 under 12 registers, the shape that `pairs past` ran.
 
@@ -2608,7 +2637,7 @@ The line now carries on past a fault where the carrier ended clean. Each cause t
 
 **The chains of pairs past name R10 at the least.** Each chain at its first register 2 names R10, and so pairs past asks no count below 12.
 
-**The reach pass composes the smallest code that stores** (Doug: "Composed reach question"). `learn reach` composes the code from the ruleset (`reach.c`). The code runs one block of 32 threads. R0 takes the index of the thread, and R2 and R3 take the address of its record. A word goes in R(n), R0 copies it, and the store writes R0 and R1. Thus the code names R0 to R3 and R(n), and no other register.
+**The reach pass composes the smallest code that stores** (Doug: "Composed reach question"). `learn reach` composes the code from the ruleset (`reach_pass.c`). The code runs one block of 32 threads. R0 takes the index of the thread, and R2 and R3 take the address of its record. A word goes in R(n), R0 copies it, and the store writes R0 and R1. Thus the code names R0 to R3 and R(n), and no other register.
 
 The pass asks each count below the least count that the `.ksc` answers. At each count it walks n down from one less than the count. The first n where every thread stores the word is the highest register that the count reaches. Each count is a question of its own, `register past <count>`. Thus pairs past now replaces only the rows of the counts that it walks (`past_rows_written`).
 
@@ -2627,7 +2656,7 @@ The pass asks each count below the least count that the `.ksc` answers. At each 
 
 **The pass asks a question of one read too** (Doug: "Add a one-read form"). That question has no read before the links. The pass asks each load at each count with one read and with two. The row keeps the shape and the stale reads of each block: `run answers <stale> stale <load> <links> <reads> <first> <stale 0> <stale 1>`. `<first>` is 1 for two reads and 0 for one read.
 
-- **Built.** `khw_learn.c` composes both shapes from the same texts. `chain_check.sh` passes, and `stale_check` holds the texts as before.
+- **Built.** `stale_pass.c` composes both shapes from the same texts. `chain_check.sh` passes, and `stale_check` holds the texts as before.
 - **Measured** live, `learn stale --leave none`, then `--leave all`. The part answers 52 questions of 52 in each run, with no fault.
   - One read, both loads: from 4 links to 2048, no read is stale in either run.
   - One read, at 0 to 2 links: `LD.E.CONSTANT` reads 32 of 64 stale in both runs. `LD.E` reads 32 of 64 stale, but 0 of 64 at 0 links in the second run. The stale block is block 0 or block 1 from one question to the next.
@@ -2646,7 +2675,7 @@ The pass asks each count below the least count that the `.ksc` answers. At each 
 
 The distance of `BRA` is a signed count of 4-byte steps from the place after the branch, at bits 34 to 81. Bits 32 and 33 belong to the operation.
 
-**The teacher asks the part** (Doug: "We should really ask the part whenever we can"). `learn branch` composes a whole code of its own (`khw_learn.c`). R0 takes 2, then the branch comes. The place after the branch sets R0 to 3. Each thread stores R0.
+**The teacher asks the part** (Doug: "We should really ask the part whenever we can"). `learn branch` composes a whole code of its own (`branch_pass.c`). R0 takes 2, then the branch comes. The place after the branch sets R0 to 3. Each thread stores R0.
 
 The branch word is the self branch of the `measuring_stick` with the distance set. The pass asks the distance 0 and the distance over the place after the branch, 16 bytes. The row is `run answers <taken> branch <distance> <reads>`, where `<taken>` counts the reads of 2.
 
@@ -2674,7 +2703,32 @@ The branch word is the self branch of the `measuring_stick` with the distance se
 **The teacher asks such a form twice.** The second question loads the first word of the case into R6 also. The load goes after the first load, and the probe goes one place on. Where the answer changes, the form keeps no relation, and its line leaves the machine file (`khw_free_apart`).
 
 - **Built.** `relation_check` holds the arranged kernel, the form that goes again, and the answers that take its relation, 145 checks. `stale_check` holds 18 checks.
-- **Open.** No live run asked the part this question. The line stays in `sm_86.khw` until one does.
+- **Measured** live, `learn registers --leave all`. The part answers no relation for `0x0800000700067210 0x000fc8000791e106` with R6 loaded, and its line leaves `sm_86.khw`.
+
+## The stored line and the later answer
+
+**The place of the answer answers the relation too.** A register run is the destination where one of its two settings leaves the word of the answer unwritten. That alone is not enough: a third source can give the same word. In `-R0 + R7 + RZ`, the run of the third source set to R0 gives it. Thus the other setting must also give the answer of the relation (`registers_read.c`).
+
+**The special register goes whole.** The turns show only the bits whose turn the vendor's reader lets through. Thus the run of the special register can end before its field does. A lane or a block form takes the whole field of 8 bits (`khw_special_register_whole`).
+
+**The later answer stays.** Two forms of one relation can print one shape. The form that the part answered last stays in the machine file, and the earlier one leaves (`sass_machine_take_related`).
+
+**A stored line reads back with its guard and its qualifiers.** A run that prints no operand is a guard, a qualifier or a flag. Its place, the guard field of the `.ksc` and its count of bits tell which (`forms_unprinted_type`). Without this, the composed questions of `stale`, `late` and `branch` do not assemble, and the passes ask nothing.
+
+**A void form hides no stored form.** Only a classified form of the working set takes the place of a stored form at its encoding (`khw_kept_forms_named`).
+
+- **Built.** `chain_check.sh` passes the checks of these rules: `relation_check` 149, `round_related_check` 31, `stale_check` 18 and `assemble_check` 12, 0 failed.
+- **Measured** live, two rounds of `learn discover`, `turns` and `registers`, from an empty working set, with no fault.
+  - The first round seeds the kernel's form. Its passes ask 3, 96 and 13 queries, and classify 1 form.
+  - In the second round, 6 places answer a frame relation, and the discover widens 6 forms. Its passes ask 170, 754 and 120 queries, and classify 6 forms.
+  - `sm_86.khw` names the add as `IADD3 R7, R0, R7, RZ`, the takes as `IADD3 R7, -R0, R7, RZ` and `IADD3 R7, R0, -R7, RZ`, and `S2R` with `R33` for the lane and `R37` for the block.
+  - `write krs` gives `word_add` as `IADD3 {to}, {left}, {right}, RZ`, and `thread_idx_x` as `S2R {to}, R33`.
+- **Measured** live, `learn stale`, `late`, `branch` and `reach`, each `--leave all`, with no fault.
+  - `stale`: 56 questions of 56 answer. One read is stale at 0, 1 and 2 links, and fresh from 3 links on. Two reads are stale at each count.
+  - `branch`: 0 of 256 reads go over the place at distance 0, and 256 of 256 at distance 16.
+  - `late` and `reach` ask nothing new. The `.ksc` holds the answer of `LD.64` and of each count from 4.
+- **Open.** `MOV R7, 0x20` ends void in the working set. The gather of the runs cuts its 32-bit immediate at bit 39 (`khw_runs_gathered`), as the read barrier's field lies inside the immediate's. The stored line stays.
+- **Open.** `LD.E.CONSTANT` ends void: the pass finds no address in it. Nothing gives the cause yet. The stored line stays.
 
 ## The leave step reads the files of the run
 
