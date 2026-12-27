@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_tessera_run_calls.h: the part of tessera_run_internal.h that the platform and the shared headers under
+// tessera_run_calls.h: the part of tessera_run_internal.h that the platform and the shared headers under
 // includes/ use. The engine includes it too
 #ifndef ENGINE_TESSERA_RUN_CALLS_H
 #define ENGINE_TESSERA_RUN_CALLS_H
-#include "../../../base/ingest/ingest.h"
-#include "../../../platform/platform.h"
+#include "../../base/ingest/ingest.h"
+#include "../../platform/platform.h"
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
 #else
-#include "../../../platform/posix/posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
 #endif
 
 #ifdef __cplusplus
@@ -90,7 +90,7 @@ extern "C"
 
     int run_parent_alive(const char *parent);
 
-    // The calls of each system (platform/windows/windows_tessera_run.c, platform/posix/posix_tessera_run.c). The first
+    // The calls of each system (windows_tessera_run.c, posix_tessera_run.c). The first
     // notes that the command runs unmeasured, where a read of its processor time fails. The second leaves the
     // interrupts of the terminal to the command, which ends, while this process waits for it
     void run_unmeasured_noted(void);

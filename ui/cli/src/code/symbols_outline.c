@@ -7,7 +7,7 @@
 #include "../../../../includes/develop/code/symbols.h"
 
 #include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/text/document/document.h"
 #include "../../../../includes/text/text.h"
 #include "../editor/document_internal.h"
 

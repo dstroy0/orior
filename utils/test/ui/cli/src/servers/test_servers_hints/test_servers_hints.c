@@ -5,8 +5,8 @@
 // ui/cli/src/servers/servers_hints.c
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/develop/editor/document.h"
 #include "includes/develop/servers/servers_internal.h"
+#include "includes/text/document/document.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

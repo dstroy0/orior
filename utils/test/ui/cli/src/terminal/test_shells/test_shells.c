@@ -21,12 +21,12 @@
 // where it was asked for
 #include "embed_types.h"
 #include "includes/base/pool/pool.h"
-#include "includes/develop/editor/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/terminal/shells.h"
 #include "includes/develop/terminal/terminal_tabs.h"
 #include "includes/develop/terminal/xterm.h"
 #include "includes/program/machine/state.h"
+#include "includes/text/document/document.h"
 #include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/terminal/keys.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

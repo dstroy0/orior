@@ -15,10 +15,10 @@
 // in view, the cursor, the anchor and the lines' runs. Each case opens its own view
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/base/pool/pool.h"
-#include "includes/develop/editor/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/program/machine/state.h"
 #include "includes/program/plugins/plugins.h"
+#include "includes/text/document/document.h"
 #include "includes/text/edits.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/editor/pages.h"

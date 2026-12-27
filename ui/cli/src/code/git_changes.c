@@ -26,9 +26,9 @@
 #include "git_act.h"
 #include "git_work.h"
 
-#include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/program/command_line/commands.h"
+#include "../../../../includes/text/document/document.h"
 #include "../../../../includes/text/typed.h"
 #include "../editor/files.h"
 #include "embed_atomic.h"

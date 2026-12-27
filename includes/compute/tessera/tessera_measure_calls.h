@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_tessera_measure_calls.h: the calls of tessera's measure into the system, which the platform gives in
-// windows/windows_tessera_measure.c and posix/posix_tessera_measure.c. The daemon's measure includes it
+// tessera_measure_calls.h: the calls of tessera's measure into the system, which the platform gives in
+// windows_tessera_measure.c and posix_tessera_measure.c. The daemon's measure includes it
 #ifndef ENGINE_TESSERA_MEASURE_CALLS_H
 #define ENGINE_TESSERA_MEASURE_CALLS_H
 

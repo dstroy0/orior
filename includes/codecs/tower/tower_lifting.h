@@ -6,8 +6,8 @@
 #ifndef TOWER_LIFTING_H
 #define TOWER_LIFTING_H
 
+#include "../../file_defs/kcr/tower_format.h"
 #include "embed_types.h"
-#include "tower_format.h"
 
 // One step of the tower. It holds the region of a floor over the strides of the whole extent, its values, and the axis
 // that the step lifts
@@ -66,8 +66,9 @@ EMBED_HOST_DEVICE static inline unsigned long long tower_line(const TowerStep *s
     return offset - (*along * step->stride[step->axis]);
 }
 
-EMBED_HOST_DEVICE static inline long long tower_high(const int *from, unsigned long long line, unsigned long long stride,
-                                                     unsigned long long length, unsigned long long j)
+EMBED_HOST_DEVICE static inline long long tower_high(const int *from, unsigned long long line,
+                                                     unsigned long long stride, unsigned long long length,
+                                                     unsigned long long j)
 {
     const long long left = from[line + (2ULL * j * stride)];
     const long long right = ((2ULL * j + 2ULL) < length) ? (long long)from[line + ((2ULL * j + 2ULL) * stride)] : left;
@@ -116,9 +117,9 @@ EMBED_HOST_DEVICE static inline void tower_forward_span(const int *from, int *to
     }
 }
 
-EMBED_HOST_DEVICE static inline long long tower_even(const int *from, unsigned long long line, unsigned long long stride,
-                                                     unsigned long long lows, unsigned long long highs,
-                                                     unsigned long long i)
+EMBED_HOST_DEVICE static inline long long tower_even(const int *from, unsigned long long line,
+                                                     unsigned long long stride, unsigned long long lows,
+                                                     unsigned long long highs, unsigned long long i)
 {
     const long long before = (long long)from[line + ((lows + ((i > 0ULL) ? (i - 1ULL) : 0ULL)) * stride)];
     const long long after = (i < highs) ? (long long)from[line + ((lows + i) * stride)] : before;

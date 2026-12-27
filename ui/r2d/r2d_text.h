@@ -4,8 +4,8 @@
 // goes through these calls. The lines count from 0, and the columns are UTF-16 units (r2d_text.c)
 #ifndef R2D_TEXT_H
 #define R2D_TEXT_H
-#include "../../includes/develop/editor/document.h"
-#include "../../includes/develop/file_paging/file_paging.h"
+#include "../../includes/text/document/document.h"
+#include "../../includes/text/file_paging/file_paging.h"
 
 // the head of the key of a text, before the path of its file from the top of the tree
 #define R2D_TEXT_KEY_HEAD "window:"

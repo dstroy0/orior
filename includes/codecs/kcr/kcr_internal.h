@@ -5,7 +5,7 @@
 #ifndef KCR_INTERNAL_H
 #define KCR_INTERNAL_H
 
-#include "kcr_codec.h"
+#include "../../file_defs/kcr/kcr_codec.h"
 #include "kcr_core.h"
 // the floor of a shift, toward minus infinity, as the tower rounds on the host and the device alike
 #include "../tower/tower_lifting.h"

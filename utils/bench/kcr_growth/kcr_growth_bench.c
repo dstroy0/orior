@@ -13,8 +13,8 @@
 //
 //     utils/bench/kcr_growth/kcr_growth_bench.sh <source>...
 #include "../../../includes/codecs/kcr/compression.h"
-#include "../../../includes/codecs/kcr/kcr_codec.h"
 #include "../../../includes/compute/entry/entry_crystal.h"
+#include "../../../includes/file_defs/kcr/kcr_codec.h"
 #include "../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 

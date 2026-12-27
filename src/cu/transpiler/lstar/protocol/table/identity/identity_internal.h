@@ -1089,6 +1089,24 @@ void vendor_assembled(const char *machine, const char *text, IdentityCode *code)
 // each code of `codes`, a PlatformArray of IdentityCode, given back, and the array
 void identity_codes_ended(PlatformArray *codes);
 
+// The .ksc rewritten by `who`, with `rows` in place of every row of the run channel it recorded for a question.
+// Each such question begins with the words `queried`, whatever came back. The rows go after its last row of the
+// run channel, with its counts of the run channel taken again (ksc_rows_replaced_traced_by). Every row let go
+// that no row put gives again goes in the part's .krf beside it (krf.h). 1, or 0 where the write of the .ksc
+// failed
+int ksc_answers_written(const char *ksc, const char *queried, const char *const *rows, unsigned int count, Who who);
+
+// the .ksc rewritten by `who` as ksc_answers_written rewrites it, with the one row `row`
+static inline int ksc_answer_written(const char *ksc, const char *queried, const char *row, Who who)
+{
+    const char *const rows[1] = {row};
+    return ksc_answers_written(ksc, queried, rows, 1u, who);
+}
+
+// ksc_answers_written, the who the code that calls it
+#define ksc_answers_write(ksc_, queried_, rows_, count_)                                                               \
+    ksc_answers_written((ksc_), (queried_), (rows_), (count_), WHO_HERE)
+
 // ksc_answer_written, the who the code that calls it
 #define ksc_answer_write(ksc_, queried_, row_) ksc_answer_written((ksc_), (queried_), (row_), WHO_HERE)
 

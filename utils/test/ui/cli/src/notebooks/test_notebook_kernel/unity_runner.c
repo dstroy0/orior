@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/base/pool/pool.h"
 #include "includes/base/system_calls/query_internal.h"
-#include "includes/develop/editor/document.h"
+#include "includes/text/document/document.h"
 #include "includes/develop/jupyter/jupyter.h"
 #include "includes/develop/jupyter/zmtp.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"

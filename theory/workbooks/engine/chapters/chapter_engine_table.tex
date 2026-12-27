@@ -2014,7 +2014,7 @@ When we wrote this, the runs of the speed, table and tower tests had not ended. 
 \end{itemize}
 \item \textbf{Still owed for stage 1:} a forced yield, \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}TTL=1} on the eleven record tests, the same as the interpreter. The eleventh, the lane test, comes with \texttt{ENGINE\_\allowbreak{}RECORD\_\allowbreak{}LANE}.
 \end{itemize}
-\item \textbf{The emitter over any ruleset.} The lane of a record program, written directly as NVIDIA PTX (\texttt{src/\allowbreak{}cu/\allowbreak{}engine/\allowbreak{}rmc/\allowbreak{}}, which we still build).
+\item \textbf{The emitter over any ruleset.} The lane of a record program, written directly as NVIDIA PTX (\texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}rmc/\allowbreak{}}, which we still build).
 
 \begin{itemize}
 \item The own rules of PTX are data: its carry chains, its register classes and its calling convention, the construction set.
@@ -2295,7 +2295,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \item \textbf{Stage 2a, the ruleset as data} (built and proved). There are n rulesets, each a \texttt{.\allowbreak{}krs} file whose first line is \texttt{krs 1}.
 
 \begin{itemize}
-\item A process reads them once, from \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}table/\allowbreak{}} or from the folder that \texttt{CYCLE\_\allowbreak{}RULESETS} names (\texttt{src/\allowbreak{}cu/\allowbreak{}engine/\allowbreak{}rmc/\allowbreak{}target\_\allowbreak{}parse.\allowbreak{}cu}).
+\item A process reads them once, from \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}table/\allowbreak{}} or from the folder that \texttt{CYCLE\_\allowbreak{}RULESETS} names (\texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}rmc/\allowbreak{}target\_\allowbreak{}parse.\allowbreak{}cu}).
 \item \texttt{CYCLE\_\allowbreak{}RULESETS} names a folder, as \texttt{CYCLE\_\allowbreak{}CACHE} does.
 \item The six switches stay \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}CHECK}, \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}INTERPRET}, \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}LTO}, \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}NVRTC}, \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}REPORT} and \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}TTL}.
 \item The entry types:
@@ -2323,7 +2323,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \begin{itemize}
 \item One reader serves n rulesets, through a schema that each language reads against.
 \item When the reader refuses \texttt{c.\allowbreak{}krs}, a program that the PTX does not hold stays on the interpreter, with the reason “its C ruleset, c.krs, was refused”. Rule (i) retains the PTX.
-\item \texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}engine/\allowbreak{}rmc/\allowbreak{}ruleset\_\allowbreak{}read\_\allowbreak{}test.\allowbreak{}cu} reads every ruleset against its schema. It holds the files of each against each other for absurd relations (\texttt{ruleset\_\allowbreak{}core\_\allowbreak{}relation.\allowbreak{}h}).
+\item \texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}rmc/\allowbreak{}ruleset\_\allowbreak{}read\_\allowbreak{}test.\allowbreak{}cu} reads every ruleset against its schema. It holds the files of each against each other for absurd relations (\texttt{ruleset\_\allowbreak{}core\_\allowbreak{}relation.\allowbreak{}h}).
 \item The emitter writes through the ruleset. A byte-for-byte match of a separate C printf is theory.
 \item 2a and 2c are proved together on the device (the proof, below).
 \end{itemize}
@@ -2366,7 +2366,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \item \texttt{container\_\allowbreak{}layout.\allowbreak{}\{h,c\}} holds the layout of a container as rows in a file: the offsets, widths, tags and names that a format uses. The emitter carries none of them.
 \item \texttt{container\_\allowbreak{}write.\allowbreak{}\{h,c\}} is one emitter for every container. It reads a layout file and writes what that layout describes. It carries over, as it is, what it does not understand.
 \item \texttt{nvidia/\allowbreak{}elf64\_\allowbreak{}nvidia.\allowbreak{}tsv} is one such layout, beside the cubin writer that reads it.
-\item The code generation is \texttt{src/\allowbreak{}cu/\allowbreak{}engine/\allowbreak{}rmc/\allowbreak{}}, and the rulesets are in \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}table/\allowbreak{}}. The emitter reads no device and loads no library.
+\item The code generation is \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}rmc/\allowbreak{}}, and the rulesets are in \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}table/\allowbreak{}}. The emitter reads no device and loads no library.
 \item The \texttt{cycle/\allowbreak{}} runtime names the target through a \texttt{Cycle\allowbreak{}Target} from \texttt{cycle\_\allowbreak{}target}: the hash of the operator block, the compute capability of the device, the version of NVRTC and the prelude.
 \item It compiles, links, caches and launches what the emitter writes.
 \item Every build of the engine compiles the emitter with it: \texttt{build\_\allowbreak{}engine.\allowbreak{}sh}, \texttt{build\_\allowbreak{}driver.\allowbreak{}sh}, \texttt{examples/\allowbreak{}qasm/\allowbreak{}build.\allowbreak{}sh}, \texttt{src/\allowbreak{}sims/\allowbreak{}run.\allowbreak{}sh} and the scripts of the twelve record and residual tests.
@@ -2386,7 +2386,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \item The emitter moves with no change to a byte of what it writes.
 \end{itemize}
 \item \textbf{The build check} (Measured). \texttt{examples/\allowbreak{}qasm/\allowbreak{}test/\allowbreak{}run.\allowbreak{}sh} checks qasm: \texttt{qasm\_\allowbreak{}test}, its exact test 39 checks and its self test 44 checks, 0 failed.
-\item \textbf{In the build of the driver.} The \texttt{FUNCTIONALS} of \texttt{examples/\allowbreak{}cell\_\allowbreak{}tracking/\allowbreak{}build\_\allowbreak{}driver.\allowbreak{}sh} names \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}includes/\allowbreak{}file\_\allowbreak{}defs/\allowbreak{}krep} and \texttt{cu/\allowbreak{}engine/\allowbreak{}rmc}, with no emit entry and no \texttt{base/\allowbreak{}} path.
+\item \textbf{In the build of the driver.} The \texttt{FUNCTIONALS} of \texttt{examples/\allowbreak{}cell\_\allowbreak{}tracking/\allowbreak{}build\_\allowbreak{}driver.\allowbreak{}sh} names \texttt{.\allowbreak{}.\allowbreak{}/\allowbreak{}includes/\allowbreak{}file\_\allowbreak{}defs/\allowbreak{}krep} and \texttt{cu/\allowbreak{}transpiler/\allowbreak{}rmc}, with no emit entry and no \texttt{base/\allowbreak{}} path.
 \end{itemize}
 \item \textbf{The code generator and its language classes} (built). The code generator is a base class, \texttt{Code\allowbreak{}Generator} (\texttt{code\_\allowbreak{}generator.\allowbreak{}h}, the register lane that names no language).
 
@@ -2540,7 +2540,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \item \textbf{Built and measured.} A ruleset entry may be a construct, \texttt{construct <name> <parameters>} through \texttt{end}. Each line is a form of the same ruleset.
 \item \texttt{\{p\}} is a parameter, and \texttt{\{bank:n\}} is the n-th scratch register of a bank, fresh for each use.
 \item The emitter expands a construct wherever its name is, recursively. Its scratch comes from the own temporaries of the step.
-\item \texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}engine/\allowbreak{}rmc/\allowbreak{}rulesets/\allowbreak{}flagless/\allowbreak{}\{ptx,c\}.\allowbreak{}krs} is \texttt{ptx.\allowbreak{}krs} with no condition code.
+\item \texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}rmc/\allowbreak{}rulesets/\allowbreak{}flagless/\allowbreak{}\{ptx,c\}.\allowbreak{}krs} is \texttt{ptx.\allowbreak{}krs} with no condition code.
 \item Its 13 carry and borrow forms are constructs on a \texttt{\%carry} register: the shape of RISC-V, which has no carry flag.
 \item \textbf{Measured}, each a tessera job under \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}CHECK=1}: the eleven record tests on the own rulesets of the engine, with the caches seeded from those of 2b.
 \item As PTX, 11 of 11 at 0 failed, 203 read from the cache and 0 written anew. As C source, 11 of 11, 196 read from the cache and 0 written anew.

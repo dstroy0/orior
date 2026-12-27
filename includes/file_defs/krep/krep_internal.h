@@ -9,7 +9,7 @@
 #include "krep_store.h"
 
 #include "../../codecs/crc/crc.h"
-#include "../../codecs/tower/tower_level.h"
+#include "../kcr/tower_level.h"
 #include "endian/endian.h"
 
 #define KREP_CHECK(condition_, evacaddr_, error_, type_)                                                               \

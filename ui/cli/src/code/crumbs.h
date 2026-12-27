@@ -13,8 +13,8 @@
 #ifndef CRUMBS_H
 #define CRUMBS_H
 #include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/program/machine/state.h"
+#include "../../../../includes/text/document/document.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliCrumbsCfg CliCrumbsCfg;

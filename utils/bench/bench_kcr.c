@@ -17,8 +17,8 @@
 // that names its coder, with the high bit set where one model coded it.
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"
-#include "includes/codecs/kcr/kcr_codec.h"
 #include "includes/codecs/tower/tower_lifting.h"
+#include "includes/file_defs/kcr/kcr_codec.h"
 #include "includes/platform/platform.h"
 #include "includes/platform/platform_internal.h"
 #include "memoria_operor/memoria_operor.h"

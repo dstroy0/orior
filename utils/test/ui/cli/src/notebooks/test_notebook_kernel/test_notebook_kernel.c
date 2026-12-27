@@ -14,9 +14,9 @@
 // kernel where the machine has no Python kernel
 #include "includes/base/pool/pool.h"
 #include "includes/base/system_calls/query_internal.h"
-#include "includes/develop/editor/document.h"
 #include "includes/develop/jupyter/jupyter.h"
 #include "includes/develop/jupyter/zmtp.h"
+#include "includes/text/document/document.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

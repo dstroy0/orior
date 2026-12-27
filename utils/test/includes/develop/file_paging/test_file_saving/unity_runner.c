@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/develop/file_paging/file_saving.h"
+#include "includes/text/file_paging/file_saving.h"
 #include "includes/platform/owners.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -83,7 +83,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/includes/develop/file_paging/test_file_saving/test_file_saving.");
+      UnityPrint("utils/test/includes/text/file_paging/test_file_saving/test_file_saving.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused");
       UNITY_PRINT_EOL();
@@ -104,7 +104,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/includes/develop/file_paging/test_file_saving/test_file_saving.c");
+  UnityBegin("utils/test/includes/text/file_paging/test_file_saving/test_file_saving.c");
   run_test(test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused, "test_a_path_beside_a_file_is_in_its_folder_and_fits_or_is_refused", 133);
   run_test(test_a_save_run_puts_the_text_into_its_file, "test_a_save_run_puts_the_text_into_its_file", 146);
   run_test(test_an_edit_in_the_time_of_a_save_stays_in_the_text_and_out_of_the_file, "test_an_edit_in_the_time_of_a_save_stays_in_the_text_and_out_of_the_file", 179);

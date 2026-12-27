@@ -7,8 +7,8 @@
 
 #include "../../../includes/base/arith/arith.h"
 #include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/develop/editor/document.h"
 #include "../../../includes/program/command_line/commands.h"
+#include "../../../includes/text/document/document.h"
 #include "../../../includes/text/text.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"

@@ -44,8 +44,8 @@ EXACT_ROOT="${ORIOR_EXACT_ROOT:-$TOP/includes/base/exact_types/integers}"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$TOP/src/cu/engine"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
-RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$TOP/includes/compute/engine/record/record.h")"
-[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/compute/engine/record/record.h"; exit 1; }
+RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$TOP/includes/base/exact_types/integers/record/record.h")"
+[ -n "$RECORD_LIMBS" ] || { echo "  build failed: no ENGINE_RECORD_LIMBS_MAX in includes/base/exact_types/integers/record/record.h"; exit 1; }
 [ "$RECORD_LIMBS" -gt "$QUESTION_LIMBS" ] && QUESTION_LIMBS="$RECORD_LIMBS"
 FITTED_LIMBS=1
 while [ "$FITTED_LIMBS" -lt "$QUESTION_LIMBS" ]; do
@@ -138,7 +138,7 @@ COMPILED=$SHARED_OBJECTS_COMPILED
 C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
                 cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/compute/instrument/noise_detector \
-                ../includes/codecs/tower \
+                ../includes/codecs/tower ../includes/file_defs/kcr \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/base/exact_types/integerfloats/double_fields ../includes/base/exact_types/integerfloats/decimal_double \
                 ../includes/base/exact_types/integers/exact_record "${INGEST[@]}"; do

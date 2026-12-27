@@ -47,7 +47,7 @@ built="$BINARY"
 stale=0
 [ -f "$built" ] || stale=1
 for source in "${SOURCES[@]}" "$HERE/exact_counts.h" "$STATIC.h" "$KCR/kcr_codec.h" "$KCR/kcr_internal.h" \
-    "$TOWER/tower.h" "$TOP/includes/codecs/tower/tower_lifting.h" "$TOP/includes/codecs/tower/tower_format.h"; do
+    "$TOWER/tower.h" "$TOP/includes/codecs/tower/tower_lifting.h" "$TOP/includes/file_defs/kcr/tower_format.h"; do
     [ "$source" -nt "$built" ] && stale=1
 done
 if [ "$stale" -eq 1 ]; then

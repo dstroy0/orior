@@ -49,10 +49,10 @@
 //
 // The writer runs in a query run, the .qry QRY names (qry_member.h). The forms the vendor's writer passes back are the
 // blob FORMS_BLOB_NAME of the run (forms_blob.h). What the writer prints goes into the run as KRS_MACHINE_NAME.
-#include "../../compute/engine/engine_precepts/engine_precepts_calls.h"
-#include "../../compute/engine/engine_schema_forms/engine_schema_forms_calls.h"
-#include "../../compute/engine/engine_word_web/engine_word_web_calls.h"
 #include "../../compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
+#include "../../compute/transpiler/transpiler_precepts/transpiler_precepts_calls.h"
+#include "../../compute/transpiler/transpiler_schema_forms/transpiler_schema_forms_calls.h"
+#include "../../compute/transpiler/transpiler_word_web/transpiler_word_web_calls.h"
 #include "../../platform/platform.h"
 #include "../../text/parsers/line_read.h"
 #include "../kernel_blob/forms_blob.h"

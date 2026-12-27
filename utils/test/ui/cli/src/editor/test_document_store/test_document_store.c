@@ -14,10 +14,10 @@
 // the pages
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/develop/editor/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/program/machine/state.h"
 #include "includes/program/plugins/plugins.h"
+#include "includes/text/document/document.h"
 #include "includes/text/text.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"

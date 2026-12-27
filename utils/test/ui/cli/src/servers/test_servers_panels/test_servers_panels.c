@@ -5,11 +5,11 @@
 // ui/cli/src/servers/servers_panels.c
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/develop/editor/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/servers/servers_internal.h"
 #include "includes/program/command_line/command_line.h"
 #include "includes/program/plugins/plugins.h"
+#include "includes/text/document/document.h"
 #include "ui/cli/src/code/references.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

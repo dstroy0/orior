@@ -11,11 +11,11 @@
 // folder of its blobs and is never written back; an archive inside an archive opens and saves too; a gzipped tar and a
 // gzipped file open and save back; archives Python writes are read here and those orior writes are read by Python; and
 // a path of the tree runs into an archive only past an archive's file
-#include "includes/develop/editor/document.h"
 #include "includes/develop/runner/runner.h"
 #include "includes/file_defs/qry/qry.h"
 #include "includes/file_defs/qry/qry_read.h"
 #include "includes/platform/platform.h"
+#include "includes/text/document/document.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/editor/code_page.h"
 #include "ui/cli/src/editor/files.h"

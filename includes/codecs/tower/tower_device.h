@@ -7,7 +7,7 @@
 #define TOWER_DEVICE_H
 
 #include "../../base/error_frame/error_frame.h"
-#include "tower_format.h"
+#include "../../file_defs/kcr/tower_format.h"
 
 #ifdef __cplusplus
 extern "C"

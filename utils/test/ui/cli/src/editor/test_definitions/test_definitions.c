@@ -8,8 +8,8 @@
 // on the cursor's line comes after them. While the search has text, the rows are the keys that hold it. The rows read
 // the tree's own oracle tables and bridge
 #include "includes/base/pool/pool.h"
-#include "includes/develop/editor/document.h"
 #include "includes/develop/editor/view.h"
+#include "includes/text/document/document.h"
 #include "ui/cli/src/editor/bridge.h"
 #include "ui/cli/src/editor/definitions.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

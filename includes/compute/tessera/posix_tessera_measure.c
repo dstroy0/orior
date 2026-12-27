@@ -3,12 +3,12 @@
 // posix_tessera_measure.c: the calls of tessera's measure on Linux and macOS. A process watched through a descriptor
 // of it where the kernel gives one, and its start time from /proc. The system gives no counters of device memory here,
 // and NVML lists each process instead
-#include "../../compute/engine/engine_tessera_measure/engine_tessera_measure_calls.h"
-#include "../platform.h"
+#include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "tessera_measure_calls.h"
 
 #if (!defined(_WIN32))
-#include "posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
 
 struct TesseraProcess
 {

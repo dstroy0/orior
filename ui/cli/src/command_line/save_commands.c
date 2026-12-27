@@ -14,9 +14,9 @@
 #include "../toolchains/format.h"
 
 #include "../../../../includes/base/system_calls/system_calls.h"
-#include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/document/document.h"
 #include "../../../../includes/text/messages/messages.h"
 #include "../../../../includes/text/text.h"
 #include "embed_atomic.h"

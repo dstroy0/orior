@@ -15,6 +15,6 @@ source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/base/exact_types/exact_types.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -I "$TOP/deps/embedded_types/include" -o "$OUT/tower_level_check" \
-    "$HERE/tower_level_check.c" "$TOP/includes/codecs/tower/tower_level.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
+    "$HERE/tower_level_check.c" "$TOP/includes/file_defs/kcr/tower_level.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: tower_level_check did not compile"; exit 2; }
 "$OUT/tower_level_check"

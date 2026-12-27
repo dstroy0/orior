@@ -4,15 +4,15 @@
 // the command. The paths of WSL, the processors named, the records and the life of the parent. The command's start,
 // its time and its end are the platform's (platform.h)
 #include "../../base/ingest/ingest.h"
-#include "../../compute/engine/engine_tessera_run/engine_tessera_run_calls.h"
-#include "../platform.h"
+#include "../../platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "tessera_run_calls.h"
 
 #if (defined(_WIN32))
 // windows.h came first, through tessera_run_internal.h
-#include "platform_windows.h"
+#include "../../platform/windows/platform_windows.h"
 
 _Alignas(8) static const char s_run_unjoined[] =
     "  tessera_run: the command could not join a job object of its own; it runs on the processors given, unmeasured\n";

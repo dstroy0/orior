@@ -3,10 +3,10 @@
 // windows_tessera_serve.c: the system's side of the tessera daemon on Windows. It holds the daemon's named pipe, its
 // instances and their security, and the reads and the writes of each peer. It also holds the user of a peer's token
 // and the service manager
-#include "../../compute/engine/engine_tessera_serve/engine_tessera_serve_calls.h"
-#include "../platform.h"
+#include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "tessera_serve_calls.h"
 
 #if (defined(_WIN32))
 #define NOMINMAX

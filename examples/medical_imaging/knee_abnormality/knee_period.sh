@@ -46,7 +46,7 @@ done
 # the exact integer's width, fitted to the engine's widest question as the driver builds fit it
 EXACT_ROOT="$ENGINE/../../../includes/base/exact_types/integers"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
-RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/compute/engine/record/record.h)"
+RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../includes/base/exact_types/integers/record/record.h)"
 [ -n "$RESIDUAL_LIMBS" ] && [ -n "$RECORD_LIMBS" ] || { echo "  build failed: engine_config_*.h widths"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
 [ "$RECORD_LIMBS" -gt "$QUESTION_LIMBS" ] && QUESTION_LIMBS="$RECORD_LIMBS"
@@ -103,7 +103,7 @@ INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 PORTABLE_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement cu/engine/nbody/max_tree \
                 cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
-                ../includes/compute/instrument/noise_detector ../includes/codecs/tower \
+                ../includes/compute/instrument/noise_detector ../includes/codecs/tower ../includes/file_defs/kcr \
                 ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack \
                 ../includes/base/exact_types/integerfloats/double_fields ../includes/base/exact_types/integerfloats/decimal_double \
                 ../includes/base/exact_types/integers/exact_record "${INGEST[@]}"; do

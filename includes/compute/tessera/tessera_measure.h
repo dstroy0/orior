@@ -3,8 +3,8 @@
 #ifndef TESSERA_MEASURE_H
 #define TESSERA_MEASURE_H
 
-#include "../engine/engine_tessera_measure/engine_tessera_measure_calls.h"
 #include "tessera.h"
+#include "tessera_measure_calls.h"
 
 #ifdef __cplusplus
 extern "C"

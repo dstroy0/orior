@@ -5,7 +5,7 @@
 // run these. One body thus writes, checks and reads a crystal
 #include "entry_crystal.h"
 #include "../../base/error_frame/error_note.h"
-#include "../../codecs/tower/tower_level.h"
+#include "../../file_defs/kcr/tower_level.h"
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "entry_names.h"

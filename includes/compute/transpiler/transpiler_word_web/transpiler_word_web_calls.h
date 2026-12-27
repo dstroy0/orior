@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_word_web_calls.h: the part of word_web.h that the platform and the shared headers under includes/ use.
+// transpiler_word_web_calls.h: the part of word_web.h that the platform and the shared headers under includes/ use.
 // The engine includes it too
 #ifndef ENGINE_WORD_WEB_CALLS_H
 #define ENGINE_WORD_WEB_CALLS_H
-#include "../engine_precepts/engine_precepts_calls.h"
+#include "../transpiler_precepts/transpiler_precepts_calls.h"
 #include "embed_types.h"
 
 #ifdef __cplusplus

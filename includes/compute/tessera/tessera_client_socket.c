@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tessera_client_socket.c: the client connects to the system's daemon and checks that the daemon is the system's. It
 // also sends and receives frames. No client starts a daemon: the daemon's service does. The link to the daemon is the
-// platform's (engine_tessera_link_calls.h)
+// platform's (tessera_link_calls.h)
 #include "tessera_client_internal.h"
 
 #include "../../platform/platform.h"

@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/base/system_calls/system_calls.h"
-#include "includes/develop/editor/document.h"
+#include "includes/text/document/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/program/command_line/command_line.h"
 #include "ui/cli/src/command_line/column_input.h"

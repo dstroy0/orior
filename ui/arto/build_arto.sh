@@ -29,7 +29,7 @@ mkdir -p "$OUT"
 
 # The folders whose C arto links. They hold the coder and the tower, krep, and the readers of the sources and their
 # codecs. The noise catalog that -N sieves by is the last
-PORTABLE=(../includes/codecs/tower ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack
+PORTABLE=(../includes/codecs/tower ../includes/file_defs/kcr ../includes/codecs/kcr ../includes/file_defs/krep ../includes/formats/stack
           ../includes/formats/cfg_json ../includes/formats/zarr ../includes/codecs/zstd ../includes/codecs/inflate
           ../includes/codecs/deflate ../includes/codecs/lz4 ../includes/codecs/snappy ../includes/codecs/blosc
           ../includes/formats/tiff ../includes/formats/hdf5 ../includes/codecs/zip ../includes/formats/dicom ../includes/codecs/ljpeg

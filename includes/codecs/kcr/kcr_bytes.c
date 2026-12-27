@@ -11,10 +11,10 @@
 //
 // The parse prices each path through a part of the run by the model as the part begins. It takes the cheapest path.
 // The price of a token is the sum of the prices of its decisions, and so the parse and the coder agree on each token
+#include "../../file_defs/kcr/kcr_codec.h"
 #include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
-#include "kcr_codec.h"
 #include "kcr_core.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -11,11 +11,11 @@
 #include "embed_types.h"
 #include "preview.h"
 
-#include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/program/command_line/command_line.h"
 #include "../../../../includes/program/machine/report.h"
 #include "../../../../includes/program/plugins/plugins.h"
+#include "../../../../includes/text/document/document.h"
 #include "../../../../includes/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "latex_faces.h"

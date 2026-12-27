@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/base/pool/pool.h"
-#include "includes/develop/editor/document.h"
+#include "includes/text/document/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/program/machine/state.h"
 #include "includes/program/plugins/plugins.h"

@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/develop/file_paging/file_paging.h"
+#include "includes/text/file_paging/file_paging.h"
 #include "includes/platform/owners.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -93,7 +93,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/includes/develop/file_paging/test_file_paging/test_file_paging.");
+      UnityPrint("utils/test/includes/text/file_paging/test_file_paging/test_file_paging.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline");
       UNITY_PRINT_EOL();
@@ -134,7 +134,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/includes/develop/file_paging/test_file_paging/test_file_paging.c");
+  UnityBegin("utils/test/includes/text/file_paging/test_file_paging/test_file_paging.c");
   run_test(test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline, "test_a_file_opened_is_indexed_to_its_lines_and_one_after_its_last_newline", 99);
   run_test(test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return, "test_lines_read_across_the_starts_that_the_index_records_lose_their_carriage_return", 109);
   run_test(test_a_put_takes_the_place_of_the_lines_it_reaches, "test_a_put_takes_the_place_of_the_lines_it_reaches", 126);

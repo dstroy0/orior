@@ -3,14 +3,14 @@
 // posix_tessera_serve.c: the system's side of the tessera daemon on Linux and macOS. It holds the daemon's lock, its
 // local socket and the socket that the service manager hands over. It holds the reads and the writes of each peer,
 // and the uid of a peer
-#include "../../compute/engine/engine_tessera_serve/engine_tessera_serve_calls.h"
-#include "../platform.h"
+#include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
+#include "tessera_serve_calls.h"
 
 #if (!defined(_WIN32))
-#include "posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
 
 // the descriptor that a word holds
 static int tessera_serve_descriptor(unsigned long long word)

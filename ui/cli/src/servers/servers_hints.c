@@ -10,8 +10,8 @@
 // that its calls' arguments go to (symbols.c).
 #include "../../../../includes/base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/develop/code/symbols.h"
-#include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
+#include "../../../../includes/text/document/document.h"
 
 typedef struct
 {

@@ -40,7 +40,7 @@ library_sources_found() {
                   "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" "$TOP/includes/graphics/glass" \
                   "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" \
                   "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d" \
-                  "$TOP/includes/develop/file_paging" "$TOP/includes/base/system_calls" "$TOP/includes/base/job_ring" \
+                  "$TOP/includes/base/system_calls" "$TOP/includes/base/job_ring" \
                   "$TOP/includes/program/command_line" "$TOP/includes/develop/container" "$TOP/includes/develop/deploy" \
                   "$TOP/includes/develop/executables" "$TOP/includes/program/install" "$TOP/includes/develop/jupyter" \
                   "$TOP/includes/compute/learn" "$TOP/includes/develop/editor" "$TOP/includes/base/pool" \
@@ -50,12 +50,12 @@ library_sources_found() {
                   "$TOP/includes/develop/terminal" "$TOP/includes/develop/toolchains" "$TOP/includes/develop/tools" \
                   -name '*.c' -not -path '*/regexp/platform/*' | sort)
     # the calls into the system, from the folders of the platform. They are the files of each
-    # system, but not those of the probe, tessera_run and the window, which other programs link. The client of X11, the
+    # system, but not those of the probe and the window, which other programs link. The client of X11, the
     # pads and the sound of each system are the window's alone
     while IFS= read -r source; do
         LIBRARY_SOURCES+=("$source")
     done < <(find "$TOP/includes/platform/windows" "$TOP/includes/platform/posix" -name '*.c' -not -name '*_probe.c' \
-                  -not -name '*_tessera_run.c' -not -name '*_tessera_measure.c' -not -name '*_tessera_link.c' -not -name '*_tessera_serve.c' -not -name '*_mmio_read.c' -not -name '*_driver_events.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_pad.c' \
+                  -not -name '*_mmio_read.c' -not -name '*_driver_events.c' -not -name '*_window.c' -not -name 'x11_*.c' -not -name '*_pad.c' \
                   -not -name '*_audio.c' -not -name '*_gcov.c' | sort)
     LIBRARY_SOURCES+=("$TOP/includes/platform/folder_watch.c" "$TOP/includes/platform/platform_shared.c"
               "$TOP/includes/platform/platform_pool.c" "$TOP/includes/platform/platform_file.c"

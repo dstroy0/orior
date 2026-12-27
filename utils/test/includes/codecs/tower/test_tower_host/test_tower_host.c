@@ -3,8 +3,8 @@
 // test_tower_host.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // src/cu/engine/analysis/tower/tower_host.c
-#include "includes/codecs/tower/tower_format.h"
 #include "includes/codecs/tower/tower_lifting.h"
+#include "includes/file_defs/kcr/tower_format.h"
 #include "unity.h"
 
 #define TOWER_HOST_TEST_LANES 168000u
@@ -190,7 +190,8 @@ void test_tower_host_lift_by_the_5_3_as_steps_gives_the_5_3(void)
 void test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted(void)
 {
     const TowerLiftingStep *rulesets[2] = {TOWER_RULESET_97M, TOWER_RULESET_137};
-    const unsigned long long extents[3][4] = {{3ULL, 2ULL, 7ULL, 5ULL}, {1ULL, 1ULL, 1ULL, 37ULL}, {1ULL, 1ULL, 9ULL, 1ULL}};
+    const unsigned long long extents[3][4] = {
+        {3ULL, 2ULL, 7ULL, 5ULL}, {1ULL, 1ULL, 1ULL, 37ULL}, {1ULL, 1ULL, 9ULL, 1ULL}};
     unsigned int floors = 0u;
     for (unsigned int which = 0u; which < 2u; which += 1u)
     {
@@ -203,7 +204,8 @@ void test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted(void)
                 s_original[at] = tower_host_draw();
                 s_values[at] = s_original[at];
             }
-            TEST_ASSERT_EQUAL_INT64(0L, tower_host_lift_by(extent, rulesets[which], 2u, 99u, s_values, s_scratch, &floors));
+            TEST_ASSERT_EQUAL_INT64(0L,
+                                    tower_host_lift_by(extent, rulesets[which], 2u, 99u, s_values, s_scratch, &floors));
             TEST_ASSERT_EQUAL_INT64(0L, tower_host_lower_by(extent, rulesets[which], 2u, 99u, s_values, s_scratch));
             TEST_ASSERT_EQUAL_INT_ARRAY(s_original, s_values, count);
         }
@@ -212,7 +214,8 @@ void test_tower_host_lift_by_each_ruleset_lowers_what_it_lifted(void)
     const int wide = (1 << 30) - 1;
     int values[3] = {wide, -wide, wide};
     int scratch[8];
-    TEST_ASSERT_EQUAL_INT64(TOWER_ERROR, tower_host_lift_by(line, TOWER_RULESET_137, 2u, 99u, values, scratch, &floors));
+    TEST_ASSERT_EQUAL_INT64(TOWER_ERROR,
+                            tower_host_lift_by(line, TOWER_RULESET_137, 2u, 99u, values, scratch, &floors));
 }
 
 // The scratch of a lift is two lines along each axis, times the lines the host lifts at once there. That is one line

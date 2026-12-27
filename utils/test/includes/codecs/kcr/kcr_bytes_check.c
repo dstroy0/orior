@@ -7,7 +7,7 @@
 //
 //     utils/test/includes/codecs/kcr/kcr_bytes_check.sh <file>
 #include "../../../../../includes/codecs/kcr/compression.h"
-#include "../../../../../includes/codecs/kcr/kcr_codec.h"
+#include "../../../../../includes/file_defs/kcr/kcr_codec.h"
 #include "../../../../../includes/platform/platform.h"
 
 #define KCR_BYTES_CHECK_PLACE platform_place_g_program_owner

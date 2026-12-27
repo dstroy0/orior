@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/develop/editor/document.h"
+#include "includes/text/document/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/servers/servers.h"
 #include "includes/program/plugins/plugins.h"

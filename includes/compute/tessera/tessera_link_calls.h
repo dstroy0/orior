@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// engine_tessera_link_calls.h: the link of a tessera client to the system's daemon, which the platform gives in
-// windows/windows_tessera_link.c and posix/posix_tessera_link.c. On Windows the link is the daemon's named pipe, and
+// tessera_link_calls.h: the link of a tessera client to the system's daemon, which the platform gives in
+// windows_tessera_link.c and posix_tessera_link.c. On Windows the link is the daemon's named pipe, and
 // on Linux and macOS it is a local socket. The client of the daemon includes it
 #ifndef ENGINE_TESSERA_LINK_CALLS_H
 #define ENGINE_TESSERA_LINK_CALLS_H

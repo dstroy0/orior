@@ -3,7 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/develop/editor/document.h"
+#include "includes/text/document/document.h"
 #include "includes/develop/editor/view.h"
 #include "ui/cli/src/editor/vim.h"
 #include "unity.h"

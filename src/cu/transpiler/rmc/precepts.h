@@ -6,7 +6,7 @@
 
 #include "embed_types.h"
 
-#include "../../../../includes/compute/engine/engine_precepts/engine_precepts_calls.h"
+#include "../../../../includes/compute/transpiler/transpiler_precepts/transpiler_precepts_calls.h"
 
 // One precept written as a tree over the others: what a target that does not have it gets instead. These rewrites are
 // the difference between a web and a list. Every gate reaches every other gate. A part that answers yes to NAND alone

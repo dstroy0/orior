@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_document.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/develop/editor/document.c
+// includes/text/document/document.c
 //
 // Its cases come from the first suite test_document.
 //
@@ -14,8 +14,8 @@
 // the pages
 #include "includes/base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/develop/editor/document.h"
 #include "includes/program/plugins/plugins.h"
+#include "includes/text/document/document.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/editor/pages.h"

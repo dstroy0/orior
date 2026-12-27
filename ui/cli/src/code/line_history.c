@@ -3,10 +3,10 @@
 // line_history.c: the history of the file on display, read by git from the text as the editor holds it
 #include "line_history.h"
 
-#include "../../../../includes/develop/editor/document.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/platform/platform.h"
 #include "../../../../includes/program/command_line/command_line.h"
+#include "../../../../includes/text/document/document.h"
 #include "../../../../includes/text/messages/messages.h"
 
 // The history, EMBED_NULL while Git Blame is off. Its cell is of the persistent tier, because it lives across frames

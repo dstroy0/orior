@@ -6,7 +6,7 @@
 
 #include "../../base/job_ring/job_workers.h"
 #include "../../base/pool/pool.h"
-#include "../../text/text.h"
+#include "../text.h"
 #include "file_paging_internal.h"
 
 // The file of a text copied beside it: the text, its file and the copy. Then the mark of the file as the text read it,

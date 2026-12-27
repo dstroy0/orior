@@ -8,7 +8,7 @@
 #include "../../../../includes/develop/terminal/xterm.h"
 #include "../../../../includes/base/pool/pool.h"
 #include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/develop/editor/document.h"
+#include "../../../../includes/text/document/document.h"
 #include "../../../../includes/text/utf8/utf8.h"
 #include "../editor/pages.h"
 

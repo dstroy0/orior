@@ -7,8 +7,8 @@
 #include "tessera_text.h"
 
 #include "../../platform/platform.h"
-#include "../engine/engine_tessera_link/engine_tessera_link_calls.h"
 #include "embed_turnstile.h"
+#include "tessera_link_calls.h"
 
 #define TESSERA_CHECK(condition_, evacaddr_, error_, type_)                                                            \
     engine_error_check((condition_), (type_), ENGINE_MODULE_TESSERA, (unsigned int)__LINE__,                           \
@@ -19,7 +19,7 @@
 
 struct TesseraClient
 {
-    // the link to the daemon (engine_tessera_link_calls.h), TESSERA_LINK_NONE before it joins
+    // the link to the daemon (tessera_link_calls.h), TESSERA_LINK_NONE before it joins
     unsigned long long link;
     unsigned char device[TESSERA_DEVICE_BYTES];
     unsigned long long luid;

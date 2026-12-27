@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_tessera_link.c: the link of a tessera client to the system's daemon on Linux and macOS, a local socket. The
 // client checks the owners and the modes of the folders that hold the daemon's endpoint
-#include "../../compute/engine/engine_tessera_link/engine_tessera_link_calls.h"
-#include "../platform.h"
+#include "../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "tessera_link_calls.h"
 
 #if (!defined(_WIN32))
-#include "posix_kernel.h"
+#include "../../platform/posix/posix_kernel.h"
 
 // the descriptor of a link, which the caller holds as a word
 static int tessera_link_descriptor(unsigned long long link)

@@ -6,7 +6,7 @@
 #ifndef KCR_CORE_H
 #define KCR_CORE_H
 
-#include "kcr_codec.h"
+#include "../../file_defs/kcr/kcr_codec.h"
 #include "embed_compiler_directives.h"
 
 #if defined(__CUDACC__)
@@ -54,10 +54,10 @@ KCR_CORE void kcr_prob_update(KcrProb *prob, unsigned int coded)
     {
         const int fast_gap = (int)target - (int)prob->fast;
         const int slow_gap = (int)target - (int)prob->slow;
-        prob->fast = (unsigned short)((int)prob->fast +
-                                      ((fast_gap >= 0) ? (fast_gap >> KCR_RATE_FAST) : -((-fast_gap) >> KCR_RATE_FAST)));
-        prob->slow = (unsigned short)((int)prob->slow +
-                                      ((slow_gap >= 0) ? (slow_gap >> KCR_RATE_SLOW) : -((-slow_gap) >> KCR_RATE_SLOW)));
+        prob->fast = (unsigned short)((int)prob->fast + ((fast_gap >= 0) ? (fast_gap >> KCR_RATE_FAST)
+                                                                         : -((-fast_gap) >> KCR_RATE_FAST)));
+        prob->slow = (unsigned short)((int)prob->slow + ((slow_gap >= 0) ? (slow_gap >> KCR_RATE_SLOW)
+                                                                         : -((-slow_gap) >> KCR_RATE_SLOW)));
         return;
     }
     prob->fast = (unsigned short)kcr_prob_step(prob->fast, target, prob->seen, KCR_RATE_FAST);
@@ -219,7 +219,7 @@ KCR_CORE void kcr_range_close(KcrRange *range)
 // by straight lines. Every step is an integer. Thus encoder and decoder mix alike on any machine. The device reads
 // its own copy of the points from its constant memory
 #define KCR_SQUASH_POINT_LIST                                                                                          \
-    {1,    2,    3,    6,    10,   16,   27,   45,   73,   120,  194,  310,  488,  747,  1101, 1546, 2047,               \
+    {1,    2,    3,    6,    10,   16,   27,   45,   73,   120,  194,  310,  488,  747,  1101, 1546, 2047,             \
      2549, 2994, 3348, 3607, 3785, 3901, 3975, 4022, 4050, 4068, 4079, 4085, 4089, 4092, 4093, 4094}
 static const int KCR_SQUASH_POINTS[33] = KCR_SQUASH_POINT_LIST;
 #if defined(__CUDACC__)
@@ -364,8 +364,8 @@ KCR_CORE void kcr_contexts_formed(const KcrNeighbors *near, unsigned int class_a
 }
 
 // the index in the lattice of a parent's row on the floor above, the band's parent at (t, z, y) clamped into it
-KCR_CORE unsigned long long kcr_parent_row(const unsigned long long stride[4], const KcrBand *band, unsigned long long t,
-                                           unsigned long long z, unsigned long long y)
+KCR_CORE unsigned long long kcr_parent_row(const unsigned long long stride[4], const KcrBand *band,
+                                           unsigned long long t, unsigned long long z, unsigned long long y)
 {
     const unsigned long long pt = ((t >> 1) < band->parent_size[0]) ? (t >> 1) : (band->parent_size[0] - 1ULL);
     const unsigned long long pz = ((z >> 1) < band->parent_size[1]) ? (z >> 1) : (band->parent_size[1] - 1ULL);

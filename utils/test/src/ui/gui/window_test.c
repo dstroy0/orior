@@ -13,7 +13,6 @@
 // takes the keys. A right press away closes that menu.
 #include "../../../../../includes/base/error_frame/error_note.h"
 #include "../../../../../includes/base/system_calls/query_internal.h"
-#include "../../../../../includes/develop/editor/document.h"
 #include "../../../../../includes/develop/editor/view.h"
 #include "../../../../../includes/develop/runner/job_runs.h"
 #include "../../../../../includes/develop/servers/servers.h"
@@ -23,6 +22,7 @@
 #include "../../../../../includes/program/command_line/reader_menus.h"
 #include "../../../../../includes/program/machine/reach.h"
 #include "../../../../../includes/program/machine/state.h"
+#include "../../../../../includes/text/document/document.h"
 #include "../../../../../includes/text/messages/messages.h"
 #include "../../../../../includes/text/text.h"
 #include "../../../../../includes/window/controls.h"

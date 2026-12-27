@@ -277,10 +277,6 @@ static thread_local RunQuestion *t_question = EMBED_NULL;
 
 static thread_local unsigned int *t_places = EMBED_NULL;
 
-// ksc_answers_written, the who the code that calls it
-#define ksc_answers_write(ksc_, queried_, rows_, count_)                                                               \
-    ksc_answers_written((ksc_), (queried_), (rows_), (count_), WHO_HERE)
-
 // The round. Each pair put in a thread of its own runs while it is its turn, one at a time in the order of the bridge.
 // It runs until it queries or its put ends. Every query a pair passes over waits for the round. Once every pair left
 // queried, the round's queries go together: the mundane in one process, each dangerous one in a process of its own.
@@ -331,21 +327,6 @@ static unsigned int whole_cases(RunQuestion *question, const unsigned long long 
                                 unsigned int run);
 // a 64-bit FNV-1a hash of `size` bytes at `bytes`, carried on from `hash`
 static unsigned long long record_hash(const void *bytes, embed_word size, unsigned long long hash);
-// The .ksc rewritten by `who`, with `rows` in place of every row of the run channel it recorded for a question.
-// Each such question begins with the words `queried`, whatever came back. The rows go after its last row of the
-// run channel, with its counts of the run channel taken again (ksc_rows_replaced_traced_by). Every row let go
-// that no row put gives again goes in the part's .krf beside it (krf.h). 1, or 0 where the write of the .ksc
-// failed
-static int ksc_answers_written(const char *ksc, const char *queried, const char *const *rows, unsigned int count,
-                               Who who);
-
-// the .ksc rewritten by `who` as ksc_answers_written rewrites it, with the one row `row`
-static inline int ksc_answer_written(const char *ksc, const char *queried, const char *row, Who who)
-{
-    const char *const rows[1] = {row};
-    return ksc_answers_written(ksc, queried, rows, 1u, who);
-}
-
 // the carriers of the chains in `engine` the host computes, by `host`, into `carriers`, which carriers_ended gives
 // back. 1, or 0 where the pool cannot meet a cell
 static int carriers_read(const char *engine, const HostAnswers *host, Carriers *carriers);
@@ -4008,8 +3989,7 @@ unsigned int chain_registers(const char *engine, const char *number)
     return read ? (unsigned int)registers : 0u;
 }
 
-static int ksc_answers_written(const char *ksc, const char *queried, const char *const *rows, unsigned int count,
-                               Who who)
+int ksc_answers_written(const char *ksc, const char *queried, const char *const *rows, unsigned int count, Who who)
 {
     KscFile file = {};
     KfileLineTable removed = {};

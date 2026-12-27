@@ -5,8 +5,8 @@
 #define TESSERA_RUN_INTERNAL_H
 
 #include "../../platform/platform.h"
-#include "../engine/engine_tessera_run/engine_tessera_run_calls.h"
 #include "tessera.h"
+#include "tessera_run_calls.h"
 
 #if defined(_WIN32)
 #define RUN_SEPARATOR '\\'

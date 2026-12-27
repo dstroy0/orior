@@ -2037,7 +2037,7 @@ After each move the recheck passed. The checks are ksg 2, ljpeg 67, dicom_write 
 
 ## The pyramid's rules become floors of the one tower (R8)
 
-The rules of an image pyramid lay in `codecs/pyramid`, a second level-from-level format beside the tower. They now lie in the tower as `includes/codecs/tower/tower_level.h`, and the tree has no `codecs/pyramid` now. The rule numbers in a crystal's basis word stay as they were. `tower_level_made` gives a rule's level from the level above at every size, as `pyramid_level_made` did, from the same tap functions.
+The rules of an image pyramid lay in `codecs/pyramid`, a second level-from-level format beside the tower. They now lie in the tower as `includes/file_defs/kcr/tower_level.h`, and the tree has no `codecs/pyramid` now. The rule numbers in a crystal's basis word stay as they were. `tower_level_made` gives a rule's level from the level above at every size, as `pyramid_level_made` did, from the same tap functions.
 
 A floor of the tower can also carry a rule's level as its low band. The low of a pixel is its first tap on both axes, and every other sample is a high. A high takes away the low of the pixel that owns it. The low then adds the rule's sum of its taps' differences, rounded half up. The low's own weight in that sum is the whole only where every tap of weight belongs to that pixel alone. Only there does the low hold the rule's level, with a coefficient of 1, and only there does the floor invert.
 
@@ -2087,7 +2087,7 @@ The user directed that arto stand alone, with no file of the engine in its build
 | the records and calls of the bridges in `engine.h` | `includes/compute/entry/entry.h` |
 | `compression_floors.{cu,h}` | `includes/codecs/kcr` |
 | `obsignatio_hash.cu` | `includes/codecs/obsignatio` |
-| `TowerEdge` | `includes/codecs/tower/tower_format.h` |
+| `TowerEdge` | `includes/file_defs/kcr/tower_format.h` |
 | the requests of the tower's device jobs | `includes/codecs/tower/tower_device.h` |
 | `ENGINE_ERROR` | `includes/base/error_frame/error_frame.h` |
 
