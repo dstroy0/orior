@@ -89,6 +89,7 @@ end
 | animations | 1024 |
 | shapes of all the attachments | 16384 |
 | images of a sequence | 1024 |
+| PSD files | 16 |
 | vertices of a path | 768 |
 
 ## The head
@@ -103,6 +104,19 @@ The first statement is `skeleton` and the name of the skeleton. These statements
 | `images <path>` | the SVG file or the folder of PNG files that holds the art |
 | `audio <path>` | the folder of the audio of the events |
 | `referenceScale <scale>` | the pixels of one unit of the physics |
+| `psd <path>` | a PSD file that gave images to the skeleton, for the editor alone |
+
+A statement `psd` has the path of the file from the folder of the skeleton. Its keys are the settings of the import, and
+the editor imports the file again with them. The bake does not read the file.
+
+| Key | Value | Default |
+|---|---|---|
+| `scale` | the scale of each image, from 0.01 to 64 | 1 |
+| `pad` | the padding of each image in pixels, from 0 to 4096 | 1 |
+| `trim` | a truth: whether the import trims the whitespace of each image | `true` |
+| `hidden` | a truth: whether the layers that do not show come too | `false` |
+| `delete` | a truth: whether the import deletes the images that it leaves over | `false` |
+| `replace` | a truth: whether a new attachment takes the place of the old one | `false` |
 
 ## Bones
 

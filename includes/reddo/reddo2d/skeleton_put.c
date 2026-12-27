@@ -40,8 +40,8 @@ typedef struct
     unsigned char *again;
 } SkeletonPutTable;
 
-#define SKELETON_PUT_TABLES 5u
-// the tables whose names have a place, from the kind REDDO2D_SKELETON_BONE on. A tag has none
+#define SKELETON_PUT_TABLES 6u
+// the tables whose names have a place, from the kind REDDO2D_SKELETON_BONE on. A tag and a PSD file have none
 #define SKELETON_PUT_NAMED 4u
 #define SKELETON_PUT_BONES 0u
 #define SKELETON_PUT_CONSTRAINTS 2u
@@ -517,6 +517,10 @@ void skeleton_lines_moved(Reddo2dSkeleton *skeleton, unsigned int from, unsigned
     {
         put_line_moved(&skeleton->tags[at].line, from, added);
     }
+    for (unsigned int at = 0u; at < skeleton->count.psds; at += 1u)
+    {
+        put_line_moved(&skeleton->psds[at].line, from, added);
+    }
     for (unsigned int at = 0u; at < skeleton->count.shapes; at += 1u)
     {
         put_line_moved(&skeleton->shapes[at].line, from, added);
@@ -672,7 +676,7 @@ static void put_records(const Reddo2dSkeletonCfg *args, const SkeletonPut *put, 
     }
 }
 
-// the five tables of `skeleton` that a run can change, with the records of `made` that come in
+// the six tables of `skeleton` that a run can change, with the records of `made` that come in
 static void put_tables_begun(SkeletonPutTable *tables, Reddo2dSkeleton *skeleton, Reddo2dSkeleton *made)
 {
     tables[SKELETON_PUT_BONES] = (SkeletonPutTable){.kind = REDDO2D_SKELETON_BONE,
@@ -719,6 +723,14 @@ static void put_tables_begun(SkeletonPutTable *tables, Reddo2dSkeleton *skeleton
                                                     .room = skeleton->room.tags,
                                                     .made = (unsigned char *)made->tags,
                                                     .come = made->count.tags};
+    tables[SKELETON_PUT_NAMED + 1u] = (SkeletonPutTable){.bytes = sizeof(Reddo2dPsd),
+                                                         .name = offsetof(Reddo2dPsd, path),
+                                                         .line = offsetof(Reddo2dPsd, line),
+                                                         .table = (unsigned char *)skeleton->psds,
+                                                         .count = &skeleton->count.psds,
+                                                         .room = skeleton->room.psds,
+                                                         .made = (unsigned char *)made->psds,
+                                                         .come = made->count.psds};
 }
 
 // The run of `made` put into the skeleton of `args`, with `lines_come` lines. The answer is REDDO2D_READ, or a refusal

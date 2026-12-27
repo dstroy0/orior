@@ -6,6 +6,7 @@
 
 #include "../../../includes/base/bounds/bounds.h"
 #include "../../../includes/reddo/reddo2d/art.h"
+#include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
@@ -25,7 +26,8 @@ typedef struct
 } SkeletonMediaNode;
 
 // The nodes, the folder of the skeleton file at their last read, and the owner of their cells. Then come the bits of
-// the attachments with no image, and those of the events with no sound
+// the attachments with no image, and those of the events with no sound. Last are the PSD files, with the bits of those
+// that are not at their paths
 typedef struct
 {
     SkeletonMediaNode nodes[REDDO2D_MEDIA_KINDS];
@@ -33,7 +35,11 @@ typedef struct
     const CellOwner *owner;
     unsigned long long images_missing[REDDO2D_ART_WORDS];
     unsigned long long sounds_missing[REDDO2D_MEDIA_EVENT_WORDS];
+    Reddo2dPsd psds[REDDO2D_PSDS];
+    unsigned int psds_count;
+    unsigned long long psds_missing;
 } SkeletonMedia;
+_Static_assert(REDDO2D_PSDS <= 64u, "skeleton_media.c: a word holds a bit for each PSD file");
 
 static SkeletonMedia s_media;
 
@@ -49,11 +55,41 @@ static void media_node_ended(SkeletonMediaNode *node)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = node->lit, .val = 0, .bytes = sizeof(node->lit));
 }
 
+// The PSD files of `skeleton` taken. A file at the path that its place had before keeps its bit, and with `again` each
+// file goes to the disk
+static void media_psds_followed(const Reddo2dSkeleton *skeleton, const char *folder, int again)
+{
+    unsigned long long missing = 0ULL;
+    for (unsigned int at = 0u; at < skeleton->count.psds; at += 1u)
+    {
+        const char *const path = skeleton->psds[at].path;
+        // the places are under REDDO2D_PSDS, and thus the shift stays inside the word
+        const unsigned long long bit = 1ULL << at;
+        int gone = (s_media.psds_missing & bit) != 0ULL;
+        const int same =
+            (at < s_media.psds_count) && EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_media.psds[at].path,
+                                                    .other = path, .cap = REDDO2D_CHAIN_BYTES);
+        if (again || !same)
+        {
+            char whole[REDDO2D_ART_PATH];
+            unsigned long long size = 0ULL;
+            gone = !EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = path, .folder = folder, .name_out = whole) ||
+                   !platform_file_size(whole, &size);
+        }
+        missing |= gone ? bit : 0ULL;
+        s_media.psds[at] = skeleton->psds[at];
+    }
+    s_media.psds_count = skeleton->count.psds;
+    s_media.psds_missing = missing;
+}
+
 void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args)
 {
     const char *const paths[REDDO2D_MEDIA_KINDS] = {args->skeleton_read->images, args->skeleton_read->audio};
     const int moved =
         !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_media.folder, .other = args->folder, .cap = PATH_MAX_LEN);
+    // a refresh reads each node again, and the PSD files with them
+    media_psds_followed(args->skeleton_read, args->folder, moved || !s_media.nodes[REDDO2D_MEDIA_IMAGES].read);
     for (unsigned int kind = 0u; kind < REDDO2D_MEDIA_KINDS; kind += 1u)
     {
         SkeletonMediaNode *const node = &s_media.nodes[kind];
@@ -100,6 +136,9 @@ void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args)
     const int sounds_whole = s_media.nodes[REDDO2D_MEDIA_AUDIO].files.more == 0u;
     args->shown_out->images_missing = images_whole ? s_media.images_missing : NULL;
     args->shown_out->sounds_missing = sounds_whole ? s_media.sounds_missing : NULL;
+    args->shown_out->psds = s_media.psds;
+    args->shown_out->psds_count = s_media.psds_count;
+    args->shown_out->psds_missing = s_media.psds_missing;
 }
 
 void r2d_skeleton_media_limited(const R2dSkeletonMediaCfg *args)
@@ -148,6 +187,8 @@ void r2d_skeleton_media_ended(const R2dSkeletonMediaCfg *args)
         media_node_ended(&s_media.nodes[kind]);
         s_media.nodes[kind].path[0] = '\0';
     }
+    s_media.psds_count = 0u;
+    s_media.psds_missing = 0ULL;
 }
 
 // The path `path` into `slashed`, of PATH_MAX_LEN bytes, with a slash for each back slash and none at its end. The

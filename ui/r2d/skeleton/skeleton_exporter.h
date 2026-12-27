@@ -120,6 +120,11 @@ int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args);
 // A check of Import PSD turned: Trim whitespace for an `at` of 0, then Ignore hidden layers, New project, Replace
 // attachments and Delete previous PNG files
 void r2d_skeleton_exporter_checked(const R2dSkeletonExporterCfg *args);
+// The PSD file `psd_read` of the skeleton imported into it again with its settings, inside this call. 1, or 0 for a
+// refusal, and while a task runs
+int r2d_skeleton_exporter_synced(const R2dSkeletonExporterCfg *args);
+// the PSD file `psd_read` of the skeleton and its settings into Import PSD
+void r2d_skeleton_exporter_settled(const R2dSkeletonExporterCfg *args);
 // The export of the format on show, or that of the last export where `again` is 1. It takes a copy of the
 // skeleton `skeleton_read`. The current animation is `animation`, and the current skins are `skin` with the `pins`
 // skins at `pins_read`.
@@ -158,6 +163,7 @@ struct R2dSkeletonExporterCfg
     unsigned int pins;
     const Reddo2dPose *pose_read;
     R2dSkeletonExporterShown *shown_out;
+    const Reddo2dPsd *psd_read;
 };
 
 typedef struct
@@ -179,9 +185,11 @@ typedef struct
     void (*chose)(const R2dSkeletonExporterCfg *args);
     void (*slid)(const R2dSkeletonExporterCfg *args);
     void (*checked)(const R2dSkeletonExporterCfg *args);
+    int (*synced)(const R2dSkeletonExporterCfg *args);
+    void (*settled)(const R2dSkeletonExporterCfg *args);
 } R2dSkeletonExporterNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonExporterNs, begun, shown, formatted, pressed, text, typed, defaulted, packing,
-                   straightened, asked, started, cropped, ticked, ended, chose, slid, checked);
+                   straightened, asked, started, cropped, ticked, ended, chose, slid, checked, synced, settled);
 EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .begun = r2d_skeleton_exporter_begun,
     .shown = r2d_skeleton_exporter_shown,
@@ -200,6 +208,8 @@ EMBED_TABLE_STORAGE R2dSkeletonExporterNs r2d_skeleton_exporter EMBED_UNUSED = {
     .chose = r2d_skeleton_exporter_chose,
     .slid = r2d_skeleton_exporter_slid,
     .checked = r2d_skeleton_exporter_checked,
+    .synced = r2d_skeleton_exporter_synced,
+    .settled = r2d_skeleton_exporter_settled,
 };
 
 #endif

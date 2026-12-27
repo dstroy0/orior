@@ -582,6 +582,30 @@ typedef struct
     unsigned int line;
 } Reddo2dTag;
 
+// The values of a PSD file of the skeleton. First are the scale and the padding of its images. Then come the truths of
+// Trim whitespace and of the hidden layers. Last are those of the delete of images that an import leaves over, and of
+// Replace attachments
+#define REDDO2D_PSD_FILE_SCALE 0u
+#define REDDO2D_PSD_FILE_PAD 1u
+#define REDDO2D_PSD_FILE_TRIM 2u
+#define REDDO2D_PSD_FILE_HIDDEN 3u
+#define REDDO2D_PSD_FILE_DELETE 4u
+#define REDDO2D_PSD_FILE_REPLACE 5u
+#define REDDO2D_PSD_FILE_VALUES 6u
+// the bounds of a scale and of a padding of an import, and the PSD files of a skeleton at most
+#define REDDO2D_PSD_SCALE_LEAST 0.01f
+#define REDDO2D_PSD_SCALE_MOST 64.0f
+#define REDDO2D_PSD_PAD_MOST 4096.0f
+#define REDDO2D_PSDS 16u
+
+// a PSD file that gave images to the skeleton: its path from the folder of the skeleton, and the settings of its import
+typedef struct
+{
+    char path[REDDO2D_CHAIN_BYTES];
+    double value[REDDO2D_PSD_FILE_VALUES];
+    unsigned int line;
+} Reddo2dPsd;
+
 // The counts of the records of a text, which the first pass gives. Each is the room of its table, at or above the count
 // that the read fills. `names` is the room of the table of names, and `strings` the bytes of the table of strings
 typedef struct
@@ -598,6 +622,7 @@ typedef struct
     unsigned int animations;
     unsigned int keys;
     unsigned int tags;
+    unsigned int psds;
     unsigned int names;
     unsigned int strings;
 } Reddo2dSkeletonCounts;
@@ -633,6 +658,7 @@ typedef struct
     Reddo2dAnimation *animations;
     Reddo2dKey *keys;
     Reddo2dTag *tags;
+    Reddo2dPsd *psds;
     Reddo2dNameKey *names;
     char *strings;
     unsigned int across;

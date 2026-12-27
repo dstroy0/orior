@@ -168,7 +168,8 @@ static int tree_mixed(const Reddo2dConstraint *constraint)
 
 // the warning of the row `from`, and the kind and the color of the icon of a constraint, into `row`
 static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *warnings,
-                        const unsigned long long *active, const Reddo2dTreeRow *from, R2dSkeletonTreeRow *row)
+                        const unsigned long long *active, const R2dSkeletonMediaShown *media,
+                        const Reddo2dTreeRow *from, R2dSkeletonTreeRow *row)
 {
     const unsigned int place = from->place;
     row->warned = 0u;
@@ -179,6 +180,11 @@ static void tree_warned(const Reddo2dSkeleton *skeleton, const Reddo2dWarnings *
     {
         // one bit of a word, 0 or 1
         row->warned = (unsigned int)((warnings->attachments[place / 64u] >> (place % 64u)) & 1ULL);
+    }
+    else if ((from->kind == REDDO2D_TREE_GROUP) && (place == REDDO2D_TREE_IMAGES))
+    {
+        // the node of the images has the warning of its PSD files
+        row->warned = (media->psds_missing != 0ULL) ? 1u : 0u;
     }
     else if ((from->kind == REDDO2D_TREE_CONSTRAINT) && (place < skeleton->count.constraints))
     {
@@ -290,7 +296,7 @@ R2dSkeletonTreeRow r2d_skeleton_tree_row_made(const R2dSkeletonTreeRowCfg *args)
     row.hidden = (row.elided != 0u) ? row.hidden : foldered;
     row.pathed = (args->pathed && (from->kind == REDDO2D_TREE_SLOT) && (foldered != 0u)) ? 1u : 0u;
     tree_noted(skeleton, from, args->in_skin, &row);
-    tree_warned(skeleton, args->warnings_read, args->constraints_read, from, &row);
+    tree_warned(skeleton, args->warnings_read, args->constraints_read, args->media_read, from, &row);
     row.media = tree_media(args->media_read, from);
     row.media_lit = tree_media_lit(args->media_read, from);
     return row;

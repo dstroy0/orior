@@ -343,6 +343,34 @@ static unsigned int skeleton_sequence_read(SkeletonRead *read, const StatementWo
     return REDDO2D_READ;
 }
 
+// A PSD file of the skeleton, with the settings of its import. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_psd_read(SkeletonRead *read, const StatementWord *words, unsigned int count)
+{
+    Reddo2dSkeleton *const skeleton = read->skeleton;
+    if (skeleton->count.psds == skeleton->room.psds)
+    {
+        return REDDO2D_TABLE_FULL;
+    }
+    Reddo2dPsd *const psd = &skeleton->psds[skeleton->count.psds];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = psd, .val = 0, .bytes = sizeof(*psd));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = psd->value, .src = skeleton_rules(SKELETON_RULES_PSD)->defaults,
+               .bytes = sizeof(psd->value));
+    unsigned int answer = statement_named(words, count, psd->path);
+    unsigned int given = 0u;
+    const StatementRecord record = statement_record(SKELETON_RULED(SKELETON_RULES_PSD), psd->value, &given);
+    psd->line = read->line;
+    answer = (answer == REDDO2D_READ)
+                 ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
+                 : answer;
+    const double scale = psd->value[REDDO2D_PSD_FILE_SCALE];
+    const double pad = psd->value[REDDO2D_PSD_FILE_PAD];
+    const int fits = (scale >= (double)REDDO2D_PSD_SCALE_LEAST) && (scale <= (double)REDDO2D_PSD_SCALE_MOST) &&
+                     (pad >= 0.0) && (pad <= (double)REDDO2D_PSD_PAD_MOST);
+    answer = ((answer == REDDO2D_READ) && !fits) ? REDDO2D_RANGE : answer;
+    skeleton->count.psds += (answer == REDDO2D_READ) ? 1u : 0u;
+    return answer;
+}
+
 // A statement at the top. The answer is REDDO2D_READ, or a refusal
 static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *words, unsigned int count,
                                       unsigned int next)
@@ -380,6 +408,10 @@ static unsigned int skeleton_top_read(SkeletonRead *read, const StatementWord *w
     if (statement_word_is(words[0], "animation") || statement_word_is(words[0], "tag"))
     {
         return skeleton_sequence_read(read, words, count, next);
+    }
+    if (statement_word_is(words[0], "psd"))
+    {
+        return skeleton_psd_read(read, words, count);
     }
     return statement_word_is(words[0], "end") ? REDDO2D_BLOCK : REDDO2D_UNKNOWN;
 }

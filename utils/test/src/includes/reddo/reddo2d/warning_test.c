@@ -139,10 +139,10 @@ static void problems_listed(unsigned int limit, const char *name)
     unsigned long long images[REDDO2D_WARNING_ATTACHMENT_WORDS] = {0ULL};
     const unsigned int place = (name != NULL) ? attachment_place(name) : 0u;
     images[place / 64u] = (name != NULL) ? (1ULL << (place % 64u)) : 0ULL;
-    s_problem_count =
-        EMBED_CALL(reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = &s_skeleton,
-                   .warnings_read = &s_warnings, .limit = limit, .images_read = images,
-                   .audio_limited = (name != NULL) ? 1u : 0u, .problems_out = s_problems, .room = REDDO2D_PROBLEMS);
+    s_problem_count = EMBED_CALL(
+        reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = &s_skeleton, .warnings_read = &s_warnings,
+        .limit = limit, .images_read = images, .audio_limited = (name != NULL) ? 1u : 0u,
+        .psds_missing = (name != NULL) ? 4ULL : 0ULL, .problems_out = s_problems, .room = REDDO2D_PROBLEMS);
 }
 
 // the list: the skin that takes the fix of a constraint, the bone of a weight, and the problems with no fix
@@ -170,10 +170,12 @@ static void problems_checked(void)
     cli_check((sock != NULL) && (sock->fixes == 0u), "an attachment in no skin has no fix for a skin bone");
     const unsigned int before = s_problem_count;
     problems_listed(1u, "cape");
-    cli_check((s_problem_count == (before + 2u)) &&
+    cli_check((s_problem_count == (before + 3u)) &&
                   (problem_of(REDDO2D_PROBLEM_IMAGE, REDDO2D_TREE_ATTACHMENT, attachment_place("cape")) != NULL) &&
                   (problem_of(REDDO2D_PROBLEM_AUDIO_LIMITED, REDDO2D_TREE_GROUP, REDDO2D_TREE_AUDIO) != NULL),
               "an image that is not there and a folder with more files are problems, and one bone is in the limit");
+    const Reddo2dProblem *const file = problem_of(REDDO2D_PROBLEM_PSD, REDDO2D_TREE_GROUP, REDDO2D_TREE_IMAGES);
+    cli_check((file != NULL) && (file->psd == 2u) && (file->fixes == 0u), "a PSD file that is not there is a problem");
     s_skeleton.numbers[s_skeleton.attachments[attachment_place("band")].first_number] = 2.0f;
     problems_listed(1u, NULL);
     const Reddo2dProblem *const band =

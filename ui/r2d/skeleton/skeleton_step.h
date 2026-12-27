@@ -693,6 +693,10 @@ int skeleton_step_value_typed(const SkeletonStepCfg *args);
 int skeleton_step_value_stepped(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_files_merged` (skeleton_editor_tree.h, skeleton_step_files.c)
 int skeleton_step_files_merged_called(const SkeletonStepCfg *args);
+// The PSD file of the row `at` of the node Images imported again with its settings. 1 where the import went
+int skeleton_step_files_synced(const SkeletonStepCfg *args);
+// the PSD file of the row `at` with its settings into the pane Import PSD, which opens
+void skeleton_step_files_settled(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_value_flipped` (skeleton_editor_bone.h)
 int skeleton_step_value_flipped_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_value_pressed` (skeleton_editor.h)

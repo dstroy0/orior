@@ -387,7 +387,7 @@ void skeletonview_constraint_draw(const SkeletonviewCtx *args)
             EMBED_CALL(skeletonview_text, SkeletonviewCtx, .work = work, .rect = name, .x = name.x + pad,
                        .text = row->text,
                        .length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = row->text, .cap = REDDO2D_CHAIN_BYTES),
-                       .color = palette->text);
+                       .color = (row->missing != 0u) ? palette->dot_stopping : palette->text);
         }
         if (row->edits != 0u)
         {

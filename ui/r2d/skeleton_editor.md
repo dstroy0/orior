@@ -482,6 +482,7 @@ viewport, which shows while there is a problem. The list also has these problems
 - The image of an attachment is not in the folder of Images.
 - The sound of an event is not in the folder of Audio.
 - Limit scanning leaves files of one of these folders out.
+- A PSD file of the skeleton is not at its path. The node Images has a warning icon too.
 
 A press on a problem selects its record, and makes the skin of an attachment active where the tree does not show it. In
 animate mode a press on a problem of a folder does nothing.
@@ -1143,9 +1144,14 @@ it has stays too, and `Replace attachments` puts the new one in its place. A mes
 The images go into the folder that the skeleton names. `Delete previous PNG files` deletes each image of the last import
 that this one does not write, but not an image that you changed.
 
+An import puts the statement `psd` into the skeleton, with the path of the file and the settings (`skeleton_format.md`).
+The Inspector of the node Images then has a line for each PSD file. Its button `Sync` imports the file again with those
+settings, after a change in the image editor. A press on the path opens the pane Import PSD with the file and its
+settings. The path of a file that is not there is orange.
+
 The file needs 8 bits for each channel, in RGB or in gray. At the command line, `imp r2d import-psd <psd>` takes
-`--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not show. `--delete`, `--into` and `--replace` are the three checks above. An image has a padding
-of 1 pixel where no option gives another.
+`--scale <number>`, `--pad <pixels>`, `--no-trim`, and `--hidden` for the layers that do not show. `--delete`, `--into` and
+`--replace` are the three checks above. An image has a padding of 1 pixel where no option gives another.
 
 A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`).
 `Continue without saving` closes the window, `Save and continue` saves the file first, and `Cancel` or Escape leaves the

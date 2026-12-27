@@ -879,6 +879,89 @@ static void files_node_checked(Raster *raster, Work *work, const WindowFrame *fr
     view_ended(key);
 }
 
+// the import that a PSD file of the node Images asks for, kept for the check
+static char s_synced_path[REDDO2D_ART_PATH];
+static Reddo2dPsdSettings s_synced;
+static unsigned int s_syncs;
+
+static int psd_synced(const char *path, const Reddo2dPsdSettings *settings)
+{
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_synced_path, .src = path, .cap = sizeof(s_synced_path));
+    s_synced = *settings;
+    s_syncs += 1u;
+    return 0;
+}
+
+// The PSD files of the node Images. Each has the button Sync and its path. Sync imports the file again with its
+// settings, and a press on the path opens Import PSD with them. A file that is not there is a problem
+static void files_psds_checked(Raster *raster, Work *work, const WindowFrame *frame, const Palette *palette)
+{
+    static const char s_rest[] =
+        "/skel/gone.psd\nbone root length 4\nanimation walk\ntime 0\nroot.rotate(deg 0)\nend\n";
+    char text[(2u * PATH_MAX_LEN) + sizeof(s_rest) + 96u];
+    char hero[PATH_MAX_LEN + 32u];
+    VerbaLinea line = mmgr_line_over(hero, sizeof(hero));
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/media/hero.psd");
+    cli_check(mmgr_line_finish(&line) != 0u, "the path of the PSD file is whole");
+    line = mmgr_line_over(text, sizeof(text));
+    mmgr_line_put(&line, "skeleton layers\nsize 16 16\nfps 10\npsd ");
+    mmgr_line_put(&line, hero);
+    mmgr_line_put(&line, " scale 0.5 delete true\npsd ");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, s_rest);
+    cli_check(mmgr_line_finish(&line) != 0u, "the skeleton of the PSD files is whole");
+    char folder[PATH_MAX_LEN];
+    char path[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "media", .joined = folder);
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "skel/layers.skeleton", .joined = path);
+    cli_check(platform_folders_made(folder, 0755u), "media");
+    file_written("media/hero.psd", "x");
+    file_written("skel/layers.skeleton", text);
+    char key_text[NAME_MAX_LEN];
+    const char *const key = view_opened("skel/layers.skeleton", key_text);
+    (void)EMBED_CALL(r2d_skeleton_editor.opened, R2dSkeletonEditorCfg, .key = key);
+    EMBED_CALL(r2d_skeleton_exporter.begun, R2dSkeletonExporterCfg, .path = path, .imported = psd_synced);
+    baked("skel/layers.skeleton", text, 1ULL);
+    (void)editor_stepped(key, "skel/layers.skeleton");
+    const unsigned int images = tree_row_found(REDDO2D_TREE_GROUP, "Images");
+    (void)pressed(work, frame, R2D_SKELETONVIEW_ROWS + images);
+    const R2dSkeletonEditorShown group = shown_read();
+    cli_check((group.constraint.rows == 6u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = group.constraint.row[3].text, .other = hero,
+                             .cap = REDDO2D_CHAIN_BYTES) &&
+                  (group.constraint.row[3].missing == 0u) && (group.constraint.row[5].missing == 1u),
+              "the Inspector of Images has each PSD file, and knows the one that is not there");
+    cli_check((group.tree[images].warned == 1u) && (group.problems.rows == 1u) &&
+                  (group.problems.row[0]->problem.kind == REDDO2D_PROBLEM_PSD) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = group.problems.row[0]->name,
+                             .other = group.constraint.row[5].text, .cap = REDDO2D_CHAIN_BYTES),
+              "a PSD file that is not there is a problem, and Images has its warning");
+    drawn(raster, work, frame, palette);
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_CONSTRAINT + (2u * R2D_SKELETONVIEW_CONSTRAINT_PARTS), 1u);
+    cli_check((s_syncs == 1u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_synced_path, .other = hero, .cap = PATH_MAX_LEN) &&
+                  (s_synced.scale == 0.5f) && (s_synced.pad == 1u) && (s_synced.clears == 1u) &&
+                  (s_synced.into == 1u) && (s_synced.replace == 0u),
+              "Sync imports the file into the skeleton with its settings");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_CONSTRAINT + (3u * R2D_SKELETONVIEW_CONSTRAINT_PARTS), 1u);
+    const R2dSkeletonEditorShown settled = shown_read();
+    cli_check((s_syncs == 1u) && settled.panes.pane[R2D_SKELETON_PANE_PSD].open &&
+                  (settled.exporter.psd.scale == 0.5f) && (settled.exporter.psd.into == 1u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg,
+                             .src = EMBED_CALL(r2d_skeleton_exporter.text, R2dSkeletonExporterCfg,
+                                               .at = R2D_SKELETON_EXPORTER_PSD_PATH),
+                             .other = hero, .cap = PATH_MAX_LEN),
+              "a press on the path opens Import PSD with the file and its settings");
+    EMBED_CALL(r2d_skeleton_panes.turned, R2dSkeletonEditorCfg, .at = R2D_SKELETON_PANE_PSD);
+    file_written("skel/gone.psd", "x");
+    (void)list_pressed(work, frame, R2D_SKELETONVIEW_PROPERTIES, 1u);
+    cli_check((shown_read().constraint.row[5].missing == 0u) && (shown_read().problems.rows == 0u),
+              "Refresh finds a PSD file that came back");
+    EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
+    view_ended(key);
+}
+
 // Duplicate of Spine for a skin. A press on the skin red shows Duplicate at its name, and it opens a pane. The pane
 // shows the options that the skin has a use for. Inherit deform shows while Linked meshes is on. Cancel and Escape
 // close the pane with no change. OK puts the new skin and its keys into the text as one step of undo.
@@ -1949,6 +2032,7 @@ int program_main(int word_count, char **words)
         return cli_on_check();
     }
     files_node_checked(&room.raster, &room.work, &room.frame, room.palette);
+    files_psds_checked(&room.raster, &room.work, &room.frame, room.palette);
     files_dropped_checked(&room.work, &room.frame);
     folds_checked(&room.raster, &room.work, &room.frame, room.palette);
     parent_checked(&room.work, &room.frame);

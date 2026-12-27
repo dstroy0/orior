@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_step_files.c: the lines of an import put into the text of the open skeleton, as one step of undo. The import
-// gets the skeleton and its text, and it gives the lines with their two ends (psd_import.h)
+// gets the skeleton and its text, and it gives the lines with their two ends (psd_import.h). The rows of the PSD files
+// of the node Images start an import too
 #include "skeleton_step.h"
 
 // The call of the import with its context, the run that its lines go into, and its answer
@@ -52,4 +53,40 @@ int skeleton_step_files_merged_called(const SkeletonStepCfg *args)
         job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
     }
     return merge.made && (written || !changes);
+}
+
+// The PSD file of the row `at` of the node Images into `psd_out`. The import reads the files again, and thus the record
+// is a copy. 1, or 0 for a row of no PSD file
+static int files_psd_read(unsigned int at, Reddo2dPsd *psd_out)
+{
+    R2dSkeletonMediaShown media;
+    EMBED_CALL(r2d_skeleton_media.shown, R2dSkeletonMediaCfg, .shown_out = &media);
+    const int listed = (at >= FILES_ROWS) && (((at - FILES_ROWS) / FILES_PSD_ROWS) < media.psds_count);
+    if (listed)
+    {
+        *psd_out = media.psds[(at - FILES_ROWS) / FILES_PSD_ROWS];
+    }
+    return listed;
+}
+
+int skeleton_step_files_synced(const SkeletonStepCfg *args)
+{
+    Reddo2dPsd psd;
+    return files_psd_read(args->at, &psd) &&
+           EMBED_CALL(r2d_skeleton_exporter.synced, R2dSkeletonExporterCfg, .psd_read = &psd);
+}
+
+void skeleton_step_files_settled(const SkeletonStepCfg *args)
+{
+    Reddo2dPsd psd;
+    if (!files_psd_read(args->at, &psd))
+    {
+        return;
+    }
+    EMBED_CALL(r2d_skeleton_exporter.settled, R2dSkeletonExporterCfg, .psd_read = &psd);
+    if (!args->owns->panes->pane[R2D_SKELETON_PANE_PSD].open)
+    {
+        skeleton_act_panes_turned_called(&(SkeletonActCfg){
+            .state = args->state, .owns = args->owns, .args = &(R2dSkeletonEditorCfg){.at = R2D_SKELETON_PANE_PSD}});
+    }
 }

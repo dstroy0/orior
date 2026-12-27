@@ -150,13 +150,14 @@ static int skeleton_same(const Reddo2dSkeleton *one, const Reddo2dSkeleton *othe
 {
     int same = (one->count.bones == other->count.bones) && (one->count.slots == other->count.slots) &&
                (one->count.constraints == other->count.constraints) && (one->count.events == other->count.events) &&
-               (one->count.tags == other->count.tags) && (one->count.keys == other->count.keys) &&
-               (one->count.skins == other->count.skins) && (one->count.names == other->count.names) &&
-               (one->count.attachments == other->count.attachments) &&
+               (one->count.tags == other->count.tags) && (one->count.psds == other->count.psds) &&
+               (one->count.keys == other->count.keys) && (one->count.skins == other->count.skins) &&
+               (one->count.names == other->count.names) && (one->count.attachments == other->count.attachments) &&
                (one->count.animations == other->count.animations) &&
                bytes_same(one->bones, other->bones, one->count.bones * sizeof(Reddo2dBone)) &&
                bytes_same(one->slots, other->slots, one->count.slots * sizeof(Reddo2dSlot)) &&
                bytes_same(one->tags, other->tags, one->count.tags * sizeof(Reddo2dTag)) &&
+               bytes_same(one->psds, other->psds, one->count.psds * sizeof(Reddo2dPsd)) &&
                bytes_same(one->names, other->names, one->count.names * sizeof(Reddo2dNameKey)) &&
                bytes_same(one->animations, other->animations, one->count.animations * sizeof(Reddo2dAnimation));
     for (unsigned int at = 0u; same && (at < one->count.events); at += 1u)

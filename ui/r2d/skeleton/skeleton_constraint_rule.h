@@ -26,7 +26,7 @@ typedef struct R2dSkeletonConstraintRuleCfg R2dSkeletonConstraintRuleCfg;
 #define R2D_SKELETON_CONSTRAINT_SWITCH 7u
 // a line of the grid of a transform, whose value is one of REDDO2D_PROPERTY_*
 #define R2D_SKELETON_CONSTRAINT_MAP 8u
-#define R2D_SKELETON_CONSTRAINT_ROWS 28u
+#define R2D_SKELETON_CONSTRAINT_ROWS 34u
 #define R2D_SKELETON_CONSTRAINT_CHOICES 4u
 
 // the timelines of a constraint, from `mix` on, each with a bit
@@ -145,6 +145,8 @@ typedef struct
     // 1 for a name with a pencil, 2 for one with a pencil and a button that clears it, and else 0
     unsigned int edits;
     const char *const *words;
+    // 1 for a name of a file that is not there
+    unsigned int missing;
 } R2dSkeletonConstraintRow;
 
 // The properties of the picked constraint. A selected region or mesh gives the rows of its sequence there

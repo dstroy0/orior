@@ -39,6 +39,8 @@ typedef struct
 
 // the settings of an import that a person did not change into `settings`
 void reddo2d_psd_import_begun(const Reddo2dPsdImportCfg *args);
+// The settings of the PSD file `file_read` of a skeleton into `settings`, for an import into that skeleton
+void reddo2d_psd_import_kept(const Reddo2dPsdImportCfg *args);
 // The `size` bytes of a PSD file at `bytes` imported with `settings_read`. The text of the skeleton `name` goes onto
 // `text_out`. Each image goes through `record` into the folder `images`, a path from the folder of the record with a
 // slash at its end. A second import thus writes over its own images, and an image of a person stays.
@@ -58,7 +60,10 @@ void reddo2d_psd_import_begun(const Reddo2dPsdImportCfg *args);
 // new attachments take the place of its own. A mesh that a linked mesh or a deform key needs stays.
 //
 // `text_out` then has the lines that take the place of those between the two lines of `places_out` from 1, each 0 for
-// the end of the text. It is empty where nothing changes (psd_import_merge.c)
+// the end of the text. It is empty where nothing changes (psd_import_merge.c).
+//
+// Where `source` is not NULL, the skeleton gets the statement `psd` for it. It is the path of the file from the folder
+// of the skeleton, and the statement has the settings of the import
 unsigned int reddo2d_psd_import_made(const Reddo2dPsdImportCfg *args);
 
 struct Reddo2dPsdImportCfg
@@ -80,17 +85,21 @@ struct Reddo2dPsdImportCfg
     const char *text;
     unsigned long long length;
     unsigned int *places_out;
+    const char *source;
+    const Reddo2dPsd *file_read;
 };
 
 typedef struct
 {
     void (*begun)(const Reddo2dPsdImportCfg *args);
     unsigned int (*made)(const Reddo2dPsdImportCfg *args);
+    void (*kept)(const Reddo2dPsdImportCfg *args);
 } Reddo2dPsdImportNs;
-EMBED_TABLE_LAYOUT(Reddo2dPsdImportNs, begun, made);
+EMBED_TABLE_LAYOUT(Reddo2dPsdImportNs, begun, made, kept);
 EMBED_TABLE_STORAGE Reddo2dPsdImportNs reddo2d_psd_import EMBED_UNUSED = {
     .begun = reddo2d_psd_import_begun,
     .made = reddo2d_psd_import_made,
+    .kept = reddo2d_psd_import_kept,
 };
 
 #endif

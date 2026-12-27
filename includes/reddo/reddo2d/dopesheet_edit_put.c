@@ -167,6 +167,10 @@ void dopesheet_lines_shifted(Reddo2dSkeleton *skeleton, const DopesheetShift *sh
     {
         skeleton->tags[at].line = shifted_line(shifts, count, skeleton->tags[at].line);
     }
+    for (unsigned int at = 0u; at < skeleton->count.psds; at += 1u)
+    {
+        skeleton->psds[at].line = shifted_line(shifts, count, skeleton->psds[at].line);
+    }
     for (unsigned int at = 0u; at < skeleton->count.animations; at += 1u)
     {
         Reddo2dAnimation *const animation = &skeleton->animations[at];

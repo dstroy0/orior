@@ -37,7 +37,8 @@ static const RuledRecord s_named[SKELETON_RULES] = {{"bone", NULL},
                                                     {"attachment", "clipping"},
                                                     {"attachment", "mesh"},
                                                     {"attachment", "linkedmesh"},
-                                                    {"attachment", "path"}};
+                                                    {"attachment", "path"},
+                                                    {"psd", NULL}};
 
 // the ruleset, and where each record has its keys and its defaults in it
 static Reddo2dRules s_rules;

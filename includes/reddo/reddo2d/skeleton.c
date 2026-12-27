@@ -51,6 +51,7 @@ static void skeleton_line_counted(const char *line, const StatementWord *words, 
     counts->events += statement_word_is(first, "event") ? 1u : 0u;
     counts->animations += statement_word_is(first, "animation") ? 1u : 0u;
     counts->tags += statement_word_is(first, "tag") ? 1u : 0u;
+    counts->psds += statement_word_is(first, "psd") ? 1u : 0u;
     // A key is an event of an animation, a folder of the draw order, or a chain, which holds a dot. A chain can begin
     // with a name in quotes, or with the kind of its constraint
     const int quoted = first.text != line;
@@ -100,6 +101,7 @@ unsigned int reddo2d_skeleton_counted(const Reddo2dSkeletonCfg *args)
     counts.animations = skeleton_room(counts.animations, REDDO2D_ANIMATIONS);
     counts.events = skeleton_room(counts.events, REDDO2D_EVENTS);
     counts.tags = skeleton_room(counts.tags, REDDO2D_ANIMATIONS);
+    counts.psds = skeleton_room(counts.psds, REDDO2D_PSDS);
     counts.names = counts.bones + counts.slots + counts.skins + counts.constraints + counts.events + counts.animations;
     // the place 0 is no text
     counts.strings += 1u;
@@ -129,10 +131,11 @@ static void skeleton_tables_measured(const Reddo2dSkeletonCounts *counts, unsign
     bytes[10] = skeleton_table_bytes(counts->keys, sizeof(Reddo2dKey));
     bytes[11] = skeleton_table_bytes(counts->tags, sizeof(Reddo2dTag));
     bytes[12] = skeleton_table_bytes(counts->names, sizeof(Reddo2dNameKey));
-    bytes[13] = skeleton_table_bytes(counts->strings, 1ULL);
+    bytes[13] = skeleton_table_bytes(counts->psds, sizeof(Reddo2dPsd));
+    bytes[14] = skeleton_table_bytes(counts->strings, 1ULL);
 }
 
-#define SKELETON_TABLES 14u
+#define SKELETON_TABLES 15u
 
 unsigned long long reddo2d_skeleton_bytes(const Reddo2dSkeletonCfg *args)
 {
@@ -171,7 +174,8 @@ void reddo2d_skeleton_laid(const Reddo2dSkeletonCfg *args)
     skeleton->keys = (Reddo2dKey *)tables[10];
     skeleton->tags = (Reddo2dTag *)tables[11];
     skeleton->names = (Reddo2dNameKey *)tables[12];
-    skeleton->strings = (char *)tables[13];
+    skeleton->psds = (Reddo2dPsd *)tables[13];
+    skeleton->strings = (char *)tables[14];
     skeleton->room = *args->counts;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &skeleton->count, .val = 0, .bytes = sizeof(skeleton->count));
 }
@@ -615,6 +619,7 @@ void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args)
         {tables.keys, from->keys, from->count.keys * sizeof(Reddo2dKey)},
         {tables.tags, from->tags, from->count.tags * sizeof(Reddo2dTag)},
         {tables.names, from->names, from->count.names * sizeof(Reddo2dNameKey)},
+        {tables.psds, from->psds, from->count.psds * sizeof(Reddo2dPsd)},
         {tables.strings, from->strings, from->count.strings * sizeof(char)}};
     for (unsigned int at = 0u; at < SKELETON_TABLES; at += 1u)
     {
@@ -636,6 +641,7 @@ void reddo2d_skeleton_copied(const Reddo2dSkeletonCfg *args)
     copy.keys = tables.keys;
     copy.tags = tables.tags;
     copy.names = tables.names;
+    copy.psds = tables.psds;
     copy.strings = tables.strings;
     *args->skeleton = copy;
 }

@@ -57,6 +57,21 @@ void skeleton_read_files_shown(const SkeletonReadCfg *args)
                                                                   .type = R2D_SKELETON_CONSTRAINT_NUMBER,
                                                                   .text = media.paths[kind],
                                                                   .state = R2D_SKELETON_EDITOR_KEY_OFF};
+    const unsigned int psds = (kind == REDDO2D_MEDIA_IMAGES) ? media.psds_count : 0u;
+    for (unsigned int at = 0u; at < psds; at += 1u)
+    {
+        R2dSkeletonConstraintRow *const rows = &args->shown_out->row[args->shown_out->rows];
+        rows[0] = (R2dSkeletonConstraintRow){
+            .label = "Sync", .type = R2D_SKELETON_CONSTRAINT_ACT, .text = "", .state = R2D_SKELETON_EDITOR_KEY_OFF};
+        rows[1] = (R2dSkeletonConstraintRow){.label = "",
+                                             .type = R2D_SKELETON_CONSTRAINT_NAME,
+                                             .text = media.psds[at].path,
+                                             .state = R2D_SKELETON_EDITOR_KEY_OFF,
+                                             .beside = 1,
+                                             // one bit of a word, 0 or 1
+                                             .missing = (unsigned int)((media.psds_missing >> at) & 1ULL)};
+        args->shown_out->rows += FILES_PSD_ROWS;
+    }
 }
 
 unsigned int skeleton_read_duplicate_offers(const SkeletonReadCfg *args)

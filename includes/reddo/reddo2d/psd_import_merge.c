@@ -14,13 +14,15 @@
 #include "skeleton_line.h"
 #include "statement.h"
 
-// The kinds of a part, in the order that parts of one line go. They are the folder of the images, a bone, a `slot`, an
-// attachment, and a skin with its attachments
+// The kinds of a part, in the order that parts of one line go. They are the folder of the images, the PSD file, a bone,
+// a `slot`, an attachment, and a skin with its attachments
 #define PSD_PART_IMAGES 0u
-#define PSD_PART_BONE 1u
-#define PSD_PART_SLOT 2u
-#define PSD_PART_ATTACHMENT 3u
-#define PSD_PART_SKIN 4u
+#define PSD_PART_SOURCE 1u
+#define PSD_PART_BONE 2u
+#define PSD_PART_SLOT 3u
+#define PSD_PART_ATTACHMENT 4u
+#define PSD_PART_SKIN 5u
+#define PSD_PARTS 6u
 
 // a part of the change: the line that it goes before, the lines that go out there, its kind, and its bone or its image
 typedef struct
@@ -105,6 +107,57 @@ static int psd_attachment_part(const PsdImport *import, unsigned int at, unsigne
     return (import->args->settings_read->replace != 0u) && !psd_mesh_needed(into, old);
 }
 
+// The part of the statement of the PSD file into `part`. 1, or 0 where the call names no file, and where the skeleton
+// has the statement with the settings of the import
+static int psd_source_part(const PsdImport *import, PsdPart *part)
+{
+    const Reddo2dSkeleton *const into = import->into;
+    const char *const source = import->args->source;
+    unsigned int found = REDDO2D_NONE;
+    for (unsigned int at = 0u; (source != NULL) && (found == REDDO2D_NONE) && (at < into->count.psds); at += 1u)
+    {
+        found = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = into->psds[at].path, .other = source,
+                           .cap = REDDO2D_CHAIN_BYTES)
+                    ? at
+                    : REDDO2D_NONE;
+    }
+    *part = (PsdPart){.line = into->bones[0].line, .kind = PSD_PART_SOURCE};
+    if (found == REDDO2D_NONE)
+    {
+        return source != NULL;
+    }
+    Reddo2dPsdSettings old;
+    const Reddo2dPsdSettings *const now = import->args->settings_read;
+    EMBED_CALL(reddo2d_psd_import.kept, Reddo2dPsdImportCfg, .file_read = &into->psds[found], .settings = &old);
+    part->line = into->psds[found].line;
+    part->out = 1u;
+    // each scale is the float that its text gives, and thus the same settings are equal
+    return (old.scale < now->scale) || (old.scale > now->scale) || (old.pad != now->pad) || (old.trim != now->trim) ||
+           (old.hidden != now->hidden) || (old.clears != now->clears) || (old.replace != now->replace);
+}
+
+// 1 where the skeleton has room for the records of the `count` parts `parts`, or 0
+static int psd_parts_fit(const PsdImport *import, const PsdPart *parts, unsigned int count)
+{
+    const Reddo2dSkeletonCounts *const has = &import->into->count;
+    unsigned int news[PSD_PARTS] = {0u};
+    for (unsigned int part = 0u; part < count; part += 1u)
+    {
+        news[parts[part].kind] += (parts[part].out == 0u) ? 1u : 0u;
+    }
+    // each image of a new skin is a new attachment
+    for (unsigned int at = 0u; at < import->set.images_count; at += 1u)
+    {
+        const int skinned = psd_shown(import, at) && (psd_skin_found(import, at) == REDDO2D_NONE);
+        news[PSD_PART_ATTACHMENT] += skinned ? 1u : 0u;
+    }
+    return ((has->psds + news[PSD_PART_SOURCE]) <= REDDO2D_PSDS) &&
+           ((has->bones + news[PSD_PART_BONE]) <= REDDO2D_BONES) &&
+           ((has->slots + news[PSD_PART_SLOT]) <= REDDO2D_SLOTS) &&
+           ((has->skins + news[PSD_PART_SKIN]) <= REDDO2D_SKINS) &&
+           ((has->attachments + news[PSD_PART_ATTACHMENT]) <= REDDO2D_ATTACHMENTS);
+}
+
 // The parts of the change into `parts`, which has room for each of them. The answer is their count
 static unsigned int psd_parts_made(const PsdImport *import, PsdPart *parts)
 {
@@ -120,6 +173,7 @@ static unsigned int psd_parts_made(const PsdImport *import, PsdPart *parts)
         parts[count] = (PsdPart){.line = into->bones[0].line, .kind = PSD_PART_IMAGES};
         count += 1u;
     }
+    count += psd_source_part(import, &parts[count]) ? 1u : 0u;
     for (unsigned int bone = 0u; bone < import->set.bones_count; bone += 1u)
     {
         if (import->bones_into[bone] == REDDO2D_NONE)
@@ -178,6 +232,9 @@ static unsigned int psd_part_put(const PsdImport *import, const PsdPart *part, V
         statement_name_put(out, import->args->images);
         mmgr_line_ch(out, '\n');
         return REDDO2D_READ;
+    case PSD_PART_SOURCE:
+        psd_source_put(import, out);
+        return REDDO2D_READ;
     case PSD_PART_BONE:
         return psd_bone_put(import, part->at, out);
     case PSD_PART_SLOT:
@@ -193,8 +250,8 @@ static unsigned int psd_part_put(const PsdImport *import, const PsdPart *part, V
 unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
 {
     const Reddo2dPsdImportCfg *const args = import->args;
-    // the folder of the images, each bone, and for each image its slot and its attachment or its skin
-    const size_t room = 1u + import->set.bones_count + (2u * (size_t)import->set.images_count);
+    // the folder of the images, the PSD file, each bone, and for each image its slot and its attachment or its skin
+    const size_t room = 2u + import->set.bones_count + (2u * (size_t)import->set.images_count);
     PsdPart *const parts = g_platform_guard->temporary_buf_alloc(room * sizeof(PsdPart), args->owner);
     if (parts == NULL)
     {
@@ -203,6 +260,11 @@ unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out)
     args->places_out[0] = 0u;
     args->places_out[1] = 0u;
     const unsigned int count = psd_parts_made(import, parts);
+    if (!psd_parts_fit(import, parts, count))
+    {
+        g_platform_guard->buf_release(parts, args->owner);
+        return REDDO2D_TABLE_FULL;
+    }
     unsigned int answer = (statement_sorted(parts, count, sizeof(PsdPart), psd_part_order, args->owner) != REDDO2D_NONE)
                               ? REDDO2D_READ
                               : REDDO2D_NO_CELL;

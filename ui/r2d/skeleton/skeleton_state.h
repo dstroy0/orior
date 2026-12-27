@@ -742,12 +742,17 @@ typedef struct
 } ConstraintCopied;
 
 // The properties of the groups Images and Audio, as rows of the same view. The first is the check Limit scanning, and
-// the second is the path of the folder. Refresh and Browse are words under them
+// the second is the path of the folder. Refresh and Browse are words under them. Under Images, each PSD file then has
+// the button Sync and its path
 #define FILES_LIMIT 0u
 
 #define FILES_PATH 1u
 
 #define FILES_ROWS 2u
+
+#define FILES_PSD_ROWS 2u
+_Static_assert((FILES_ROWS + (FILES_PSD_ROWS * REDDO2D_PSDS)) <= R2D_SKELETON_CONSTRAINT_ROWS,
+               "skeleton_state.h: each PSD file has its rows");
 
 // The deforms that no key holds. The cell has the numbers of each attachment one after the other, and then the same
 // again as the press of a drag had them. Its room counts the numbers of one half.

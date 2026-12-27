@@ -266,6 +266,8 @@ static void psds_checked(void)
                                "attachment root.body.body region x 7 y 7 width 1 height 1\n") &&
                   text_has(s_file, "attachment \"root.head.Layer 1\" region x 0 y 0 width 6 height 6\nend\n"),
               "the skeleton gets the new slot, and its own attachment stays");
+    cli_check(text_has(s_file, "images ./parts\npsd knight.psd\nbone root\n"),
+              "the skeleton names its PSD file from its own folder");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "art/parts/body.png",
                .joined = path);
     cli_check(platform_file_size(path, &size), "the images go into the folder that the skeleton names");

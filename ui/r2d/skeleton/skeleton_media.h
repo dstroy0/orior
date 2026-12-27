@@ -22,10 +22,15 @@ typedef struct
     unsigned int limited[REDDO2D_MEDIA_KINDS];
     const unsigned long long *images_missing;
     const unsigned long long *sounds_missing;
+    // the PSD files of the skeleton, with a bit for each one that is not at its path
+    const Reddo2dPsd *psds;
+    unsigned int psds_count;
+    unsigned long long psds_missing;
 } R2dSkeletonMediaShown;
 
 // The lists as the text of `skeleton_read` has them. The folder of the skeleton file is `folder`. A list reads again
-// where its path or `folder` is another one, or after a refresh. `owner` has the cells of the lists up to the end
+// where its path or `folder` is another one, or after a refresh. The look for each PSD file goes the same way. `owner`
+// has the cells of the lists up to the end
 void r2d_skeleton_media_followed(const R2dSkeletonMediaCfg *args);
 // what the nodes show, into `shown_out`
 void r2d_skeleton_media_shown(const R2dSkeletonMediaCfg *args);

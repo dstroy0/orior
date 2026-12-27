@@ -365,5 +365,14 @@ unsigned int reddo2d_warning_listed(const Reddo2dWarningCfg *args)
             warning_listed_put(&list, more);
         }
     }
+    for (unsigned long long left = args->psds_missing; left != 0ULL; left &= left - 1ULL)
+    {
+        Reddo2dProblem file = folder;
+        file.kind = REDDO2D_PROBLEM_PSD;
+        file.row = REDDO2D_TREE_GROUP;
+        file.place = REDDO2D_TREE_IMAGES;
+        file.psd = (unsigned int)__builtin_ctzll(left);
+        warning_listed_put(&list, file);
+    }
     return list.count;
 }

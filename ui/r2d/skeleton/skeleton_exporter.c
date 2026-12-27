@@ -574,6 +574,25 @@ int r2d_skeleton_exporter_asked(const R2dSkeletonExporterCfg *args)
     return exporter_begun(args->at);
 }
 
+int r2d_skeleton_exporter_synced(const R2dSkeletonExporterCfg *args)
+{
+    char path[REDDO2D_ART_PATH];
+    Reddo2dPsdSettings settings;
+    EMBED_CALL(reddo2d_psd_import.kept, Reddo2dPsdImportCfg, .file_read = args->psd_read, .settings = &settings);
+    return (exporter_state() == EXPORTER_IDLE) && (s_exporter.imported != NULL) &&
+           EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = args->psd_read->path, .folder = s_exporter.folder,
+                      .name_out = path) &&
+           s_exporter.imported(path, &settings);
+}
+
+void r2d_skeleton_exporter_settled(const R2dSkeletonExporterCfg *args)
+{
+    EMBED_CALL(reddo2d_psd_import.kept, Reddo2dPsdImportCfg, .file_read = args->psd_read, .settings = &s_exporter.psd);
+    (void)EMBED_CALL(r2d_path_whole, R2dPathCfg, .path = args->psd_read->path, .folder = s_exporter.folder,
+                     .name_out = exporter_text(R2D_SKELETON_EXPORTER_PSD_PATH));
+    exporter_psd_put();
+}
+
 // The refusal `answer` at the line `line` of the file at `path` as the refusal on show. The file has its name alone, as
 // the pane is narrow
 static void exporter_refused(const char *path, unsigned int answer, unsigned int line, unsigned int step)

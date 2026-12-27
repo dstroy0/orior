@@ -63,8 +63,8 @@ static const char s_images[] = "./images/";
 // Each of them grows across many writes, and so each takes the movable tier, as a text of a run does.
 //
 // Then come the folder of the art, and the line and the byte of a refusal. Then come whether the version is after 4.3,
-// and whether the head has its place and its size. Then comes the record of the import. Last are the settings of an
-// Import PSD, NULL for a file of Spine
+// and whether the head has its place and its size. Then comes the record of the import. Then come the settings of
+// an Import PSD, NULL for a file of Spine. Last is the path of the PSD file from the folder of the skeleton
 typedef struct
 {
     char source[PATH_MAX_LEN];
@@ -85,6 +85,7 @@ typedef struct
     unsigned int boxed;
     Reddo2dImportRecord record;
     const Reddo2dPsdSettings *psd;
+    char named[REDDO2D_CHAIN_BYTES];
 } R2dImport;
 
 // the terminated line `line` of `length` bytes put on the standard output and into the Console as a log
@@ -434,6 +435,7 @@ static int r2d_import_layers_made(R2dImportLayers *layers, const R2dSkeletonLine
                                 .name = import->name,
                                 .images = import->images,
                                 .settings_read = import->psd,
+                                .source = import->named,
                                 .text_out = out,
                                 .record = &import->record,
                                 .owner = g_skeleton_owner,
@@ -487,6 +489,27 @@ static void r2d_import_images_read(const Reddo2dSkeleton *skeleton, void *contex
                .cap = REDDO2D_CHAIN_BYTES);
 }
 
+// The path of the PSD file of `import` from the folder `folder` of the skeleton, for its statement. 1, or 0 with the
+// reason shown
+static int r2d_import_source_named(R2d *r2d, R2dImport *import, const char *folder)
+{
+    char whole[PATH_MAX_LEN];
+    char from[PATH_MAX_LEN];
+    char named[REDDO2D_ART_PATH];
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = whole, .src = import->whole, .cap = sizeof(whole));
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = from, .src = folder, .cap = sizeof(from));
+    r2d_path_slashed(whole);
+    r2d_path_slashed(from);
+    EMBED_CALL(r2d_path_related, R2dPathCfg, .path = whole, .folder = from, .name_out = named);
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
+    if (length >= sizeof(import->named))
+    {
+        return r2d_import_refused(r2d, import->source, 0u, 0u, REDDO2D_TEXT_LONG);
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = import->named, .src = named, .bytes = length + 1u);
+    return 1;
+}
+
 // The folder of the images of `import`, and the folder of its record. A new skeleton stands beside its file. The images
 // for the open skeleton go into the folder that it names, and the record stands beside that skeleton. Where that folder
 // is outside of the folder of the skeleton, the record stands in it. 1, or 0 with the reason shown
@@ -495,7 +518,7 @@ static int r2d_import_images_placed(R2d *r2d, R2dImport *import)
     EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = import->images, .src = s_images, .cap = sizeof(import->images));
     if (import->psd->into == 0u)
     {
-        return 1;
+        return r2d_import_source_named(r2d, import, import->folder);
     }
     if (r2d->game)
     {
@@ -515,6 +538,10 @@ static int r2d_import_images_placed(R2d *r2d, R2dImport *import)
     }
     r2d_path_slashed(folder);
     r2d_path_slashed(named);
+    if (!r2d_import_source_named(r2d, import, folder))
+    {
+        return 0;
+    }
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = named, .cap = sizeof(named));
     const int slashed = (length != 0u) && (named[length - 1u] == '/');
     const int outside =

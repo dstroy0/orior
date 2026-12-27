@@ -83,6 +83,7 @@ static int text_kept_read(const char *text, unsigned long long length)
     counts.constraints = text_records_more(counts.constraints, REDDO2D_CONSTRAINTS);
     counts.events = text_records_more(counts.events, REDDO2D_EVENTS);
     counts.tags = text_records_more(counts.tags, REDDO2D_ANIMATIONS);
+    counts.psds = text_records_more(counts.psds, REDDO2D_PSDS);
     counts.attachments = text_records_more(counts.attachments, REDDO2D_ATTACHMENTS);
     counts.shapes = text_records_more(counts.shapes, REDDO2D_SHAPES);
     counts.animations = text_records_more(counts.animations, REDDO2D_ANIMATIONS);
@@ -439,13 +440,13 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
         return 0;
     }
     Reddo2dSkeletonCounts counts = kept->count;
-    unsigned int *const rooms[] = {&counts.bones,       &counts.slots,  &counts.skins,   &counts.constraints,
-                                   &counts.attachments, &counts.shapes, &counts.numbers, &counts.links,
-                                   &counts.events,      &counts.keys,   &counts.tags,    &counts.animations,
-                                   &counts.names,       &counts.strings};
+    unsigned int *const rooms[] = {&counts.bones,       &counts.slots,   &counts.skins,   &counts.constraints,
+                                   &counts.attachments, &counts.shapes,  &counts.numbers, &counts.links,
+                                   &counts.events,      &counts.keys,    &counts.tags,    &counts.animations,
+                                   &counts.names,       &counts.strings, &counts.psds};
     const unsigned int adds[] = {more.bones,  more.slots,      more.skins, more.constraints, more.attachments,
                                  more.shapes, more.numbers,    more.links, more.events,      more.keys,
-                                 more.tags,   more.animations, more.names, more.strings};
+                                 more.tags,   more.animations, more.names, more.strings,     more.psds};
     _Static_assert(sizeof(counts) == ((sizeof(rooms) / sizeof(rooms[0])) * sizeof(unsigned int)),
                    "skeleton_text.c: each count has its room");
     for (unsigned int at = 0u; at < (sizeof(adds) / sizeof(adds[0])); at += 1u)
@@ -453,6 +454,8 @@ int skeleton_text_pieces_used(const SkeletonTextCfg *args)
         // the counts of two texts under REDDO2D_FILE_BYTES are far inside an unsigned int
         *rooms[at] += adds[at];
     }
+    // the editor has a table of REDDO2D_PSDS files
+    counts.psds = (counts.psds < REDDO2D_PSDS) ? counts.psds : REDDO2D_PSDS;
     // the tables of a text under REDDO2D_FILE_BYTES fit a size_t
     void *const cell = g_platform_guard->temporary_buf_alloc(
         (size_t)EMBED_CALL(reddo2d_skeleton.bytes, Reddo2dSkeletonCfg, .counts = &counts), g_skeleton_owner);

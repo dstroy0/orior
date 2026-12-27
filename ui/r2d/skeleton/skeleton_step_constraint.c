@@ -232,7 +232,7 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
                        .kind = skeleton_read_files_kind(&(SkeletonReadCfg){.state = args->state}));
             job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, NULL);
         }
-        return 0;
+        return skeleton_step_files_synced(&(SkeletonStepCfg){.state = args->state, .at = args->args->at});
     }
     if (skeleton_call_sequence_offered(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}))
     {
@@ -303,6 +303,11 @@ int skeleton_step_constraint_pressed_called(const SkeletonStepCfg *args)
 
 unsigned long long skeleton_step_constraint_named_called(const SkeletonStepCfg *args)
 {
+    if (skeleton_read_files_offered(&(SkeletonReadCfg){.state = args->state}))
+    {
+        skeleton_step_files_settled(&(SkeletonStepCfg){.state = args->state, .owns = args->owns, .at = args->args->at});
+        return 0ULL;
+    }
     skeleton_call_constraint_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     const R2dSkeletonConstraintRead *const read = &args->owns->constraint->read;
     if ((args->args->at >= args->owns->constraint->row_count) ||

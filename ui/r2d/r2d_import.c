@@ -274,7 +274,7 @@ int r2d_import_chosen(const char *path, const Reddo2dPsdSettings *settings)
 {
     char scale[R2D_SKELETON_FIELD_BYTES];
     char pad[R2D_SKELETON_FIELD_BYTES];
-    EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = settings->scale, .places = 1000.0,
+    EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = settings->scale, .places = 1000000.0,
                .text_out = scale);
     // a padding is far inside a float
     EMBED_CALL(r2d_skeleton_number.put, R2dSkeletonNumberCfg, .number = (float)settings->pad, .places = 1.0,

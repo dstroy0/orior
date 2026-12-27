@@ -49,6 +49,7 @@ static const char s_text[] = "; the hero of the check\n"
                              "physics hero.sway bone hero.arm.left fps 30 windGlobal true\n"
                              "event step int 3 string \"left foot\"\n"
                              "tag run from 2 to 5 direction pingpong\n"
+                             "psd \"art/a b.psd\" scale 0.5 pad 3 hidden true\n"
                              "animation walk\n"
                              "time 0\n"
                              "hero.arm.left.rotate(deg -20)\n"
@@ -240,6 +241,14 @@ static void constraints_checked(void)
     cli_check((s_skeleton.tags[0].from == 2u) && (s_skeleton.tags[0].to == 5u) &&
                   (s_skeleton.tags[0].direction == REDDO2D_TAG_PINGPONG),
               "a tag holds its frames and its direction");
+    const Reddo2dPsd *const psd = &s_skeleton.psds[0];
+    cli_check((s_skeleton.count.psds == 1u) && (psd->line == s_skeleton.tags[0].line + 1u) &&
+                  EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = psd->path, .other = "art/a b.psd",
+                             .cap = REDDO2D_CHAIN_BYTES) &&
+                  near(psd->value[REDDO2D_PSD_FILE_SCALE], 0.5) && near(psd->value[REDDO2D_PSD_FILE_PAD], 3.0) &&
+                  near(psd->value[REDDO2D_PSD_FILE_TRIM], 1.0) && near(psd->value[REDDO2D_PSD_FILE_HIDDEN], 1.0) &&
+                  near(psd->value[REDDO2D_PSD_FILE_DELETE], 0.0),
+              "a PSD file holds its path and the settings of its import");
 }
 
 static void animation_checked(void)
@@ -247,7 +256,7 @@ static void animation_checked(void)
     const Reddo2dAnimation *const walk = &s_skeleton.animations[0];
     const Reddo2dKey *const keys = &s_skeleton.keys[walk->first_key];
     cli_check((walk->keys == 9u) && near(walk->duration, 0.5), "the animation holds its keys and its time");
-    cli_check((walk->line == 32u) && (walk->end_line == 45u), "the animation holds the lines of its head and its end");
+    cli_check((walk->line == 33u) && (walk->end_line == 46u), "the animation holds the lines of its head and its end");
     cli_check((keys[0].timeline == REDDO2D_TIMELINE_ROTATE) && near(keys[0].value[0], -20.0) &&
                   (keys[1].timeline == REDDO2D_TIMELINE_ROTATE) && near(keys[1].time, 0.5) &&
                   near(keys[1].value[0], 57.29577951308232) && (keys[1].curve == REDDO2D_CURVE_STEPPED),
@@ -287,6 +296,10 @@ static void refusals_checked(void)
     cli_check(refused("skeleton s\nslot a\n", REDDO2D_NAME_UNKNOWN, 2u), "a `slot` with no bone is a refusal");
     cli_check(refused("skeleton s\nbone a\nanimation w\na.rotate(10)\nend\n", REDDO2D_NO_HEAD, 4u),
               "a key before a time is a refusal");
+    cli_check(refused("skeleton s\npsd a.psd scale 0\n", REDDO2D_RANGE, 2u) &&
+                  refused("skeleton s\npsd a.psd scale x\n", REDDO2D_NUMBER, 2u) &&
+                  refused("skeleton s\npsd\n", REDDO2D_WORD_COUNT, 2u),
+              "a PSD file with no path, or with a setting that no import takes, is a refusal");
     cli_check(refused("skeleton s\nbone a\nanimation w\ntime 1\ntime 1\nend\n", REDDO2D_RANGE, 5u),
               "a time that does not come after the time before it is a refusal");
     cli_check(refused("skeleton s\nbone a\nanimation w\ntime 0\na.alpha(1)\nend\n", REDDO2D_UNKNOWN, 5u),

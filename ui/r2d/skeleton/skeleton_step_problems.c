@@ -40,11 +40,12 @@ void skeleton_step_problems_read(const SkeletonStepCfg *args, const Reddo2dSkele
     {
         return;
     }
-    const unsigned int count = EMBED_CALL(
-        reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = skeleton, .warnings_read = warnings, .limit = 1u,
-        .images_read = media->images_missing, .sounds_read = media->sounds_missing,
-        .images_limited = media->files[REDDO2D_MEDIA_IMAGES]->more,
-        .audio_limited = media->files[REDDO2D_MEDIA_AUDIO]->more, .problems_out = list, .room = REDDO2D_PROBLEMS);
+    const unsigned int count =
+        EMBED_CALL(reddo2d_warning.listed, Reddo2dWarningCfg, .skeleton_read = skeleton, .warnings_read = warnings,
+                   .limit = 1u, .images_read = media->images_missing, .sounds_read = media->sounds_missing,
+                   .images_limited = media->files[REDDO2D_MEDIA_IMAGES]->more,
+                   .audio_limited = media->files[REDDO2D_MEDIA_AUDIO]->more, .psds_missing = media->psds_missing,
+                   .problems_out = list, .room = REDDO2D_PROBLEMS);
     problems->rows = (count < REDDO2D_PROBLEMS) ? count : REDDO2D_PROBLEMS;
     problems->past = count - problems->rows;
     for (unsigned int at = 0u; at < problems->rows; at += 1u)
@@ -53,6 +54,7 @@ void skeleton_step_problems_read(const SkeletonStepCfg *args, const Reddo2dSkele
         R2dSkeletonProblemRow *const row = &problems->row[at];
         const char *name = (problem.place == REDDO2D_TREE_IMAGES) ? "Images" : "Audio";
         *row = (R2dSkeletonProblemRow){.problem = problem, .constraint = REDDO2D_NONE, .skin = REDDO2D_NONE};
+        name = (problem.kind == REDDO2D_PROBLEM_PSD) ? media->psds[problem.psd].path : name;
         if (problem.row == REDDO2D_TREE_CONSTRAINT)
         {
             name = skeleton->constraints[problem.place].name;

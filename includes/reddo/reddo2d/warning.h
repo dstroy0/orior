@@ -17,8 +17,8 @@
 // numbers.
 //
 // Then come those of an attachment: weights for a bone of other skins alone, and with no skin, weights for a skin bone.
-// A vertex has more bones than the limit, or the image is not in the folder. The sound of an event follows, and last
-// the two folders with more files than a scan lists
+// A vertex has more bones than the limit, or the image is not in the folder. The sound of an event follows, and then
+// the two folders with more files than a scan lists. Last is a PSD file that is not at its path
 #define REDDO2D_PROBLEM_TARGET_SKIN 0u
 #define REDDO2D_PROBLEM_BONES_SKIN 1u
 #define REDDO2D_PROBLEM_IK_INHERIT 2u
@@ -34,7 +34,8 @@
 #define REDDO2D_PROBLEM_SOUND 11u
 #define REDDO2D_PROBLEM_IMAGES_LIMITED 12u
 #define REDDO2D_PROBLEM_AUDIO_LIMITED 13u
-#define REDDO2D_PROBLEM_KINDS 14u
+#define REDDO2D_PROBLEM_PSD 14u
+#define REDDO2D_PROBLEM_KINDS 15u
 
 // the problems that a list holds at most
 #define REDDO2D_PROBLEMS 512u
@@ -66,6 +67,8 @@ typedef struct
     unsigned int skin;
     unsigned int influences;
     unsigned int fixes;
+    // the place of the PSD file for REDDO2D_PROBLEM_PSD, and 0 for each other problem
+    unsigned int psd;
 } Reddo2dProblem;
 
 typedef struct
@@ -81,6 +84,8 @@ typedef struct
     // 1 for a folder with more files than its scan lists
     unsigned int images_limited;
     unsigned int audio_limited;
+    // a bit for each PSD file of the skeleton that is not at its path
+    unsigned long long psds_missing;
     Reddo2dProblem *problems_out;
     unsigned int room;
 } Reddo2dWarningCfg;
@@ -99,8 +104,8 @@ typedef struct
 // bones
 void reddo2d_warning_read(const Reddo2dWarningCfg *args);
 // The problems of `skeleton_read` into `problems_out`, `room` of them at most. The constraints come first, then the
-// attachments, the events and the folders. The answer is the count of all the problems, which can pass `room`.
-// `warnings_read` has the warnings of the same skeleton
+// attachments, the events, the folders and the PSD files. The answer is the count of all the problems, which can pass
+// `room`. `warnings_read` has the warnings of the same skeleton
 unsigned int reddo2d_warning_listed(const Reddo2dWarningCfg *args);
 
 typedef struct

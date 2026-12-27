@@ -17,6 +17,7 @@
 #include "../../formats/psd/psd_read.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"
+#include "skeleton.h"
 
 typedef struct Reddo2dPsdLayersCfg Reddo2dPsdLayersCfg;
 
@@ -55,11 +56,6 @@ typedef struct Reddo2dPsdLayersCfg Reddo2dPsdLayersCfg;
 #define REDDO2D_PSD_REGION 0u
 #define REDDO2D_PSD_MESHED 1u
 #define REDDO2D_PSD_LINKED 2u
-
-// the least and the greatest scale of an image, and its greatest padding in pixels
-#define REDDO2D_PSD_SCALE_LEAST 0.01f
-#define REDDO2D_PSD_SCALE_MOST 64.0f
-#define REDDO2D_PSD_PAD_MOST 4096.0f
 
 // the bytes of a value in a name: its first one and their count
 typedef struct

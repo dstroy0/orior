@@ -80,6 +80,8 @@ unsigned int psd_bone_put(const PsdImport *import, unsigned int bone, VerbaLinea
 unsigned int psd_slot_statement_put(const PsdImport *import, unsigned int at, const char *chain, VerbaLinea *out);
 unsigned int psd_attachment_put(const PsdImport *import, unsigned int at, VerbaLinea *out);
 unsigned int psd_skin_put(const PsdImport *import, const char *skin, VerbaLinea *out);
+// the statement of the PSD file of the import onto `out`
+void psd_source_put(const PsdImport *import, VerbaLinea *out);
 // The lines that change in the text of the call onto `out`, with their two ends in its places (psd_import_merge.c)
 unsigned int psd_merge_put(const PsdImport *import, VerbaLinea *out);
 

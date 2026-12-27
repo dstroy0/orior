@@ -27,7 +27,8 @@ static const char *const s_problem_words[REDDO2D_PROBLEM_KINDS] = {
     [REDDO2D_PROBLEM_IMAGE] = "The image is not in the folder of Images.",
     [REDDO2D_PROBLEM_SOUND] = "The sound is not in the folder of Audio.",
     [REDDO2D_PROBLEM_IMAGES_LIMITED] = "Limit scanning leaves files of the folder out.",
-    [REDDO2D_PROBLEM_AUDIO_LIMITED] = "Limit scanning leaves files of the folder out."};
+    [REDDO2D_PROBLEM_AUDIO_LIMITED] = "Limit scanning leaves files of the folder out.",
+    [REDDO2D_PROBLEM_PSD] = "The PSD file is not at its path."};
 
 void skeletonview_problems_laid(const SkeletonviewCtx *args)
 {

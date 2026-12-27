@@ -20,7 +20,7 @@
 #define CHECK_RECORDS 12u
 // the rounds that change the records themselves, the records that can come new, and the room for them
 #define CHECK_CHANGES 20000u
-#define CHECK_OTHERS 20u
+#define CHECK_OTHERS 21u
 #define CHECK_MORE 1024u
 // the whole attachments that a round of the skin can put in
 #define CHECK_BLOCKS 16u
@@ -68,6 +68,7 @@ static int text_read(CheckText *held, unsigned int more)
     counts.constraints += records;
     counts.events += records;
     counts.tags += records;
+    counts.psds += records;
     counts.names += 6u * records;
     counts.skins += records;
     counts.animations += records;
@@ -261,6 +262,7 @@ static void other_put(VerbaLinea *out)
         "event jump int 3",
         "tag run from 0 to 3",
         "tag loop from 1 to 4",
+        "psd art.psd pad 2",
         "; a word",
         "fps 12"};
     mmgr_line_put(out, s_records[random_below(CHECK_OTHERS)]);

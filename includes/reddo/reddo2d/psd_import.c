@@ -37,6 +37,41 @@ void reddo2d_psd_import_begun(const Reddo2dPsdImportCfg *args)
     *args->settings = (Reddo2dPsdSettings){.scale = 1.0f, .pad = PSD_PAD, .trim = 1u, .hidden = 1u};
 }
 
+void reddo2d_psd_import_kept(const Reddo2dPsdImportCfg *args)
+{
+    const double *const value = args->file_read->value;
+    // the read of the skeleton has the scale and the padding inside their bounds
+    *args->settings = (Reddo2dPsdSettings){.scale = (float)value[REDDO2D_PSD_FILE_SCALE],
+                                           .pad = (unsigned int)value[REDDO2D_PSD_FILE_PAD],
+                                           .trim = value[REDDO2D_PSD_FILE_TRIM] != 0.0,
+                                           .hidden = value[REDDO2D_PSD_FILE_HIDDEN] == 0.0,
+                                           .clears = value[REDDO2D_PSD_FILE_DELETE] != 0.0,
+                                           .into = 1u,
+                                           .replace = value[REDDO2D_PSD_FILE_REPLACE] != 0.0};
+}
+
+void psd_source_put(const PsdImport *import, VerbaLinea *out)
+{
+    const Reddo2dPsdSettings *const settings = import->args->settings_read;
+    mmgr_line_put(out, "psd ");
+    statement_name_put(out, import->args->source);
+    if ((settings->scale < 1.0f) || (settings->scale > 1.0f))
+    {
+        mmgr_line_put(out, " scale ");
+        statement_float_put(out, (double)settings->scale);
+    }
+    if (settings->pad != PSD_PAD)
+    {
+        mmgr_line_put(out, " pad ");
+        mmgr_line_decimal(out, settings->pad, 1u);
+    }
+    mmgr_line_put(out, (settings->trim == 0u) ? " trim false" : "");
+    mmgr_line_put(out, (settings->hidden == 0u) ? " hidden true" : "");
+    mmgr_line_put(out, (settings->clears != 0u) ? " delete true" : "");
+    mmgr_line_put(out, (settings->replace != 0u) ? " replace true" : "");
+    mmgr_line_ch(out, '\n');
+}
+
 // 1 where the last link of the chain `chain` is `name`. A name can have a dot, and thus the ends go against each other
 static int psd_named_last(const char *chain, const char *name)
 {
@@ -339,7 +374,12 @@ static unsigned int psd_bones_put(const PsdImport *import, VerbaLinea *out)
     edit_number_put(out, (float)arith_max(arith_ceil((double)import->file.height * scale), 1.0), 1.0);
     mmgr_line_put(out, "\n" PSD_FPS "images ");
     statement_name_put(out, import->args->images);
-    mmgr_line_put(out, "\nbone " PSD_ROOT "\n");
+    mmgr_line_ch(out, '\n');
+    if (import->args->source != NULL)
+    {
+        psd_source_put(import, out);
+    }
+    mmgr_line_put(out, "bone " PSD_ROOT "\n");
     unsigned int answer = REDDO2D_READ;
     for (unsigned int bone = 0u; (answer == REDDO2D_READ) && (bone < import->set.bones_count); bone += 1u)
     {

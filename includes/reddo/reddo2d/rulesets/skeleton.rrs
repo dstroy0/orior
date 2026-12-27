@@ -172,6 +172,15 @@ row from from number
 row to to number
 row direction direction word default forward
 
+# a PSD file that the skeleton has images from, with the settings of its import
+record psd at psd
+row scale scale number default 1
+row pad pad number default 1
+row trim trim truth default true
+row hidden hidden truth default false
+row delete delete truth default false
+row replace replace truth default false
+
 # the places and the defaults of the values of each attachment
 record attachment at attachment
 row x x number default 0

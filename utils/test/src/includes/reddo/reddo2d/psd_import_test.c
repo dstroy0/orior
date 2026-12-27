@@ -186,6 +186,8 @@ static const char *path_of(const char *name)
 static const Reddo2dSkeleton *s_into;
 static const char *s_into_text;
 static unsigned int s_places[2];
+// the path of the file in the statement of the skeleton, NULL for no statement
+static const char *s_source;
 
 // the file of the check imported as the skeleton `hero`, with its text into s_text. The answer of the import
 static unsigned int file_imported(void)
@@ -205,7 +207,7 @@ static unsigned int file_imported(void)
                         .length = (s_into != NULL)
                                       ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_into_text, .cap = CHECK_ROOM)
                                       : 0ULL,
-                        .places_out = s_places);
+                        .places_out = s_places, .source = s_source);
     cli_check(EMBED_CALL(reddo2d_import_record.ended, Reddo2dImportRecordCfg, .record = &record,
                          .path = (answer == REDDO2D_READ) ? path_of("hero.import") : NULL,
                          .owner = g_view_owner) == REDDO2D_READ,
@@ -473,6 +475,49 @@ static void merges_checked(void)
               "a skeleton with no images and no skin gets both, after a last line with no end");
 }
 
+// the statement of the PSD file that the import gives the skeleton
+static void sources_checked(void)
+{
+    static char s_first[CHECK_ROOM];
+    static char s_full[CHECK_ROOM];
+    s_source = "art/the hero.psd";
+    settings_begun();
+    s_settings.pad = 1u;
+    FILE_MADE(20u, 20u, {"a", 8, 8, 4, 4, 0xffff0000u, 0, NULL});
+    cli_check((file_imported() == REDDO2D_READ) && text_has("images ./images/\npsd \"art/the hero.psd\"\nbone root\n"),
+              "a new skeleton names its PSD file, with no setting that has its default");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_first, .src = s_text, .cap = sizeof(s_first));
+    cli_check(file_merged(s_first, 0u) && text_is(s_first), "the same import again leaves the statement");
+    s_settings.scale = 0.3f;
+    s_settings.pad = 0u;
+    s_settings.trim = 0u;
+    s_settings.hidden = 0u;
+    s_settings.clears = 1u;
+    static const char s_settled[] =
+        "psd \"art/the hero.psd\" scale 0.3 pad 0 trim false hidden true delete true replace true\nbone root\n";
+    cli_check(file_merged(s_first, 1u) && text_has(s_settled),
+              "an import with other settings puts them into the statement of its file");
+    EMBED_CALL(cellul.copy, CatenaFinitaCfg, .dst = s_first, .src = s_text, .cap = sizeof(s_first));
+    cli_check(file_merged(s_first, 1u) && text_is(s_first), "those settings read back as they are");
+    s_source = "other.psd";
+    settings_begun();
+    s_settings.pad = 1u;
+    cli_check(file_merged(s_first, 0u) && text_has("replace true\npsd other.psd\nbone root\n"),
+              "another file has a statement of its own");
+    VerbaLinea out = mmgr_line_over(s_full, sizeof(s_full));
+    mmgr_line_put(&out, "skeleton full\n");
+    for (unsigned int at = 0u; at < REDDO2D_PSDS; at += 1u)
+    {
+        mmgr_line_put(&out, "psd ");
+        mmgr_line_decimal(&out, at, 1u);
+        mmgr_line_put(&out, ".psd\n");
+    }
+    mmgr_line_put(&out, "bone root\n");
+    cli_check((mmgr_line_finish(&out) != 0u) && !file_merged(s_full, 0u) && text_is(s_full),
+              "a skeleton with no room for a record refuses the import, and its text stays");
+    s_source = NULL;
+}
+
 static void refusals_checked(void)
 {
     settings_begun();
@@ -561,6 +606,7 @@ int program_main(int word_count, char **words)
     merged_checked();
     masks_checked();
     merges_checked();
+    sources_checked();
     refusals_checked();
     again_checked();
     // the bake reads each image of its folder

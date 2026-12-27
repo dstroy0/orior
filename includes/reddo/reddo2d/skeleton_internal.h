@@ -43,7 +43,8 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_RULES_PAINT 11u
 #define SKELETON_RULES_ATTACHMENT 12u
 #define SKELETON_RULES_REGION 13u
-#define SKELETON_RULES 20u
+#define SKELETON_RULES_PSD 20u
+#define SKELETON_RULES 21u
 _Static_assert(REDDO2D_CONSTRAINT_VALUES <= REDDO2D_RULE_VALUES, "the values of a record must fit those of a ruleset");
 
 // The rules of a record, in the tables of the ruleset (rules.h). First are its keys with their count, and then the
