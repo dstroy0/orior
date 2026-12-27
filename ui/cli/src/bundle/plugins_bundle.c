@@ -347,11 +347,11 @@ EMBED_INLINE int bundle_table_appended(const PluginsBundleCtx *args)
         }
         else
         {
-            mmgr_line_put(&out, "ull, NULL, 0ULL},\n");
+            mmgr_line_put(&out, "ull, EMBED_NULL, 0ULL},\n");
         }
         bundled += 1u;
     }
-    mmgr_line_put(&out, (bundled == 0u) ? "    {\"\", NULL, 0ULL, NULL, 0ULL}};\n\n" : "};\n\n");
+    mmgr_line_put(&out, (bundled == 0u) ? "    {\"\", EMBED_NULL, 0ULL, EMBED_NULL, 0ULL}};\n\n" : "};\n\n");
     mmgr_line_put(&out, "const Bundled *bundled_plugins(void)\n{\n    return s_bundled;\n}\n\n"
                         "unsigned int bundled_plugins_count(void)\n{\n    return ");
     mmgr_line_decimal(&out, bundled, 1u);
