@@ -11,6 +11,7 @@
       "items": [
         { "label": "menu.file.new-project", "command": "new-project", "args": "[skeleton]", "keys": "Ctrl+N" },
         { "label": "menu.file.open-project", "command": "open-project", "args": "[skeleton|game]", "keys": "Ctrl+O" },
+        { "label": "menu.file.recent", "items": [{ "fill": "recent-projects" }] },
         "-",
         { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
         { "label": "menu.file.save-as", "command": "save-as", "args": "[file]", "keys": "Ctrl+Shift+S" },

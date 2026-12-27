@@ -964,6 +964,8 @@ its time. `Backups` in the menu File opens that folder, `r2d/backups` in orior's
 Its frames a second are those of the setting Default timeline FPS, 1 to 60. `Open Project`, or Ctrl+O, opens a skeleton
 or a game. Each project opens in a window of its own, and a file outside the tree opens with its folder as the top.
 
+`Recent` lists the last ten projects that opened, the newest first (`r2d_recent.c`). A press on one opens it.
+
 `Save As`, or Ctrl+Shift+S, writes the text with its changes to another file. That file opens, and the window of the old
 one closes. The old file stays as its last save left it. At the command line, `imp r2d new-project <file>` and the two
 others take the path, and they do not write over a file.

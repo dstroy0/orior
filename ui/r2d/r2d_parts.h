@@ -139,6 +139,11 @@ int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type);
 // person gets the picker of the system. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is another
 // command (r2d_files.c)
 int r2d_files_run(const R2dCfg *args);
+// The project at `path` put first in the recent projects of orior's folder, ten at most (r2d_recent.c)
+void r2d_recent_put(const char *path);
+// The rows `name` of an open menu built: a row for each recent project that is there. A press on a row opens its
+// project
+void r2d_recent_filled(const char *name);
 // The end of the system's picker, which runs its command on the file that the person chose. For Import Spine Skeleton,
 // the path of the file goes from the top of the tree, and a file outside the tree is a refusal
 void r2d_import_ticked(const R2dCfg *args);

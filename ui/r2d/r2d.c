@@ -238,6 +238,7 @@ static int r2d_view_opened(R2d *r2d)
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("r2d.editor-not-open")) == 0;
     }
     EMBED_CALL(r2d_projectview_begun, WorkCfg, .root = r2d->root, .text = r2d->relative);
+    r2d_recent_put(r2d->path);
     return 1;
 }
 
@@ -1018,7 +1019,7 @@ static int r2d_chrome_begun(const R2dCfg *args)
     r2d->pointer_shown_sent = 0;
     r2d->pointer_sent = NULL;
     window_ground_waking(r2d_ground_painted);
-    menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled});
+    menus_answers(&(MenusOpenCfg){.disabled = r2d_item_disabled, .fill = r2d_recent_filled});
     return r2d_preferences_begun(args);
 }
 

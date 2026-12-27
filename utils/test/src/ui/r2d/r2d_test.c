@@ -590,6 +590,42 @@ static int r2d_row_found(const R2d *r2d, const char *command, Input *place)
 
 // The menus of the bar. Each title is the client's, and not the caption's. The press of a title opens its menu over the
 // view, and the press of a row runs its command and closes the menu. A row of the other kind of file does nothing
+// the count of the rows of the recent projects, with the last one into `item`
+static unsigned int r2d_recent_rows(unsigned int at, CommandLineItem *item)
+{
+    menus_own_begin();
+    r2d_recent_filled("recent-projects");
+    (void)menus_own_read(&(MenusCfg){.at = at, .item = item});
+    return menus_own_count();
+}
+
+// The recent projects: the newest is first, a project comes one time, and one that is not there has no row
+static void r2d_recent_checked(const R2d *r2d)
+{
+    CommandLineItem item;
+    char other[PATH_MAX_LEN];
+    char full[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = r2d->root, .relative = "skel/second.skeleton",
+               .joined = other);
+    cli_check(platform_file_written(other, s_square, sizeof(s_square) - 1u) &&
+                  EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = other, .full = full,
+                             .capacity = sizeof(full)),
+              "a second project is there");
+    r2d_recent_put(r2d->path);
+    r2d_recent_put(other);
+    r2d_recent_put(r2d->path);
+    r2d_recent_put(other);
+    cli_check(
+        (r2d_recent_rows(0u, &item) == 2u) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item.args, .other = full, .cap = PATH_MAX_LEN) &&
+            EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = item.command, .other = "open-project", .cap = LABEL_MAX_LEN),
+        "the last project that opened is first, and each project has one row");
+    cli_check(platform_file_removed(other) && (r2d_recent_rows(0u, &item) == 1u), "a project that is not there has no row");
+    menus_own_begin();
+    r2d_recent_filled("others");
+    cli_check(menus_own_count() == 0u, "r2d fills no other list");
+}
+
 static void r2d_menus_checked(R2d *r2d)
 {
     unsigned int menu = 0u;
@@ -1078,6 +1114,7 @@ int program_main(int word_count, char **words)
     r2d_pointer_checked(r2d);
     r2d_tips_checked(r2d);
     r2d_menus_checked(r2d);
+    r2d_recent_checked(r2d);
     r2d_toolbar_checked(r2d);
     r2d_strip_checked(r2d);
     r2d_driven_checked(r2d);

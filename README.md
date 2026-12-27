@@ -107,7 +107,7 @@ The Inspector at the right shows a section for each statement of the selection, 
 the head of a section closes or opens it. Enter writes a key into the text.
 
 **File > New Project** (Ctrl+N) makes a skeleton with a root bone, and **Open Project** (Ctrl+O) opens a
-skeleton or a game. **Save As** (Ctrl+Shift+S) goes on in another file. A window that closes with unsaved
+skeleton or a game. **Recent** lists the last ten. **Save As** (Ctrl+Shift+S) goes on in another file. A window that closes with unsaved
 changes asks first.
 
 The Project stands at the foot, as in the Unity editor, with the folders and the files of the tree. A

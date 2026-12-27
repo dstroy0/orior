@@ -111,6 +111,7 @@
     "menu.file.r2d-export-again": "Repeat last export",
     "menu.file.r2d-texture-packer": "Texture Packer",
     "menu.file.r2d-texture-unpacker": "Texture Unpacker",
+    "menu.file.recent": "Recent",
     "menu.file.save-as": "Save As",
     "menu.window": "Window",
     "menu.window.r2d-animate": "Animate",

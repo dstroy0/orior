@@ -31,6 +31,21 @@ static void menus_shut(R2d *r2d)
     }
 }
 
+// The command of the row `chosen` run. A row that r2d fills has the whole path of its file as its words. The words of a
+// row of the catalog are the help of its command, and the command then asks for its own
+static void menus_chosen_run(R2d *r2d, const CommandLineItem *chosen)
+{
+    // the texts of a row stand until the next read of a row, and the command can read one
+    char path[PATH_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(path, sizeof(path));
+    mmgr_line_put(&line, chosen->args);
+    (void)mmgr_line_finish(&line);
+    const char *const words[1u] = {path};
+    const int given = EMBED_CALL(path_internal.top, CommandLinePathCtx, .path = path) != 0ULL;
+    (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = chosen->command, .words = given ? words : NULL,
+                     .count = given ? 1u : 0u, .asking = 1);
+}
+
 int r2d_item_disabled(const CommandLineItem *item)
 {
     // a skeleton takes Frame Selected too
@@ -76,7 +91,7 @@ int r2d_menus_pressed(const R2dCfg *args)
     menus_placed(r2d);
     if (chose)
     {
-        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = chosen.command, .asking = 1);
+        menus_chosen_run(r2d, &chosen);
     }
     return 1;
 }
@@ -143,7 +158,7 @@ int r2d_menus_keyed(const R2dCfg *args)
     menus_placed(r2d);
     if (chose)
     {
-        (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = r2d, .text = chosen.command, .asking = 1);
+        menus_chosen_run(r2d, &chosen);
     }
     return 1;
 }
