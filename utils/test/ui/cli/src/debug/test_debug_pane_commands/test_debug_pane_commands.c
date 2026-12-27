@@ -56,8 +56,7 @@ static int threads_written(const DebugOutErrMsgIdStepCfg *args)
 static int stack_written(const DebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
-    args->named(
-        &(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+    args->named(&(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
     args->named(&(DebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null},{\"id\":102,\"name\":\"<module>\",\"path\":null,"
@@ -246,16 +245,29 @@ void tearDown(void)
 {
 }
 
+// the steps of the pane until no request goes on or waits, for 10 s at most, after a call that gave `answer`: `answer`
+static int settled(int answer)
+{
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    }
+    TEST_ASSERT_FALSE(EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u));
+    return answer;
+}
+
 // the event `event` with the body `body` of the suite's session passed to the sink, then the step run
 static int event_read(const char *event, const char *body)
 {
     const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
     sink.emit(&(DebugEventCfg){.context = sink.context,
-                                  .session = CHECK_SESSION,
-                                  .event = event,
-                                  .body = body,
-                                  .size = CLI_UNITY_LENGTH(body)});
-    return EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+                               .session = CHECK_SESSION,
+                               .event = event,
+                               .body = body,
+                               .size = CLI_UNITY_LENGTH(body)});
+    return settled(EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL));
 }
 
 static int stop_read(void)
@@ -266,8 +278,7 @@ static int stop_read(void)
 // the row `at` of `view` read into `row`, whose texts are in the row's own bytes
 static void row_of(unsigned int view, unsigned int at, DebugPaneRow *row)
 {
-    TEST_ASSERT_EQUAL_INT(1,
-                          EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
 }
 
 // the row `at` of `view` read into the one row retained here, for a member read at once
@@ -287,8 +298,8 @@ static unsigned int rows_of(unsigned int view)
 // the pane's command `name` run with `count` of `words`: its result
 static int command_run(const char *name, const char *const *words, unsigned int count)
 {
-    return EMBED_CALL(debug_pane_commands.command, DebugPaneCommandCfg, .root = CHECK_ROOT, .name = name,
-                      .words = words, .count = count);
+    return settled(EMBED_CALL(debug_pane_commands.command, DebugPaneCommandCfg, .root = CHECK_ROOT, .name = name,
+                              .words = words, .count = count));
 }
 
 // the console's line `back` lines up from its last, 0 for the last
@@ -299,12 +310,10 @@ static const DebugPaneRow *console_back(unsigned int back)
 
 void test_the_commands_are_known_with_the_words_that_each_needs(void)
 {
-    TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_commands.command_is, DebugPaneCommandCfg, .name = "variable-history"));
-    TEST_ASSERT_EQUAL_INT(0,
-                          EMBED_CALL(debug_pane_commands.command_is, DebugPaneCommandCfg, .name = "step-over"));
-    TEST_ASSERT_EQUAL_UINT(
-        1u, EMBED_CALL(debug_pane_commands.least, DebugPaneCommandCfg, .name = "view-binary-data"));
+    TEST_ASSERT_EQUAL_INT(1,
+                          EMBED_CALL(debug_pane_commands.command_is, DebugPaneCommandCfg, .name = "variable-history"));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_commands.command_is, DebugPaneCommandCfg, .name = "step-over"));
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(debug_pane_commands.least, DebugPaneCommandCfg, .name = "view-binary-data"));
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(debug_pane_commands.least, DebugPaneCommandCfg, .name = "stepping"));
 }
 
@@ -336,7 +345,7 @@ void test_show_memory_writes_the_bytes_a_row_of_sixteen(void)
                          console_back(1u)->text_length);
     CLI_TEST_ASSERT_TEXT("0x0000000000001010  10 11", console_back(0u)->text, console_back(0u)->text_length);
     const char *const elsewhere[1] = {"0x2000"};
-    TEST_ASSERT_EQUAL_INT(0, command_run("view-binary-data", elsewhere, 1u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("view-binary-data", elsewhere, 1u));
     CLI_TEST_ASSERT_TEXT("no memory there", console_back(0u)->text, console_back(0u)->text_length);
 }
 
@@ -383,7 +392,7 @@ void test_a_value_retained_compares_with_the_value_now(void)
     CLI_TEST_ASSERT_TEXT("count = 3, the same as the retained value", console_back(0u)->text,
                          console_back(0u)->text_length);
     const char *const other[2] = {"count", "items"};
-    TEST_ASSERT_EQUAL_INT(0, command_run("variable-compare", other, 2u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("variable-compare", other, 2u));
     CLI_TEST_ASSERT_TEXT("No value of that name is retained.", console_back(0u)->text, console_back(0u)->text_length);
 }
 
@@ -411,7 +420,7 @@ void test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instruct
     CLI_TEST_ASSERT_TEXT("0  LOAD_FAST count", console_back(0u)->text, console_back(0u)->text_length);
     CLI_TEST_ASSERT_TEXT("inner", console_back(1u)->text, console_back(1u)->text_length);
     const char *const third[1] = {"2"};
-    TEST_ASSERT_EQUAL_INT(0, command_run("frame-code", third, 1u));
+    TEST_ASSERT_EQUAL_INT(1, command_run("frame-code", third, 1u));
     CLI_TEST_ASSERT_TEXT("The adapter gives no code for that frame.", console_back(0u)->text,
                          console_back(0u)->text_length);
 }

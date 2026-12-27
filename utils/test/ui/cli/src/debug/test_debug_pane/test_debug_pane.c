@@ -56,8 +56,7 @@ static int threads_written(const DebugOutErrMsgIdStepCfg *args)
 static int stack_written(const DebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
-    args->named(
-        &(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+    args->named(&(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
     args->named(&(DebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null},{\"id\":102,\"name\":\"<module>\",\"path\":null,"
@@ -246,16 +245,29 @@ void tearDown(void)
 {
 }
 
+// the steps of the pane until no request goes on or waits, for 10 s at most, after a call that gave `answer`: `answer`
+static int settled(int answer)
+{
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    }
+    TEST_ASSERT_FALSE(EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u));
+    return answer;
+}
+
 // the event `event` with the body `body` of the suite's session passed to the sink, then the step run
 static int event_read(const char *event, const char *body)
 {
     const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
     sink.emit(&(DebugEventCfg){.context = sink.context,
-                                  .session = CHECK_SESSION,
-                                  .event = event,
-                                  .body = body,
-                                  .size = CLI_UNITY_LENGTH(body)});
-    return EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+                               .session = CHECK_SESSION,
+                               .event = event,
+                               .body = body,
+                               .size = CLI_UNITY_LENGTH(body)});
+    return settled(EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL));
 }
 
 static int stop_read(void)
@@ -266,8 +278,7 @@ static int stop_read(void)
 // the row `at` of `view` read into `row`, whose texts are in the row's own bytes
 static void row_of(unsigned int view, unsigned int at, DebugPaneRow *row)
 {
-    TEST_ASSERT_EQUAL_INT(1,
-                          EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
 }
 
 // the row `at` of `view` read into the one row retained here, for a member read at once
@@ -302,14 +313,14 @@ void test_a_stop_reads_the_frames_the_first_chosen(void)
 {
     const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
     sink.emit(&(DebugEventCfg){.context = sink.context,
-                                  .session = CHECK_SESSION,
-                                  .event = "stopped",
-                                  .body = "{\"reason\":\"breakpoint\",\"threadId\":7}",
-                                  .size = 36ULL});
+                               .session = CHECK_SESSION,
+                               .event = "stopped",
+                               .body = "{\"reason\":\"breakpoint\",\"threadId\":7}",
+                               .size = 36ULL});
     TEST_ASSERT_EQUAL_UINT64(5ULL, EMBED_CALL(debug_pane_view.deadline_ms, DebugPaneViewCfg, .now_ms = 5ULL));
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(debug_pane_view.deadline_ms, DebugPaneViewCfg, .now_ms = 6ULL));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT(3u, rows_of(DEBUG_VIEW_FRAMES));
     DebugPaneRow top;
     row_of(DEBUG_VIEW_FRAMES, 0u, &top);

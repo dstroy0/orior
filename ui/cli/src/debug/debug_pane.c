@@ -5,6 +5,11 @@
 // reads it on the view's thread. Output goes into the console, and a stop into the frames and variables with
 // the status line. A continue, an exit and an end go into the rows and the status line.
 //
+// A debugger can take seconds to answer, or give no answer. No request thus goes out on the view's thread. The pane
+// puts each one in a queue, and a thread sends them one after the other, as the servers' work goes. The step takes what
+// came of it. A step of the bar shows the program as running at once, and a refusal brings the stop back. The end of a
+// session waits for no request before it, and has a thread of its own.
+//
 // Here too are the stores' cells, the status line's, and the shown view
 #include "../../../../includes/develop/debug/debug_pane.h"
 #include "../../../../includes/develop/debug/debug_pane_internal.h"
@@ -31,11 +36,9 @@ static void debug_pane_bar_settle(const DebugDebugPaneCtx *args);
 // has no line end, and each line end ends a line. The oldest line goes once the console holds more than
 // DEBUG_CONSOLE_LINES (debug_pane.c)
 static void debug_pane_line_write(const DebugDebugPaneCtx *args);
-// the chosen frame's variables read again into the store of Variables, each watch evaluated in it, for the tree at
-// `root`
+// The chosen frame's variables, and each watch evaluated in it, read again on the thread for the tree at `root`. With
+// no stop, the store of Variables has the watches alone at once
 static void debug_pane_variables_read(const DebugDebugPaneCtx *args);
-// the frames of the stopped thread read into the store of Frames
-static void debug_pane_frames_read(const DebugDebugPaneCtx *args);
 // the followed session let go, with `text` the status line, and every view's rows of it empty
 static void debug_pane_ended(const DebugDebugPaneCtx *args);
 
@@ -50,11 +53,10 @@ typedef struct
     void (*bar_settle)(const DebugDebugPaneCtx *args);
     void (*line_write)(const DebugDebugPaneCtx *args);
     void (*variables_read)(const DebugDebugPaneCtx *args);
-    void (*frames_read)(const DebugDebugPaneCtx *args);
     void (*ended)(const DebugDebugPaneCtx *args);
 } DebugPaneNs;
 EMBED_TABLE_LAYOUT(DebugPaneNs, text_put, entry_put, text_read, store_empty, status_set, running_said, bar_settle,
-                   line_write, variables_read, frames_read, ended);
+                   line_write, variables_read, ended);
 EMBED_TABLE_STORAGE DebugPaneNs debug_pane_internal EMBED_UNUSED = {
     .text_put = debug_pane_text_put,
     .entry_put = debug_pane_entry_put,
@@ -65,11 +67,77 @@ EMBED_TABLE_STORAGE DebugPaneNs debug_pane_internal EMBED_UNUSED = {
     .bar_settle = debug_pane_bar_settle,
     .line_write = debug_pane_line_write,
     .variables_read = debug_pane_variables_read,
-    .frames_read = debug_pane_frames_read,
     .ended = debug_pane_ended,
 };
 
 static DebugPaneState s_debug_pane;
+// the stores of a read given back
+static void pane_read_freed(DebugPaneRead *read);
+// the work that ended taken: 1, or 0 where none ended
+static int pane_work_ended(void);
+// each session that ended let go
+static void pane_stops_ended(void);
+
+// the work that waits for the thread at max, the ends of sessions at one time, and the bytes of the lines of one work
+#define PANE_ACTS 16u
+#define PANE_STOPS 4u
+#define PANE_LINES (4ULL << 20u)
+
+// The work of the thread, one at a time: an act of the reader, or a read of the frames and the variables. The thread
+// alone has `act`, `text`, `read`, `lines` and `done` until `ended` is 1. `lines` are what the act writes to the
+// console
+static struct
+{
+    Thread thread;
+    embed_atomic_u32 ended;
+    int going;
+    int reads;
+    DebugPaneAct act;
+    DebugPaneRead read;
+    PlatformText lines;
+    int done;
+} s_pane_work;
+
+// The acts that wait in their order, `count` of them from `first`
+static struct
+{
+    DebugPaneAct act[PANE_ACTS];
+    unsigned int first;
+    unsigned int count;
+} s_pane_acts;
+
+// What the thread must read after the acts: the frames with the variables of the first, or the variables alone. The
+// tree is at `root`
+static struct
+{
+    int frames;
+    int variables;
+    char root[PATH_MAX_LEN];
+} s_pane_wanted;
+
+// The count of the stops and the runs of the followed session, which moves at each of them. A read of an older one is
+// stale. Then why the program last stopped, in the words of the status line
+static unsigned int s_pane_run;
+static char s_pane_why[NAME_MAX_LEN];
+
+// the sessions that end, each on a thread of its own
+typedef struct
+{
+    Thread thread;
+    embed_atomic_u32 ended;
+    int going;
+    unsigned long long session;
+} PaneStop;
+static PaneStop s_pane_stops[PANE_STOPS];
+
+// the next work given to the thread, where the thread has none
+static void pane_work_next(void);
+// `act` put after the acts that wait, with `length` bytes of `text`. 1, or 0 with a line in the console where the queue
+// is full or the cells cannot meet the text
+static int pane_act_put(const DebugPaneAct *act, const char *text, unsigned long long length, const char *root);
+// `length` bytes of `text` and a line end written as `type`: into `lines` on the thread, or to the console where it is
+// NULL
+static void pane_said(PlatformText *lines, const char *text, unsigned long long length, unsigned int type);
 
 // the command whose keys the opening sentence names. Then the status line once the followed session ends, and the
 // bytes of a scratch that the code writes a session's answer into
@@ -154,6 +222,7 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
 {
     s_debug_pane.session = args->session;
     s_debug_pane.has_session = 1;
+    s_pane_run += 1u;
     s_debug_pane.paused = 0;
     s_debug_pane.has_thread = 0;
     s_debug_pane.step_back = 0;
@@ -246,26 +315,13 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
 }
 
-// a stop of the followed session: its thread, the thread's frames, the first chosen, and the status line, Stopped, why
-// and where. Also the chosen frame's variables, and an exception's text written to the console
-EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
+// The status line of a stop: Stopped, why, and where once the frames are in
+static void pane_stopped_said(void)
 {
-    const Json *const json = args->json;
-    long long thread = 0LL;
-    s_debug_pane.has_thread = EMBED_CALL(debug_pane_number, DebugPaneCtx, .json = json, .node = args->node,
-                                         .name = "threadId", .value = &thread);
-    s_debug_pane.thread = thread;
-    s_debug_pane.paused = 1;
-    s_debug_pane.frame_at = 0u;
-    EMBED_CALL(debug_pane_internal.frames_read, DebugDebugPaneCtx, .root = args->root);
-    unsigned long long reason_length = 0ULL;
-    const char *const reason = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = json, .node = args->node,
-                                          .name = "reason", .length_out = &reason_length);
-    const char *const why = EMBED_CALL(debug_pane_why, DebugPaneCtx, .name = (reason != NULL) ? reason : "pause");
-    char sentence[PATH_MAX_LEN + 96u];
+    char sentence[PATH_MAX_LEN + NAME_MAX_LEN + 32u];
     VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
     mmgr_line_put(&line, "Stopped ");
-    mmgr_line_put(&line, why);
+    mmgr_line_put(&line, s_pane_why);
     DebugPaneStore *const frames = &s_debug_pane.frames;
     if (frames->count != 0u)
     {
@@ -283,18 +339,45 @@ EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
     }
     EMBED_CALL(debug_pane_internal.status_set, DebugDebugPaneCtx, .text = sentence,
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
+}
+
+// The frames of the stopped thread asked for, with the variables of the first, for the tree at `root`. Until they come,
+// the views have no frames and no values
+static void pane_frames_wanted(const char *root)
+{
+    EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.frames);
+    s_debug_pane.frame_at = 0u;
+    EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = root);
+    s_pane_wanted.frames = 1;
+    pane_work_next();
+}
+
+// A stop of the followed session: its thread, the status line, Stopped and why, and an exception's text written to the
+// console. The thread then reads the frames, and the chosen frame's variables
+EMBED_INLINE void pane_stopped(const DebugPaneCtx *args)
+{
+    const Json *const json = args->json;
+    long long thread = 0LL;
+    s_debug_pane.has_thread = EMBED_CALL(debug_pane_number, DebugPaneCtx, .json = json, .node = args->node,
+                                         .name = "threadId", .value = &thread);
+    s_debug_pane.thread = thread;
+    s_debug_pane.paused = 1;
+    s_pane_run += 1u;
+    unsigned long long reason_length = 0ULL;
+    const char *const reason = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = json, .node = args->node,
+                                          .name = "reason", .length_out = &reason_length);
+    const char *const why = EMBED_CALL(debug_pane_why, DebugPaneCtx, .name = (reason != NULL) ? reason : "pause");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pane_why, .src = why, .cap = sizeof(s_pane_why)});
+    pane_frames_wanted(args->root);
+    pane_stopped_said();
     unsigned long long raised_length = 0ULL;
     const char *const raised = EMBED_CALL(debug_pane_member, DebugPaneCtx, .json = json, .node = args->node,
                                           .name = "text", .length_out = &raised_length);
     if ((reason != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "exception", .cap = 16ULL}) &&
         (raised != NULL))
     {
-        EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = raised, .length = raised_length,
-                   .type = DEBUG_LINE_STDERR);
-        EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = "\n", .length = 1ULL,
-                   .type = DEBUG_LINE_STDERR);
+        pane_said(NULL, raised, raised_length, DEBUG_LINE_STDERR);
     }
-    EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = args->root);
 }
 
 // an output event's text written to the console: an error's as an error line, and the debugger's own as its. The
@@ -391,6 +474,8 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
     else if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "continued", .cap = 32ULL}) && (follows || followed))
     {
         s_debug_pane.paused = 0;
+        s_pane_run += 1u;
+        s_pane_wanted.frames = 0;
         EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.frames);
         EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = args->root);
         EMBED_CALL(debug_pane_internal.running_said, DebugDebugPaneCtx, .root = args->root);
@@ -493,8 +578,32 @@ static const CarcerMovableEntry *pane_event_taken(void)
     return (const CarcerMovableEntry *)popped;
 }
 
+// the work of the thread waited for and let go, and the work that waits let go
+static void pane_work_reset(void)
+{
+    if (s_pane_work.going)
+    {
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_pane_work.thread);
+        pane_read_freed(&s_pane_work.read);
+        platform_text_ended(&s_pane_work.lines);
+        (void)g_platform_guard->movable_buf_release(s_pane_work.act.text, g_debug_pane_owner);
+        s_pane_work.going = 0;
+    }
+    for (unsigned int at = 0u; at < s_pane_acts.count; at += 1u)
+    {
+        DebugPaneAct *const act = &s_pane_acts.act[(s_pane_acts.first + at) % PANE_ACTS];
+        (void)g_platform_guard->movable_buf_release(act->text, g_debug_pane_owner);
+        act->text = NULL;
+    }
+    s_pane_acts.first = 0u;
+    s_pane_acts.count = 0u;
+    s_pane_wanted.frames = 0;
+    s_pane_wanted.variables = 0;
+}
+
 void debug_pane_begin(const DebugPaneViewCfg *args)
 {
+    pane_work_reset();
     DebugPaneStore *const stores[5] = {&s_debug_pane.frames, &s_debug_pane.variables, &s_debug_pane.console,
                                        &s_debug_pane.watches, &s_debug_pane.flipped};
     for (unsigned int at = 0u; at < 5u; at += 1u)
@@ -556,9 +665,15 @@ void debug_pane_hold(const DebugPaneViewCfg *args)
 int debug_pane_step(const DebugPaneViewCfg *args)
 {
     int changed = 0;
+    pane_stops_ended();
+    // the work that this thread ran itself ends at once, and the next can too
+    while (pane_work_ended())
+    {
+        changed = 1;
+    }
     if (s_events_held)
     {
-        return 0;
+        return changed;
     }
     for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
     {
@@ -585,9 +700,22 @@ int debug_pane_step(const DebugPaneViewCfg *args)
 
 unsigned long long debug_pane_deadline_ms(const DebugPaneViewCfg *args)
 {
-    // an event that waits at the next ticket that the step pops
+    // an event that waits at the next ticket that the step pops, or work that ended
     embed_word stamp = 0u;
-    return (!s_events_held && ticket_order_pushed(&s_events, s_event_taken, &stamp)) ? args->now_ms : 0ULL;
+    const int event = !s_events_held && ticket_order_pushed(&s_events, s_event_taken, &stamp);
+    const int ended = s_pane_work.going && (EMBED_ATOMIC_LOAD(&s_pane_work.ended) != 0u);
+    return (event || ended) ? args->now_ms : 0ULL;
+}
+
+int debug_pane_waits(const DebugPaneViewCfg *args)
+{
+    (void)args;
+    int stops = 0;
+    for (unsigned int at = 0u; at < PANE_STOPS; at += 1u)
+    {
+        stops = stops || s_pane_stops[at].going;
+    }
+    return stops || s_pane_work.going || (s_pane_acts.count != 0u) || s_pane_wanted.frames || s_pane_wanted.variables;
 }
 
 unsigned int debug_pane_displayed(const DebugPaneViewCfg *args)
@@ -632,7 +760,7 @@ void debug_pane_view_set(const DebugPaneViewCfg *args)
 // read into this call's bytes
 EMBED_INLINE int rows_key_order(const DebugPaneRowsCtx *args)
 {
-    DebugPaneStore *const flipped = &s_debug_pane.flipped;
+    DebugPaneStore *const flipped = args->flipped;
     DebugPaneEntry entry;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = flipped->entry,
                                                                  .offset = DEBUG_PANE_ENTRY_AT(args->at),
@@ -661,11 +789,12 @@ EMBED_INLINE int rows_key_order(const DebugPaneRowsCtx *args)
 EMBED_INLINE unsigned int rows_key_place(const DebugPaneRowsCtx *args)
 {
     unsigned int low = 0u;
-    unsigned int high = s_debug_pane.flipped.count;
+    unsigned int high = args->flipped->count;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        if (EMBED_CALL(rows_key_order, DebugPaneRowsCtx, .text = args->text, .length = args->length, .at = middle) > 0)
+        if (EMBED_CALL(rows_key_order, DebugPaneRowsCtx, .flipped = args->flipped, .text = args->text,
+                       .length = args->length, .at = middle) > 0)
         {
             low = middle + 1u;
         }
@@ -680,9 +809,10 @@ EMBED_INLINE unsigned int rows_key_place(const DebugPaneRowsCtx *args)
 // whether the key of `length` bytes of `text` is in the open set
 EMBED_INLINE int rows_flipped(const DebugPaneRowsCtx *args)
 {
-    const unsigned int place = EMBED_CALL(rows_key_place, DebugPaneRowsCtx, .text = args->text, .length = args->length);
-    return (place < s_debug_pane.flipped.count) &&
-           (EMBED_CALL(rows_key_order, DebugPaneRowsCtx, .text = args->text, .length = args->length, .at = place) == 0);
+    const unsigned int place = EMBED_CALL(rows_key_place, DebugPaneRowsCtx, .flipped = args->flipped,
+                                          .text = args->text, .length = args->length);
+    return (place < args->flipped->count) && (EMBED_CALL(rows_key_order, DebugPaneRowsCtx, .flipped = args->flipped,
+                                                         .text = args->text, .length = args->length, .at = place) == 0);
 }
 
 // a row's texts put into the store, with `length` bytes of `text` as its first. The entry is zero but for the text. The
@@ -710,9 +840,10 @@ EMBED_INLINE unsigned int rows_entry(const DebugPaneRowsCtx *args)
 EMBED_INLINE void rows_flip(const DebugPaneRowsCtx *args)
 {
     DebugPaneStore *const flipped = &s_debug_pane.flipped;
-    const unsigned int place = EMBED_CALL(rows_key_place, DebugPaneRowsCtx, .text = args->text, .length = args->length);
-    if ((place < flipped->count) &&
-        (EMBED_CALL(rows_key_order, DebugPaneRowsCtx, .text = args->text, .length = args->length, .at = place) == 0))
+    const unsigned int place =
+        EMBED_CALL(rows_key_place, DebugPaneRowsCtx, .flipped = flipped, .text = args->text, .length = args->length);
+    if ((place < flipped->count) && (EMBED_CALL(rows_key_order, DebugPaneRowsCtx, .flipped = flipped,
+                                                .text = args->text, .length = args->length, .at = place) == 0))
     {
         DebugPaneStore left = {0};
         for (unsigned int at = 0u; at < flipped->count; at += 1u)
@@ -780,7 +911,7 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int answered = s_debug_pane.requests->variables(
-        &(DebugOutCfg){.out = &out, .err_msg = &err_msg, .id = s_debug_pane.session, .reference = args->reference});
+        &(DebugOutCfg){.out = &out, .err_msg = &err_msg, .id = args->read->session, .reference = args->reference});
     Json json = {0};
     const unsigned int root = (answered && mmgr_line_ok(&out))
                                   ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
@@ -814,8 +945,9 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
         mmgr_line_put_n(&key_line, (name != NULL) ? name : "", name_length);
         const int keyed = mmgr_line_ok(&key_line);
         const int opens = reference != 0LL;
-        const int open =
-            opens && keyed && EMBED_CALL(rows_flipped, DebugPaneRowsCtx, .text = key, .length = key_line.at);
+        const int open = opens && keyed &&
+                         EMBED_CALL(rows_flipped, DebugPaneRowsCtx, .flipped = &args->read->flipped, .text = key,
+                                    .length = key_line.at);
         DebugPaneEntry entry;
         const unsigned int place =
             EMBED_CALL(rows_entry, DebugPaneRowsCtx, .store = args->store, .text = (name != NULL) ? name : "",
@@ -844,8 +976,8 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
                                                                       .bytes = sizeof(DebugPaneEntry)});
         if (open && (args->depth < DEBUG_DEPTH))
         {
-            EMBED_CALL(rows_variables_under, DebugPaneRowsCtx, .store = args->store, .reference = reference,
-                       .depth = args->depth + 1u, .text = key, .length = key_line.at);
+            EMBED_CALL(rows_variables_under, DebugPaneRowsCtx, .read = args->read, .store = args->store,
+                       .reference = reference, .depth = args->depth + 1u, .text = key, .length = key_line.at);
         }
     }
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
@@ -882,7 +1014,7 @@ EMBED_INLINE void rows_watch(const DebugPaneRowsCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int evaluated = s_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
                                                                                .err_msg = &err_msg,
-                                                                               .id = s_debug_pane.session,
+                                                                               .id = args->read->session,
                                                                                .frame = args->reference,
                                                                                .expression = args->text,
                                                                                .has_frame = 1,
@@ -930,7 +1062,7 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int answered = s_debug_pane.requests->scopes(&(DebugOutErrMsgCfg){
-        .out = &out, .err_msg = &err_msg, .id = s_debug_pane.session, .frame = args->reference, .has_frame = 1});
+        .out = &out, .err_msg = &err_msg, .id = args->read->session, .frame = args->reference, .has_frame = 1});
     Json json = {0};
     const unsigned int root = (answered && mmgr_line_ok(&out))
                                   ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
@@ -962,7 +1094,8 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
         // the first scope, a frame's own variables, is open until a close. The rest, and one that the adapter reports
         // as slow to read, stay shut until an open
         const int first = (at == 0u) && !expensive;
-        const int flipped = keyed && EMBED_CALL(rows_flipped, DebugPaneRowsCtx, .text = key, .length = key_line.at);
+        const int flipped = keyed && EMBED_CALL(rows_flipped, DebugPaneRowsCtx, .flipped = &args->read->flipped,
+                                                .text = key, .length = key_line.at);
         const int opens = reference != 0LL;
         const int open = opens && (first != flipped);
         DebugPaneEntry entry;
@@ -986,30 +1119,19 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
                                                                       .bytes = sizeof(DebugPaneEntry)});
         if (open)
         {
-            EMBED_CALL(rows_variables_under, DebugPaneRowsCtx, .store = args->store, .reference = reference,
-                       .depth = 1u, .text = key, .length = key_line.at);
+            EMBED_CALL(rows_variables_under, DebugPaneRowsCtx, .read = args->read, .store = args->store,
+                       .reference = reference, .depth = 1u, .text = key, .length = key_line.at);
         }
     }
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
 }
 
-static void debug_pane_variables_read(const DebugDebugPaneCtx *args)
+// the watches of `read` and then, where a frame is `framed`, its scopes, put into the variables of `read`. With no
+// frame it sends no request
+EMBED_INLINE void rows_variables_built(const DebugPaneRowsCtx *args)
 {
-    (void)args;
-    DebugPaneStore built = {0};
-    const DebugPaneStore *const frames = &s_debug_pane.frames;
-    const int framed = s_debug_pane.has_session && s_debug_pane.paused && (s_debug_pane.frame_at < frames->count);
-    DebugPaneEntry chosen = {0};
-    if (framed)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = frames->entry,
-                                .offset = DEBUG_PANE_ENTRY_AT(s_debug_pane.frame_at),
-                                .dst = &chosen,
-                                .bytes = sizeof(DebugPaneEntry)});
-    }
-    const long long frame = framed ? chosen.reference : 0LL;
-    DebugPaneStore *const watches = &s_debug_pane.watches;
+    DebugPaneRead *const read = args->read;
+    DebugPaneStore *const watches = &read->watches;
     for (unsigned int at = 0u; at < watches->count; at += 1u)
     {
         DebugPaneEntry watch;
@@ -1018,21 +1140,121 @@ static void debug_pane_variables_read(const DebugDebugPaneCtx *args)
         char expression[DEBUG_FIELD_MAX];
         EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = watches, .offset = watch.text,
                    .length = watch.text_length, .text_out = expression, .capacity = sizeof(expression));
-        EMBED_CALL(rows_watch, DebugPaneRowsCtx, .store = &built, .text = expression,
+        EMBED_CALL(rows_watch, DebugPaneRowsCtx, .read = read, .store = &read->variables, .text = expression,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = expression, .cap = sizeof(expression)}),
-                   .reference = frame, .framed = framed);
+                   .reference = read->frame, .framed = read->framed);
     }
-    if (framed)
+    if (read->framed)
     {
-        EMBED_CALL(rows_scopes, DebugPaneRowsCtx, .store = &built, .reference = frame);
+        EMBED_CALL(rows_scopes, DebugPaneRowsCtx, .read = read, .store = &read->variables, .reference = read->frame);
     }
-    EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.variables);
-    s_debug_pane.variables = built;
 }
 
-static void debug_pane_frames_read(const DebugDebugPaneCtx *args)
+// the entry `at` of the store `flipped` put after the store `store` with its texts. 1, or 0 where the cells cannot meet
+// it
+EMBED_INLINE int rows_entry_copied(const DebugPaneRowsCtx *args)
 {
-    EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.frames);
+    DebugPaneEntry entry;
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->flipped->entry,
+                                                                 .offset = DEBUG_PANE_ENTRY_AT(args->at),
+                                                                 .dst = &entry,
+                                                                 .bytes = sizeof(DebugPaneEntry)});
+    unsigned long long *const offsets[4] = {&entry.text, &entry.second, &entry.third, &entry.key};
+    const unsigned long long lengths[4] = {entry.text_length, entry.second_length, entry.third_length,
+                                           entry.key_length};
+    int copied = 1;
+    for (unsigned int each = 0u; copied && (each < 4u); each += 1u)
+    {
+        char *const bytes = g_platform_guard->temporary_buf_alloc(lengths[each] + 1ULL, g_debug_pane_owner);
+        copied = bytes != NULL;
+        if (copied)
+        {
+            EMBED_CALL(debug_pane_internal.text_read, DebugDebugPaneCtx, .store = args->flipped,
+                       .offset = *offsets[each], .length = lengths[each], .text_out = bytes,
+                       .capacity = lengths[each] + 1ULL);
+            *offsets[each] = EMBED_CALL(debug_pane_internal.text_put, DebugDebugPaneCtx, .store = args->store,
+                                        .text = bytes, .length = lengths[each]);
+            copied = *offsets[each] != DEBUG_PANE_NONE;
+        }
+        g_platform_guard->buf_release(bytes, g_debug_pane_owner);
+    }
+    const unsigned int place = copied
+                                   ? EMBED_CALL(debug_pane_internal.entry_put, DebugDebugPaneCtx, .store = args->store)
+                                   : DEBUG_PANE_NO_ENTRY;
+    if (place == DEBUG_PANE_NO_ENTRY)
+    {
+        return 0;
+    }
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->store->entry,
+                                                                  .offset = DEBUG_PANE_ENTRY_AT(place),
+                                                                  .src = &entry,
+                                                                  .bytes = sizeof(DebugPaneEntry)});
+    return 1;
+}
+
+// the entries of the store `from` but the one at `skip` copied into `into`, which holds none
+static void pane_store_copied(DebugPaneStore *from, DebugPaneStore *into, unsigned int skip)
+{
+    int copied = 1;
+    for (unsigned int at = 0u; copied && (at < from->count); at += 1u)
+    {
+        copied =
+            (at == skip) || EMBED_CALL(rows_entry_copied, DebugPaneRowsCtx, .flipped = from, .store = into, .at = at);
+    }
+}
+
+static void debug_pane_variables_read(const DebugDebugPaneCtx *args)
+{
+    const int paused = s_debug_pane.has_session && s_debug_pane.paused;
+    // the thread reads the values of a stop, and the rows of the store stay until they come
+    s_pane_wanted.variables = paused;
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_pane_wanted.root, .src = (args->root != NULL) ? args->root : "", .cap = sizeof(s_pane_wanted.root)});
+    if (!paused || (s_debug_pane.frames.count == 0u))
+    {
+        // the watches with no value, which need no request. The record borrows the store of the watches
+        DebugPaneRead read = {0};
+        read.watches = s_debug_pane.watches;
+        EMBED_CALL(rows_variables_built, DebugPaneRowsCtx, .read = &read);
+        EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.variables);
+        s_debug_pane.variables = read.variables;
+    }
+    if (paused)
+    {
+        pane_work_next();
+    }
+}
+
+// the first thread that the adapter of `session` lists, into `thread`. 1, or 0 with why given where it lists none
+static int pane_thread_first(unsigned long long session, long long *thread, VerbaLinea *err_msg)
+{
+    char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_debug_pane_owner);
+    if (scratch == NULL)
+    {
+        return 0;
+    }
+    VerbaLinea out = {scratch, ROWS_ANSWER, 0ULL};
+    Json json = {0};
+    const int answered =
+        s_debug_pane.requests->threads(&(DebugOutErrMsgIdStepCfg){.out = &out, .err_msg = err_msg, .id = session});
+    const unsigned int threads = (answered && mmgr_line_ok(&out))
+                                     ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
+                                                  .text = scratch, .length = out.at)
+                                     : JSON_NONE;
+    const int found =
+        (threads != JSON_NONE) && EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json,
+                                             .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
+                                                                .json_read = &json, .array = threads, .index = 0u),
+                                             .name = "id", .value = thread);
+    g_platform_guard->buf_release(json.node, g_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_debug_pane_owner);
+    return found;
+}
+
+// the frames of the stopped thread read into the frames of `read`
+EMBED_INLINE void rows_frames_read(const DebugPaneRowsCtx *args)
+{
+    DebugPaneRead *const read = args->read;
     char *const scratch = g_platform_guard->temporary_buf_alloc(ROWS_ANSWER, g_debug_pane_owner);
     if (scratch == NULL)
     {
@@ -1041,40 +1263,26 @@ static void debug_pane_frames_read(const DebugDebugPaneCtx *args)
     VerbaLinea out = {scratch, ROWS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    Json json = {0};
     // a stop that carries no thread stops the first the adapter lists
-    if (!s_debug_pane.has_thread &&
-        s_debug_pane.requests->threads(
-            &(DebugOutErrMsgIdStepCfg){.out = &out, .err_msg = &err_msg, .id = s_debug_pane.session}) &&
-        mmgr_line_ok(&out))
+    if (!read->has_thread)
     {
-        const unsigned int threads =
-            EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at);
-        long long thread = 0LL;
-        s_debug_pane.has_thread = (threads != JSON_NONE) &&
-                                  EMBED_CALL(debug_pane_rows_number, DebugPaneRowsCtx, .json = &json,
-                                             .node = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                                .json_read = &json, .array = threads, .index = 0u),
-                                             .name = "id", .value = &thread);
-        s_debug_pane.thread = thread;
-        g_platform_guard->buf_release(json.node, g_debug_pane_owner);
-        json = (Json){0};
-        out.at = 0ULL;
+        read->has_thread = pane_thread_first(read->session, &read->thread, &err_msg);
     }
+    Json json = {0};
     // the tree's root rides the request's context, which the path writer reads and never writes
-    const int answered = s_debug_pane.has_thread &&
-                         s_debug_pane.requests->stack(&(DebugOutErrMsgIdThreadCfg){.out = &out,
-                                                                                   .err_msg = &err_msg,
-                                                                                   .id = s_debug_pane.session,
-                                                                                   .thread = s_debug_pane.thread,
-                                                                                   .named = debug_pane_path_written,
-                                                                                   .context = args->root});
+    const int answered =
+        read->has_thread && s_debug_pane.requests->stack(&(DebugOutErrMsgIdThreadCfg){.out = &out,
+                                                                                      .err_msg = &err_msg,
+                                                                                      .id = read->session,
+                                                                                      .thread = read->thread,
+                                                                                      .named = debug_pane_path_written,
+                                                                                      .context = read->root});
     const unsigned int root = (answered && mmgr_line_ok(&out))
                                   ? EMBED_CALL(debug_pane_rows_answer_read, DebugPaneRowsCtx, .tree = &json,
                                                .text = scratch, .length = out.at)
                                   : JSON_NONE;
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
-    DebugPaneStore *const frames = &s_debug_pane.frames;
+    DebugPaneStore *const frames = &read->frames;
     for (unsigned int at = 0u; root != JSON_NONE; at += 1u)
     {
         const unsigned int one = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json,
@@ -1138,6 +1346,8 @@ static void debug_pane_frames_read(const DebugDebugPaneCtx *args)
 
 static void debug_pane_ended(const DebugDebugPaneCtx *args)
 {
+    s_pane_run += 1u;
+    s_pane_wanted.frames = 0;
     EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.frames);
     if (s_debug_pane.session_texts != NULL)
     {
@@ -1368,12 +1578,14 @@ int debug_pane_row(const DebugPaneViewCfg *args)
     row->third = "";
     if ((store->count == 0u) && (args->view != DEBUG_VIEW_CONSOLE) && (args->at == 0u))
     {
-        const char *const notice = (args->view == DEBUG_VIEW_VARIABLES) ? ROWS_VARIABLES_NONE
-                                   : s_debug_pane.has_session           ? ROWS_FRAMES_RUNNING
-                                                                        : ROWS_FRAMES_NONE;
+        // at a stop whose rows did not come yet, the notice is the status line, which tells why the program stopped
+        const char *const notice = s_debug_pane.paused                    ? s_debug_pane.status
+                                   : (args->view == DEBUG_VIEW_VARIABLES) ? ROWS_VARIABLES_NONE
+                                   : s_debug_pane.has_session             ? ROWS_FRAMES_RUNNING
+                                                                          : ROWS_FRAMES_NONE;
         row->type = DEBUG_ROW_NOTICE;
         row->text = notice;
-        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = notice, .cap = 64ULL});
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = notice, .cap = ERR_MSG_MAX_LEN});
         return 1;
     }
     if (args->at >= store->count)
@@ -1435,6 +1647,11 @@ int debug_pane_toggle(const DebugPaneViewCfg *args)
         }
         EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = watches);
         *watches = left;
+        // the row goes at once, because the place of a watch's row is the place of the watch
+        DebugPaneStore rows = {0};
+        pane_store_copied(variables, &rows, args->at);
+        EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = variables);
+        *variables = rows;
     }
     else if (entry.opens && (entry.key_length != 0ULL))
     {
@@ -1582,6 +1799,84 @@ EMBED_INLINE int bar_python(const DebugPaneBarCtx *args)
                                                                       .bytes = 7ULL}) == 0);
 }
 
+// the end of a session as a job of the jobs' ring. The run holds a pass of the pool
+static void pane_stop_run(void *context)
+{
+    PaneStop *const stop = context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
+    s_debug_pane.requests->stop(&(DebugCfg){.id = stop->session});
+    void (*const woken)(void) = s_debug_pane.woken;
+    EMBED_ATOMIC_STORE(&stop->ended, 1u);
+    if (woken != NULL)
+    {
+        woken();
+    }
+    platform_pool_pass_left(&pass);
+}
+
+// The session `session` ended on a thread of its own, because an adapter can take seconds to end. It waits for no
+// request of the pane, which the end of the adapter ends
+static void pane_stop_sent(unsigned long long session)
+{
+    PaneStop *stop = NULL;
+    for (unsigned int at = 0u; (stop == NULL) && (at < PANE_STOPS); at += 1u)
+    {
+        stop = s_pane_stops[at].going ? NULL : &s_pane_stops[at];
+    }
+    if (stop == NULL)
+    {
+        s_debug_pane.requests->stop(&(DebugCfg){.id = session});
+        return;
+    }
+    stop->session = session;
+    stop->going = 1;
+    EMBED_ATOMIC_STORE(&stop->ended, 0u);
+    stop->thread = (Thread){pane_stop_run, stop, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &stop->thread))
+    {
+        pane_stop_run(stop);
+    }
+}
+
+static void pane_stops_ended(void)
+{
+    for (unsigned int at = 0u; at < PANE_STOPS; at += 1u)
+    {
+        PaneStop *const stop = &s_pane_stops[at];
+        if (stop->going && (EMBED_ATOMIC_LOAD(&stop->ended) != 0u))
+        {
+            EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &stop->thread);
+            stop->going = 0;
+        }
+    }
+}
+
+unsigned long long debug_pane_session(const DebugPaneBarCfg *args)
+{
+    (void)args;
+    return s_debug_pane.has_session ? s_debug_pane.session : 0ULL;
+}
+
+void debug_pane_let_go(const DebugPaneBarCfg *args)
+{
+    EMBED_CALL(debug_pane_internal.ended, DebugDebugPaneCtx, .text = BAR_ENDED,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = BAR_ENDED, .cap = 256ULL}), .root = args->root);
+    EMBED_CALL(debug_pane_internal.bar_settle, DebugDebugPaneCtx, .root = args->root);
+}
+
+// a step forward that did not go: the followed session at its stop again, with its frames read again
+static void pane_step_refused(const char *root)
+{
+    s_debug_pane.paused = 1;
+    pane_frames_wanted(root);
+    pane_stopped_said();
+    EMBED_CALL(debug_pane_internal.bar_settle, DebugDebugPaneCtx, .root = root);
+}
+
 int debug_pane_run(const DebugPaneBarCfg *args)
 {
     if ((args->at >= DEBUG_STEPS) || !s_debug_pane.enabled[args->at])
@@ -1591,78 +1886,36 @@ int debug_pane_run(const DebugPaneBarCfg *args)
     const BarStep *const step = &s_steps[args->at];
     if (args->at == DEBUG_STEP_STOP)
     {
-        s_debug_pane.requests->stop(&(DebugCfg){.id = s_debug_pane.session});
-        EMBED_CALL(debug_pane_internal.ended, DebugDebugPaneCtx, .text = BAR_ENDED,
-                   .length = cellul.len(&(CatenaFinitaCfg){.src = BAR_ENDED, .cap = 256ULL}), .root = args->root);
-        EMBED_CALL(debug_pane_internal.bar_settle, DebugDebugPaneCtx, .root = args->root);
+        pane_stop_sent(s_debug_pane.session);
+        debug_pane_let_go(args);
         return 1;
     }
     if (step->how == NULL)
     {
         return 0;
     }
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    char answer[ERR_MSG_MAX_LEN];
-    VerbaLinea out = {answer, sizeof(answer), 0ULL};
-    if (!s_debug_pane.has_thread && (args->at == DEBUG_STEP_PAUSE))
-    {
-        // a program that did not stop yet pauses on the first thread that the adapter lists
-        char *const scratch = g_platform_guard->temporary_buf_alloc(BAR_ANSWER, g_debug_pane_owner);
-        VerbaLinea threads_out = {scratch, (scratch != NULL) ? BAR_ANSWER : 0ULL, 0ULL};
-        Json json = {0};
-        const unsigned int threads =
-            ((scratch != NULL) &&
-             s_debug_pane.requests->threads(
-                 &(DebugOutErrMsgIdStepCfg){.out = &threads_out, .err_msg = &err_msg, .id = s_debug_pane.session}) &&
-             mmgr_line_ok(&threads_out))
-                ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                             .text = scratch, .size = threads_out.at, .err_msg = &err_msg, .owner = g_debug_pane_owner)
-                : JSON_NONE;
-        long long thread = 0LL;
-        s_debug_pane.has_thread =
-            (threads != JSON_NONE) &&
-            EMBED_CALL(cli_debug_json_node_internal.debug_sign, CliDebugJsonNodeCtx, .json = &json,
-                       .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                          .object = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg,
-                                                               .json_read = &json, .array = threads, .index = 0u),
-                                          .name = "id"),
-                       .value = &thread);
-        s_debug_pane.thread = thread;
-        g_platform_guard->buf_release(json.node, g_debug_pane_owner);
-        g_platform_guard->buf_release(scratch, g_debug_pane_owner);
-        if (!s_debug_pane.has_thread)
-        {
-            return 0;
-        }
-    }
-    const int across = (args->at == DEBUG_STEP_INTO) && EMBED_CALL(bar_python, DebugPaneBarCtx, .root = args->root);
-    const int stepped =
-        across ? s_debug_pane.requests->step_across(&(DebugRootOutErrMsgCfg){.root = args->root,
-                                                                             .out = &out,
-                                                                             .err_msg = &err_msg,
-                                                                             .id = s_debug_pane.session,
-                                                                             .thread = s_debug_pane.thread})
-               : s_debug_pane.requests->step(&(DebugOutErrMsgIdThreadHowCfg){.out = &out,
-                                                                             .err_msg = &err_msg,
-                                                                             .id = s_debug_pane.session,
-                                                                             .thread = s_debug_pane.thread,
-                                                                             .how = step->how});
-    if (!stepped)
-    {
-        EMBED_CALL(bar_refused, DebugPaneBarCtx, .text = why, .length = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
-        return 0;
-    }
+    DebugPaneAct act = {0};
+    act.type = DEBUG_ACT_STEP;
+    act.at = args->at;
+    act.across = (args->at == DEBUG_STEP_INTO) && EMBED_CALL(bar_python, DebugPaneBarCtx, .root = args->root);
     if (args->at != DEBUG_STEP_PAUSE)
     {
-        // the program runs on: its frames go until it stops again
+        // The program runs on: its frames go until it stops again. The pane shows that at once, because a stop can come
+        // before the step takes the answer. A refusal brings the stop back (pane_act_landed)
         s_debug_pane.paused = 0;
+        s_pane_run += 1u;
+        s_pane_wanted.frames = 0;
         EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.frames);
         EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = args->root);
         EMBED_CALL(debug_pane_internal.running_said, DebugDebugPaneCtx, .root = args->root);
     }
+    const int put = pane_act_put(&act, "", 0ULL, args->root);
+    if (!put)
+    {
+        pane_step_refused(args->root);
+    }
     EMBED_CALL(debug_pane_internal.bar_settle, DebugDebugPaneCtx, .root = args->root);
-    return 1;
+    return put;
 }
 
 int debug_pane_step_run(const DebugPaneBarCfg *args)
@@ -1754,8 +2007,8 @@ void debug_pane_type(const DebugPaneInputCfg *args)
 }
 
 // an expression evaluated in the chosen frame, or with no frame where the session runs, and written to the console. The
-// expression goes as an input line, then its value as a result line, or the refusal as an error line. Where the session
-// waits at a stop, the call reads the variables again
+// expression goes as an input line at once. As the answer comes, its value goes as a result line, or the refusal as an
+// error line. Where the session waits at a stop, the thread then reads the variables again
 EMBED_INLINE void bar_evaluated(const DebugPaneBarCtx *args)
 {
     EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = "> ", .length = 2ULL,
@@ -1773,62 +2026,9 @@ EMBED_INLINE void bar_evaluated(const DebugPaneBarCtx *args)
                    .type = DEBUG_LINE_STDERR);
         return;
     }
-    const DebugPaneStore *const frames = &s_debug_pane.frames;
-    const int framed = s_debug_pane.paused && (s_debug_pane.frame_at < frames->count);
-    char *const scratch = g_platform_guard->temporary_buf_alloc(BAR_ANSWER, g_debug_pane_owner);
-    if (scratch == NULL)
-    {
-        return;
-    }
-    VerbaLinea out = {scratch, BAR_ANSWER, 0ULL};
-    char why[ERR_MSG_MAX_LEN];
-    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    DebugPaneEntry chosen = {0};
-    if (framed)
-    {
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = frames->entry,
-                                .offset = DEBUG_PANE_ENTRY_AT(s_debug_pane.frame_at),
-                                .dst = &chosen,
-                                .bytes = sizeof(DebugPaneEntry)});
-    }
-    const int evaluated = s_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
-                                                                               .err_msg = &err_msg,
-                                                                               .id = s_debug_pane.session,
-                                                                               .frame = framed ? chosen.reference : 0LL,
-                                                                               .expression = args->text,
-                                                                               .has_frame = framed,
-                                                                               .context_text = "repl"});
-    Json json = {0};
-    const unsigned int root =
-        (evaluated && mmgr_line_ok(&out))
-            ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg, .json = &json,
-                         .text = scratch, .size = out.at, .err_msg = &err_msg, .owner = g_debug_pane_owner)
-            : JSON_NONE;
-    unsigned long long value_length = 0ULL;
-    const char *const value =
-        (root != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                            .json_read = &json, .object = root, .name = "value"),
-                                         .length_pointer = &value_length)
-                            : NULL;
-    if (value != NULL)
-    {
-        EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = value, .length = value_length,
-                   .type = DEBUG_LINE_RESULT);
-        EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = "\n", .length = 1ULL,
-                   .type = DEBUG_LINE_RESULT);
-    }
-    else
-    {
-        EMBED_CALL(bar_refused, DebugPaneBarCtx, .text = why, .length = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
-    }
-    g_platform_guard->buf_release(json.node, g_debug_pane_owner);
-    g_platform_guard->buf_release(scratch, g_debug_pane_owner);
-    if (s_debug_pane.paused)
-    {
-        EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = args->root);
-    }
+    DebugPaneAct act = {0};
+    act.type = DEBUG_ACT_EVALUATE;
+    (void)pane_act_put(&act, args->text, args->length, args->root);
 }
 
 // the field's text, its blanks at either end let go, put as a watch after the watches, the variables read again
@@ -1951,12 +2151,11 @@ typedef struct
 } CommandsState;
 static CommandsState s_commands;
 
-// `text` with a line end after it written to the console as `type`
+// `text` with a line end after it written as `type`: into the lines of the act, or to the console
 EMBED_INLINE void commands_said(const CommandsCtx *args)
 {
-    EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = args->text,
-               .length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = DEBUG_ROW_TEXT}), .type = args->type);
-    EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = "\n", .length = 1ULL, .type = args->type);
+    pane_said(args->lines, args->text, cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = DEBUG_ROW_TEXT}),
+              args->type);
 }
 
 // the command and its words written to the console as an input line, as the field's evaluations are
@@ -1972,13 +2171,13 @@ EMBED_INLINE void commands_asked(const CommandsCtx *args)
         mmgr_line_put(&line, args->words[at]);
     }
     (void)mmgr_line_finish(&line);
-    EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_INPUT);
+    EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_INPUT);
 }
 
 // the refusal `text` written as an error line: 0
 EMBED_INLINE int commands_refused(const CommandsCtx *args)
 {
-    EMBED_CALL(commands_said, CommandsCtx, .text = args->text, .type = DEBUG_LINE_STDERR);
+    EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = args->text, .type = DEBUG_LINE_STDERR);
     return 0;
 }
 
@@ -1986,7 +2185,8 @@ EMBED_INLINE int commands_refused(const CommandsCtx *args)
 EMBED_INLINE int commands_failed(const CommandsCtx *args)
 {
     const unsigned long long length = mmgr_line_finish(args->out);
-    return EMBED_CALL(commands_refused, CommandsCtx, .text = (length != 0ULL) ? args->out->out : args->text);
+    return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
+                      .text = (length != 0ULL) ? args->out->out : args->text);
 }
 
 // whether the pane follows a session that waits at a stop. Where it does not, the reason goes to the console
@@ -1995,11 +2195,11 @@ EMBED_INLINE int commands_paused(const CommandsCtx *args)
     (void)args;
     if (!s_debug_pane.has_session)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = COMMANDS_NONE);
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines, .text = COMMANDS_NONE);
     }
     if (!s_debug_pane.paused)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = COMMANDS_RUNNING);
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines, .text = COMMANDS_RUNNING);
     }
     return 1;
 }
@@ -2018,16 +2218,14 @@ EMBED_INLINE int commands_frame(const CommandsCtx *args)
                                                                   .bytes = sizeof(DebugPaneEntry)});
 }
 
-// `name` evaluated in the chosen frame. Its value goes into `value_out`, and the address of its bytes into `path` where
-// that is not NULL, empty where it has none. 1, or 0 with the refusal on the console
+// `name` evaluated in the frame of the act. Its value goes into `value_out`, and the address of its bytes into `path`
+// where that is not NULL, empty where it has none. 1, or 0 with the refusal on the console
 EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
 {
-    DebugPaneEntry chosen = {0};
-    const int framed = EMBED_CALL(commands_frame, CommandsCtx, .at = s_debug_pane.frame_at, .entry_out = &chosen);
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx,
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
@@ -2035,10 +2233,10 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int evaluated = s_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
                                                                                .err_msg = &err_msg,
-                                                                               .id = s_debug_pane.session,
-                                                                               .frame = chosen.reference,
+                                                                               .id = args->act->session,
+                                                                               .frame = args->act->reference,
                                                                                .expression = args->name,
-                                                                               .has_frame = framed,
+                                                                               .has_frame = args->act->framed,
                                                                                .context_text = "hover"});
     Json json = {0};
     const unsigned int root =
@@ -2058,7 +2256,7 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
     if (!valued)
     {
-        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+        return EMBED_CALL(commands_failed, CommandsCtx, .lines = args->lines, .out = &err_msg,
                           .text = command_line_message("debug-pane-commands.adapter-cannot-evaluate-name"));
     }
     return 1;
@@ -2070,7 +2268,7 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx,
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
@@ -2079,7 +2277,7 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     const int read =
         s_debug_pane.requests->memory(&(DebugOutErrMsgIdReferenceOffsetCfg){.out = &out,
                                                                             .err_msg = &err_msg,
-                                                                            .id = s_debug_pane.session,
+                                                                            .id = args->act->session,
                                                                             .reference_text = args->text,
                                                                             .offset = 0LL,
                                                                             .count = COMMANDS_MEMORY_BYTES});
@@ -2122,19 +2320,19 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
         if ((at % COMMANDS_ROW_BYTES) == (COMMANDS_ROW_BYTES - 1u))
         {
             (void)mmgr_line_finish(&line);
-            EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_RESULT);
+            EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_RESULT);
         }
     }
     if ((at % COMMANDS_ROW_BYTES) != 0u)
     {
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_RESULT);
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_RESULT);
     }
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
     if (!addressed || (at == 0u))
     {
-        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+        return EMBED_CALL(commands_failed, CommandsCtx, .lines = args->lines, .out = &err_msg,
                           .text = command_line_message("debug-pane-commands.adapter-reads-no-memory"));
     }
     return 1;
@@ -2164,7 +2362,7 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put_n(&line, name, length);
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_CONSOLE);
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
         listed = EMBED_CALL(json_tree_array_index.json_item, JsonTreeArrayIndexCfg, .json_read = &json, .array = root,
                             .index = 1u);
     }
@@ -2192,7 +2390,7 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
         mmgr_line_put(&line, "  ");
         mmgr_line_put(&line, instruction);
         (void)mmgr_line_finish(&line);
-        EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_RESULT);
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_RESULT);
     }
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
     return at != 0u;
@@ -2205,18 +2403,18 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx,
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     // the stack read again for the place each frame runs at, which the rows do not keep
-    const int stacked = s_debug_pane.has_thread &&
+    const int stacked = args->act->has_thread &&
                         s_debug_pane.requests->stack(&(DebugOutErrMsgIdThreadCfg){.out = &out,
                                                                                   .err_msg = &err_msg,
-                                                                                  .id = s_debug_pane.session,
-                                                                                  .thread = s_debug_pane.thread,
+                                                                                  .id = args->act->session,
+                                                                                  .thread = args->act->thread,
                                                                                   .named = debug_pane_path_written,
                                                                                   .context = args->root}) &&
                         mmgr_line_ok(&out);
@@ -2262,17 +2460,18 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
         answered =
             s_debug_pane.requests->instructions(&(DebugOutErrMsgIdReferenceCfg){.out = &out,
                                                                                 .err_msg = &err_msg,
-                                                                                .id = s_debug_pane.session,
+                                                                                .id = args->act->session,
                                                                                 .reference_text = place,
                                                                                 .offset = -COMMANDS_INSTRUCTIONS_BEFORE,
                                                                                 .count_i64 = COMMANDS_INSTRUCTIONS});
     }
-    const int written = answered && mmgr_line_ok(&out) &&
-                        EMBED_CALL(commands_code_written, CommandsCtx, .text = scratch, .length = out.at);
+    const int written =
+        answered && mmgr_line_ok(&out) &&
+        EMBED_CALL(commands_code_written, CommandsCtx, .lines = args->lines, .text = scratch, .length = out.at);
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
     if (!written)
     {
-        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+        return EMBED_CALL(commands_failed, CommandsCtx, .lines = args->lines, .out = &err_msg,
                           .text = command_line_message("debug-pane-commands.adapter-gives-no-code"));
     }
     return 1;
@@ -2353,6 +2552,19 @@ EMBED_INLINE void commands_exceptions_written(const CommandsCtx *args)
     mmgr_line_ch(args->out, ']');
 }
 
+// the sentence that the session stops on the exception `name`, or not, into `value_out`
+EMBED_INLINE void commands_exception_said(const CommandsCtx *args)
+{
+    VerbaLinea said = {args->value_out, args->capacity, 0ULL};
+    command_line_message_put(&(MessageCfg){.id = (args->on) ? "debug-pane-commands.session-stops"
+                                                            : "debug-pane-commands.session-does-not-stop",
+                                           .out = &said,
+                                           .names = (const char *const[]){"name"},
+                                           .values = (const char *const[]){args->name},
+                                           .count = 1u});
+    (void)mmgr_line_finish(&said);
+}
+
 // Toggle Exception Breakpoints: the filter `name` in the set where `on`, else out of it. The followed session gets the
 // set
 EMBED_INLINE int commands_exception(const CommandsCtx *args)
@@ -2368,7 +2580,7 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
         if ((at >= CLI_DEBUG_FILTERS) ||
             (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = NAME_MAX_LEN}) >= NAME_MAX_LEN))
         {
-            return EMBED_CALL(commands_refused, CommandsCtx,
+            return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                               .text = command_line_message("debug-pane-commands.set-exceptions-full"));
         }
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_commands.exception[at], .src = args->name, .cap = NAME_MAX_LEN});
@@ -2382,40 +2594,47 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
                                       .bytes = (unsigned long long)(s_commands.exceptions - at) * NAME_MAX_LEN});
     }
     char text[DEBUG_ROW_TEXT];
-    VerbaLinea said = {text, sizeof(text), 0ULL};
-    command_line_message_put(&(MessageCfg){.id = (args->on) ? "debug-pane-commands.session-stops"
-                                                            : "debug-pane-commands.session-does-not-stop",
-                                           .out = &said,
-                                           .names = (const char *const[]){"name"},
-                                           .values = (const char *const[]){args->name},
-                                           .count = 1u});
-    (void)mmgr_line_finish(&said);
+    EMBED_CALL(commands_exception_said, CommandsCtx, .name = args->name, .on = args->on, .value_out = text,
+               .capacity = sizeof(text));
     if (!s_debug_pane.has_session)
     {
-        EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_CONSOLE);
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
         return 1;
     }
     char listed[(CLI_DEBUG_FILTERS * (NAME_MAX_LEN + 3u)) + 2u];
     VerbaLinea list = {listed, sizeof(listed), 0ULL};
     EMBED_CALL(commands_exceptions_written, CommandsCtx, .out = &list);
+    DebugPaneAct act = {0};
+    act.type = DEBUG_ACT_EXCEPTIONS;
+    act.on = args->on;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = act.second, .src = args->name, .cap = sizeof(act.second)});
+    return pane_act_put(&act, listed, mmgr_line_ok(&list) ? list.at : 0ULL, args->root);
+}
+
+// the set of exceptions of the act, a JSON array at `text`, sent to its session. The console then names the filter that
+// went in or out
+EMBED_INLINE int commands_exceptions_sent(const CommandsCtx *args)
+{
     Json json = {0};
-    const unsigned int root = mmgr_line_ok(&list) ? EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx,
-                                                               .json = &json, .text = listed, .length = list.at)
-                                                  : JSON_NONE;
+    const unsigned int root = EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json,
+                                         .text = args->text, .length = args->length);
     char answer[ERR_MSG_MAX_LEN];
     VerbaLinea out = {answer, sizeof(answer), 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int sent = (root != JSON_NONE) &&
                      s_debug_pane.requests->exceptions(&(DebugJsonCfg){
-                         .json = &json, .out = &out, .err_msg = &err_msg, .id = s_debug_pane.session, .on = root});
+                         .json = &json, .out = &out, .err_msg = &err_msg, .id = args->act->session, .on = root});
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
     if (!sent)
     {
-        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+        return EMBED_CALL(commands_failed, CommandsCtx, .lines = args->lines, .out = &err_msg,
                           .text = command_line_message("debug-pane-commands.adapter-refused-set-exceptions"));
     }
-    EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_CONSOLE);
+    char text[DEBUG_ROW_TEXT];
+    EMBED_CALL(commands_exception_said, CommandsCtx, .name = args->act->second, .on = args->act->on, .value_out = text,
+               .capacity = sizeof(text));
+    EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
     return 1;
 }
 
@@ -2429,19 +2648,19 @@ EMBED_INLINE int commands_stepping(const CommandsCtx *args)
         const int mine = cellul.eq(&(CatenaFinitaCfg){.src = words[0], .other = "mine", .cap = 8ULL});
         if (!mine && !cellul.eq(&(CatenaFinitaCfg){.src = words[0], .other = "all", .cap = 8ULL}))
         {
-            return EMBED_CALL(commands_refused, CommandsCtx,
+            return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                               .text = command_line_message("debug-pane-commands.stepping-takes-mine-all"));
         }
         if ((args->at - 1u) > COMMANDS_SKIPS)
         {
-            return EMBED_CALL(commands_refused, CommandsCtx,
+            return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                               .text = command_line_message("debug-pane-commands.stepping-skips-16-patterns"));
         }
         for (unsigned int at = 1u; at < args->at; at += 1u)
         {
             if (cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = NAME_MAX_LEN}) >= NAME_MAX_LEN)
             {
-                return EMBED_CALL(commands_refused, CommandsCtx,
+                return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                                   .text = command_line_message("debug-pane-commands.pattern-too-long"));
             }
         }
@@ -2476,17 +2695,17 @@ EMBED_INLINE int commands_stepping(const CommandsCtx *args)
     }
     mmgr_line_put(&said, command_line_message("debug-pane-commands.next-start"));
     (void)mmgr_line_finish(&said);
-    EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_CONSOLE);
+    EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
     return 1;
 }
 
 // Retain Value and Compare with Retained. A value kept takes the place of the last one kept for the same name
 EMBED_INLINE int commands_retain(const CommandsCtx *args)
 {
-    const char *const *const words = args->words;
+    const char *const name = args->name;
     char value[DEBUG_ROW_TEXT];
-    if ((cellul.len(&(CatenaFinitaCfg){.src = words[0], .cap = NAME_MAX_LEN}) >= NAME_MAX_LEN) ||
-        !EMBED_CALL(commands_evaluated, CommandsCtx, .name = words[0], .value_out = value, .capacity = sizeof(value)))
+    if (!EMBED_CALL(commands_evaluated, CommandsCtx, .lines = args->lines, .act = args->act, .name = name,
+                    .value_out = value, .capacity = sizeof(value)))
     {
         return 0;
     }
@@ -2494,7 +2713,7 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
     VerbaLinea said = {text, sizeof(text), 0ULL};
     if (args->on)
     {
-        unsigned int at = EMBED_CALL(commands_retained_at, CommandsCtx, .name = words[0]);
+        unsigned int at = EMBED_CALL(commands_retained_at, CommandsCtx, .name = name);
         if (at == COMMANDS_RETAINED)
         {
             if (s_commands.retained_count == COMMANDS_RETAINED)
@@ -2508,23 +2727,22 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
             at = s_commands.retained_count;
             s_commands.retained_count += 1u;
         }
-        (void)cellul.copy(
-            &(CatenaFinitaCfg){.dst = s_commands.retained[at].name, .src = words[0], .cap = NAME_MAX_LEN});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_commands.retained[at].name, .src = name, .cap = NAME_MAX_LEN});
         (void)cellul.copy(
             &(CatenaFinitaCfg){.dst = s_commands.retained[at].value, .src = value, .cap = DEBUG_ROW_TEXT});
         mmgr_line_put(&said, "Retained ");
-        mmgr_line_put(&said, words[0]);
+        mmgr_line_put(&said, name);
         mmgr_line_put(&said, " = ");
         mmgr_line_put(&said, value);
         (void)mmgr_line_finish(&said);
-        EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_RESULT);
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_RESULT);
         return 1;
     }
-    const char *const kept_name = (args->at > 1u) ? words[1] : words[0];
+    const char *const kept_name = (args->act->second[0] != '\0') ? args->act->second : name;
     const unsigned int kept = EMBED_CALL(commands_retained_at, CommandsCtx, .name = kept_name);
     if (kept == COMMANDS_RETAINED)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx,
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.no-value-name-retained"));
     }
     const int same =
@@ -2533,35 +2751,41 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
         .id = same ? "debug-pane-commands.value-same-as-retained" : "debug-pane-commands.value-and-retained",
         .out = &said,
         .names = (const char *const[]){"name", "value", "retained"},
-        .values = (const char *const[]){words[0], value, s_commands.retained[kept].value},
+        .values = (const char *const[]){name, value, s_commands.retained[kept].value},
         .count = 3u});
     (void)mmgr_line_finish(&said);
-    EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_RESULT);
+    EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_RESULT);
     return 1;
 }
 
-// Break on Value Change: a stop where the variable `name` changes, by the scope or variable that holds it
-EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
+// a stop of the act where data changes: the variable `name` of the scope or variable that holds it, or the bytes at an
+// address
+EMBED_INLINE int commands_data_watched(const CommandsCtx *args)
 {
-    long long holder = 0LL;
-    if (EMBED_CALL(commands_variable, CommandsCtx, .name = args->name, .reference_out = &holder) == DEBUG_PANE_NO_ENTRY)
-    {
-        return EMBED_CALL(commands_refused, CommandsCtx,
-                          .text = command_line_message("debug-pane-commands.no-variable-name-shows"));
-    }
+    const DebugPaneAct *const act = args->act;
+    const int variable = act->type == DEBUG_ACT_WATCH_VARIABLE;
     char answer[ERR_MSG_MAX_LEN];
     VerbaLinea out = {answer, sizeof(answer), 0ULL};
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!s_debug_pane.requests->watch_data(&(DebugOutCfg){.out = &out,
                                                           .err_msg = &err_msg,
-                                                          .id = s_debug_pane.session,
-                                                          .reference = holder,
+                                                          .id = act->session,
+                                                          .reference = variable ? act->reference : 0LL,
                                                           .name = args->name,
-                                                          .has_reference = 1}))
+                                                          .has_reference = variable,
+                                                          .has_bytes = !variable,
+                                                          .bytes = act->bytes}))
     {
-        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+        return EMBED_CALL(commands_failed, CommandsCtx, .lines = args->lines, .out = &err_msg,
                           .text = command_line_message("debug-pane-commands.adapter-cannot-watch"));
+    }
+    if (!variable)
+    {
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines,
+                   .text = command_line_message("debug-pane-commands.program-stops-where-those"),
+                   .type = DEBUG_LINE_CONSOLE);
+        return 1;
     }
     char text[DEBUG_ROW_TEXT];
     VerbaLinea said = {text, sizeof(text), 0ULL};
@@ -2571,7 +2795,7 @@ EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
                                            .values = (const char *const[]){args->name},
                                            .count = 1u});
     (void)mmgr_line_finish(&said);
-    EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_CONSOLE);
+    EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_CONSOLE);
     return 1;
 }
 
@@ -2579,12 +2803,10 @@ EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
 // line
 EMBED_INLINE int commands_history(const CommandsCtx *args)
 {
-    DebugPaneEntry chosen = {0};
-    (void)EMBED_CALL(commands_frame, CommandsCtx, .at = s_debug_pane.frame_at, .entry_out = &chosen);
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx,
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
                           .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
@@ -2592,10 +2814,10 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int answered = s_debug_pane.requests->history(&(DebugOutErrMsgIdCfg){.out = &out,
                                                                                .err_msg = &err_msg,
-                                                                               .id = s_debug_pane.session,
+                                                                               .id = args->act->session,
                                                                                .named = debug_pane_path_written,
                                                                                .context = args->root,
-                                                                               .frame = chosen.reference,
+                                                                               .frame = args->act->reference,
                                                                                .name = args->name});
     Json json = {0};
     const unsigned int root =
@@ -2634,20 +2856,460 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
         mmgr_line_put(&said, ": ");
         mmgr_line_put(&said, value);
         (void)mmgr_line_finish(&said);
-        EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = DEBUG_LINE_RESULT);
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines, .text = text, .type = DEBUG_LINE_RESULT);
     }
     g_platform_guard->buf_release(json.node, g_debug_pane_owner);
     g_platform_guard->buf_release(scratch, g_debug_pane_owner);
     if (root == JSON_NONE)
     {
-        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+        return EMBED_CALL(commands_failed, CommandsCtx, .lines = args->lines, .out = &err_msg,
                           .text = command_line_message("debug-pane-commands.values-through-run-acts"));
     }
     if (at == 0u)
     {
-        EMBED_CALL(commands_said, CommandsCtx, .text = command_line_message("debug-pane-commands.run-gave-name-no"),
-                   .type = DEBUG_LINE_CONSOLE);
+        EMBED_CALL(commands_said, CommandsCtx, .lines = args->lines,
+                   .text = command_line_message("debug-pane-commands.run-gave-name-no"), .type = DEBUG_LINE_CONSOLE);
     }
+    return 1;
+}
+
+// the expression `name` evaluated in the frame of the act for the field, `length` bytes. Its value goes as a result
+// line, or the refusal as an error line
+EMBED_INLINE int commands_field_evaluated(const CommandsCtx *args)
+{
+    char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
+    if (scratch == NULL)
+    {
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
+                          .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
+    }
+    VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int evaluated = s_debug_pane.requests->evaluate(&(DebugOutErrMsgCfg){.out = &out,
+                                                                               .err_msg = &err_msg,
+                                                                               .id = args->act->session,
+                                                                               .frame = args->act->reference,
+                                                                               .expression = args->name,
+                                                                               .has_frame = args->act->framed,
+                                                                               .context_text = "repl"});
+    Json json = {0};
+    const unsigned int root =
+        (evaluated && mmgr_line_ok(&out))
+            ? EMBED_CALL(debug_pane_commands_answer_read, CommandsCtx, .json = &json, .text = scratch, .length = out.at)
+            : JSON_NONE;
+    unsigned long long length = 0ULL;
+    const char *const value =
+        (root != JSON_NONE) ? EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
+                                         .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
+                                                            .json_read = &json, .object = root, .name = "value"),
+                                         .length_pointer = &length)
+                            : NULL;
+    if (value != NULL)
+    {
+        pane_said(args->lines, value, length, DEBUG_LINE_RESULT);
+    }
+    else
+    {
+        pane_said(args->lines, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL, DEBUG_LINE_STDERR);
+    }
+    g_platform_guard->buf_release(json.node, g_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_debug_pane_owner);
+    return value != NULL;
+}
+
+// the bytecode of the line of the act in the Python file at `text`, with no session
+EMBED_INLINE int commands_line_code(const CommandsCtx *args)
+{
+    char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
+    if (scratch == NULL)
+    {
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
+                          .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
+    }
+    VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int written =
+        s_debug_pane.requests->bytecode(&(DebugRootOutCfg){
+            .root = args->root, .out = &out, .err_msg = &err_msg, .path = args->text, .line = args->act->line}) &&
+        mmgr_line_ok(&out) &&
+        EMBED_CALL(commands_code_written, CommandsCtx, .lines = args->lines, .text = scratch, .length = out.at);
+    g_platform_guard->buf_release(scratch, g_debug_pane_owner);
+    return written ? 1
+                   : EMBED_CALL(commands_failed, CommandsCtx, .lines = args->lines, .out = &err_msg,
+                                .text = command_line_message("debug-pane-commands.line-no-bytecode"));
+}
+
+// the bytes at the address of the variable `name` in the frame of the act
+EMBED_INLINE int commands_variable_memory(const CommandsCtx *args)
+{
+    char value[DEBUG_ROW_TEXT];
+    char address[NAME_MAX_LEN];
+    if (!EMBED_CALL(commands_evaluated, CommandsCtx, .lines = args->lines, .act = args->act, .name = args->name,
+                    .value_out = value, .capacity = sizeof(value), .path = address))
+    {
+        return 0;
+    }
+    if (address[0] == '\0')
+    {
+        return EMBED_CALL(commands_refused, CommandsCtx, .lines = args->lines,
+                          .text = command_line_message("debug-pane-commands.adapter-gives-variable-no"));
+    }
+    return EMBED_CALL(commands_memory, CommandsCtx, .lines = args->lines, .act = args->act, .text = address);
+}
+
+// ---- the work of the thread ----
+
+// One line of an act in its text: what the line is, and its bytes after this head
+typedef struct
+{
+    unsigned int type;
+    unsigned long long length;
+} PaneLineHead;
+
+static void pane_said(PlatformText *lines, const char *text, unsigned long long length, unsigned int type)
+{
+    if (lines != NULL)
+    {
+        const PaneLineHead head = {type, length};
+        // Explicit cast reads the head as its bytes, which pane_lines_landed reads back as a head
+        mmgr_line_put_n(&lines->line, (const char *)&head, sizeof(head));
+        mmgr_line_put_n(&lines->line, text, length);
+        return;
+    }
+    EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = text, .length = length, .type = type);
+    EMBED_CALL(debug_pane_internal.line_write, DebugDebugPaneCtx, .text = "\n", .length = 1ULL, .type = type);
+}
+
+static int pane_act_put(const DebugPaneAct *act, const char *text, unsigned long long length, const char *root)
+{
+    const CarcerMovableEntry *const cell =
+        (s_pane_acts.count < PANE_ACTS) ? g_platform_guard->movable_buf_alloc(length + 1ULL, g_debug_pane_owner) : NULL;
+    if (cell == NULL)
+    {
+        const char *const why = command_line_message("debug-pane-commands.pane-cannot-get-memory");
+        pane_said(NULL, why, cellul.len(&(CatenaFinitaCfg){.src = why, .cap = ERR_MSG_MAX_LEN}), DEBUG_LINE_STDERR);
+        return 0;
+    }
+    static const char s_end = '\0';
+    if (length != 0ULL)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = text, .bytes = (embed_word)length});
+    }
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = cell, .offset = length, .src = &s_end, .bytes = sizeof(s_end)});
+    DebugPaneAct *const put = &s_pane_acts.act[(s_pane_acts.first + s_pane_acts.count) % PANE_ACTS];
+    *put = *act;
+    put->text = cell;
+    put->length = length;
+    put->session = s_debug_pane.session;
+    put->thread = s_debug_pane.thread;
+    put->has_thread = s_debug_pane.has_thread;
+    put->run = s_pane_run;
+    if (put->type != DEBUG_ACT_WATCH_VARIABLE)
+    {
+        // the frame that the reader chose, for an act that evaluates in it
+        DebugPaneEntry chosen = {0};
+        put->framed = s_debug_pane.paused &&
+                      EMBED_CALL(commands_frame, CommandsCtx, .at = s_debug_pane.frame_at, .entry_out = &chosen);
+        put->reference = put->framed ? chosen.reference : 0LL;
+    }
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = put->root, .src = (root != NULL) ? root : "", .cap = sizeof(put->root)});
+    s_pane_acts.count += 1u;
+    pane_work_next();
+    return 1;
+}
+
+// the step of the act sent to its session. A program that did not stop yet pauses on the first thread that the adapter
+// lists
+static int pane_step_sent(DebugPaneAct *act, PlatformText *lines)
+{
+    char why[ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    char answer[ERR_MSG_MAX_LEN];
+    VerbaLinea out = {answer, sizeof(answer), 0ULL};
+    if (!act->has_thread && (act->at == DEBUG_STEP_PAUSE))
+    {
+        act->has_thread = pane_thread_first(act->session, &act->thread, &err_msg);
+        if (!act->has_thread)
+        {
+            return 0;
+        }
+    }
+    const int stepped =
+        act->across
+            ? s_debug_pane.requests->step_across(&(DebugRootOutErrMsgCfg){
+                  .root = act->root, .out = &out, .err_msg = &err_msg, .id = act->session, .thread = act->thread})
+            : s_debug_pane.requests->step(&(DebugOutErrMsgIdThreadHowCfg){.out = &out,
+                                                                          .err_msg = &err_msg,
+                                                                          .id = act->session,
+                                                                          .thread = act->thread,
+                                                                          .how = s_steps[act->at].how});
+    if (!stepped)
+    {
+        pane_said(lines, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL, DEBUG_LINE_STDERR);
+    }
+    return stepped;
+}
+
+// the act sent, with its text at `text`, and what came of it written into `lines`: 1, or 0 where the debugger refused
+// it
+static int pane_act_sent(DebugPaneAct *act, const char *text, PlatformText *lines)
+{
+    const CommandsCtx call = {.root = act->root,
+                              .text = text,
+                              .length = act->length,
+                              .name = text,
+                              .at = act->at,
+                              .on = act->type == DEBUG_ACT_RETAIN,
+                              .lines = lines,
+                              .act = act};
+    switch (act->type)
+    {
+    case DEBUG_ACT_STEP:
+        return pane_step_sent(act, lines);
+    case DEBUG_ACT_EVALUATE:
+        return commands_field_evaluated(&call);
+    case DEBUG_ACT_EXCEPTIONS:
+        return commands_exceptions_sent(&call);
+    case DEBUG_ACT_MEMORY:
+        return commands_memory(&call);
+    case DEBUG_ACT_WATCH_BYTES:
+    case DEBUG_ACT_WATCH_VARIABLE:
+        return commands_data_watched(&call);
+    case DEBUG_ACT_FRAME_CODE:
+        return commands_frame_code(&call);
+    case DEBUG_ACT_LINE_CODE:
+        return commands_line_code(&call);
+    case DEBUG_ACT_RETAIN:
+    case DEBUG_ACT_COMPARE:
+        return commands_retain(&call);
+    case DEBUG_ACT_VARIABLE_MEMORY:
+        return commands_variable_memory(&call);
+    default:
+        return commands_history(&call);
+    }
+}
+
+// The work of the thread, a job of the jobs' ring of threads.c. It holds a pass of the pool. A close of the pool ends
+// each adapter first (dap.c), and the end of an adapter ends the request that waits on it
+static void pane_work_run(void *context)
+{
+    (void)context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
+    {
+        return;
+    }
+    if (s_pane_work.reads)
+    {
+        DebugPaneRead *const read = &s_pane_work.read;
+        if (read->reads_frames)
+        {
+            EMBED_CALL(rows_frames_read, DebugPaneRowsCtx, .read = read);
+            DebugPaneEntry top = {0};
+            read->framed = read->frames.count != 0u;
+            if (read->framed)
+            {
+                (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                    .cell = read->frames.entry, .offset = DEBUG_PANE_ENTRY_AT(0u), .dst = &top, .bytes = sizeof(top)});
+            }
+            read->frame = top.reference;
+        }
+        EMBED_CALL(rows_variables_built, DebugPaneRowsCtx, .read = read);
+    }
+    else
+    {
+        DebugPaneAct *const act = &s_pane_work.act;
+        const embed_word bytes = (embed_word)act->length + 1u;
+        char *const words = g_platform_guard->temporary_buf_alloc(bytes, g_debug_pane_owner);
+        if (words != NULL)
+        {
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = act->text, .offset = 0ULL, .dst = words, .bytes = bytes});
+            s_pane_work.done = pane_act_sent(act, words, &s_pane_work.lines);
+        }
+        g_platform_guard->buf_release(words, g_debug_pane_owner);
+    }
+    void (*const woken)(void) = s_debug_pane.woken;
+    EMBED_ATOMIC_STORE(&s_pane_work.ended, 1u);
+    if (woken != NULL)
+    {
+        woken();
+    }
+    platform_pool_pass_left(&pass);
+}
+
+static void pane_read_freed(DebugPaneRead *read)
+{
+    DebugPaneStore *const stores[4] = {&read->flipped, &read->watches, &read->frames, &read->variables};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = stores[at]);
+    }
+}
+
+// the read that the pane wants put in the record of the work, with copies of what the thread reads. 1, or 0 where no
+// frame is there to read
+static int pane_read_begun(void)
+{
+    DebugPaneRead *const read = &s_pane_work.read;
+    memor.set(&(MemoriaCfg){.dst = read, .val = 0, .bytes = sizeof(*read)});
+    DebugPaneEntry chosen = {0};
+    read->reads_frames = s_pane_wanted.frames;
+    read->framed = !read->reads_frames && s_debug_pane.paused &&
+                   EMBED_CALL(commands_frame, CommandsCtx, .at = s_debug_pane.frame_at, .entry_out = &chosen);
+    s_pane_wanted.frames = 0;
+    s_pane_wanted.variables = 0;
+    if (!read->reads_frames && !read->framed)
+    {
+        return 0;
+    }
+    read->frame = chosen.reference;
+    read->frame_at = s_debug_pane.frame_at;
+    read->session = s_debug_pane.session;
+    read->thread = s_debug_pane.thread;
+    read->has_thread = s_debug_pane.has_thread;
+    read->run = s_pane_run;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = read->root, .src = s_pane_wanted.root, .cap = sizeof(read->root)});
+    pane_store_copied(&s_debug_pane.flipped, &read->flipped, DEBUG_PANE_NO_ENTRY);
+    pane_store_copied(&s_debug_pane.watches, &read->watches, DEBUG_PANE_NO_ENTRY);
+    return 1;
+}
+
+static void pane_work_next(void)
+{
+    if (s_pane_work.going)
+    {
+        return;
+    }
+    const int acts = s_pane_acts.count != 0u;
+    if (acts)
+    {
+        s_pane_work.act = s_pane_acts.act[s_pane_acts.first];
+        s_pane_acts.act[s_pane_acts.first].text = NULL;
+        s_pane_acts.first = (s_pane_acts.first + 1u) % PANE_ACTS;
+        s_pane_acts.count -= 1u;
+        platform_text_begun(&s_pane_work.lines, PANE_LINES, platform_place_g_debug_pane_owner, PLATFORM_TIER_MOVABLE);
+    }
+    else if ((!s_pane_wanted.frames && !s_pane_wanted.variables) || !pane_read_begun())
+    {
+        return;
+    }
+    s_pane_work.reads = !acts;
+    s_pane_work.done = 0;
+    s_pane_work.going = 1;
+    EMBED_ATOMIC_STORE(&s_pane_work.ended, 0u);
+    s_pane_work.thread = (Thread){pane_work_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_pane_work.thread))
+    {
+        pane_work_run(NULL);
+    }
+}
+
+// the lines that the act wrote put in the console in their order
+static void pane_lines_landed(void)
+{
+    PlatformText *const lines = &s_pane_work.lines;
+    const unsigned long long size = platform_text_size(lines);
+    unsigned long long at = 0ULL;
+    PaneLineHead head;
+    while (((at + sizeof(head)) <= size) && platform_text_read(lines, at, &head, sizeof(head)))
+    {
+        at += sizeof(head);
+        char *const line = (head.length <= (size - at))
+                               ? g_platform_guard->temporary_buf_alloc(head.length + 1ULL, g_debug_pane_owner)
+                               : NULL;
+        if ((line == NULL) || ((head.length != 0ULL) && !platform_text_read(lines, at, line, head.length)))
+        {
+            g_platform_guard->buf_release(line, g_debug_pane_owner);
+            break;
+        }
+        pane_said(NULL, line, head.length, head.type);
+        g_platform_guard->buf_release(line, g_debug_pane_owner);
+        at += head.length;
+    }
+    platform_text_ended(lines);
+}
+
+// The act that ended taken: its lines in the console. A step that the debugger refused brings back the stop that it
+// left, where the session did not go on in the meantime. An expression can change values, and the thread reads them
+// again
+static void pane_act_landed(void)
+{
+    DebugPaneAct *const act = &s_pane_work.act;
+    const int followed = s_debug_pane.has_session && (s_debug_pane.session == act->session);
+    pane_lines_landed();
+    if (followed && !s_debug_pane.has_thread && act->has_thread)
+    {
+        s_debug_pane.thread = act->thread;
+        s_debug_pane.has_thread = 1;
+    }
+    if ((act->type == DEBUG_ACT_STEP) && !s_pane_work.done)
+    {
+        s_debug_pane.view = DEBUG_VIEW_CONSOLE;
+        if (followed && (act->at != DEBUG_STEP_PAUSE) && (act->run == s_pane_run))
+        {
+            pane_step_refused(act->root);
+        }
+    }
+    if ((act->type == DEBUG_ACT_EVALUATE) && followed && s_debug_pane.paused)
+    {
+        EMBED_CALL(debug_pane_internal.variables_read, DebugDebugPaneCtx, .root = act->root);
+    }
+    (void)g_platform_guard->movable_buf_release(act->text, g_debug_pane_owner);
+    act->text = NULL;
+}
+
+// The read that ended taken: its frames with the place of the stop in the status line, and its variables. A read of an
+// older stop goes, and so do the variables where the pane wants them again already
+static void pane_read_landed(void)
+{
+    DebugPaneRead *const read = &s_pane_work.read;
+    const int fresh = read->run == s_pane_run;
+    if (fresh && read->reads_frames)
+    {
+        if (!s_debug_pane.has_thread && read->has_thread)
+        {
+            s_debug_pane.thread = read->thread;
+            s_debug_pane.has_thread = 1;
+        }
+        EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.frames);
+        s_debug_pane.frames = read->frames;
+        read->frames = (DebugPaneStore){0};
+        pane_stopped_said();
+    }
+    if (fresh && !s_pane_wanted.variables && (read->frame_at == s_debug_pane.frame_at))
+    {
+        EMBED_CALL(debug_pane_internal.store_empty, DebugDebugPaneCtx, .store = &s_debug_pane.variables);
+        s_debug_pane.variables = read->variables;
+        read->variables = (DebugPaneStore){0};
+    }
+    pane_read_freed(read);
+}
+
+static int pane_work_ended(void)
+{
+    if (!s_pane_work.going || (EMBED_ATOMIC_LOAD(&s_pane_work.ended) == 0u))
+    {
+        return 0;
+    }
+    // the work ended as its last act but the wake, and its ticket ends at once after
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_pane_work.thread);
+    // what the work brings can ask for more work, which begins after it
+    if (s_pane_work.reads)
+    {
+        pane_read_landed();
+    }
+    else
+    {
+        pane_act_landed();
+    }
+    s_pane_work.going = 0;
+    pane_work_next();
     return 1;
 }
 
@@ -2666,20 +3328,22 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
                           .text = command_line_message("debug-pane-commands.command-needs-word-act"));
     }
     const char *const first = (args->count != 0u) ? args->words[0] : NULL;
+    // the act of a command that sends a request, which its case fills
+    DebugPaneAct act = {0};
     switch (at)
     {
     case 0u:
     case 1u:
         return EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = args->root, .name = name);
     case 2u:
-        return EMBED_CALL(commands_exception, CommandsCtx, .name = first,
+        return EMBED_CALL(commands_exception, CommandsCtx, .root = args->root, .name = first,
                           .on = (args->count < 2u) ||
                                 !cellul.eq(&(CatenaFinitaCfg){.src = args->words[1], .other = "off", .cap = 4ULL}));
     case 3u:
         return EMBED_CALL(commands_stepping, CommandsCtx, .at = args->count, .words = args->words);
     case 4u:
-        return EMBED_CALL(commands_paused, CommandsCtx, .root = args->root) &&
-               EMBED_CALL(commands_memory, CommandsCtx, .text = first);
+        act.type = DEBUG_ACT_MEMORY;
+        break;
     case 5u: {
         long long bytes = (long long)COMMANDS_WATCH_BYTES;
         if ((args->count > 1u) &&
@@ -2689,52 +3353,20 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
             return EMBED_CALL(commands_refused, CommandsCtx,
                               .text = command_line_message("debug-pane-commands.count-bytes-no-number"));
         }
-        if (!EMBED_CALL(commands_paused, CommandsCtx, .root = args->root))
-        {
-            return 0;
-        }
-        char answer[ERR_MSG_MAX_LEN];
-        VerbaLinea out = {answer, sizeof(answer), 0ULL};
-        char why[ERR_MSG_MAX_LEN];
-        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        act.type = DEBUG_ACT_WATCH_BYTES;
         // the count is a count of bytes over 0
-        if (!s_debug_pane.requests->watch_data(&(DebugOutCfg){.out = &out,
-                                                              .err_msg = &err_msg,
-                                                              .id = s_debug_pane.session,
-                                                              .name = first,
-                                                              .has_bytes = 1,
-                                                              .bytes = (unsigned long long)bytes}))
-        {
-            return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                              .text = command_line_message("debug-pane-commands.adapter-cannot-watch"));
-        }
-        EMBED_CALL(commands_said, CommandsCtx,
-                   .text = command_line_message("debug-pane-commands.program-stops-where-those"),
-                   .type = DEBUG_LINE_CONSOLE);
-        return 1;
+        act.bytes = (unsigned long long)bytes;
+        break;
     }
     case 6u:
     case 7u: {
         if (!s_debug_pane.has_session && (args->path != NULL) && (at == 6u))
         {
             // with no session, the bytecode of the cursor's line of the Python file on display
-            char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_debug_pane_owner);
-            if (scratch == NULL)
-            {
-                return EMBED_CALL(commands_refused, CommandsCtx,
-                                  .text = command_line_message("debug-pane-commands.pane-cannot-get-memory"));
-            }
-            VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
-            char why[ERR_MSG_MAX_LEN];
-            VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-            const int written =
-                s_debug_pane.requests->bytecode(&(DebugRootOutCfg){
-                    .root = args->root, .out = &out, .err_msg = &err_msg, .path = args->path, .line = args->line}) &&
-                mmgr_line_ok(&out) && EMBED_CALL(commands_code_written, CommandsCtx, .text = scratch, .length = out.at);
-            g_platform_guard->buf_release(scratch, g_debug_pane_owner);
-            return written ? 1
-                           : EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                                        .text = command_line_message("debug-pane-commands.line-no-bytecode"));
+            act.type = DEBUG_ACT_LINE_CODE;
+            act.line = args->line;
+            return pane_act_put(&act, args->path,
+                                cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = PATH_MAX_LEN}), args->root);
         }
         long long frame = (long long)s_debug_pane.frame_at;
         if ((first != NULL) &&
@@ -2743,40 +3375,44 @@ int debug_pane_command(const DebugPaneCommandCfg *args)
             return EMBED_CALL(commands_refused, CommandsCtx,
                               .text = command_line_message("debug-pane-commands.frame-no-number"));
         }
-        return EMBED_CALL(commands_paused, CommandsCtx, .root = args->root) &&
-               // a frame's place is far inside an unsigned int
-               EMBED_CALL(commands_frame_code, CommandsCtx, .root = args->root, .at = (unsigned int)frame);
+        act.type = DEBUG_ACT_FRAME_CODE;
+        // a frame's place is far inside an unsigned int
+        act.at = (unsigned int)frame;
+        break;
     }
     case 8u:
     case 9u:
-        return EMBED_CALL(commands_paused, CommandsCtx, .root = args->root) &&
-               EMBED_CALL(commands_retain, CommandsCtx, .at = args->count, .words = args->words, .on = (at == 8u));
+        if (cellul.len(&(CatenaFinitaCfg){.src = first, .cap = NAME_MAX_LEN}) >= NAME_MAX_LEN)
+        {
+            return 0;
+        }
+        act.type = (at == 8u) ? DEBUG_ACT_RETAIN : DEBUG_ACT_COMPARE;
+        (void)cellul.copy(&(CatenaFinitaCfg){
+            .dst = act.second, .src = (args->count > 1u) ? args->words[1] : "", .cap = sizeof(act.second)});
+        break;
     case 10u:
-        return EMBED_CALL(commands_paused, CommandsCtx, .root = args->root) &&
-               EMBED_CALL(commands_variable_watch, CommandsCtx, .name = first);
-    case 11u: {
-        if (!EMBED_CALL(commands_paused, CommandsCtx, .root = args->root))
-        {
-            return 0;
-        }
-        char value[DEBUG_ROW_TEXT];
-        char address[NAME_MAX_LEN];
-        if (!EMBED_CALL(commands_evaluated, CommandsCtx, .name = first, .value_out = value, .capacity = sizeof(value),
-                        .path = address))
-        {
-            return 0;
-        }
-        if (address[0] == '\0')
-        {
-            return EMBED_CALL(commands_refused, CommandsCtx,
-                              .text = command_line_message("debug-pane-commands.adapter-gives-variable-no"));
-        }
-        return EMBED_CALL(commands_memory, CommandsCtx, .text = address);
-    }
+        act.type = DEBUG_ACT_WATCH_VARIABLE;
+        break;
+    case 11u:
+        act.type = DEBUG_ACT_VARIABLE_MEMORY;
+        break;
     default:
-        return EMBED_CALL(commands_paused, CommandsCtx, .root = args->root) &&
-               EMBED_CALL(commands_history, CommandsCtx, .root = args->root, .name = first);
+        act.type = DEBUG_ACT_HISTORY;
+        break;
     }
+    if (!EMBED_CALL(commands_paused, CommandsCtx, .root = args->root))
+    {
+        return 0;
+    }
+    // the scope or variable that holds the variable, by the rows on display
+    if ((act.type == DEBUG_ACT_WATCH_VARIABLE) && (EMBED_CALL(commands_variable, CommandsCtx, .name = first,
+                                                              .reference_out = &act.reference) == DEBUG_PANE_NO_ENTRY))
+    {
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = command_line_message("debug-pane-commands.no-variable-name-shows"));
+    }
+    const char *const words = (first != NULL) ? first : "";
+    return pane_act_put(&act, words, cellul.len(&(CatenaFinitaCfg){.src = words, .cap = DEBUG_FIELD_MAX}), args->root);
 }
 
 void debug_pane_options(const DebugPaneCommandCfg *args)

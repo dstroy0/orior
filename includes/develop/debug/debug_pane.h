@@ -193,11 +193,13 @@ EMBED_TABLE_STORAGE DebugPaneRequestsNs debug_pane_requests EMBED_UNUSED = {
 void debug_pane_begin(const DebugPaneViewCfg *args);
 // the sink that every session started for the pane gets. It pushes each event on the ring, from the adapter's thread
 DebugSink debug_pane_sink(const DebugPaneViewCfg *args);
-// the events stored since the last step, read at `now_ms` for the tree at `root`, with their requests sent then. 1
-// where a row, the bar or the status line changed
+// The events stored since the last step, read at `now_ms` for the tree at `root`. A thread sends the requests that they
+// need, and a step after it takes the answers. 1 where a row, the bar or the status line changed
 int debug_pane_step(const DebugPaneViewCfg *args);
-// when the next step falls: `now_ms` while events wait, else 0
+// when the next step falls: `now_ms` while events or an answer wait, else 0
 unsigned long long debug_pane_deadline_ms(const DebugPaneViewCfg *args);
+// whether a request of the pane goes on or waits
+int debug_pane_waits(const DebugPaneViewCfg *args);
 // With `on` 1 the events wait, and the step reads none, until a call with `on` 0. A session that starts sends events
 // before the debugger lists it, and the requests about them need it in the list
 void debug_pane_hold(const DebugPaneViewCfg *args);
@@ -244,9 +246,10 @@ typedef struct
     void (*view_set)(const DebugPaneViewCfg *args);
     const char *(*label)(const DebugPaneViewCfg *args);
     void (*hold)(const DebugPaneViewCfg *args);
+    int (*waits)(const DebugPaneViewCfg *args);
 } DebugPaneViewNs;
 EMBED_TABLE_LAYOUT(DebugPaneViewNs, begin, sink, step, deadline_ms, rows, row, toggle, press, view, view_set, label,
-                   hold);
+                   hold, waits);
 EMBED_TABLE_STORAGE DebugPaneViewNs debug_pane_view EMBED_UNUSED = {
     .begin = debug_pane_begin,
     .sink = debug_pane_sink,
@@ -260,12 +263,13 @@ EMBED_TABLE_STORAGE DebugPaneViewNs debug_pane_view EMBED_UNUSED = {
     .view_set = debug_pane_view_set,
     .label = debug_pane_label,
     .hold = debug_pane_hold,
+    .waits = debug_pane_waits,
 };
 
 // the bar's step `at` into `item`. 1, or 0 past the last
 int debug_pane_item(const DebugPaneBarCfg *args);
-// the step `at` run on the chosen session for the tree at `root`. A refusal goes to the console as an error line. 1
-// where it ran
+// The step `at` sent to the chosen session for the tree at `root`. As the debugger refuses it, the reason goes to the
+// console as an error line, and the pane is at its stop again. 1 where it went
 int debug_pane_run(const DebugPaneBarCfg *args);
 // the status line into `status_out`
 void debug_pane_status(const DebugPaneBarCfg *args);
@@ -278,6 +282,10 @@ int debug_pane_step_run(const DebugPaneBarCfg *args);
 void debug_pane_started(const DebugPaneBarCfg *args);
 // the start kept for Restart, empty where none is
 const char *debug_pane_start(const DebugPaneBarCfg *args);
+// the number of the session that the pane follows, 0 where it follows none
+unsigned long long debug_pane_session(const DebugPaneBarCfg *args);
+// the followed session let go, with no request to end it. The caller ends it
+void debug_pane_let_go(const DebugPaneBarCfg *args);
 struct DebugPaneBarCfg
 {
     const char *root;
@@ -297,8 +305,10 @@ typedef struct
     int (*step_run)(const DebugPaneBarCfg *args);
     void (*started)(const DebugPaneBarCfg *args);
     const char *(*start)(const DebugPaneBarCfg *args);
+    unsigned long long (*session)(const DebugPaneBarCfg *args);
+    void (*let_go)(const DebugPaneBarCfg *args);
 } DebugPaneBarNs;
-EMBED_TABLE_LAYOUT(DebugPaneBarNs, item, run, status, named, step_run, started, start);
+EMBED_TABLE_LAYOUT(DebugPaneBarNs, item, run, status, named, step_run, started, start, session, let_go);
 EMBED_TABLE_STORAGE DebugPaneBarNs debug_pane_bar EMBED_UNUSED = {
     .item = debug_pane_item,
     .run = debug_pane_run,
@@ -307,6 +317,8 @@ EMBED_TABLE_STORAGE DebugPaneBarNs debug_pane_bar EMBED_UNUSED = {
     .step_run = debug_pane_step_run,
     .started = debug_pane_started,
     .start = debug_pane_start,
+    .session = debug_pane_session,
+    .let_go = debug_pane_let_go,
 };
 
 // the field of the view on the screen, into `field_out`

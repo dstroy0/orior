@@ -107,6 +107,17 @@ static int command_ran(void *context, const char *name, const char *const *words
     return EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = CHECK_ROOT, .name = name);
 }
 
+// the steps of the pane until no request goes on or waits, for 10 s at most
+static void pane_settled(void)
+{
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    }
+}
+
 // the event `event` with `body` of the check's session passed to the pane's sink and read
 static void event_read(const char *event, const char *body)
 {
@@ -117,6 +128,7 @@ static void event_read(const char *event, const char *body)
                                .body = body,
                                .size = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = 1ULL << 16u})});
     (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    pane_settled();
 }
 
 // whether any pixel of `rect` in the raster differs from `ground`
@@ -220,6 +232,7 @@ int program_main(int word_count, char **words)
                .which = GUI_DEBUG_VIEW_FIRST + DEBUG_VIEW_VARIABLES, .root = CHECK_ROOT);
     cli_check(EMBED_CALL(debug_pane_view.view, DebugPaneViewCfg, .at = 0u) == DEBUG_VIEW_VARIABLES,
               "the choice shows Variables");
+    pane_settled();
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "Variables lists the open scope and its variable");
     const Rect items =
         EMBED_CALL(gui_pane.row_rect, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u);
@@ -228,6 +241,7 @@ int program_main(int word_count, char **words)
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 2u, "a press beside a variable's arrow opens nothing");
     (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .frame = &frame, .pane_number = 1u, .row = 1u,
                      .x = items.x + TREE_ROW_PAD + TREE_ROW_STEP + 4, .root = CHECK_ROOT, .open_out = &open);
+    pane_settled();
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 4u, "a press on a variable's arrow opens its children");
 
     cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame,
@@ -241,6 +255,7 @@ int program_main(int word_count, char **words)
             EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane_number = 1u, .name = "Enter",
                        .root = CHECK_ROOT),
         "text typed and Enter go to the field");
+    pane_settled();
     cli_check(table->rows(&(GuiPaneCfg){.table = table}) == 5u, "the watch entered is over the scopes");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_number = 1u, .frame = &frame, .raster = &raster,
                .palette = palette, .title = "Debug", .tree = "");
@@ -249,6 +264,7 @@ int program_main(int word_count, char **words)
 
     EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane_number = 1u,
                .which = GUI_DEBUG_STEP_FIRST + DEBUG_STEP_OVER, .root = CHECK_ROOT, .command_run = command_ran);
+    pane_settled();
     cli_check(cellul.eq(&(CatenaFinitaCfg){.src = s_how, .other = "next", .cap = 32ULL}),
               "Step Over pressed reaches the adapter as next");
 

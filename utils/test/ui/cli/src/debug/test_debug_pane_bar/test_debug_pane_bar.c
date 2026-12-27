@@ -57,8 +57,7 @@ static int threads_written(const DebugOutErrMsgIdStepCfg *args)
 static int stack_written(const DebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
-    args->named(
-        &(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+    args->named(&(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
     args->named(&(DebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null},{\"id\":102,\"name\":\"<module>\",\"path\":null,"
@@ -93,8 +92,11 @@ static int variables_written(const DebugOutCfg *args)
     }
 }
 
+static void silence_kept(void);
+
 static int evaluated(const DebugOutErrMsgCfg *args)
 {
+    silence_kept();
     if (!cellul.eq(&(CatenaFinitaCfg){.src = args->expression, .other = "count", .cap = 64ULL}))
     {
         mmgr_line_put(args->err_msg, "name 'missing' is not defined");
@@ -104,8 +106,20 @@ static int evaluated(const DebugOutErrMsgCfg *args)
     return 1;
 }
 
+// the stand-ins of the requests wait while this is 1, as a debugger that does not answer
+static embed_atomic_u32 s_silent;
+
+static void silence_kept(void)
+{
+    while (EMBED_ATOMIC_LOAD(&s_silent) != 0u)
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+}
+
 static int stepped(const DebugOutErrMsgIdThreadHowCfg *args)
 {
+    silence_kept();
     if (s_refused)
     {
         mmgr_line_put(args->err_msg, "the adapter refused the step");
@@ -234,6 +248,7 @@ void setUp(void)
     s_stops = 0u;
     s_step_back = 0;
     s_refused = 0;
+    EMBED_ATOMIC_STORE(&s_silent, 0u);
     s_sent[0] = '\0';
     s_watched[0] = '\0';
     s_watched_reference = 0LL;
@@ -256,16 +271,29 @@ void tearDown(void)
 {
 }
 
+// the steps of the pane until no request goes on or waits, for 10 s at most, after a call that gave `answer`: `answer`
+static int settled(int answer)
+{
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    }
+    TEST_ASSERT_FALSE(EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u));
+    return answer;
+}
+
 // the event `event` with the body `body` of the suite's session passed to the sink, then the step run
 static int event_read(const char *event, const char *body)
 {
     const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
     sink.emit(&(DebugEventCfg){.context = sink.context,
-                                  .session = CHECK_SESSION,
-                                  .event = event,
-                                  .body = body,
-                                  .size = CLI_UNITY_LENGTH(body)});
-    return EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+                               .session = CHECK_SESSION,
+                               .event = event,
+                               .body = body,
+                               .size = CLI_UNITY_LENGTH(body)});
+    return settled(EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL));
 }
 
 static int stop_read(void)
@@ -276,8 +304,7 @@ static int stop_read(void)
 // the row `at` of `view` read into `row`, whose texts are in the row's own bytes
 static void row_of(unsigned int view, unsigned int at, DebugPaneRow *row)
 {
-    TEST_ASSERT_EQUAL_INT(1,
-                          EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
 }
 
 // the row `at` of `view` read into the one row retained here, for a member read at once
@@ -313,7 +340,7 @@ static void entered(const char *text)
 {
     EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = text, .size = CLI_UNITY_LENGTH(text));
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT)));
 }
 
 void test_with_no_session_the_views_show_their_notices_and_no_step_acts(void)
@@ -329,15 +356,16 @@ void test_with_no_session_the_views_show_their_notices_and_no_step_acts(void)
     CLI_TEST_ASSERT_TEXT("Variables show here when the program stops.", variables.text, variables.text_length);
     TEST_ASSERT_EQUAL_UINT(0u, rows_of(DEBUG_VIEW_CONSOLE));
     DebugPaneRow none;
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
-                                        .at = 1u, .row = &none));
+    TEST_ASSERT_EQUAL_INT(
+        0, EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES, .at = 1u, .row = &none));
     const DebugPaneStatus status = status_of();
     CLI_TEST_ASSERT_TEXT("Debug File (Shift+F9) starts the debugger for the file in the editor.", status.text,
                          status.length);
     for (unsigned int at = 0u; at < DEBUG_STEPS; at += 1u)
     {
         TEST_ASSERT_EQUAL_INT(0, item_of(at).enabled);
-        TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = at, .root = CHECK_ROOT));
+        TEST_ASSERT_EQUAL_INT(0,
+                              settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = at, .root = CHECK_ROOT)));
     }
     TEST_ASSERT_EQUAL_INT(0, item_of(DEBUG_STEP_BACK).displayed);
     TEST_ASSERT_EQUAL_INT(1, item_of(DEBUG_STEP_CONTINUE).displayed);
@@ -346,8 +374,7 @@ void test_with_no_session_the_views_show_their_notices_and_no_step_acts(void)
     TEST_ASSERT_EQUAL_STRING("step-over", item.command);
     TEST_ASSERT_EQUAL_STRING("F10", item.keys);
     DebugBarItem past;
-    TEST_ASSERT_EQUAL_INT(
-        0, EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = DEBUG_STEPS, .item = &past));
+    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_bar.item, DebugPaneBarCfg, .at = DEBUG_STEPS, .item = &past));
 }
 
 void test_enter_in_the_console_evaluates_in_the_chosen_frame(void)
@@ -379,45 +406,114 @@ void test_enter_in_the_console_evaluates_in_the_chosen_frame(void)
     EMBED_CALL(debug_pane_view.view_set, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES);
     EMBED_CALL(debug_pane_input.field, DebugPaneInputCfg, .field_out = &field);
     TEST_ASSERT_EQUAL_INT(0, field.displayed);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter"));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter")));
 }
 
 void test_each_step_reaches_its_request(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_CONTINUE, .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_CONTINUE, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_STRING("continue", s_how);
     TEST_ASSERT_EQUAL_INT(1, row_at(DEBUG_VIEW_FRAMES, 0u)->type == DEBUG_ROW_NOTICE);
     TEST_ASSERT_EQUAL_INT(1, item_of(DEBUG_STEP_PAUSE).enabled);
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_PAUSE, .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_PAUSE, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_STRING("pause", s_how);
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_OVER, .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_OVER, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_STRING("next", s_how);
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_OUT, .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_OUT, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_STRING("stepOut", s_how);
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_INTO, .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_INTO, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_STRING("across", s_how);
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     s_refused = 1;
     TEST_ASSERT_EQUAL_INT(
-        0, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_CONTINUE, .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_CONTINUE, .root = CHECK_ROOT)));
     DebugPaneRow refused;
     row_of(DEBUG_VIEW_CONSOLE, rows_of(DEBUG_VIEW_CONSOLE) - 1u, &refused);
     TEST_ASSERT_EQUAL_UINT(DEBUG_LINE_STDERR, refused.line_type);
     CLI_TEST_ASSERT_TEXT("the adapter refused the step", refused.text, refused.text_length);
     TEST_ASSERT_EQUAL_UINT(3u, rows_of(DEBUG_VIEW_FRAMES));
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_STOP, .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_STOP, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT(1u, s_stops);
     const DebugPaneStatus ended = status_of();
     CLI_TEST_ASSERT_TEXT("Ended", ended.text, ended.length);
     TEST_ASSERT_EQUAL_INT(0, item_of(DEBUG_STEP_STOP).enabled);
+}
+
+// one event of the suite's session and one step, with no wait for the requests
+static void event_stepped(const char *event, const char *body)
+{
+    const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
+    sink.emit(&(DebugEventCfg){.context = sink.context,
+                               .session = CHECK_SESSION,
+                               .event = event,
+                               .body = body,
+                               .size = CLI_UNITY_LENGTH(body)});
+    (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+}
+
+void test_a_debugger_that_does_not_answer_holds_no_call_of_the_pane(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, stop_read());
+    EMBED_ATOMIC_STORE(&s_silent, 1u);
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_CONTINUE, .root = CHECK_ROOT));
+    // the call is back, the program shows as running, and the request goes on
+    TEST_ASSERT_TRUE(EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u));
+    const DebugPaneStatus running = status_of();
+    CLI_TEST_ASSERT_TEXT("Running prog.py under debugpy", running.text, running.length);
+    TEST_ASSERT_EQUAL_INT(0, item_of(DEBUG_STEP_CONTINUE).enabled);
+    // output of the program still comes in, and an expression waits its turn
+    event_stepped("output", "{\"output\":\"still here\\n\"}");
+    CLI_TEST_ASSERT_TEXT("still here", row_at(DEBUG_VIEW_CONSOLE, 0u)->text,
+                         row_at(DEBUG_VIEW_CONSOLE, 0u)->text_length);
+    EMBED_CALL(debug_pane_view.view_set, DebugPaneViewCfg, .view = DEBUG_VIEW_CONSOLE);
+    EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = "count", .size = 5ULL);
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
+    CLI_TEST_ASSERT_TEXT("> count", row_at(DEBUG_VIEW_CONSOLE, 1u)->text, row_at(DEBUG_VIEW_CONSOLE, 1u)->text_length);
+    TEST_ASSERT_EQUAL_UINT(2u, rows_of(DEBUG_VIEW_CONSOLE));
+    // Stop does not wait for the requests before it
+    TEST_ASSERT_EQUAL_INT(1,
+                          EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_STOP, .root = CHECK_ROOT));
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while ((s_stops == 0u) && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, s_stops);
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_ATOMIC_LOAD(&s_silent));
+    EMBED_ATOMIC_STORE(&s_silent, 0u);
+    (void)settled(1);
+    // the answers come in their order after the silence
+    TEST_ASSERT_EQUAL_STRING("continue", s_how);
+    CLI_TEST_ASSERT_TEXT("3", row_at(DEBUG_VIEW_CONSOLE, 2u)->text, row_at(DEBUG_VIEW_CONSOLE, 2u)->text_length);
+}
+
+void test_a_step_refused_after_a_new_stop_leaves_the_new_stop(void)
+{
+    TEST_ASSERT_EQUAL_INT(1, stop_read());
+    EMBED_ATOMIC_STORE(&s_silent, 1u);
+    s_refused = 1;
+    TEST_ASSERT_EQUAL_INT(
+        1, EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .at = DEBUG_STEP_CONTINUE, .root = CHECK_ROOT));
+    event_stepped("stopped", "{\"reason\":\"step\",\"threadId\":7}");
+    // the notice of the views is the status line until the frames come
+    const DebugPaneStatus stop = status_of();
+    CLI_TEST_ASSERT_TEXT(stop.text, row_at(DEBUG_VIEW_FRAMES, 0u)->text, row_at(DEBUG_VIEW_FRAMES, 0u)->text_length);
+    TEST_ASSERT_EQUAL_UINT(DEBUG_ROW_NOTICE, row_at(DEBUG_VIEW_FRAMES, 0u)->type);
+    EMBED_ATOMIC_STORE(&s_silent, 0u);
+    (void)settled(1);
+    TEST_ASSERT_EQUAL_UINT(3u, rows_of(DEBUG_VIEW_FRAMES));
+    TEST_ASSERT_EQUAL_INT(1, item_of(DEBUG_STEP_CONTINUE).enabled);
+    CLI_TEST_ASSERT_TEXT("the adapter refused the step", row_at(DEBUG_VIEW_CONSOLE, 0u)->text,
+                         row_at(DEBUG_VIEW_CONSOLE, 0u)->text_length);
 }

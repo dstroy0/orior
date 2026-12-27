@@ -33,7 +33,8 @@ static int s_menu;
 
 // One start of a session. `start` is its JSON object, and `request` the start with the options of the tree around it,
 // `size` bytes in a movable cell. `below` is 1 where the session attaches below one that the reader began. `mixed` is 1
-// where the step follows the session for its process. Its events go to `sink`
+// where the step follows the session for its process. Its events go to `sink`. The thread first ends the session
+// `stops`, where that is not 0, because a restart must not begin while the program before it runs
 typedef struct
 {
     char start[DEBUG_START_TEXT];
@@ -42,6 +43,7 @@ typedef struct
     unsigned long long size;
     int below;
     int mixed;
+    unsigned long long stops;
     DebugSink sink;
 } DebugStart;
 
@@ -175,6 +177,10 @@ static void debug_start_run(void *context)
         return;
     }
     const DebugStart *const one = &s_start.one;
+    if (one->stops != 0ULL)
+    {
+        debug_stop(&(DebugCfg){.id = one->stops});
+    }
     VerbaLinea err_msg = {s_start.why, sizeof(s_start.why), 0ULL};
     // what the session is, its number first. A long list of its filters cuts off its end, which this call does not read
     char started[ERR_MSG_MAX_LEN];
@@ -235,8 +241,8 @@ static void debug_start_next(void)
 // The session of the JSON object `start` asked for, with the options of the tree around it. With `below`, it attaches
 // below a session that the reader began, and Restart does not start it again. With `mixed`, the step follows it for
 // its process. 1 where a thread starts it, or it waits for the start before it. 0 with a notice, or where a start
-// waits already
-static int debug_begun(const char *start, int below, int mixed)
+// waits already. The session `stops` ends first, where that is not 0
+static int debug_begun(const char *start, int below, int mixed, unsigned long long stops)
 {
     if (s_start.waits)
     {
@@ -283,6 +289,7 @@ static int debug_begun(const char *start, int below, int mixed)
         &(CatenaFinitaCfg){.dst = next->root, .src = (tree != NULL) ? tree : "", .cap = sizeof(next->root)});
     next->below = below;
     next->mixed = mixed;
+    next->stops = stops;
     next->sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = tree);
     s_start.waits = 1;
     debug_start_next();
@@ -324,7 +331,7 @@ static int debug_start_ended(void)
 // the session of the JSON object that `object` holds, started where the object fits its bound
 static int debug_object_begun(VerbaLinea *object, const char *start)
 {
-    return (mmgr_line_finish(object) != 0ULL) && debug_begun(start, 0, 0);
+    return (mmgr_line_finish(object) != 0ULL) && debug_begun(start, 0, 0, 0ULL);
 }
 
 // the path of the file on display and the line of its cursor. 1, or 0 where no file is on display
@@ -377,7 +384,7 @@ static int debug_file(const CliViewCommandsCfg *args)
     mmgr_line_put(&object, ",\"language\":");
     debug_quoted(&object, language, sizeof(language));
     mmgr_line_ch(&object, '}');
-    return (mmgr_line_finish(&object) != 0ULL) && debug_begun(start, 0, mixed);
+    return (mmgr_line_finish(&object) != 0ULL) && debug_begun(start, 0, mixed, 0ULL);
 }
 
 static int debug_test(const CliViewCommandsCfg *args)
@@ -527,9 +534,18 @@ static int debug_bar_step(const CliViewCommandsCfg *args, unsigned int step)
         VerbaLinea kept = {start, sizeof(start), 0ULL};
         mmgr_line_put(&kept, EMBED_CALL(debug_pane_bar.start, DebugPaneBarCfg, .root = NULL));
         (void)mmgr_line_finish(&kept);
-        // Stop acts only on a session that the pane follows
-        (void)EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .root = root, .at = DEBUG_STEP_STOP);
-        return debug_begun(start, 0, 0);
+        const unsigned long long followed = EMBED_CALL(debug_pane_bar.session, DebugPaneBarCfg, .root = root);
+        const int begun = debug_begun(start, 0, 0, followed);
+        if (!begun)
+        {
+            // Stop acts only on a session that the pane follows
+            (void)EMBED_CALL(debug_pane_bar.run, DebugPaneBarCfg, .root = root, .at = DEBUG_STEP_STOP);
+        }
+        else if (followed != 0ULL)
+        {
+            EMBED_CALL(debug_pane_bar.let_go, DebugPaneBarCfg, .root = root);
+        }
+        return begun;
     }
     const int ran = EMBED_CALL(debug_pane_bar.step_run, DebugPaneBarCfg, .root = root, .name = args->name);
     if (!ran)
@@ -650,6 +666,6 @@ int cli_debug_commands_step(void)
     mmgr_line_decimal(&object, parent, 1u);
     mmgr_line_ch(&object, '}');
     (void)mmgr_line_finish(&object);
-    (void)debug_begun(start, 1, 0);
+    (void)debug_begun(start, 1, 0, 0ULL);
     return 0;
 }

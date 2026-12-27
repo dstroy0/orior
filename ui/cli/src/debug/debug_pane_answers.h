@@ -15,6 +15,63 @@
 #include "embed_atomic.h"
 #include "memoria_anularis/memoria_anularis.h"
 
+// what an act of the pane sends its session: a step of the bar, the expression of the field, or a command of the pane
+#define DEBUG_ACT_STEP 0u
+#define DEBUG_ACT_EVALUATE 1u
+#define DEBUG_ACT_EXCEPTIONS 2u
+#define DEBUG_ACT_MEMORY 3u
+#define DEBUG_ACT_WATCH_BYTES 4u
+#define DEBUG_ACT_WATCH_VARIABLE 5u
+#define DEBUG_ACT_FRAME_CODE 6u
+#define DEBUG_ACT_LINE_CODE 7u
+#define DEBUG_ACT_RETAIN 8u
+#define DEBUG_ACT_COMPARE 9u
+#define DEBUG_ACT_VARIABLE_MEMORY 10u
+#define DEBUG_ACT_HISTORY 11u
+
+// An act of the reader that a thread sends. `at` is the step, or the place of the frame. `text` is its first word,
+// `length` bytes and an end in a movable cell, and `second` its second. The act has the session, the thread and the
+// chosen frame `reference` of the moment that it came. `run` is the run of the session at that moment
+typedef struct
+{
+    unsigned int type;
+    unsigned int at;
+    int across;
+    int on;
+    unsigned long long session;
+    long long thread;
+    int has_thread;
+    unsigned int run;
+    long long reference;
+    int framed;
+    unsigned long long bytes;
+    unsigned int line;
+    const CarcerMovableEntry *text;
+    unsigned long long length;
+    char second[NAME_MAX_LEN];
+    char root[PATH_MAX_LEN];
+} DebugPaneAct;
+
+// A read of a stop on a thread. It reads the frames where `reads_frames` is 1, and then the variables of the first.
+// Else it reads the variables of the frame `frame`, at `frame_at`. `flipped` and `watches` are copies of the open set
+// and of the watches. The thread fills `frames` and `variables`
+typedef struct
+{
+    unsigned long long session;
+    long long thread;
+    int has_thread;
+    unsigned int run;
+    int reads_frames;
+    unsigned int frame_at;
+    long long frame;
+    int framed;
+    DebugPaneStore flipped;
+    DebugPaneStore watches;
+    DebugPaneStore frames;
+    DebugPaneStore variables;
+    char root[PATH_MAX_LEN];
+} DebugPaneRead;
+
 typedef struct
 {
     const Json *json;
@@ -39,6 +96,8 @@ typedef struct
     unsigned int depth;
     unsigned int at;
     DebugPaneStore *store;
+    DebugPaneStore *flipped;
+    DebugPaneRead *read;
     const Json *json;
     Json *tree;
     int framed;
@@ -69,6 +128,8 @@ typedef struct
     unsigned int node;
     int on;
     DebugPaneEntry *entry_out;
+    PlatformText *lines;
+    const DebugPaneAct *act;
 } CommandsCtx;
 
 // the commands of the pane, each with the least words that it takes

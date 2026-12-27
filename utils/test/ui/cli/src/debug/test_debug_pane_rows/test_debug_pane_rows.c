@@ -58,8 +58,7 @@ static int threads_written(const DebugOutErrMsgIdStepCfg *args)
 static int stack_written(const DebugOutErrMsgIdThreadCfg *args)
 {
     mmgr_line_put(args->out, "[{\"id\":100,\"name\":\"inner\",\"path\":");
-    args->named(
-        &(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
+    args->named(&(DebugPathWrittenCfg){.context = args->context, .path = CHECK_ROOT "/src/prog.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":11,\"col\":0,\"ip\":null},{\"id\":101,\"name\":\"outer\",\"path\":");
     args->named(&(DebugPathWrittenCfg){.context = args->context, .path = "/usr/lib/other.py", .out = args->out});
     mmgr_line_put(args->out, ",\"line\":3,\"col\":0,\"ip\":null},{\"id\":102,\"name\":\"<module>\",\"path\":null,"
@@ -248,16 +247,29 @@ void tearDown(void)
 {
 }
 
+// the steps of the pane until no request goes on or waits, for 10 s at most, after a call that gave `answer`: `answer`
+static int settled(int answer)
+{
+    const unsigned long long until = clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u) && (clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 1u);
+        (void)EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+    }
+    TEST_ASSERT_FALSE(EMBED_CALL(debug_pane_view.waits, DebugPaneViewCfg, .at = 0u));
+    return answer;
+}
+
 // the event `event` with the body `body` of the suite's session passed to the sink, then the step run
 static int event_read(const char *event, const char *body)
 {
     const DebugSink sink = EMBED_CALL(debug_pane_view.sink, DebugPaneViewCfg, .root = CHECK_ROOT);
     sink.emit(&(DebugEventCfg){.context = sink.context,
-                                  .session = CHECK_SESSION,
-                                  .event = event,
-                                  .body = body,
-                                  .size = CLI_UNITY_LENGTH(body)});
-    return EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL);
+                               .session = CHECK_SESSION,
+                               .event = event,
+                               .body = body,
+                               .size = CLI_UNITY_LENGTH(body)});
+    return settled(EMBED_CALL(debug_pane_view.step, DebugPaneViewCfg, .root = CHECK_ROOT, .now_ms = 1ULL));
 }
 
 static int stop_read(void)
@@ -268,8 +280,7 @@ static int stop_read(void)
 // the row `at` of `view` read into `row`, whose texts are in the row's own bytes
 static void row_of(unsigned int view, unsigned int at, DebugPaneRow *row)
 {
-    TEST_ASSERT_EQUAL_INT(1,
-                          EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.row, DebugPaneViewCfg, .view = view, .at = at, .row = row));
 }
 
 // the row `at` of `view` read into the one row retained here, for a member read at once
@@ -291,26 +302,26 @@ static void entered(const char *text)
 {
     EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = text, .size = CLI_UNITY_LENGTH(text));
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT)));
 }
 
 void test_a_frame_in_the_tree_opens_at_its_line_and_one_outside_does_not(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     DebugPaneOpen open = {NULL, 0u, 0};
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
-                                        .at = 0u, .open_out = &open, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
+                                                .at = 0u, .open_out = &open, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_STRING("src/prog.py", open.path);
     TEST_ASSERT_EQUAL_UINT(11u, open.line);
     TEST_ASSERT_EQUAL_INT(1, open.placed);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
-                                        .at = 1u, .open_out = &open, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
+                                                .at = 1u, .open_out = &open, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_INT(1, row_at(DEBUG_VIEW_FRAMES, 1u)->current);
     TEST_ASSERT_EQUAL_INT(0, row_at(DEBUG_VIEW_FRAMES, 0u)->current);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
-                                        .at = 2u, .open_out = &open, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
-                                        .at = 3u, .open_out = &open, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
+                                                .at = 2u, .open_out = &open, .root = CHECK_ROOT)));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_view.press, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
+                                                .at = 3u, .open_out = &open, .root = CHECK_ROOT)));
 }
 
 void test_the_first_scope_is_open_and_the_rest_closed(void)
@@ -344,8 +355,8 @@ void test_the_first_scope_is_open_and_the_rest_closed(void)
 void test_a_variable_opens_closes_and_stays_open_over_a_new_stop(void)
 {
     TEST_ASSERT_EQUAL_INT(1, stop_read());
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
-                                        .view = DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_VARIABLES,
+                                                .at = 2u, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT(6u, rows_of(DEBUG_VIEW_VARIABLES));
     TEST_ASSERT_EQUAL_INT(1, row_at(DEBUG_VIEW_VARIABLES, 2u)->open);
     DebugPaneRow child;
@@ -355,20 +366,20 @@ void test_a_variable_opens_closes_and_stays_open_over_a_new_stop(void)
     CLI_TEST_ASSERT_TEXT("2", child.second, child.second_length);
     TEST_ASSERT_EQUAL_INT(1, stop_read());
     TEST_ASSERT_EQUAL_UINT(6u, rows_of(DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
-                                        .view = DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_VARIABLES,
+                                                .at = 2u, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT(4u, rows_of(DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
-                                        .view = DEBUG_VIEW_VARIABLES, .at = 0u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_VARIABLES,
+                                                .at = 0u, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT(2u, rows_of(DEBUG_VIEW_VARIABLES));
     TEST_ASSERT_EQUAL_INT(0, row_at(DEBUG_VIEW_VARIABLES, 0u)->open);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
-                                        .view = DEBUG_VIEW_VARIABLES, .at = 1u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_VARIABLES,
+                                                .at = 1u, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT(3u, rows_of(DEBUG_VIEW_VARIABLES));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
-                                        .view = DEBUG_VIEW_VARIABLES, .at = 2u, .root = CHECK_ROOT));
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
-                                        .at = 0u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_VARIABLES,
+                                                .at = 2u, .root = CHECK_ROOT)));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_FRAMES,
+                                                .at = 0u, .root = CHECK_ROOT)));
 }
 
 void test_a_watch_is_evaluated_and_its_box_takes_it_out(void)
@@ -381,13 +392,13 @@ void test_a_watch_is_evaluated_and_its_box_takes_it_out(void)
     CLI_TEST_ASSERT_TEXT("Add a watch: an expression, then Enter", field.placeholder, field.placeholder_length);
     EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = "  cou", .size = 5ULL);
     EMBED_CALL(debug_pane_input.type, DebugPaneInputCfg, .text = "ntx ", .size = 4ULL);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Backspace"));
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Backspace"));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Backspace")));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Backspace")));
     EMBED_CALL(debug_pane_input.field, DebugPaneInputCfg, .field_out = &field);
     CLI_TEST_ASSERT_TEXT("  count", field.text, field.length);
-    TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Tab"));
+    TEST_ASSERT_EQUAL_INT(0, settled(EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Tab")));
     TEST_ASSERT_EQUAL_INT(
-        1, EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT));
+        1, settled(EMBED_CALL(debug_pane_input.key, DebugPaneInputCfg, .name = "Enter", .root = CHECK_ROOT)));
     EMBED_CALL(debug_pane_input.field, DebugPaneInputCfg, .field_out = &field);
     TEST_ASSERT_EQUAL_UINT64(0ULL, field.length);
     TEST_ASSERT_EQUAL_UINT(5u, rows_of(DEBUG_VIEW_VARIABLES));
@@ -403,8 +414,8 @@ void test_a_watch_is_evaluated_and_its_box_takes_it_out(void)
     TEST_ASSERT_EQUAL_UINT(DEBUG_ROW_WATCH, refused.type);
     TEST_ASSERT_EQUAL_INT(1, refused.failed);
     CLI_TEST_ASSERT_TEXT("name 'missing' is not defined", refused.second, refused.second_length);
-    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg,
-                                        .view = DEBUG_VIEW_VARIABLES, .at = 0u, .root = CHECK_ROOT));
+    TEST_ASSERT_EQUAL_INT(1, settled(EMBED_CALL(debug_pane_view.toggle, DebugPaneViewCfg, .view = DEBUG_VIEW_VARIABLES,
+                                                .at = 0u, .root = CHECK_ROOT)));
     TEST_ASSERT_EQUAL_UINT(5u, rows_of(DEBUG_VIEW_VARIABLES));
     DebugPaneRow left;
     row_of(DEBUG_VIEW_VARIABLES, 0u, &left);
