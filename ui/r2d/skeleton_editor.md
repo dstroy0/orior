@@ -962,9 +962,12 @@ display. With Show FPS on, the title bar shows the frames a second in a play. It
 Toolbar position puts the main toolbar at the left, in the center or at the right of its row. Toolbar text labels shows
 the names of its tools beside their icons, or hides them. Automatic hides them where the toolbar does not fit.
 
+With Interface animations off, the buttons, the panes and the ground of the window do not move. It is on at the start.
+
 Smoothing goes from 0 to 11, and it is the Smoothing of an export. At 0, a larger image shows its nearest pixels. With
 Anisotropic filtering, a smaller image takes the mean of the pixels that each pixel covers. With Keep edges, a pixel
-that is not whole has no smoothing.
+that is not whole has no smoothing. Color bleed of Spine has no setting here. Each color takes its alpha before the
+smoothing, and thus a clear pixel gives no color to the pixels beside it.
 
 Automatic backup is the minutes, 0 to 30, after which a text with changes goes into the folder of the backups. At 0, no
 such copy goes there. A copy of the file also goes there just before each save. The name of a copy ends with its date and

@@ -198,6 +198,10 @@ unsigned int r2d_play_state(unsigned int at)
 // whether the switch `key` is on where orior's folder keeps no value of it: a view setting that the editor starts on
 int r2d_preferences_switched(const WindowPreferencesViewCfg *args)
 {
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->key, .other = R2D_KEY_ANIMATIONS, .cap = LABEL_MAX_LEN))
+    {
+        return 1;
+    }
     const unsigned int at = r2d_spine_setting(args->key);
     return (at < R2D_SKELETON_SETTINGS) && (((R2D_SKELETON_SETTINGS_FIRST >> at) & 1u) != 0u);
 }

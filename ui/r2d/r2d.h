@@ -56,6 +56,8 @@
 
 // the command of that menu that opens and closes Preferences
 #define R2D_COMMAND_PREFERENCES "r2d-preferences"
+// the setting Interface animations of Spine. Off, it is the wish for less motion of the chrome
+#define R2D_KEY_ANIMATIONS "spine.interface-animations"
 #define R2D_COMMAND_CONSOLE "r2d-console"
 // the command that runs the last export again, with the settings that it had
 #define R2D_COMMAND_EXPORT_AGAIN "r2d-export-again"

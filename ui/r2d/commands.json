@@ -228,6 +228,7 @@
             { "label": "menu.preferences.spine.editor-frame-rate", "command": "editor-frame-rate", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.show-fps", "command": "show-fps", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.automatic-backup", "command": "automatic-backup", "args": "<count>", "setting": true },
+            { "label": "menu.preferences.spine.interface-animations", "command": "interface-animations", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.pan-momentum", "command": "pan-momentum", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.smooth-scrolling", "command": "smooth-scrolling", "args": "[on|off]", "setting": true },

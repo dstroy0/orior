@@ -219,6 +219,13 @@ static void r2d_preferences_applied(const WindowPreferencesViewCfg *args)
         EMBED_CALL(r2d_preferences_layout, WindowPreferencesViewCfg, .view = args->view, .on = 0);
         return;
     }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->key, .other = R2D_KEY_ANIMATIONS, .cap = LABEL_MAX_LEN))
+    {
+        r2d->chrome.motion_saved =
+            !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = args->value, .other = "true", .cap = LABEL_MAX_LEN);
+        EMBED_CALL(r2d_preferences_layout, WindowPreferencesViewCfg, .view = args->view, .on = 0);
+        return;
+    }
     if (r2d_panel_applied(args->key, args->value) || r2d_play_applied(args->key, args->value) ||
         r2d_number_applied(args->key, args->value) || r2d_ground_applied(args->key, args->value))
     {

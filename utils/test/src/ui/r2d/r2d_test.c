@@ -960,6 +960,14 @@ static void r2d_preferences_checked(R2d *r2d)
               "a second read of the folder gives Row height back");
     EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_ROW, .value = 22u);
     EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_INDENT, .value = 12u);
+    const int moves = r2d_row_at(r2d, "spine.interface-animations", "on") && !r2d->chrome.motion_still;
+    const WindowPreferenceChange still = {
+        .type = WINDOW_PREFERENCE_STEPPED, .at = r2d_row_of(r2d, "spine.interface-animations"), .by = 1, .round = 1};
+    EMBED_CALL(window_preferences_view_change, WindowPreferencesViewCfg, .view = view, .change = &still);
+    const int stays = r2d->chrome.motion_still;
+    EMBED_CALL(window_preferences_view_change, WindowPreferencesViewCfg, .view = view, .change = &still);
+    cli_check(moves && stays && !r2d->chrome.motion_still,
+              "with Interface animations off, the chrome moves no part, and on again it moves them");
     const int left =
         r2d_row_at(r2d, "spine.toolbar-position", "left") && r2d_row_at(r2d, "spine.toolbar-text-labels", "automatic");
     const WindowPreferenceChange center = {
