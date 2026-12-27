@@ -197,7 +197,7 @@ def linux_sync():
         "%s /host/src/cu/ /top/src/cu/" % copied,
         "%s /host/src/sims/ /top/src/sims/" % copied,
         "%s /host/includes/ /top/includes/" % copied,
-        "%s %s /host/deps/ /top/deps/" % (copied, " ".join("--exclude " + part for part in DEPS_LEFT_OUT)),
+        "%s %s /host/deps/ /top/deps/" % (copied, " ".join("--exclude '%s'" % part for part in DEPS_LEFT_OUT)),
         "%s /host/examples/ /top/examples/" % copied,
         "%s /host/LICENSES/ /top/LICENSES/" % copied,
         "cp /host/LICENSE /top/LICENSE",
