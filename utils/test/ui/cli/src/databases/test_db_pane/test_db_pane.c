@@ -69,6 +69,8 @@ static int run_ended(void)
     while (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u) ||
            EMBED_CALL(cli_db_pane.reading, CliDbPaneCfg, .at = 0u))
     {
+        EMBED_CALL(cli_db_grid.waited, CliDbGridCfg, .at = 0ULL);
+        (void)EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = 0ULL);
         EMBED_CALL(cli_db_pane.waited, CliDbPaneCfg, .root = s_root);
         adopted = EMBED_CALL(cli_db_pane.step, CliDbPaneCfg, .root = s_root, .now_ms = clock_milliseconds()) || adopted;
     }
@@ -443,4 +445,81 @@ void test_a_choice_of_another_connection_keeps_the_one_that_opens(void)
     chosen("lite");
     TEST_ASSERT_TRUE(run_ended());
     TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("main"));
+}
+
+// a result of 500 rows in the grid, and a page of it that a thread reads
+static void page_out(void)
+{
+    ran("WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 500) SELECT i FROM k");
+    EMBED_CALL(cli_db_grid.reach, CliDbGridCfg, .first = 230ULL, .last = 250ULL);
+    (void)EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = 1ULL);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.paging, CliDbGridCfg, .open = cli_db_grid_open(&(CliDbGridCfg){0})));
+}
+
+void test_a_statement_waits_for_the_page_that_reads_from_its_connection(void)
+{
+    tree_ready();
+    page_out();
+    ran("SELECT count(*) FROM t");
+    CliDbGridCell cell;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.cell, CliDbGridCfg, .at = 0ULL, .column_at = 0u, .cell = &cell));
+    CLI_TEST_ASSERT_TEXT("3", cell.text, cell.length);
+    // Stop lets a statement that waits for a page go
+    page_out();
+    static const char s_statement[] = "DELETE FROM t WHERE n = 1";
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_pane.run, CliDbPaneCfg, .root = s_root, .statement = s_statement,
+                                .size = sizeof(s_statement) - 1u, .answered = 1));
+    EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_STOP, .root = s_root);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .at = 0u));
+    EMBED_CALL(cli_db_grid.waited, CliDbGridCfg, .at = 0ULL);
+    (void)EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = 2ULL);
+    ran("SELECT count(*) FROM t");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_db_grid.cell, CliDbGridCfg, .at = 0ULL, .column_at = 0u, .cell = &cell));
+    CLI_TEST_ASSERT_TEXT("3", cell.text, cell.length);
+}
+
+void test_a_disconnect_in_the_read_of_a_page_gives_each_place_back(void)
+{
+    tree_ready();
+    for (unsigned int round = 0u; round < PANE_ROUNDS; round += 1u)
+    {
+        page_out();
+        // a read of the list in the read of the page keeps the state of the transaction
+        EMBED_CALL(cli_db_pane.read, CliDbPaneCfg, .root = s_root);
+        // the last round ends the page and the read of a level, each on the connection that closes
+        const unsigned int main_row = row_of("main");
+        (void)EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = main_row, .root = s_root);
+        EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+        EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_CONNECT, .root = s_root);
+        TEST_ASSERT_TRUE(run_ended());
+        EMBED_CALL(cli_db_grid.waited, CliDbGridCfg, .at = 0ULL);
+        (void)EMBED_CALL(cli_db_grid_step.step, CliDbGridStepCfg, .now_ms = 3ULL);
+        unsigned long long length = 0ULL;
+        const char *const label = tool_label(CLI_DB_PANE_CONNECT, &length);
+        CLI_TEST_ASSERT_TEXT("Disconnect", label, length);
+    }
+}
+
+// the tables of the long level: their names together take many times the stage of a text that grows
+#define PANE_TABLES 120u
+
+void test_a_long_level_reads_whole(void)
+{
+    tree_ready();
+    for (unsigned int at = 0u; at < PANE_TABLES; at += 1u)
+    {
+        char statement[128];
+        VerbaLinea line = {statement, sizeof(statement), 0ULL};
+        mmgr_line_put(&line, "CREATE TABLE table_of_the_long_level_");
+        mmgr_line_decimal(&line, at, 3u);
+        mmgr_line_put(&line, " (n INTEGER)");
+        (void)mmgr_line_finish(&line);
+        ran(statement);
+    }
+    EMBED_CALL(cli_db_pane_head.action, CliDbPaneHeadCfg, .which = CLI_DB_PANE_READ, .root = s_root);
+    (void)run_ended();
+    (void)EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = row_of("main"), .root = s_root);
+    TEST_ASSERT_TRUE(run_ended());
+    TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("table_of_the_long_level_000"));
+    TEST_ASSERT_NOT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("table_of_the_long_level_119"));
 }

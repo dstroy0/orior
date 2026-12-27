@@ -18,6 +18,7 @@ extern void test_a_null_cell_has_its_flag_and_a_numbers_column_its_own(void);
 extern void test_the_pan_stays_inside_the_columns(void);
 extern void test_a_failure_is_its_lines(void);
 extern void test_a_statement_with_no_rows_is_what_it_did(void);
+extern void test_a_page_reads_on_a_thread_and_a_page_of_another_result_goes(void);
 
 
 /*=======Mock Management=====*/
@@ -103,20 +104,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_statement_with_no_rows_is_what_it_did");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_reads_on_a_thread_and_a_page_of_another_result_goes");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/databases/test_db_grid/test_db_grid.c");
-  run_test(test_an_answer_adopted_stores_its_columns_its_first_page_and_its_end, "test_an_answer_adopted_stores_its_columns_its_first_page_and_its_end", 106);
-  run_test(test_each_width_is_the_longest_of_its_label_and_first_rows_cut_to_the_max, "test_each_width_is_the_longest_of_its_label_and_first_rows_cut_to_the_max", 125);
-  run_test(test_the_step_reads_what_the_view_heads_into_and_lets_go_the_rows_behind, "test_the_step_reads_what_the_view_heads_into_and_lets_go_the_rows_behind", 140);
-  run_test(test_the_reach_stores_two_numbers_and_takes_no_cell, "test_the_reach_stores_two_numbers_and_takes_no_cell", 164);
-  run_test(test_a_null_cell_has_its_flag_and_a_numbers_column_its_own, "test_a_null_cell_has_its_flag_and_a_numbers_column_its_own", 173);
-  run_test(test_the_pan_stays_inside_the_columns, "test_the_pan_stays_inside_the_columns", 188);
-  run_test(test_a_failure_is_its_lines, "test_a_failure_is_its_lines", 203);
-  run_test(test_a_statement_with_no_rows_is_what_it_did, "test_a_statement_with_no_rows_is_what_it_did", 218);
+  run_test(test_an_answer_adopted_stores_its_columns_its_first_page_and_its_end, "test_an_answer_adopted_stores_its_columns_its_first_page_and_its_end", 115);
+  run_test(test_each_width_is_the_longest_of_its_label_and_first_rows_cut_to_the_max, "test_each_width_is_the_longest_of_its_label_and_first_rows_cut_to_the_max", 134);
+  run_test(test_the_step_reads_what_the_view_heads_into_and_lets_go_the_rows_behind, "test_the_step_reads_what_the_view_heads_into_and_lets_go_the_rows_behind", 149);
+  run_test(test_the_reach_stores_two_numbers_and_takes_no_cell, "test_the_reach_stores_two_numbers_and_takes_no_cell", 173);
+  run_test(test_a_null_cell_has_its_flag_and_a_numbers_column_its_own, "test_a_null_cell_has_its_flag_and_a_numbers_column_its_own", 182);
+  run_test(test_the_pan_stays_inside_the_columns, "test_the_pan_stays_inside_the_columns", 197);
+  run_test(test_a_failure_is_its_lines, "test_a_failure_is_its_lines", 212);
+  run_test(test_a_statement_with_no_rows_is_what_it_did, "test_a_statement_with_no_rows_is_what_it_did", 227);
+  run_test(test_a_page_reads_on_a_thread_and_a_page_of_another_result_goes, "test_a_page_reads_on_a_thread_and_a_page_of_another_result_goes", 240);
 
   return UNITY_END();
 }

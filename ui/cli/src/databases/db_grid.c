@@ -7,8 +7,9 @@
 // cell's bytes.
 //
 // Every reader copies out of the cells. The result's sentence is in its own bytes, laid out again as the rows read or
-// the end change. The step follows the first row in view with its speed and the smoothed time that a read takes. It
-// reads the stretch that the view heads into in one read of the run, and lets the rows outside it go
+// the end change. The step follows the first row in view with its speed and the smoothed time that a read takes. A
+// thread reads the stretch that the view heads into in one read of the run. The step takes its rows, and lets the rows
+// outside it go
 #include "db_grid.h"
 
 #include "../../../../includes/base/job_ring/job_ring.h"
@@ -95,6 +96,35 @@ typedef struct
 } Grid;
 
 static Grid s_grid;
+
+// The serial of the result that the grid shows, which moves as it shows another one or none
+static unsigned long long s_grid_result;
+
+// One page of a result that a thread reads: `count` rows from `from` of the connection `open`, for the result `result`.
+// `answer` is its JSON of `size` bytes in a movable cell, NULL where the read failed, after `took_ms`. The thread alone
+// has the record from the begin until `ended` is 1, except for `located` and `lets_go`. They tell whether the page is
+// out, and whether the pane let the connection go. The view was at `view_first` to `view_last` at the begin
+typedef struct
+{
+    Thread thread;
+    int located;
+    int lets_go;
+    embed_atomic_u32 ended;
+    CliDbOpen *open;
+    unsigned long long result;
+    unsigned long long from;
+    unsigned long long count;
+    unsigned long long view_first;
+    unsigned long long view_last;
+    const CarcerMovableEntry *answer;
+    unsigned long long size;
+    unsigned long long took_ms;
+} GridPage;
+
+static GridPage s_page;
+
+// what wakes the view's thread as a page ends
+static void (*s_page_woken)(void);
 
 // The jobs of the grid, on a claim and job ring of their own. Only a job reads and writes them
 static JobRing s_grid_jobs = JOB_RING_INIT(s_grid_jobs);
@@ -402,6 +432,7 @@ static void cli_db_grid_clear_run(const CliDbGridCfg *args)
     }
     g_platform_guard->buf_release(s_grid.head_positioned, g_db_pane_owner);
     memor.set(&(MemoriaCfg){.dst = &s_grid, .val = 0, .bytes = sizeof(s_grid)});
+    s_grid_result += 1ULL;
     if (args->title == NULL)
     {
         return;
@@ -681,6 +712,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
         return 0;
     }
     s_grid.open = args->open;
+    s_grid_result += 1ULL;
     s_grid.view_first = 0ULL;
     s_grid.view_last = 0ULL;
     s_grid.read_ms = s_grid.ms;
@@ -1035,7 +1067,7 @@ EMBED_INLINE int view_covered(const GridCtx *args)
 
 static unsigned long long cli_db_grid_deadline_ms_run(const CliDbGridStepCfg *args)
 {
-    const int wanting = (s_grid.open != NULL) && (s_grid.columns != 0u) && !s_grid.refused &&
+    const int wanting = !s_page.located && (s_grid.open != NULL) && (s_grid.columns != 0u) && !s_grid.refused &&
                         !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
     return wanting ? args->now_ms : 0ULL;
 }
@@ -1112,74 +1144,89 @@ CliDbOpen *cli_db_grid_open(const CliDbGridCfg *args)
     return job.out;
 }
 
-// What one call of cli_db_grid_read_ahead works in, a cell of the temporary tier that the call takes and gives back
-typedef struct
+// The page read, a job of the jobs' ring of threads.c. It reads the rows from the connection into a cell of its own,
+// and puts the answer in a movable cell of its size. Then it wakes the view's thread. It holds a pass of the pool, and
+// a close of the pool stops the read first (page_closed)
+static void page_read_run(void *context)
 {
-    CliDbFailure failure;
-} CliDbGridReadAheadCell;
-
-// cli_db_grid_read_ahead, working in `cell`
-static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridReadAheadCell *cell)
-{
-    if ((s_grid.open == NULL) || (s_grid.columns == 0u))
+    GridPage *const page = context;
+    PlatformPoolPass pass;
+    if (!platform_pool_pass_entered(&pass))
     {
-        return 0;
-    }
-    // the motion followed: the rows the view moved a second, smoothed, stationary after a rest
-    const unsigned long long since = args->now_ms - s_grid.motion_ms;
-    if (s_grid.view_first != s_grid.motion_first)
-    {
-        // the rows moved and the milliseconds between are far inside a signed count
-        const long long moved = (long long)s_grid.view_first - (long long)s_grid.motion_first;
-        const long long rate = (since != 0ULL) ? (moved * 1000LL) / (long long)since : moved * 1000LL;
-        s_grid.speed =
-            ((s_grid.speed * (100LL - (long long)CLI_DB_GRID_SHARE)) + (rate * (long long)CLI_DB_GRID_SHARE)) / 100LL;
-        s_grid.motion_first = s_grid.view_first;
-        s_grid.motion_ms = args->now_ms;
-    }
-    else if (since > CLI_DB_GRID_REST_MS)
-    {
-        s_grid.speed = 0LL;
-    }
-    // the stretch: the rows in view, the spare behind the motion, and ahead as far as the speed carries over two reads
-    const unsigned long long speed =
-        (s_grid.speed < 0LL) ? (unsigned long long)(-s_grid.speed) : (unsigned long long)s_grid.speed;
-    const unsigned long long carried = (speed * 2ULL * s_grid.read_ms) / 1000ULL;
-    const unsigned long long ahead = (carried < CLI_DB_GRID_SPARE)           ? CLI_DB_GRID_SPARE
-                                     : (carried > (3ULL * CLI_DB_GRID_PAGE)) ? (3ULL * CLI_DB_GRID_PAGE)
-                                                                             : carried;
-    const int upward = s_grid.speed < 0LL;
-    const unsigned long long before = upward ? ahead : CLI_DB_GRID_SPARE;
-    const unsigned long long after = upward ? CLI_DB_GRID_SPARE : ahead;
-    const unsigned long long top = s_grid.done ? s_grid.read : s_grid.read + CLI_DB_GRID_PAGE;
-    const unsigned long long from = (s_grid.view_first > before) ? s_grid.view_first - before : 0ULL;
-    const unsigned long long reach = s_grid.view_last + after + 1ULL;
-    const unsigned long long to = (reach < top) ? reach : top;
-    // nothing to read where the stretch stored covers the rows in view that the run has or can give
-    if (EMBED_CALL(view_covered, GridCtx, .rows = 0u) || (from >= to))
-    {
-        return 0;
+        return;
     }
     char *const answer = g_platform_guard->temporary_buf_alloc(GRID_ANSWER, g_db_pane_owner);
-    if (answer == NULL)
-    {
-        return 0;
-    }
-    VerbaLinea out = {answer, GRID_ANSWER, 0ULL};
+    VerbaLinea out = {answer, (answer != NULL) ? GRID_ANSWER : 0ULL, 0ULL};
+    CliDbFailure failure;
     const unsigned long long started = clock_milliseconds();
-    const int read = EMBED_CALL(cli_db_out_failure_open.rows, CliDbOutFailureOpenCfg, .open = s_grid.open, .from = from,
-                                .count_u64 = to - from, .out = &out, .failure = &cell->failure);
-    const unsigned long long took = clock_milliseconds() - started;
-    s_grid.read_ms = ((s_grid.read_ms * (100ULL - CLI_DB_GRID_SHARE)) + (took * CLI_DB_GRID_SHARE)) / 100ULL;
+    const int read = (answer != NULL) &&
+                     EMBED_CALL(cli_db_out_failure_open.rows, CliDbOutFailureOpenCfg, .open = page->open,
+                                .from = page->from, .count_u64 = page->count, .out = &out, .failure = &failure) &&
+                     mmgr_line_ok(&out);
+    page->took_ms = clock_milliseconds() - started;
+    page->answer = read ? g_platform_guard->movable_buf_alloc(out.at + 1ULL, g_db_pane_owner) : NULL;
+    if (page->answer != NULL)
+    {
+        page->size = out.at;
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = page->answer, .offset = 0ULL, .src = answer, .bytes = (embed_word)out.at});
+    }
+    g_platform_guard->buf_release(answer, g_db_pane_owner);
+    void (*const woken)(void) = s_page_woken;
+    EMBED_ATOMIC_STORE(&page->ended, 1u);
+    if (woken != NULL)
+    {
+        woken();
+    }
+    platform_pool_pass_left(&pass);
+}
+
+// the hook that the close of the pool runs before it drains the passes: the read of a page stopped at the server
+static void page_closed(void)
+{
+    if (s_page.located)
+    {
+        char why[NAME_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .err_msg = &err_msg, .open = s_page.open);
+    }
+}
+
+// the page of `count` rows from `from` given to a thread, or read here where the jobs' ring cannot start one
+static void page_begun(unsigned long long from, unsigned long long count)
+{
+    static int s_close_hooked;
+    if (!s_close_hooked)
+    {
+        s_close_hooked = platform_at_close(page_closed);
+    }
+    memor.set(&(MemoriaCfg){.dst = &s_page, .val = 0, .bytes = sizeof(s_page)});
+    s_page.open = s_grid.open;
+    s_page.result = s_grid_result;
+    s_page.from = from;
+    s_page.count = count;
+    s_page.view_first = s_grid.view_first;
+    s_page.view_last = s_grid.view_last;
+    s_page.located = 1;
+    s_page.thread = (Thread){page_read_run, &s_page, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    if (!EMBED_CALL(thread_internal.job_start, ThreadCtx, .thread = &s_page.thread))
+    {
+        page_read_run(&s_page);
+    }
+}
+
+// the answer `answer` of `size` bytes, the rows from `from`, put in the grid: 1 where the rows or their count changed
+static int page_stored(const char *answer, unsigned long long size, unsigned long long from)
+{
     int changed = 0;
     Json json;
     EMBED_CALL(json_tree_node_node.json_begin, JsonTreeNodeNodeCfg, .json = &json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char why[ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const unsigned int root = (read && mmgr_line_ok(&out))
+    const unsigned int root = (size != 0ULL)
                                   ? EMBED_CALL(json_tree_text_size_err_msg.json_alloc, JsonTreeTextSizeErrMsgCfg,
-                                               .json = &json, .text = answer, .size = out.at, .nodes_more = 0u,
+                                               .json = &json, .text = answer, .size = size, .nodes_more = 0u,
                                                .text_more = 0ULL, .err_msg = &err_msg, .owner = g_db_pane_owner)
                                   : JSON_NONE;
     if (root != JSON_NONE)
@@ -1212,25 +1259,99 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
         }
         g_platform_guard->buf_release(json.node, g_db_pane_owner);
     }
+    return changed;
+}
+
+// The page that ended taken: its rows put in the grid, where the grid still shows the result that it is of. The
+// connection closes where the pane let it go. 1 where the rows changed
+static int page_ended(void)
+{
+    // the page ended as its last act but the wake, and its ticket ends at once after
+    EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_page.thread);
+    s_page.located = 0;
+    int changed = 0;
+    const int shown = s_page.result == s_grid_result;
+    char *const answer = (shown && (s_page.answer != NULL))
+                             ? g_platform_guard->temporary_buf_alloc(s_page.size + 1ULL, g_db_pane_owner)
+                             : NULL;
+    if (answer != NULL)
+    {
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = s_page.answer, .offset = 0ULL, .dst = answer, .bytes = (embed_word)s_page.size});
+        answer[s_page.size] = '\0';
+        changed = page_stored(answer, s_page.size, s_page.from);
+    }
     g_platform_guard->buf_release(answer, g_db_pane_owner);
-    // A read can leave part of the view without rows, or the pool can refuse it. The code does not try that read again
-    // until the view moves
-    s_grid.refused = !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
+    if (s_page.answer != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(s_page.answer, g_db_pane_owner);
+        s_page.answer = NULL;
+    }
+    if (shown)
+    {
+        s_grid.read_ms =
+            ((s_grid.read_ms * (100ULL - CLI_DB_GRID_SHARE)) + (s_page.took_ms * CLI_DB_GRID_SHARE)) / 100ULL;
+        // A read can leave part of the view without rows, or the pool can refuse it. The code does not try that read
+        // again until the view moves
+        s_grid.refused = (s_grid.view_first == s_page.view_first) && (s_grid.view_last == s_page.view_last) &&
+                         !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
+    }
+    if (s_page.lets_go)
+    {
+        EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = s_page.open);
+    }
+    // a statement of the pane can wait for the connection
+    if (s_page_woken != NULL)
+    {
+        s_page_woken();
+    }
     return changed;
 }
 
 static int cli_db_grid_read_ahead_run(const CliDbGridStepCfg *args)
 {
-    CliDbGridReadAheadCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_db_owner);
-    if (cell == NULL)
+    const int changed = s_page.located && (EMBED_ATOMIC_LOAD(&s_page.ended) != 0u) && page_ended();
+    if ((s_grid.open == NULL) || (s_grid.columns == 0u))
     {
-        return 0;
+        return changed;
     }
-    // the record starts zero, as the statics that it holds did
-    memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
-    const int done = cli_db_grid_read_ahead_with(args, cell);
-    g_platform_guard->buf_release(cell, g_db_owner);
-    return done;
+    // the motion followed: the rows the view moved a second, smoothed, stationary after a rest
+    const unsigned long long since = args->now_ms - s_grid.motion_ms;
+    if (s_grid.view_first != s_grid.motion_first)
+    {
+        // the rows moved and the milliseconds between are far inside a signed count
+        const long long moved = (long long)s_grid.view_first - (long long)s_grid.motion_first;
+        const long long rate = (since != 0ULL) ? (moved * 1000LL) / (long long)since : moved * 1000LL;
+        s_grid.speed =
+            ((s_grid.speed * (100LL - (long long)CLI_DB_GRID_SHARE)) + (rate * (long long)CLI_DB_GRID_SHARE)) / 100LL;
+        s_grid.motion_first = s_grid.view_first;
+        s_grid.motion_ms = args->now_ms;
+    }
+    else if (since > CLI_DB_GRID_REST_MS)
+    {
+        s_grid.speed = 0LL;
+    }
+    // the stretch: the rows in view, the spare behind the motion, and ahead as far as the speed carries over two reads
+    const unsigned long long speed =
+        (s_grid.speed < 0LL) ? (unsigned long long)(-s_grid.speed) : (unsigned long long)s_grid.speed;
+    const unsigned long long carried = (speed * 2ULL * s_grid.read_ms) / 1000ULL;
+    const unsigned long long ahead = (carried < CLI_DB_GRID_SPARE)           ? CLI_DB_GRID_SPARE
+                                     : (carried > (3ULL * CLI_DB_GRID_PAGE)) ? (3ULL * CLI_DB_GRID_PAGE)
+                                                                             : carried;
+    const int upward = s_grid.speed < 0LL;
+    const unsigned long long before = upward ? ahead : CLI_DB_GRID_SPARE;
+    const unsigned long long after = upward ? CLI_DB_GRID_SPARE : ahead;
+    const unsigned long long top = s_grid.done ? s_grid.read : s_grid.read + CLI_DB_GRID_PAGE;
+    const unsigned long long from = (s_grid.view_first > before) ? s_grid.view_first - before : 0ULL;
+    const unsigned long long reach = s_grid.view_last + after + 1ULL;
+    const unsigned long long to = (reach < top) ? reach : top;
+    // nothing to read where the stretch stored covers the rows in view that the run has or can give, or while a
+    // page reads
+    if (!s_page.located && !s_grid.refused && !EMBED_CALL(view_covered, GridCtx, .rows = 0u) && (from < to))
+    {
+        page_begun(from, to - from);
+    }
+    return changed;
 }
 
 // One cli_db_grid_read_ahead as a job: what the caller asks, and what the job gives back
@@ -1251,6 +1372,56 @@ int cli_db_grid_read_ahead(const CliDbGridStepCfg *args)
     CliDbGridReadAheadJob job = {args, 0};
     job_ring_run(&s_grid_jobs, cli_db_grid_read_ahead_job, &job);
     return job.out;
+}
+
+static void cli_db_grid_begin_job(void *context)
+{
+    const CliDbGridCfg *const args = context;
+    s_page_woken = args->woken;
+}
+
+void cli_db_grid_begin(const CliDbGridCfg *args)
+{
+    CliDbGridCfg begun = *args;
+    job_ring_run(&s_grid_jobs, cli_db_grid_begin_job, &begun);
+}
+
+// One question about the page that reads from `open`: whether it is out, after `lets_go` marks the connection to close
+typedef struct
+{
+    const CliDbOpen *open;
+    int lets_go;
+    int out;
+} CliDbGridPagingJob;
+
+static void cli_db_grid_paging_job(void *context)
+{
+    CliDbGridPagingJob *const job = context;
+    job->out = s_page.located && (job->open != NULL) && (s_page.open == job->open);
+    s_page.lets_go = s_page.lets_go || (job->out && job->lets_go);
+}
+
+int cli_db_grid_paging(const CliDbGridCfg *args)
+{
+    CliDbGridPagingJob job = {args->open, 0, 0};
+    job_ring_run(&s_grid_jobs, cli_db_grid_paging_job, &job);
+    return job.out;
+}
+
+int cli_db_grid_let_go(const CliDbGridCfg *args)
+{
+    CliDbGridPagingJob job = {args->open, 1, 0};
+    job_ring_run(&s_grid_jobs, cli_db_grid_paging_job, &job);
+    return job.out;
+}
+
+void cli_db_grid_waited(const CliDbGridCfg *args)
+{
+    (void)args;
+    if (s_page.located)
+    {
+        EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_page.thread);
+    }
 }
 
 static int cli_db_grid_pan_run(const CliDbGridStepCfg *args)

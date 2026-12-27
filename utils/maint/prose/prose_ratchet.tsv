@@ -939,7 +939,6 @@ utils/test/ui/cli/src/command_line/test_prompt/test_prompt.c	4
 utils/test/ui/cli/src/comms/test_container/test_container.c	4
 utils/test/ui/cli/src/comms/test_link_address/test_link_address.c	1
 utils/test/ui/cli/src/databases/test_db_config/test_db_config.c	6
-utils/test/ui/cli/src/databases/test_db_grid/test_db_grid.c	4
 utils/test/ui/cli/src/databases/test_db_open/test_db_open.c	8
 utils/test/ui/cli/src/databases/test_db_tunnel/test_db_tunnel.c	2
 utils/test/ui/cli/src/databases/test_db_wire/test_db_wire.c	5

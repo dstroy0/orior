@@ -102,8 +102,16 @@ int cli_db_grid_cell(const CliDbGridCfg *args);
 void cli_db_grid_reach(const CliDbGridCfg *args);
 unsigned long long cli_db_grid_stored(const CliDbGridCfg *args);
 CliDbOpen *cli_db_grid_open(const CliDbGridCfg *args);
+// The grid begun, with `woken` to wake the view's thread as a page ends. Whether a thread reads a page from the
+// connection `open`, which no other work can then use. The same, and the step then closes `open` as the page ends. The
+// page that is out waited for, at once where none is out
+void cli_db_grid_begin(const CliDbGridCfg *args);
+int cli_db_grid_paging(const CliDbGridCfg *args);
+int cli_db_grid_let_go(const CliDbGridCfg *args);
+void cli_db_grid_waited(const CliDbGridCfg *args);
 struct CliDbGridCfg
 {
+    void (*woken)(void);
     const char *answer;
     unsigned long long size;
     const CliDbFailure *failure;
@@ -134,8 +142,13 @@ typedef struct
     void (*reach)(const CliDbGridCfg *args);
     unsigned long long (*stored)(const CliDbGridCfg *args);
     CliDbOpen *(*open)(const CliDbGridCfg *args);
+    void (*begin)(const CliDbGridCfg *args);
+    int (*paging)(const CliDbGridCfg *args);
+    int (*let_go)(const CliDbGridCfg *args);
+    void (*waited)(const CliDbGridCfg *args);
 } CliDbGridNs;
-EMBED_TABLE_LAYOUT(CliDbGridNs, adopt, clear, title, head_text, columns, column, rows, row, cell, reach, stored, open);
+EMBED_TABLE_LAYOUT(CliDbGridNs, adopt, clear, title, head_text, columns, column, rows, row, cell, reach, stored, open,
+                   begin, paging, let_go, waited);
 EMBED_TABLE_STORAGE CliDbGridNs cli_db_grid EMBED_UNUSED = {
     .adopt = cli_db_grid_adopt,
     .clear = cli_db_grid_clear,
@@ -149,13 +162,17 @@ EMBED_TABLE_STORAGE CliDbGridNs cli_db_grid EMBED_UNUSED = {
     .reach = cli_db_grid_reach,
     .stored = cli_db_grid_stored,
     .open = cli_db_grid_open,
+    .begin = cli_db_grid_begin,
+    .paging = cli_db_grid_paging,
+    .let_go = cli_db_grid_let_go,
+    .waited = cli_db_grid_waited,
 };
 
-// the step at `now_ms`: one read of the rows that the view reaches and the stretch lacks, and the rows outside the
-// stretch let go. 1 where the rows changed. A pan of `columns` whole columns, inside the columns: 1 where it moved.
-// The key `name`: Left and Right pan one column, Home to the first and End to the last; 1 where the grid took it. The
-// time of the next read: `now_ms` while the view reaches rows that the stretch lacks and the server took the last read,
-// else 0
+// the step at `now_ms`: one read of the rows that the view reaches and the stretch lacks, given to a thread. The rows
+// of the read that ended put in the grid, and the rows outside the stretch let go. 1 where the rows changed. A pan of
+// `columns` whole columns, inside the columns: 1 where it moved. The key `name`: Left and Right pan one column, Home to
+// the first and End to the last; 1 where the grid took it. The time of the next read: `now_ms` while the view reaches
+// rows that the stretch lacks and the server took the last read, else 0
 int cli_db_grid_read_ahead(const CliDbGridStepCfg *args);
 int cli_db_grid_pan(const CliDbGridStepCfg *args);
 int cli_db_grid_key(const CliDbGridStepCfg *args);

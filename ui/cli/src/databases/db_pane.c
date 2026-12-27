@@ -95,7 +95,7 @@ typedef struct
 // The run, a job of the jobs' ring of threads.c: its record of the ring, and the connection it runs on. Also the
 // statement in a cell sized to it, and whether its ask got an answer. Then its answer's cell and line, its failure,
 // whether it ran, and whether it is out until the step takes it. Last, whether it waits for a reading that opens its
-// connection, and the name of that connection
+// connection, or for a page of the grid that reads from it. Also the name of that connection
 typedef struct
 {
     Thread thread;
@@ -110,6 +110,7 @@ typedef struct
     int ran;
     int located;
     int waits;
+    int paged;
     char name[NAME_MAX_LEN];
 } CliDbPaneRunning;
 
@@ -415,7 +416,8 @@ static CliDbPaneReading *pane_level_reading(const CliDbOpen *open)
     return found;
 }
 
-// The open connection `open` closed. Where a reading still reads from it, the step closes it at the end of the reading
+// The open connection `open` closed. Where a reading or a page of the grid still reads from it, the last of them to end
+// closes it
 static void pane_open_let_go(CliDbOpen *open)
 {
     CliDbPaneReading *const reading = pane_level_reading(open);
@@ -424,7 +426,10 @@ static void pane_open_let_go(CliDbOpen *open)
         reading->lets_go = 1;
         return;
     }
-    EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open);
+    if (!EMBED_CALL(cli_db_grid.let_go, CliDbGridCfg, .open = open))
+    {
+        EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = open);
+    }
 }
 
 // a record of a reading that is not out, all zero, NULL where each is out
@@ -476,6 +481,7 @@ EMBED_INLINE void transaction_written(const DbPaneCtx *args)
 static void cli_db_pane_begin_run(const CliDbPaneCfg *args)
 {
     s_cli_db_pane_state.woken = args->woken;
+    EMBED_CALL(cli_db_grid.begin, CliDbGridCfg, .woken = args->woken);
     s_cli_db_pane_state.chosen = CLI_DB_PANE_NONE;
     s_cli_db_pane_state.menu_node = CLI_DB_PANE_NONE;
     s_cli_db_pane_state.form.focused = CLI_DB_PANE_NONE;
@@ -711,6 +717,35 @@ EMBED_INLINE CliDbOpen *open_named(const DbPaneCtx *args)
     return NULL;
 }
 
+// The state of the transaction of `open` into `state`. While a page of the grid reads from it, a thread has its link,
+// and the state stays as the pane has it
+static void transaction_kept(CliDbOpen *open, char state[CLI_DB_PANE_TRANSACTION])
+{
+    if (!EMBED_CALL(cli_db_grid.paging, CliDbGridCfg, .open = open))
+    {
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = state,
+                               .src = EMBED_CALL(cli_db_err_msg.transaction, CliDbErrMsgCfg, .open = open),
+                               .cap = CLI_DB_PANE_TRANSACTION});
+        return;
+    }
+    for (unsigned int at = 0u; at < s_cli_db_pane_state.connections; at += 1u)
+    {
+        CliDbOpen *one = NULL;
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.connections_cell,
+                                                                     .offset = CLI_DB_PANE_OPEN_AT(at),
+                                                                     .dst = &one,
+                                                                     .bytes = sizeof(one)});
+        if (one == open)
+        {
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_cli_db_pane_state.connections_cell,
+                                                                         .offset = CLI_DB_PANE_TRANSACTION_AT(at),
+                                                                         .dst = state,
+                                                                         .bytes = CLI_DB_PANE_TRANSACTION});
+        }
+    }
+}
+
 static void cli_db_pane_read_run(const CliDbPaneCfg *args)
 {
     CliDbPaneState *const pane = &s_cli_db_pane_state;
@@ -766,10 +801,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
         transaction[read_count][0] = '\0';
         if (open[read_count] != NULL)
         {
-            (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = transaction[read_count],
-                .src = EMBED_CALL(cli_db_err_msg.transaction, CliDbErrMsgCfg, .open = open[read_count]),
-                .cap = CLI_DB_PANE_TRANSACTION});
+            transaction_kept(open[read_count], transaction[read_count]);
         }
         read_count += 1u;
     }
@@ -1111,7 +1143,7 @@ static void pane_closed(void)
     const CliDbPaneRunning *const run = &s_cli_db_pane_state.run;
     char why[NAME_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (run->located && (run->open != NULL))
+    if (run->located && !run->paged && (run->open != NULL))
     {
         (void)EMBED_CALL(cli_db_err_msg.stop, CliDbErrMsgCfg, .err_msg = &err_msg, .open = run->open);
     }
@@ -1148,7 +1180,12 @@ static void pane_run_begun(void)
 {
     CliDbPaneRunning *const run = &s_cli_db_pane_state.run;
     EMBED_CALL(cli_db_grid.clear, CliDbGridCfg, .title = run->name);
-    pane_job_begun(&run->thread, pane_run_work, run);
+    // a page that still reads has the link of the statements, and the step begins the run at its end
+    run->paged = EMBED_CALL(cli_db_grid.paging, CliDbGridCfg, .open = run->open);
+    if (!run->paged)
+    {
+        pane_job_begun(&run->thread, pane_run_work, run);
+    }
 }
 
 static int cli_db_pane_run_run(const CliDbPaneCfg *args)
@@ -1266,7 +1303,7 @@ int cli_db_pane_reading(const CliDbPaneCfg *args)
 void cli_db_pane_waited(const CliDbPaneCfg *args)
 {
     (void)args;
-    if (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .root = NULL))
+    if (EMBED_CALL(cli_db_pane.running, CliDbPaneCfg, .root = NULL) && !s_cli_db_pane_state.run.paged)
     {
         EMBED_CALL(thread_internal.job_waited, ThreadCtx, .thread = &s_cli_db_pane_state.run.thread);
     }
@@ -1384,6 +1421,11 @@ static int cli_db_pane_step_run(const CliDbPaneCfg *args)
     (void)args;
     CliDbPaneState *const pane = &s_cli_db_pane_state;
     CliDbPaneRunning *const run = &pane->run;
+    if (run->located && run->paged && !EMBED_CALL(cli_db_grid.paging, CliDbGridCfg, .open = run->open))
+    {
+        run->paged = 0;
+        pane_job_begun(&run->thread, pane_run_work, run);
+    }
     void *const ended = pane_end_taken();
     if (ended == NULL)
     {
@@ -2672,7 +2714,7 @@ static void pane_reading_ended(CliDbPaneReading *reading)
         platform_text_ended(&reading->answer);
         if (reading->lets_go)
         {
-            EMBED_CALL(cli_db_err_msg.close, CliDbErrMsgCfg, .open = reading->open);
+            pane_open_let_go(reading->open);
         }
     }
     EMBED_CALL(cli_db_pane_internal.displayed_positioned, CliDbPaneCtx, .at = 0u);
@@ -2774,9 +2816,10 @@ static void cli_db_pane_action_run(const CliDbPaneHeadCfg *args)
     }
     case CLI_DB_PANE_STOP: {
         // a statement that waits for its connection has nothing at the server to stop
-        if (pane->run.waits)
+        if (pane->run.waits || pane->run.paged)
         {
             pane->run.waits = 0;
+            pane->run.paged = 0;
             pane->run.located = 0;
             return;
         }
