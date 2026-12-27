@@ -1491,6 +1491,11 @@ typedef struct
     unsigned int attachment[R2D_SKELETON_WEIGHTS_MESHES];
     unsigned char place[R2D_SKELETON_WEIGHTS_MESHES][REDDO2D_BOUND_BONES];
     Reddo2dEditWeights *cell;
+    // The selected vertices of the slots of the selection, but not of the lead: their count, the `slot` of each, and
+    // its bits. They stay from one read of the selection to the next
+    unsigned int vertex_count;
+    unsigned int vertex_slot[R2D_SKELETON_WEIGHTS_MESHES];
+    unsigned long long vertex_picks[R2D_SKELETON_WEIGHTS_MESHES][REDDO2D_EDIT_VERTEX_WORDS];
 } SkeletonWeightsOthers;
 
 #define WEIGHTS_STROKE_MOVED 2u

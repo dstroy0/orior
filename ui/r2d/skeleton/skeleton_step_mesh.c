@@ -555,6 +555,8 @@ int skeleton_step_paths_boxed(const SkeletonStepCfg *args)
     // Ctrl and Alt take the vertices of the box out of the soft selection
     unsigned long long *const picks =
         args->owns->picks->box_flips ? args->owns->soft->out : args->owns->shape->vertex_picks;
+    const int weighs =
+        skeleton_read_weighing(&(SkeletonReadCfg){.state = args->state}) && !args->owns->picks->box_flips;
     if (!args->adds)
     {
         skeleton_edit_paths_picks_put(
@@ -563,7 +565,16 @@ int skeleton_step_paths_boxed(const SkeletonStepCfg *args)
     for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
     {
         const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
-        if ((outline->attachment == REDDO2D_NONE) || (args->owns->shape->shape != (outline->slot + 1u)))
+        unsigned long long *own = (args->owns->shape->shape == (outline->slot + 1u)) ? picks : NULL;
+        // the Weights tool selects vertices of each attachment of the selection
+        for (unsigned int other = 0u; weighs && (other < args->state->weights_others->count); other += 1u)
+        {
+            own = (args->state->weights_others->slot[other] == outline->slot)
+                      ? skeleton_work_weights_vertices(
+                            &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slot = outline->slot})
+                      : own;
+        }
+        if ((outline->attachment == REDDO2D_NONE) || (own == NULL))
         {
             continue;
         }
@@ -571,7 +582,7 @@ int skeleton_step_paths_boxed(const SkeletonStepCfg *args)
                    .box = skeleton_work_box(&(SkeletonWorkCfg){.state = args->state, .drag_read = args->box}),
                    .places_read = &args->state->viewport->outline_places[2u * outline->first],
                    .count = (outline->count < REDDO2D_EDIT_VERTICES) ? outline->count : REDDO2D_EDIT_VERTICES,
-                   .picks_out = picks);
+                   .picks_out = own);
     }
     return 1;
 }

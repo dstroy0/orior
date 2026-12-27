@@ -397,7 +397,7 @@ int skeleton_read_origin_circled(const SkeletonReadCfg *args);
 float skeleton_read_soft_radius(const SkeletonReadCfg *args);
 // the share of a slider that gives the radius `radius` in the world
 float skeleton_read_soft_share(const SkeletonReadCfg *args);
-// the soft selection for a drag of the vertices
+// the soft selection for a change of the vertices of the attachment that the `slot` `slot` shows
 Reddo2dEditSoft skeleton_read_soft(const SkeletonReadCfg *args);
 // the vertex of the selection nearest to the place `x`, `y` inside `grip`, REDDO2D_NONE for none, and its place into
 // `place`
@@ -671,6 +671,13 @@ int skeleton_read_visible_put(const SkeletonReadCfg *args);
 void skeleton_read_folder(const SkeletonReadCfg *args);
 // The selected vertices for the engine, NULL where none is, and it then takes each vertex
 const unsigned long long *skeleton_read_weights_vertices(const SkeletonReadCfg *args);
+// the selected vertices of the other attachment `other` while the Weights tool works, NULL where none is
+const unsigned long long *skeleton_read_weights_other_vertices(const SkeletonReadCfg *args);
+// 1 where an attachment of the selection has a selected vertex. A change then works on the selected vertices alone
+int skeleton_read_weights_vertexed(const SkeletonReadCfg *args);
+// 1 where a change passes the other attachment `other`, and the lead for REDDO2D_NONE. It has no selected vertex then,
+// and another attachment has one
+int skeleton_read_weights_waits(const SkeletonReadCfg *args);
 // the bits of the bones of the other attachment `other` that are in the selection of the list
 unsigned long long skeleton_read_weights_other_picks(const SkeletonReadCfg *args);
 // the bits of the slots of the selection into `slots`, each 0 where the selection is empty

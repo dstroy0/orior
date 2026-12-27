@@ -78,7 +78,8 @@ void skeleton_call_mesh_head_put_used(const void *call, const Reddo2dSkeleton *s
 
 void skeleton_call_soft_read(const SkeletonCallCfg *args)
 {
-    const Reddo2dEditSoft soft = skeleton_read_soft(&(SkeletonReadCfg){.state = args->state});
+    const Reddo2dEditSoft soft =
+        skeleton_read_soft(&(SkeletonReadCfg){.state = args->state, .slot = args->state->shape->shape - 1u});
     // the hull of a mesh is a small whole number that a float holds
     const float setting[3] = {soft.size, soft.feather, (float)soft.hull};
     const size_t bytes = 2u * (size_t)args->count * sizeof(float);
@@ -162,10 +163,10 @@ R2dSkeletonSoftShown skeleton_call_soft_shown(const SkeletonCallCfg *args)
             ? skeleton_read_origin_vertices(&(SkeletonReadCfg){.state = args->state, .count_out = &count})
             : NULL;
     // the rings go round the middle of the selected vertices, or of each vertex where none is
-    shown.placed =
-        (places != NULL) && (EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = places,
-                                        .count = count, .options = args->state->shape->shape_type,
-                                        .vertex_picks = args->state->shape->vertex_picks, .transform_out = shown.middle) != 0u);
+    shown.placed = (places != NULL) &&
+                   (EMBED_CALL(reddo2d_edit_vertices.centered, Reddo2dEditCfg, .places_read = places, .count = count,
+                               .options = args->state->shape->shape_type,
+                               .vertex_picks = args->state->shape->vertex_picks, .transform_out = shown.middle) != 0u);
     return shown;
 }
 
@@ -468,6 +469,66 @@ void skeleton_call_weights_begun_called(const SkeletonCallCfg *args)
     }
 }
 
+// The shares of the soft selection on the vertices of the other attachment `other`, from their places at the press,
+// into the REDDO2D_EDIT_VERTICES numbers at `shares`. NULL with no soft selection
+static const float *others_shares(const SkeletonCallCfg *args, unsigned int other, float *shares)
+{
+    const SkeletonWeightsOthers *const others = args->state->weights_others;
+    const Reddo2dEditWeights *const begun = &others->cell[others->count + other];
+    const unsigned long long *const picks =
+        skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other});
+    unsigned int type = REDDO2D_NONE;
+    for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
+    {
+        const Reddo2dBakeOutline *const outline = &args->state->viewport->outlines[at];
+        type = ((outline->attachment != REDDO2D_NONE) && (outline->slot == others->slot[other])) ? outline->type : type;
+    }
+    if ((((args->state->soft->checks >> R2D_SKELETON_SOFT_ON) & 1u) == 0u) || (picks == NULL) || (type == REDDO2D_NONE))
+    {
+        return NULL;
+    }
+    // the vertices that a press took out of the soft selection belong to the lead
+    static const unsigned long long s_none[REDDO2D_EDIT_VERTEX_WORDS];
+    Reddo2dEditSoft soft = skeleton_read_soft(&(SkeletonReadCfg){.state = args->state, .slot = others->slot[other]});
+    soft.out = s_none;
+    EMBED_CALL(reddo2d_edit_vertices.softened, Reddo2dEditCfg, .places_read = begun->world, .count = begun->vertices,
+               .options = type, .vertex_picks = picks, .soft_read = &soft, .shares_out = shares);
+    return shares;
+}
+
+void skeleton_call_weights_others_moved(const SkeletonCallCfg *args)
+{
+    SkeletonWeightsOthers *const others = args->owns->weights_others;
+    for (unsigned int other = 0u; other < others->count; other += 1u)
+    {
+        const unsigned long long *const vertices =
+            skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other});
+        const unsigned long long bones =
+            skeleton_read_weights_other_picks(&(SkeletonReadCfg){.state = args->state, .other = other});
+        if ((vertices == NULL) || (bones == 0ULL))
+        {
+            continue;
+        }
+        float shares[REDDO2D_EDIT_VERTICES];
+        Reddo2dEditWeights *const table = &others->cell[other];
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = table->weight, .src = others->cell[others->count + other].weight,
+                   .bytes = sizeof(table->weight));
+        const Reddo2dWeightsCfg change = {.weights = table,
+                                          .bone_picks = bones,
+                                          .vertex_picks = vertices,
+                                          .shares_read = others_shares(args, other, shares),
+                                          .value = args->x};
+        if (args->every)
+        {
+            reddo2d_weights.set(&change);
+        }
+        else
+        {
+            reddo2d_weights.moved(&change);
+        }
+    }
+}
+
 void skeleton_call_weights_brushed(const SkeletonCallCfg *args)
 {
     SkeletonWeightsTool *const tool = args->owns->weights_tool;
@@ -478,25 +539,30 @@ void skeleton_call_weights_brushed(const SkeletonCallCfg *args)
         .strength = args->state->weights->sliders[R2D_SKELETON_WEIGHTS_STRENGTH],
         .size = skeleton_read_weights_radius(&(SkeletonReadCfg){.state = args->state}),
         .feather = args->state->weights->sliders[R2D_SKELETON_WEIGHTS_FEATHER]};
-    EMBED_CALL(reddo2d_weights_tool.brushed, Reddo2dWeightsToolCfg, .weights = args->owns->weights_table,
-               .begun_read = args->state->weights_other, .brush_read = &brush,
-               .bone_picks = args->state->weights->picks,
-               .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
-               .shares_read = skeleton_call_soft_shares(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}),
-               .from = {tool->last[0], tool->last[1]}, .to = {args->x, args->y});
-    // with no selected vertex, the brush works on each attachment of the selection
-    for (unsigned int other = 0u; (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL) &&
-                                  (other < args->state->weights_others->count);
-         other += 1u)
+    if (!skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = REDDO2D_NONE}))
     {
+        EMBED_CALL(
+            reddo2d_weights_tool.brushed, Reddo2dWeightsToolCfg, .weights = args->owns->weights_table,
+            .begun_read = args->state->weights_other, .brush_read = &brush, .bone_picks = args->state->weights->picks,
+            .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
+            .shares_read = skeleton_call_soft_shares(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}),
+            .from = {tool->last[0], tool->last[1]}, .to = {args->x, args->y});
+    }
+    // with no selected vertex, the brush works on each attachment of the selection
+    for (unsigned int other = 0u; other < args->state->weights_others->count; other += 1u)
+    {
+        float shares[REDDO2D_EDIT_VERTICES];
         const unsigned long long picks =
             skeleton_read_weights_other_picks(&(SkeletonReadCfg){.state = args->state, .other = other});
-        if (picks != 0ULL)
+        if ((picks != 0ULL) && !skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = other}))
         {
             EMBED_CALL(reddo2d_weights_tool.brushed, Reddo2dWeightsToolCfg,
                        .weights = &args->state->weights_others->cell[other],
                        .begun_read = &args->state->weights_others->cell[args->state->weights_others->count + other],
-                       .brush_read = &brush, .bone_picks = picks, .from = {tool->last[0], tool->last[1]},
+                       .brush_read = &brush, .bone_picks = picks,
+                       .vertex_picks = skeleton_read_weights_other_vertices(
+                           &(SkeletonReadCfg){.state = args->state, .other = other}),
+                       .shares_read = others_shares(args, other, shares), .from = {tool->last[0], tool->last[1]},
                        .to = {args->x, args->y});
         }
     }
@@ -524,10 +590,26 @@ int skeleton_call_weights_bones_copied(const SkeletonCallCfg *args)
 
 float skeleton_call_weights_slider_weight(const SkeletonCallCfg *args)
 {
-    return EMBED_CALL(reddo2d_weights_tool.weighed, Reddo2dWeightsToolCfg, .weights_read = args->state->weights_table,
-                      .bone_picks = args->state->weights->picks,
-                      .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
-                      .greatest = skeleton_read_weights_stroking(&(SkeletonReadCfg){.state = args->state}) ? 1u : 0u);
+    const unsigned int greatest = skeleton_read_weights_stroking(&(SkeletonReadCfg){.state = args->state}) ? 1u : 0u;
+    const unsigned long long *const lead = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state});
+    int found = lead != NULL;
+    float weight =
+        EMBED_CALL(reddo2d_weights_tool.weighed, Reddo2dWeightsToolCfg, .weights_read = args->state->weights_table,
+                   .bone_picks = args->state->weights->picks, .vertex_picks = lead, .greatest = greatest);
+    for (unsigned int other = 0u; other < args->state->weights_others->count; other += 1u)
+    {
+        const unsigned long long *const vertices =
+            skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other});
+        const float own = EMBED_CALL(
+            reddo2d_weights_tool.weighed, Reddo2dWeightsToolCfg,
+            .weights_read = &args->state->weights_others->cell[other],
+            .bone_picks = skeleton_read_weights_other_picks(&(SkeletonReadCfg){.state = args->state, .other = other}),
+            .vertex_picks = vertices, .greatest = greatest);
+        const int takes = (vertices != NULL) && (!found || ((greatest != 0u) && (own > weight)));
+        weight = takes ? own : weight;
+        found = found || (vertices != NULL);
+    }
+    return weight;
 }
 
 void skeleton_call_weights_picked_called(const SkeletonCallCfg *args)

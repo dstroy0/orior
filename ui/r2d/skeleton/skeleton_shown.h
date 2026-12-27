@@ -545,12 +545,14 @@ typedef struct
 #define R2D_SKELETON_WEIGHTS_WRITES 1u
 #define R2D_SKELETON_WEIGHTS_BOXES 2u
 
-// An attachment of the selection that the Weights tool works on. It has its weights, its `slot`, and the place of each
-// of its bones in the bones list from 1. The place is 0 for a bone that an attachment of the selection does not have
+// An attachment of the selection that the Weights tool works on. It has its weights, its `slot`, and its selected
+// vertices, NULL for none. Last is the place of each of its bones in the bones list from 1. The place is 0 for a bone
+// that an attachment of the selection does not have
 typedef struct
 {
     const Reddo2dEditWeights *table;
     unsigned int slot;
+    const unsigned long long *vertex_picks;
     unsigned char place[REDDO2D_BOUND_BONES];
 } R2dSkeletonWeightsMesh;
 

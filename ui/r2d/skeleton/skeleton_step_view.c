@@ -541,6 +541,7 @@ void skeleton_step_select_put_called(const SkeletonStepCfg *args)
     }
     if (args->owns->shape->shape != 0u)
     {
+        args->owns->weights_others->vertex_count = 0u;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = again->vertex_picks,
                    .bytes = sizeof(args->owns->shape->vertex_picks));
     }

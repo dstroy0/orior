@@ -362,8 +362,6 @@ static void pies_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh 
     {
         return;
     }
-    // the selected vertices are those of the first attachment
-    const int lead = mesh == shown->weights.mesh;
     const int own = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = PIE_RADIUS);
     const int large = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = PIE_RADIUS_LIT);
     PieTurns turns = {.radius = (large < PIE_RADIUS_MOST) ? large : PIE_RADIUS_MOST};
@@ -371,7 +369,7 @@ static void pies_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh 
     const float *const places = shown->outline_places + (2u * outline->first);
     for (unsigned int vertex = 0u; vertex < outline->count; vertex += 1u)
     {
-        const int lit = lead && R2D_SKELETONVIEW_VERTEX_BIT(shown->vertex_picks, vertex);
+        const int lit = R2D_SKELETONVIEW_VERTEX_BIT(mesh->vertex_picks, vertex);
         if (!pie_shows(&shown->weights, mesh, vertex, lit))
         {
             continue;
@@ -385,6 +383,23 @@ static void pies_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh 
     }
 }
 
+// The vertices of the attachment `mesh` with no disc, each as a mark. The viewport draws those of the first attachment
+static void marks_draw(const SkeletonviewCtx *args, const R2dSkeletonWeightsMesh *mesh)
+{
+    const Reddo2dBakeOutline *const outline = tool_outline(args, mesh);
+    if (outline == NULL)
+    {
+        return;
+    }
+    const int half = EMBED_CALL(skeletonview_scaled, SkeletonviewCtx, .work = args->work, .pixels = 3);
+    for (unsigned int vertex = 0u; vertex < outline->count; vertex += 1u)
+    {
+        const int lit = R2D_SKELETONVIEW_VERTEX_BIT(mesh->vertex_picks, vertex);
+        skeletonview_frame_mark(args, args->shown->outline_places + (2u * outline->first), vertex, half,
+                                lit ? args->work->palette->signal : args->work->palette->text_3);
+    }
+}
+
 void skeletonview_weights_pies_draw(const SkeletonviewCtx *args)
 {
     const R2dSkeletonWeightsShown *const weights = &args->shown->weights;
@@ -393,9 +408,16 @@ void skeletonview_weights_pies_draw(const SkeletonviewCtx *args)
         return;
     }
     const int pies = (weights->checks & R2D_SKELETON_WEIGHTS_PIES) != 0u;
-    for (unsigned int at = 0u; pies && (at < weights->meshes); at += 1u)
+    for (unsigned int at = 0u; at < weights->meshes; at += 1u)
     {
-        pies_draw(args, &weights->mesh[at]);
+        if (pies)
+        {
+            pies_draw(args, &weights->mesh[at]);
+        }
+        else if (at != 0u)
+        {
+            marks_draw(args, &weights->mesh[at]);
+        }
     }
     brush_draw(args);
 }

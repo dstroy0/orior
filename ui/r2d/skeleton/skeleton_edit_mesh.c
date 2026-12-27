@@ -31,6 +31,7 @@ void skeleton_edit_paths_picks_put(const SkeletonEditCfg *args)
 {
     unsigned long long *const picks = args->owns->shape->vertex_picks;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = picks, .val = 0, .bytes = sizeof(args->owns->shape->vertex_picks));
+    args->owns->weights_others->vertex_count = 0u;
     if (args->vertex < REDDO2D_EDIT_VERTICES)
     {
         picks[args->vertex / 64u] = 1ULL << (args->vertex % 64u);
@@ -121,6 +122,7 @@ void skeleton_edit_shape_cleared(const SkeletonEditCfg *args)
 {
     args->owns->shape->shape = 0u;
     args->owns->shape->path_editing = 0;
+    args->owns->weights_others->vertex_count = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .val = 0,
                .bytes = sizeof(args->owns->shape->vertex_picks));
 }
@@ -176,7 +178,8 @@ void skeleton_edit_vertices_begun(const SkeletonEditCfg *args)
     else if (read->begins && (at != REDDO2D_NONE))
     {
         // the first drag of a new vertex takes no other vertex along
-        const Reddo2dEditSoft soft = skeleton_read_soft(&(SkeletonReadCfg){.state = args->state});
+        const Reddo2dEditSoft soft =
+            skeleton_read_soft(&(SkeletonReadCfg){.state = args->state, .slot = args->state->shape->shape - 1u});
         args->owns->vertex_drag->held =
             EMBED_CALL(reddo2d_edit.vertices_begun, Reddo2dEditCfg, .pose_read = pose,
                        .slot = args->owns->shape->shape - 1u, .vertex_picks = args->owns->shape->vertex_picks,
@@ -404,6 +407,19 @@ void skeleton_edit_weights_boned_called(const SkeletonEditCfg *args)
     skeleton_edit_paths_picks_put(&(SkeletonEditCfg){.state = args->state, .owns = args->owns, .vertex = REDDO2D_NONE});
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = vertices,
                .bytes = sizeof(vertices));
+    for (unsigned int other = 0u; other < args->state->weights_others->count; other += 1u)
+    {
+        unsigned long long *const picks = skeleton_work_weights_vertices(&(SkeletonWorkCfg){
+            .state = args->state, .owns = args->owns, .slot = args->state->weights_others->slot[other]});
+        if (picks != NULL)
+        {
+            EMBED_CALL(reddo2d_weights_tool.boned, Reddo2dWeightsToolCfg,
+                       .weights_read = &args->state->weights_others->cell[other],
+                       .bone_picks =
+                           skeleton_read_weights_other_picks(&(SkeletonReadCfg){.state = args->state, .other = other}),
+                       .picks_out = picks);
+        }
+    }
     skeleton_call_order_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
 }
 
@@ -411,7 +427,7 @@ int skeleton_edit_weights_emptied_called(const SkeletonEditCfg *args)
 {
     (void)args->args;
     const int empties = skeleton_read_weighing(&(SkeletonReadCfg){.state = args->state}) &&
-                        (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) != NULL);
+                        skeleton_read_weights_vertexed(&(SkeletonReadCfg){.state = args->state});
     if (empties)
     {
         skeleton_edit_paths_picks_put(

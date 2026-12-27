@@ -459,16 +459,23 @@ const Reddo2dEditWeights *skeleton_work_weights_previewed(const SkeletonWorkCfg 
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_made, .src = args->state->weights_table,
                .bytes = sizeof(Reddo2dEditWeights));
     // The slider of the bones is from 1 to 7. One weight at least stays on each vertex, and thus the call reads no pose
+    const int waits = skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = REDDO2D_NONE});
     args->owns->weights->pruned =
-        EMBED_CALL(reddo2d_weights.pruned, Reddo2dWeightsCfg, .weights = args->owns->weights_made,
-                   .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
-                   .count = (unsigned int)args->owns->weights->sliders[0], .value = args->owns->weights->sliders[1]);
-    for (unsigned int other = 0u; (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL) &&
-                                  (other < args->state->weights_others->count);
-         other += 1u)
+        waits ? 0u
+              : EMBED_CALL(reddo2d_weights.pruned, Reddo2dWeightsCfg, .weights = args->owns->weights_made,
+                           .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
+                           .count = (unsigned int)args->owns->weights->sliders[0],
+                           .value = args->owns->weights->sliders[1]);
+    for (unsigned int other = 0u; other < args->state->weights_others->count; other += 1u)
     {
+        if (skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = other}))
+        {
+            continue;
+        }
         args->owns->weights->pruned +=
             EMBED_CALL(reddo2d_weights.pruned, Reddo2dWeightsCfg, .weights = &args->state->weights_others->cell[other],
+                       .vertex_picks = skeleton_read_weights_other_vertices(
+                           &(SkeletonReadCfg){.state = args->state, .other = other}),
                        .count = (unsigned int)args->owns->weights->sliders[0], .value = args->owns->weights->sliders[1],
                        .counts_alone = 1u);
     }
@@ -490,6 +497,63 @@ void skeleton_work_weights_other_found(const SkeletonWorkCfg *args)
         others->slot[others->count] = args->slot;
         others->attachment[others->count] = at;
         others->count += 1u;
+    }
+}
+
+unsigned long long *skeleton_work_weights_vertices(const SkeletonWorkCfg *args)
+{
+    SkeletonWeightsOthers *const others = args->owns->weights_others;
+    for (unsigned int at = 0u; at < others->vertex_count; at += 1u)
+    {
+        if (others->vertex_slot[at] == args->slot)
+        {
+            return others->vertex_picks[at];
+        }
+    }
+    if (others->vertex_count == R2D_SKELETON_WEIGHTS_MESHES)
+    {
+        return NULL;
+    }
+    unsigned long long *const picks = others->vertex_picks[others->vertex_count];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = picks, .val = 0, .bytes = sizeof(others->vertex_picks[0]));
+    others->vertex_slot[others->vertex_count] = args->slot;
+    others->vertex_count += 1u;
+    return picks;
+}
+
+void skeleton_work_weights_vertices_kept(const SkeletonWorkCfg *args)
+{
+    SkeletonWeightsOthers *const others = args->owns->weights_others;
+    unsigned int kept = 0u;
+    for (unsigned int at = 0u; at < others->vertex_count; at += 1u)
+    {
+        const unsigned int slot = others->vertex_slot[at];
+        if ((slot >= REDDO2D_SLOTS) || (((others->picked[slot / 64u] >> (slot % 64u)) & 1ULL) == 0ULL))
+        {
+            continue;
+        }
+        if (kept != at)
+        {
+            others->vertex_slot[kept] = slot;
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = others->vertex_picks[kept], .src = others->vertex_picks[at],
+                       .bytes = sizeof(others->vertex_picks[0]));
+        }
+        kept += 1u;
+    }
+    others->vertex_count = kept;
+}
+
+void skeleton_work_weights_nearest(const SkeletonWorkCfg *args)
+{
+    for (unsigned int other = 0u;
+         (*args->vertex_out >= REDDO2D_EDIT_VERTICES) && (other < args->state->weights_others->count); other += 1u)
+    {
+        EMBED_CALL(r2d_skeleton_frame_outline.vertex, R2dSkeletonFrameOutlineCfg,
+                   .outlines_read = args->state->viewport->outlines, .count = args->state->viewport->outline_count,
+                   .places_read = args->state->viewport->outline_places, .foreign_read = args->state->skins->foreign,
+                   .slot = args->state->weights_others->slot[other], .others = 0, .x = args->args->x,
+                   .y = args->args->y, .grip = args->args->grip, .slot_out = args->slot_out,
+                   .vertex_out = args->vertex_out);
     }
 }
 

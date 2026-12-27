@@ -9,6 +9,9 @@
 
 typedef struct Reddo2dWeightsToolCfg Reddo2dWeightsToolCfg;
 
+// the most difference of two weights that show as one
+#define REDDO2D_WEIGHTS_SAME 0.0005f
+
 // The weight of one bone on the vertices of a selection: the weight of the first one, and 1 where they differ. Then
 // come 1 where one of them has a weight on the bone, and 1 where the selection has a vertex
 typedef struct

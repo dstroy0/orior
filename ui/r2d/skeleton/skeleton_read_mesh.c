@@ -6,7 +6,8 @@
 int skeleton_read_new_offered(const SkeletonReadCfg *args)
 {
     const SkeletonEditor *const editor = args->state->editor;
-    const int bone = (args->state->picked->link_kind == REDDO2D_TREE_BONE) && !args->state->picked->skin_adding && skeleton_read_link_held(args);
+    const int bone = (args->state->picked->link_kind == REDDO2D_TREE_BONE) && !args->state->picked->skin_adding &&
+                     skeleton_read_link_held(args);
     return (editor->mode == R2D_SKELETON_EDITOR_SETUP) && ((args->state->picked->slot_picked != REDDO2D_NONE) || bone);
 }
 
@@ -112,8 +113,8 @@ int skeleton_read_mesh_held(const SkeletonReadCfg *args)
 int skeleton_read_origin_kept(const SkeletonReadCfg *args)
 {
     return args->state->origin->moved && (args->state->origin->shape == args->state->shape->shape) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->state->origin->picks, .other = args->state->shape->vertex_picks,
-                       .bytes = sizeof(args->state->origin->picks)) == 0);
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = args->state->origin->picks,
+                       .other = args->state->shape->vertex_picks, .bytes = sizeof(args->state->origin->picks)) == 0);
 }
 
 const float *skeleton_read_origin_vertices(const SkeletonReadCfg *args)
@@ -164,7 +165,9 @@ Reddo2dEditSoft skeleton_read_soft(const SkeletonReadCfg *args)
     unsigned int shown = REDDO2D_NONE;
     for (unsigned int at = 0u; at < args->state->viewport->outline_count; at += 1u)
     {
-        shown = (args->state->shape->shape == (args->state->viewport->outlines[at].slot + 1u)) ? args->state->viewport->outlines[at].attachment : shown;
+        shown = (args->state->viewport->outlines[at].slot == args->slot)
+                    ? args->state->viewport->outlines[at].attachment
+                    : shown;
     }
     unsigned int hull = 0u;
     for (unsigned int at = 0u; !hulls && (shown != REDDO2D_NONE) && (at < args->state->wires->count); at += 1u)
@@ -245,15 +248,49 @@ const float *skeleton_read_vertices_shares(const SkeletonReadCfg *args)
     return args->state->vertex_drag->drag.share;
 }
 
-const unsigned long long *skeleton_read_weights_vertices(const SkeletonReadCfg *args)
+// 1 where the REDDO2D_EDIT_VERTEX_WORDS words at `picks` have a bit
+static int vertices_held(const unsigned long long *picks)
 {
-    const unsigned long long *const picks = args->state->shape->vertex_picks;
     unsigned long long picked = 0ULL;
     for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
     {
         picked |= picks[word];
     }
-    return (picked != 0ULL) ? picks : NULL;
+    return picked != 0ULL;
+}
+
+const unsigned long long *skeleton_read_weights_other_vertices(const SkeletonReadCfg *args)
+{
+    const SkeletonWeightsOthers *const others = args->state->weights_others;
+    const unsigned long long *found = NULL;
+    for (unsigned int at = 0u; at < others->vertex_count; at += 1u)
+    {
+        found = (others->vertex_slot[at] == others->slot[args->other]) ? others->vertex_picks[at] : found;
+    }
+    return ((found != NULL) && skeleton_read_weighing(args) && vertices_held(found)) ? found : NULL;
+}
+
+int skeleton_read_weights_vertexed(const SkeletonReadCfg *args)
+{
+    int picked = vertices_held(args->state->shape->vertex_picks);
+    for (unsigned int other = 0u; !picked && (other < args->state->weights_others->count); other += 1u)
+    {
+        picked = skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other}) != NULL;
+    }
+    return picked;
+}
+
+int skeleton_read_weights_waits(const SkeletonReadCfg *args)
+{
+    const unsigned long long *const own = (args->other == REDDO2D_NONE) ? skeleton_read_weights_vertices(args)
+                                                                        : skeleton_read_weights_other_vertices(args);
+    return (own == NULL) && skeleton_read_weights_vertexed(args);
+}
+
+const unsigned long long *skeleton_read_weights_vertices(const SkeletonReadCfg *args)
+{
+    const unsigned long long *const picks = args->state->shape->vertex_picks;
+    return vertices_held(picks) ? picks : NULL;
 }
 
 unsigned long long skeleton_read_weights_other_picks(const SkeletonReadCfg *args)

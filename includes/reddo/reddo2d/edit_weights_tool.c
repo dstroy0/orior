@@ -5,8 +5,6 @@
 
 #include "../../base/arith/arith.h"
 
-// the difference of two weights that show as one
-#define WEIGHTS_SAME 0.0005f
 // the most dabs of a brush in one move
 #define WEIGHTS_DABS 32.0f
 
@@ -83,7 +81,7 @@ Reddo2dWeightsRow reddo2d_weights_tool_row(const Reddo2dWeightsToolCfg *args)
             continue;
         }
         const float weight = weights->weight[vertex][args->bone];
-        row.mixed |= ((row.weighs != 0u) && (arith_abs_f32(weight - row.weight) > WEIGHTS_SAME)) ? 1u : 0u;
+        row.mixed |= ((row.weighs != 0u) && (arith_abs_f32(weight - row.weight) > REDDO2D_WEIGHTS_SAME)) ? 1u : 0u;
         row.weight = (row.weighs == 0u) ? weight : row.weight;
         row.has |= (weight > 0.0f) ? 1u : 0u;
         row.weighs = 1u;

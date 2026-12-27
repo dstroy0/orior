@@ -53,6 +53,16 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
     // Remove, Auto and Swap work on the selected bones of the list, and the other actions do not
     const int picking = (action == R2D_SKELETON_WEIGHTS_REMOVE) || (action == R2D_SKELETON_WEIGHTS_AUTO) ||
                         (action == R2D_SKELETON_WEIGHTS_SWAP);
+    // the read of each attachment takes it as the lead, with its own selected vertices
+    const int vertexed = skeleton_read_weights_vertexed(&(SkeletonReadCfg){.state = args->state});
+    unsigned long long vertices[REDDO2D_EDIT_VERTEX_WORDS];
+    int waits[R2D_SKELETON_WEIGHTS_MESHES];
+    for (unsigned int other = 0u; other < count; other += 1u)
+    {
+        waits[other] = skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = other});
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = vertices, .src = args->owns->shape->vertex_picks,
+               .bytes = sizeof(vertices));
     unsigned int slots[R2D_SKELETON_WEIGHTS_MESHES];
     int written = args->changed_i32;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->weights_other_names, .src = args->owns->weights_names,
@@ -60,6 +70,19 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slots, .src = args->owns->weights_others->slot, .bytes = sizeof(slots));
     for (unsigned int other = 0u; other < count; other += 1u)
     {
+        if (waits[other])
+        {
+            continue;
+        }
+        const unsigned long long *const own_vertices =
+            vertexed ? skeleton_work_weights_vertices(
+                           &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slot = slots[other]})
+                     : NULL;
+        if (own_vertices != NULL)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = own_vertices,
+                       .bytes = sizeof(vertices));
+        }
         args->owns->shape->shape = slots[other] + 1u;
         skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
         const unsigned long long own =
@@ -80,6 +103,8 @@ int skeleton_step_weights_others_put(const SkeletonStepCfg *args)
         }
     }
     args->owns->shape->shape = shape;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->owns->shape->vertex_picks, .src = vertices,
+               .bytes = sizeof(vertices));
     skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
     args->owns->weights->picks = picks;
     args->owns->weights->first = first;
@@ -100,15 +125,17 @@ int skeleton_step_weights_put(const SkeletonStepCfg *args)
         return 0;
     }
     (*args->owns->weights_work) = *args->work;
-    // The selected vertices belong to the lead, and an action with them changes it alone. So do a new order of the list
-    // and a paste of weights
-    const int every = (args->owns->weights_others->count != 0u) &&
-                      (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL) &&
-                      (args->work->action != R2D_SKELETON_WEIGHTS_ORDER) &&
+    // a new order of the list and a paste of weights change the lead alone
+    const int every = (args->owns->weights_others->count != 0u) && (args->work->action != R2D_SKELETON_WEIGHTS_ORDER) &&
                       (args->work->action != R2D_SKELETON_WEIGHTS_PASTE);
     skeleton_work_weights_lead_read(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    int changed = skeleton_step_weights_written(&(SkeletonStepCfg){
-        .state = args->state, .owns = args->owns, .key = args->key, .drag = every ? R2D_TEXT_BEGUN : R2D_TEXT_ALONE});
+    // with selected vertices on other attachments alone, the lead stays as it is
+    int changed =
+        !(every && skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = REDDO2D_NONE})) &&
+        skeleton_step_weights_written(&(SkeletonStepCfg){.state = args->state,
+                                                         .owns = args->owns,
+                                                         .key = args->key,
+                                                         .drag = every ? R2D_TEXT_BEGUN : R2D_TEXT_ALONE});
     if (every)
     {
         changed = skeleton_step_weights_others_put(
@@ -127,7 +154,8 @@ int skeleton_step_weights_others_stroked(const SkeletonStepCfg *args)
     int changed = 0;
     for (unsigned int other = 0u; other < args->state->weights_others->count; other += 1u)
     {
-        if (skeleton_read_weights_other_picks(&(SkeletonReadCfg){.state = args->state, .other = other}) == 0ULL)
+        if ((skeleton_read_weights_other_picks(&(SkeletonReadCfg){.state = args->state, .other = other}) == 0ULL) ||
+            skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = other}))
         {
             continue;
         }
@@ -161,14 +189,14 @@ int skeleton_step_weights_stroke_put(const SkeletonStepCfg *args)
     {
         skeleton_work_weights_lead_read(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
     }
-    int changed = skeleton_step_weights_written(
-        &(SkeletonStepCfg){.state = args->state,
-                           .owns = args->owns,
-                           .key = args->key,
-                           .drag = args->owns->weights_tool->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
+    int changed = !skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = REDDO2D_NONE}) &&
+                  skeleton_step_weights_written(
+                      &(SkeletonStepCfg){.state = args->state,
+                                         .owns = args->owns,
+                                         .key = args->key,
+                                         .drag = args->owns->weights_tool->written ? R2D_TEXT_JOINED : R2D_TEXT_BEGUN});
     args->owns->weights_tool->written |= changed;
-    if ((skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL) &&
-        (args->state->weights_others->count != 0u))
+    if (args->state->weights_others->count != 0u)
     {
         changed |= skeleton_step_weights_others_stroked(
             &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .key = args->key});
@@ -257,7 +285,7 @@ unsigned int skeleton_step_weights_stroked_called(const SkeletonStepCfg *args)
     // Direct with no selected vertex draws a box, and so does each mode with Ctrl
     if ((tool->stroke == WEIGHTS_STROKE_PRESSED) &&
         (tool->adds || !weighs ||
-         (direct && (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL))))
+         (direct && !skeleton_read_weights_vertexed(&(SkeletonReadCfg){.state = args->state}))))
     {
         tool->stroke = WEIGHTS_STROKE_NONE;
         skeleton_step_bones_boxed_called(&(SkeletonStepCfg){
@@ -280,12 +308,18 @@ unsigned int skeleton_step_weights_stroked_called(const SkeletonStepCfg *args)
         tool->last[0] = args->args->x;
         tool->last[1] = args->args->y;
         skeleton_work_weights_stroke_reset(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-        EMBED_CALL(reddo2d_weights.moved, Reddo2dWeightsCfg, .weights = args->owns->weights_table,
-                   .bone_picks = args->owns->weights->picks,
-                   .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
-                   .shares_read =
-                       skeleton_call_soft_shares(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}),
-                   .value = tool->risen);
+        skeleton_call_weights_others_moved(
+            &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .x = tool->risen});
+        // a lead with no selected vertex stays while another attachment has one
+        if (!skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = REDDO2D_NONE}))
+        {
+            EMBED_CALL(reddo2d_weights.moved, Reddo2dWeightsCfg, .weights = args->owns->weights_table,
+                       .bone_picks = args->owns->weights->picks,
+                       .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
+                       .shares_read =
+                           skeleton_call_soft_shares(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}),
+                       .value = tool->risen);
+        }
     }
     else
     {
@@ -366,16 +400,22 @@ int skeleton_step_weights_pasted_called(const SkeletonStepCfg *args)
 int skeleton_step_weights_slider_set(const SkeletonStepCfg *args)
 {
     if (!args->owns->weights->ready || (args->owns->weights->picks == 0ULL) ||
-        (skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}) == NULL))
+        !skeleton_read_weights_vertexed(&(SkeletonReadCfg){.state = args->state}))
     {
         return 0;
     }
     skeleton_work_weights_stroke_reset(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
-    EMBED_CALL(reddo2d_weights.set, Reddo2dWeightsCfg, .weights = args->owns->weights_table,
-               .bone_picks = args->owns->weights->picks,
-               .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
-               .shares_read = skeleton_call_soft_shares(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}),
-               .value = args->share);
+    skeleton_call_weights_others_moved(
+        &(SkeletonCallCfg){.state = args->state, .owns = args->owns, .x = args->share, .every = 1});
+    if (!skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = REDDO2D_NONE}))
+    {
+        EMBED_CALL(reddo2d_weights.set, Reddo2dWeightsCfg, .weights = args->owns->weights_table,
+                   .bone_picks = args->owns->weights->picks,
+                   .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}),
+                   .shares_read =
+                       skeleton_call_soft_shares(&(SkeletonCallCfg){.state = args->state, .owns = args->owns}),
+                   .value = args->share);
+    }
     return skeleton_step_weights_stroke_put(
         &(SkeletonStepCfg){.state = args->state, .owns = args->owns, .key = args->key});
 }
@@ -388,6 +428,7 @@ void skeleton_step_weights_tool_shown(const SkeletonStepCfg *args)
     R2dSkeletonWeightsMesh *const lead = &args->owns->weights_meshes[0];
     lead->table = args->table;
     lead->slot = args->state->shape->shape - 1u;
+    lead->vertex_picks = args->state->shape->vertex_picks;
     for (unsigned int bone = 0u; weighs && (bone < args->state->weights_table->bones); bone += 1u)
     {
         const int common = ((args->state->weights_others->common >> bone) & 1ULL) != 0ULL;
@@ -400,6 +441,8 @@ void skeleton_step_weights_tool_shown(const SkeletonStepCfg *args)
         R2dSkeletonWeightsMesh *const mesh = &args->owns->weights_meshes[1u + other];
         mesh->table = &args->state->weights_others->cell[other];
         mesh->slot = args->state->weights_others->slot[other];
+        mesh->vertex_picks =
+            skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other});
         EMBED_CALL(r2d_skeleton_weight_list.shared, R2dSkeletonWeightListCfg, .count = mesh->table->bones,
                    .places_read = args->state->weights_others->place[other],
                    .common = args->state->weights_others->common, .places_out = mesh->place);
@@ -616,6 +659,41 @@ int skeleton_step_weights_pressed_called(const SkeletonStepCfg *args)
                            .work = &(R2dSkeletonWeightsWork){.action = R2D_SKELETON_WEIGHTS_BIND}});
 }
 
+// The row `row` of the bone `bone` of the list with the selected vertices of the other attachments. Its weight is that
+// of the first selected vertex, and `mixed` is 1 where another one has a different weight
+static R2dSkeletonWeightsRow weights_row_merged(const SkeletonStepCfg *args, unsigned int bone,
+                                                R2dSkeletonWeightsRow row)
+{
+    if (skeleton_read_weights_waits(&(SkeletonReadCfg){.state = args->state, .other = REDDO2D_NONE}))
+    {
+        row.weight = 0.0f;
+        row.mixed = 0u;
+        row.has = 0u;
+        row.weighs = 0u;
+    }
+    for (unsigned int other = 0u; other < args->state->weights_others->count; other += 1u)
+    {
+        const unsigned long long *const vertices =
+            skeleton_read_weights_other_vertices(&(SkeletonReadCfg){.state = args->state, .other = other});
+        const Reddo2dEditWeights *const table = &args->state->weights_others->cell[other];
+        for (unsigned int own = 0u; (vertices != NULL) && (own < table->bones); own += 1u)
+        {
+            if (args->state->weights_others->place[other][own] != (bone + 1u))
+            {
+                continue;
+            }
+            const Reddo2dWeightsRow made = EMBED_CALL(reddo2d_weights_tool.row, Reddo2dWeightsToolCfg,
+                                                      .weights_read = table, .bone = own, .vertex_picks = vertices);
+            const int differs = (row.weighs != 0u) && (arith_abs_f32(made.weight - row.weight) > REDDO2D_WEIGHTS_SAME);
+            row.mixed |= (differs || (made.mixed != 0u)) ? 1u : 0u;
+            row.weight = (row.weighs != 0u) ? row.weight : made.weight;
+            row.has |= made.has;
+            row.weighs |= made.weighs;
+        }
+    }
+    return row;
+}
+
 R2dSkeletonWeightsShown skeleton_step_weights_shown(const SkeletonStepCfg *args)
 {
     const SkeletonWeights *const weights = args->owns->weights;
@@ -637,11 +715,12 @@ R2dSkeletonWeightsShown skeleton_step_weights_shown(const SkeletonStepCfg *args)
         }
         if ((at >= first) && (at < (first + rows)))
         {
-            args->owns->weights_rows[at - first] =
+            args->owns->weights_rows[at - first] = weights_row_merged(
+                args, bone,
                 EMBED_CALL(r2d_skeleton_weight_list.row, R2dSkeletonWeightListCfg, .weights_read = table, .bone = bone,
                            .names = args->owns->weights_names, .lines_read = args->state->weights_lines,
                            .picks = weights->picks, .locked = args->state->weights_table->locked,
-                           .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state}));
+                           .vertex_picks = skeleton_read_weights_vertices(&(SkeletonReadCfg){.state = args->state})));
         }
         at += 1u;
     }

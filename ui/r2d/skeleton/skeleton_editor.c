@@ -3499,6 +3499,16 @@ void r2d_skeleton_weights_all(const R2dSkeletonEditorCfg *args)
     {
         s_shape.vertex_picks[vertex / 64u] |= 1ULL << (vertex % 64u);
     }
+    for (unsigned int other = 0u; (vertices != 0u) && (other < s_weights_others.count); other += 1u)
+    {
+        unsigned long long *const picks = skeleton_work_weights_vertices(
+            &(SkeletonWorkCfg){.state = &s_state, .owns = &s_own, .slot = s_weights_others.slot[other]});
+        for (unsigned int vertex = 0u; (picks != NULL) && (vertex < s_weights_others.cell[other].vertices);
+             vertex += 1u)
+        {
+            picks[vertex / 64u] |= 1ULL << (vertex % 64u);
+        }
+    }
     skeleton_call_order_followed(&(SkeletonCallCfg){.state = &s_state, .owns = &s_own});
 }
 

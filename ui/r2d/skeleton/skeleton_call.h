@@ -402,6 +402,9 @@ void skeleton_call_weights_line_read(const SkeletonCallCfg *args);
 void skeleton_call_weights_line_read_used(const void *call, const Reddo2dSkeleton *skeleton, void *context);
 // the work of `r2d_skeleton_weights_begun` (skeleton_editor.h)
 void skeleton_call_weights_begun_called(const SkeletonCallCfg *args);
+// The weights of the selected bones on the selected vertices of each other attachment, from those at the press. They
+// grow by `x`, and where `every` is 1 they become `x`
+void skeleton_call_weights_others_moved(const SkeletonCallCfg *args);
 // the brush moved from its last place to `x`, `y`
 void skeleton_call_weights_brushed(const SkeletonCallCfg *args);
 // The names of the selected bones of the list as the copy, and with `every` those of each bone where none is in the

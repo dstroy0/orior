@@ -360,8 +360,8 @@ Reddo2dPose *skeleton_work_pose_shown_made(const SkeletonWorkCfg *args);
 // the layer of the edges with no image
 void skeleton_work_highlight_cleared(const SkeletonWorkCfg *args);
 // The cell `cell` given back, which can be NULL, and a new cell of `bytes` bytes in its place. The content of the old
-// cell goes. The draws read the cell between two edits by its place, and no other record has its life. Thus the cell is on
-// the persistent tier. NULL where the pool has no room
+// cell goes. The draws read the cell between two edits by its place, and no other record has its life. Thus the cell is
+// on the persistent tier. NULL where the pool has no room
 void *skeleton_work_cell_grown(void *cell, size_t bytes);
 // room for the pixels of `layer`, which are then clear. 1, or 0 where the pool gives no larger cell
 int skeleton_work_highlight_layer_taken(const SkeletonWorkCfg *args);
@@ -510,6 +510,14 @@ const Reddo2dEditWeights *skeleton_work_weights_previewed(const SkeletonWorkCfg 
 // The `slot` `slot` into the other attachments of the selection, where it shows one with weights that the lead `lead`
 // and the ones before it are not
 void skeleton_work_weights_other_found(const SkeletonWorkCfg *args);
+// The words of the selected vertices of the `slot` `slot`, which is not the lead. A `slot` that has none yet gets clear
+// words. NULL where there is no room
+unsigned long long *skeleton_work_weights_vertices(const SkeletonWorkCfg *args);
+// the selected vertices of each `slot` that is not in the selection now taken out
+void skeleton_work_weights_vertices_kept(const SkeletonWorkCfg *args);
+// The nearest vertex to the press `args` among the other attachments of the selection, as
+// skeleton_work_vertices_nearest gives one
+void skeleton_work_weights_nearest(const SkeletonWorkCfg *args);
 // the tables of the other attachments of the selection given back
 void skeleton_work_weights_others_emptied(const SkeletonWorkCfg *args);
 // whether the attachment of the Weights pane leads the selection kept, as a change of the weights begins

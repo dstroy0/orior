@@ -39,6 +39,25 @@ int skeleton_move_weights_clicked_called(const SkeletonMoveCfg *args)
         skeleton_call_order_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
         return 1;
     }
+    // with no vertex of the lead at the press, one of another attachment takes it
+    skeleton_work_weights_nearest(
+        &(SkeletonWorkCfg){.state = args->state, .args = &press, .slot_out = &slot, .vertex_out = &vertex});
+    if (vertex < REDDO2D_EDIT_VERTICES)
+    {
+        if (!tool->adds)
+        {
+            skeleton_edit_paths_picks_put(
+                &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .vertex = REDDO2D_NONE});
+        }
+        unsigned long long *const picks =
+            skeleton_work_weights_vertices(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slot = slot});
+        if (picks != NULL)
+        {
+            picks[vertex / 64u] ^= 1ULL << (vertex % 64u);
+        }
+        skeleton_call_order_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
+        return 1;
+    }
     if (tool->loops && skeleton_act_weights_loop_picked(
                            &(SkeletonActCfg){.state = args->state, .owns = args->owns, .press_editor_cfg = &press}))
     {

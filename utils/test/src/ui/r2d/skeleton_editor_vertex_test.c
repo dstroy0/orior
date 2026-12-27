@@ -1233,6 +1233,78 @@ static float weights_of(unsigned int at)
     return (at < weights.meshes) ? weights.mesh[at].table->weight[0][0] : -1.0f;
 }
 
+// the bits of the selected vertices of the attachment `at` of the selection
+static unsigned long long weights_vertices_of(unsigned int at)
+{
+    const R2dSkeletonWeightsShown weights = shown_read().weights;
+    return ((at < weights.meshes) && (weights.mesh[at].vertex_picks != NULL)) ? weights.mesh[at].vertex_picks[0] : 0ULL;
+}
+
+// the weight of the vertex `vertex` of the attachment `at` of the selection on the first bone of the list
+static float weights_vertex_of(unsigned int at, unsigned int vertex)
+{
+    const R2dSkeletonWeightsShown weights = shown_read().weights;
+    float weight = -1.0f;
+    for (unsigned int bone = 0u; (at < weights.meshes) && (bone < weights.mesh[at].table->bones); bone += 1u)
+    {
+        weight = (weights.mesh[at].place[bone] == 1u) ? weights.mesh[at].table->weight[vertex][bone] : weight;
+    }
+    return weight;
+}
+
+// The selected vertices of the clip, which leads the selection, and of the mesh beside it. A change works on the
+// selected vertices of both, and an attachment with none waits
+static void weights_vertices_checked(Work *work, const WindowFrame *frame, const char *key)
+{
+    (void)weights_pressed(work, frame, R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_DIRECT, 0u);
+    // the clip has no vertex in the middle
+    weights_clicked(work, frame, 0.0f, -1.0f, 0u);
+    cli_check((weights_vertices_of(0u) == 0ULL) && (weights_vertices_of(1u) == 2ULL) &&
+                  (shown_read().weights.row[0].weighs != 0u),
+              "a press selects a vertex of the mesh beside the lead, and the list shows its weight");
+    const float clip = weights_vertex_of(0u, 1u);
+    const float middle = weights_vertex_of(1u, 1u);
+    const float edge = weights_vertex_of(1u, 2u);
+    static const float s_rise[4] = {3.0f, 6.0f, 3.0f, 3.0f};
+    static const float s_fall[4] = {3.0f, 3.0f, 3.0f, 6.0f};
+    weights_dragged(work, frame, (middle < 0.5f) ? s_rise : s_fall, 0u);
+    cli_check(!weights_near(weights_vertex_of(1u, 1u), middle) && weights_near(weights_vertex_of(1u, 2u), edge) &&
+                  weights_near(weights_vertex_of(0u, 1u), clip),
+              "Direct changes that vertex alone, and the lead waits");
+    arm_undone(work, frame, key);
+    cli_check(weights_near(weights_vertex_of(1u, 1u), middle) && (weights_vertices_of(1u) == 2ULL),
+              "one undo takes the drag back, and the vertex stays the selection");
+    weights_clicked(work, frame, 6.0f, -1.0f, MOD_CONTROL);
+    cli_check((weights_vertices_of(0u) == 2ULL) && (weights_vertices_of(1u) == 2ULL),
+              "Ctrl adds a vertex of the lead to it");
+    (void)EMBED_CALL(r2d_skeleton_weights.slid, R2dSkeletonEditorCfg, .key = key, .at = R2D_SKELETON_WEIGHTS_WEIGHT,
+                     .place = 0.25f);
+    EMBED_CALL(window_work.released, WorkCfg, .work = work, .frame = frame);
+    cli_check(weights_near(weights_vertex_of(0u, 1u), 0.25f) && weights_near(weights_vertex_of(1u, 1u), 0.25f) &&
+                  weights_near(weights_vertex_of(1u, 2u), edge) && (shown_read().weights.row[0].mixed == 0u),
+              "the slider Weight sets the weight on the selected vertices of both");
+    (void)weights_pressed(work, frame, R2D_SKELETONVIEW_WEIGHTS_ACTION + R2D_SKELETON_WEIGHTS_AUTO, 0u);
+    cli_check(weights_near(weights_vertex_of(1u, 2u), edge) && (weights_vertices_of(0u) == 2ULL) &&
+                  (weights_vertices_of(1u) == 2ULL),
+              "Auto leaves the other vertices, and both selections stay");
+    arm_undone(work, frame, key);
+    arm_undone(work, frame, key);
+    cli_check(weights_near(weights_vertex_of(0u, 1u), clip) && weights_near(weights_vertex_of(1u, 1u), middle),
+              "an undo for each change takes them back on both");
+    static const float s_box[4] = {5.0f, -3.0f, 7.0f, 3.0f};
+    (void)key_typed(work, frame, "Escape");
+    cli_check((weights_vertices_of(0u) == 0ULL) && (weights_vertices_of(1u) == 0ULL) &&
+                  (shown_read().weights.meshes == 2u),
+              "Escape takes the vertices of both out of the selection");
+    weights_dragged(work, frame, s_box, 0u);
+    cli_check((weights_vertices_of(0u) == 6ULL) && (weights_vertices_of(1u) == 12ULL),
+              "a box selects the vertices of both");
+    EMBED_CALL(r2d_skeleton_weights.all, R2dSkeletonEditorCfg, .key = key);
+    cli_check((weights_vertices_of(0u) == 15ULL) && (weights_vertices_of(1u) == 63ULL),
+              "Ctrl+A selects each vertex of both");
+    (void)key_typed(work, frame, "Escape");
+}
+
 // The mesh and the clip as the selection, both with the bones upper and lower. The list has the bones of both, and an
 // action and a brush change both as one step
 static void weights_several_checked(Work *work, const WindowFrame *frame, const char *key)
@@ -1262,6 +1334,8 @@ static void weights_several_checked(Work *work, const WindowFrame *frame, const 
               "a brush changes the weights of both");
     cli_check(weights_near(weights_of(0u), before[0]) && weights_near(weights_of(1u), before[1]),
               "one undo takes back the stroke on both");
+    weights_vertices_checked(work, frame, key);
+    weights_bone_alone(work, frame, 0u);
     (void)weights_pressed(work, frame, R2D_SKELETONVIEW_WEIGHTS_BRUSH + R2D_SKELETON_WEIGHTS_DIRECT, 0u);
     cli_check((weights_pressed(work, frame, act + R2D_SKELETON_WEIGHTS_REMOVE, 0u) == WORK_EDITED) &&
                   !view_holds(key, "bind root.upper 1") && weights_list_is("lower ") &&

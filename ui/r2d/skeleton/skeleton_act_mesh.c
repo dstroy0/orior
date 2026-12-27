@@ -790,6 +790,11 @@ int skeleton_act_weights_followed(const SkeletonActCfg *args)
         return 0;
     }
     skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
+    // a change of the text reads the table while the selection settles, and thus only this read takes vertices out
+    if (!same)
+    {
+        skeleton_work_weights_vertices_kept(&(SkeletonWorkCfg){.state = args->state, .owns = args->owns});
+    }
     return 1;
 }
 
@@ -900,21 +905,47 @@ int skeleton_act_weights_kept(const SkeletonActCfg *args)
                       .room_out = args->owns->weights_other, .owner = g_skeleton_owner);
 }
 
-int skeleton_act_weights_loop_picked(const SkeletonActCfg *args)
+// the bits of the edge loop under the press on the mesh of the lead into `picks`: 1 where the press is on an edge
+static int weights_loop_found(const SkeletonActCfg *args, unsigned long long *picks)
 {
     // the read gives the mesh of the selection
     skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
     float image[2] = {0.0f, 0.0f};
-    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
     const float scale =
         (args->owns->weights->ready && args->owns->weights->mesh)
             ? EMBED_CALL(reddo2d_mesh_place.imaged, Reddo2dMeshPlaceCfg, .mesh_read = args->owns->mesh_text,
                          .x = args->press_editor_cfg->x, .y = args->press_editor_cfg->y, .place_out = image)
             : 0.0f;
-    if ((scale == 0.0f) ||
-        !EMBED_CALL(reddo2d_edit_mesh.edge_picked, Reddo2dEditCfg, .mesh_read = args->owns->mesh_text, .x = image[0],
-                    .y = image[1], .grip = args->press_editor_cfg->grip * scale, .picks_out = picks,
-                    .options = REDDO2D_MESH_LOOP))
+    return (scale != 0.0f) &&
+           EMBED_CALL(reddo2d_edit_mesh.edge_picked, Reddo2dEditCfg, .mesh_read = args->owns->mesh_text, .x = image[0],
+                      .y = image[1], .grip = args->press_editor_cfg->grip * scale, .picks_out = picks,
+                      .options = REDDO2D_MESH_LOOP);
+}
+
+int skeleton_act_weights_loop_picked(const SkeletonActCfg *args)
+{
+    const unsigned int shape = args->owns->shape->shape;
+    const unsigned long long bones = args->owns->weights->picks;
+    const unsigned int count = args->state->weights_others->count;
+    unsigned int slots[R2D_SKELETON_WEIGHTS_MESHES];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = slots, .src = args->state->weights_others->slot, .bytes = sizeof(slots));
+    unsigned long long picks[REDDO2D_EDIT_VERTEX_WORDS] = {0ULL};
+    unsigned int slot = shape - 1u;
+    int found = weights_loop_found(args, picks);
+    // an edge of another attachment of the selection takes the press where the lead has none there
+    for (unsigned int other = 0u; !found && (other < count); other += 1u)
+    {
+        args->owns->shape->shape = slots[other] + 1u;
+        found = weights_loop_found(args, picks);
+        slot = found ? slots[other] : slot;
+    }
+    if (args->owns->shape->shape != shape)
+    {
+        args->owns->shape->shape = shape;
+        skeleton_act_weights_table_read(&(SkeletonActCfg){.state = args->state, .owns = args->owns});
+        args->owns->weights->picks = bones;
+    }
+    if (!found)
     {
         return 0;
     }
@@ -923,9 +954,13 @@ int skeleton_act_weights_loop_picked(const SkeletonActCfg *args)
         skeleton_edit_paths_picks_put(
             &(SkeletonEditCfg){.state = args->state, .owns = args->owns, .vertex = REDDO2D_NONE});
     }
-    for (unsigned int word = 0u; word < REDDO2D_EDIT_VERTEX_WORDS; word += 1u)
+    unsigned long long *const own =
+        (slot == (shape - 1u)) ? args->owns->shape->vertex_picks
+                               : skeleton_work_weights_vertices(
+                                     &(SkeletonWorkCfg){.state = args->state, .owns = args->owns, .slot = slot});
+    for (unsigned int word = 0u; (own != NULL) && (word < REDDO2D_EDIT_VERTEX_WORDS); word += 1u)
     {
-        args->owns->shape->vertex_picks[word] |= picks[word];
+        own[word] |= picks[word];
     }
     skeleton_call_order_followed(&(SkeletonCallCfg){.state = args->state, .owns = args->owns});
     return 1;

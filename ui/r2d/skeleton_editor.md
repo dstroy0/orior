@@ -1091,9 +1091,12 @@ name moves the selected bones in the order of the list. A right press on a name 
 viewport.
 
 With several attachments in the selection, the list has the bones that all of them have, in the order of the last one.
-The actions and the brushes work on each attachment, as one step of undo. Selected vertices belong to the
-last attachment, and an action or a brush with them changes it alone. A bone that the list does not have is gray in the
-viewport.
+The actions and the brushes work on each attachment, as one step of undo. A bone that the list does not have is gray in
+the viewport.
+
+With the Weights tool, each attachment of the selection has its own selected vertices, as in Spine 4.3. A press, a box
+and Ctrl+A select vertices on all of them. A change then works on the selected vertices alone, and an attachment with
+none stays as it is. Copy and Paste of the weights of vertices work on the last attachment.
 
 An action that shows nothing by itself gives a toast, as in Spine. A toast stands at the foot of the viewport for two
 seconds, with the action and the count of the things that it took. Copy and Paste give one, and so does Weld. Delete
