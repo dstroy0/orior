@@ -9,7 +9,11 @@
     {
       "title": "menu.file",
       "items": [
+        { "label": "menu.file.new-project", "command": "new-project", "args": "[skeleton]", "keys": "Ctrl+N" },
+        { "label": "menu.file.open-project", "command": "open-project", "args": "[skeleton|game]", "keys": "Ctrl+O" },
+        "-",
         { "label": "menu.file.save", "command": "save", "keys": "Ctrl+S" },
+        { "label": "menu.file.save-as", "command": "save-as", "args": "[file]", "keys": "Ctrl+Shift+S" },
         { "label": "menu.file.r2d-backups", "command": "r2d-backups" },
         "-",
         { "label": "menu.file.r2d-export", "command": "r2d-export", "keys": "Ctrl+E" },
@@ -171,6 +175,11 @@
       ]
     },
     {
+      "title": "menu.r2d",
+      "popup": true,
+      "items": []
+    },
+    {
       "title": "menu.preferences",
       "popup": true,
       "items": [
@@ -211,6 +220,7 @@
             { "label": "menu.preferences.spine.highlight-attachments", "command": "highlight-attachments", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.highlight-smoothing", "command": "highlight-smoothing", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.missing-images", "command": "missing-images", "args": "[on|off]", "setting": true },
+            { "label": "menu.preferences.spine.default-timeline-fps", "command": "default-timeline-fps", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.automatic-backup", "command": "automatic-backup", "args": "<count>", "setting": true },
             { "label": "menu.preferences.spine.middle-mouse-pans", "command": "middle-mouse-pans", "args": "[on|off]", "setting": true },
             { "label": "menu.preferences.spine.pan-momentum", "command": "pan-momentum", "args": "[on|off]", "setting": true },

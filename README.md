@@ -106,6 +106,10 @@ and a press on a row selects it. An arrow opens or closes a row, and with Alt ea
 The Inspector at the right shows a section for each statement of the selection, with its keys. A press on
 the head of a section closes or opens it. Enter writes a key into the text.
 
+**File > New Project** (Ctrl+N) makes a skeleton with a root bone, and **Open Project** (Ctrl+O) opens a
+skeleton or a game. **Save As** (Ctrl+Shift+S) goes on in another file. A window that closes with unsaved
+changes asks first.
+
 The Project stands at the foot, as in the Unity editor, with the folders and the files of the tree. A
 double press on a `.game` or a `.skeleton` opens it in a window of r2d, and another file opens in tabvla.
 **Window > Project** (Ctrl+5) shows it.

@@ -592,6 +592,9 @@ static int r2d_row_found(const R2d *r2d, const char *command, Input *place)
 // view, and the press of a row runs its command and closes the menu. A row of the other kind of file does nothing
 static void r2d_menus_checked(R2d *r2d)
 {
+    unsigned int menu = 0u;
+    cli_check(command_line_menu_by_name(&(CommandsWordCfg){.word_text = "r2d", .menu_pointer = &menu}),
+              "the menu r2d takes each command of the command line, and the bar does not show it");
     static const char *const s_titles[] = {"File", "Edit", "Assets", "GameObject", "Component", "Window", "Help"};
     const unsigned int count = (unsigned int)(sizeof(s_titles) / sizeof(s_titles[0]));
     int named = (menu_titles() == count) && (r2d->menubar.titles == count);

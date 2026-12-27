@@ -117,10 +117,13 @@ int r2d_help_run(const R2dCfg *args)
 // the command of Import Spine Skeleton in the menus
 #define R2D_COMMAND_IMPORT "import-spine"
 
-// The one picker of the program: the path that the person chose, and whether the person chose one. Then come whether
-// the window waits for the picker, and the ticket of its job. The window reads the path after that ticket ends
+// The one picker of the program: the command that takes the path, and what the picker picks, PICK_*. Then come the path
+// that the person chose, and whether the person chose one. Last come whether the window waits for the picker, and the
+// ticket of its job. The window reads the path after that ticket ends
 typedef struct
 {
+    const char *command;
+    unsigned int type;
     char path[PATH_MAX_LEN];
     int chosen;
     int open;
@@ -176,7 +179,7 @@ static void r2d_import_picked(void *context)
     // Explicit cast reads the context as the picker that the job gave
     R2dPick *const pick = (R2dPick *)context;
     pick->chosen = EMBED_CALL(path_capacity_internal.file_pick, PathCapacityCtx, .path_out = pick->path,
-                              .capacity_bytes = sizeof(pick->path), .type = PICK_FILE);
+                              .capacity_bytes = sizeof(pick->path), .type = pick->type);
 }
 
 // the wake of the window after the picker. No wake comes where r2d ends first
@@ -191,8 +194,7 @@ static JobWorkers s_pick_workers = JOB_WORKERS_INIT(r2d_job_ran, s_pick_jobs, R2
 static RingJob s_pick_work = {r2d_import_picked, &s_pick};
 static RingJob s_pick_wakes = {r2d_import_woken, NULL};
 
-// the picker of the system opened: 1, or 0 with the reason shown where one is open or none starts
-static int r2d_import_asked(R2d *r2d)
+int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type)
 {
     if (s_pick.open)
     {
@@ -203,6 +205,8 @@ static int r2d_import_asked(R2d *r2d)
     {
         return EMBED_CALL(r2d_refused, R2dCfg, .r2d = r2d, .text = command_line_message("dialog.picker-failed")) == 0;
     }
+    s_pick.command = command;
+    s_pick.type = type;
     s_pick.ticket = job_workers_push(&s_pick_workers, &s_pick_work);
     (void)job_workers_push(&s_pick_workers, &s_pick_wakes);
     s_pick.open = 1;
@@ -213,6 +217,19 @@ void r2d_import_ticked(const R2dCfg *args)
 {
     if (!s_pick.open || !ticket_order_done(&s_pick_workers.jobs, s_pick.ticket))
     {
+        return;
+    }
+    if (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_pick.command, .other = R2D_COMMAND_IMPORT,
+                    .cap = LABEL_MAX_LEN))
+    {
+        // a command of the files takes the whole path as it is (r2d_files.c)
+        const char *const paths[1u] = {s_pick.path};
+        s_pick.open = 0;
+        if (s_pick.chosen)
+        {
+            (void)EMBED_CALL(r2d_command_run, R2dCfg, .r2d = args->r2d, .text = s_pick.command, .words = paths,
+                             .count = 1u, .asking = 1);
+        }
         return;
     }
     char relative[PATH_MAX_LEN] = {0};
@@ -257,7 +274,7 @@ int r2d_import_run(const R2dCfg *args)
     }
     if ((args->count == 0u) && args->asking)
     {
-        return r2d_import_asked(r2d);
+        return r2d_pick_asked(r2d, R2D_COMMAND_IMPORT, PICK_FILE);
     }
     if (args->count == 0u)
     {

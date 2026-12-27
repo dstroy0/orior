@@ -11,14 +11,16 @@
 // percent.
 //
 // The fourth is the size of the checkers of the viewport. The fifth is Smoothing, a step of raster_smooth.h. The sixth
-// is Automatic backup, the minutes between two backups (r2d_backup.h), 0 for off. Then their count
+// is Automatic backup, the minutes between two backups (r2d_backup.h), 0 for off. The seventh is Default timeline FPS,
+// the frames a second of a new skeleton. Then their count
 #define R2D_SKELETON_SIZE_ROW 0u
 #define R2D_SKELETON_SIZE_INDENT 1u
 #define R2D_SKELETON_SIZE_BONE 2u
 #define R2D_SKELETON_SIZE_CHECKERS 3u
 #define R2D_SKELETON_SIZE_SMOOTHING 4u
 #define R2D_SKELETON_SIZE_BACKUP 5u
-#define R2D_SKELETON_SIZES 6u
+#define R2D_SKELETON_SIZE_FPS 6u
+#define R2D_SKELETON_SIZES 7u
 
 // the least and the greatest value of a setting, and the value that it starts with
 typedef struct

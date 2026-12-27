@@ -132,8 +132,15 @@ void r2d_tools_lit(const R2dCfg *args);
 // The command `text` of the Help menu. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is no
 // command of that menu
 int r2d_help_run(const R2dCfg *args);
-// The end of the system's picker of Import Spine Skeleton, which runs the import on the file that the person chose. The
-// path of the file goes from the top of the tree, and a file outside the tree is a refusal
+// The picker of the system opened for `type`, PICK_*, on a worker. The path that the person chooses goes to the command
+// `command`. 1, or 0 with the reason shown where a picker is open or none starts (r2d_import.c)
+int r2d_pick_asked(R2d *r2d, const char *command, unsigned int type);
+// The command `text` of New Project, Open Project or Save As, with the path of its file as its word. With no word, a
+// person gets the picker of the system. 1 where it ran, 0 with the reason said, and REACH_NONE where `text` is another
+// command (r2d_files.c)
+int r2d_files_run(const R2dCfg *args);
+// The end of the system's picker, which runs its command on the file that the person chose. For Import Spine Skeleton,
+// the path of the file goes from the top of the tree, and a file outside the tree is a refusal
 void r2d_import_ticked(const R2dCfg *args);
 // The command `text` of Import Spine Skeleton, with the paths of its files from the top of the tree as its words. The
 // files import as r2d_import_files gives it. Where a person chose the command with no word, the picker of the system

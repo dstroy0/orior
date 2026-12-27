@@ -1301,6 +1301,11 @@ int r2d_command_run(const R2dCfg *args)
     {
         return r2d_backups_opened(r2d);
     }
+    const int filed = r2d_files_run(args);
+    if (filed != REACH_NONE)
+    {
+        return filed;
+    }
     const int driven = r2d_drive_run(args);
     if (driven != REACH_NONE)
     {

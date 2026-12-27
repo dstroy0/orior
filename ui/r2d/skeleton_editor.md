@@ -947,7 +947,7 @@ The gear at the foot of the strip of r2d opens and closes Preferences, and the g
 window is that of tabvla. Settings holds the view settings of the Dopesheet, and then those of the tree. A press on a view
 setting turns it on or off, and orior's folder keeps it for the next start of r2d.
 
-Six settings are numbers, each on a slider. Row height is the height of a row of the Dopesheet and the Graph, 16 to 32
+Seven settings are numbers, each on a slider. Row height is the height of a row of the Dopesheet and the Graph, 16 to 32
 pixels. Tree indentation is the way that a depth of the tree steps in, 4 to 24 pixels. Bone scale is the size of the
 bones in the viewport, 25 to 400 percent. The zooms of the wheel and the slider go down as it goes up, and thus a large
 skeleton fits. Background: Size is the size of the checkers of the viewport, 10 to 120.
@@ -959,6 +959,14 @@ that is not whole has no smoothing.
 Automatic backup is the minutes, 0 to 30, after which a text with changes goes into the folder of the backups. At 0, no
 such copy goes there. A copy of the file also goes there just before each save. The name of a copy ends with its date and
 its time. `Backups` in the menu File opens that folder, `r2d/backups` in orior's folder.
+
+`New Project` in the menu File, or Ctrl+N, makes a skeleton with a root bone at the path of the picker (`r2d_files.c`).
+Its frames a second are those of the setting Default timeline FPS, 1 to 60. `Open Project`, or Ctrl+O, opens a skeleton
+or a game. Each project opens in a window of its own, and a file outside the tree opens with its folder as the top.
+
+`Save As`, or Ctrl+Shift+S, writes the text with its changes to another file. That file opens, and the window of the old
+one closes. The old file stays as its last save left it. At the command line, `imp r2d new-project <file>` and the two
+others take the path, and they do not write over a file.
 
 A close of the window with unsaved changes asks first, with the words of Spine (`r2d_unsaved.c`). `Continue without
 saving` closes the window, `Save and continue` saves the file first, and `Cancel` or Escape leaves the window open.

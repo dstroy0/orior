@@ -138,6 +138,62 @@ static void atlases_checked(void)
     cli_check(text_has(s_file, "end\nimages ./images/\n"), "the skeleton names the folder of its images");
 }
 
+// the command `command` of the menu File on the path `path`, as the door gives it, or as the picker does with `asking`
+static int filed(const char *command, const char *path, int asking)
+{
+    const char *const words[1u] = {path};
+    s_shown_line = mmgr_line_over(s_shown, sizeof(s_shown));
+    const int answer = EMBED_CALL(r2d_files_run, R2dCfg, .r2d = &s_r2d, .text = command, .words = words, .count = 1u,
+                                  .asking = asking);
+    (void)mmgr_line_finish(&s_shown_line);
+    return answer;
+}
+
+// New Project, Open Project and Save As. Each starts this program on its file
+static void files_checked(void)
+{
+    static const char s_made[] =
+        "skeleton skeleton\nx -256\ny -256\nsize 512 512\nfps 24\nbone root\nskin default\nend\n";
+    EMBED_CALL(r2d_skeleton_size.put, R2dSkeletonSizeCfg, .at = R2D_SKELETON_SIZE_FPS, .value = 24u);
+    cli_check(filed("new-project", "fresh", 0) == 1, "New Project makes a skeleton at a path with no end");
+    file_read("fresh.skeleton");
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_file, .other = s_made, .cap = CHECK_FILE_BYTES),
+              "a new skeleton has a root bone and the frames a second of the setting");
+    file_made("kept.skeleton", "skeleton kept\n", 14u);
+    cli_check((filed("new-project", "kept.skeleton", 0) == 0) && text_has(s_shown, "is there already"),
+              "a word of the door does not go over a file");
+    file_read("kept.skeleton");
+    cli_check(text_has(s_file, "skeleton kept\n"), "the file stays as it was");
+    char whole[PATH_MAX_LEN];
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "kept.skeleton", .joined = whole);
+    cli_check(filed("new-project", whole, 1) == 1,
+              "the whole path of the picker goes over the file that a person chose");
+    file_read("kept.skeleton");
+    cli_check(text_has(s_file, "bone root\n"), "and the file is the new skeleton");
+    cli_check((filed("open-project", "fresh.skeleton", 0) == 1) && (filed("open-project", whole, 1) == 1) &&
+                  (filed("open-project", "none.skeleton", 0) == 0) && (filed("open-project", "late.json", 0) == 0),
+              "Open Project takes a skeleton that is there, and no other file");
+    cli_check(filed("save", "fresh.skeleton", 0) == REACH_NONE, "another command is not one of these");
+    EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_r2d.root, .relative = "fresh.skeleton",
+               .joined = s_r2d.path);
+    char why_text[ERR_MSG_MAX_LEN];
+    VerbaLinea why = mmgr_line_over(why_text, sizeof(why_text));
+    s_r2d.viewed = EMBED_CALL(r2d_text.opened, R2dTextCfg, .root = s_r2d.root, .path = "fresh.skeleton",
+                              .key_out = s_r2d.view_key, .err_msg = &why);
+    cli_check(
+        s_r2d.viewed &&
+            EMBED_CALL(r2d_text.replaced, R2dTextCfg, .key = s_r2d.view_key, .text = "; a line\n", .length = 9u) &&
+            (filed("save-as", "other", 0) == 1),
+        "Save As writes a text with a change to another file");
+    file_read("other.skeleton");
+    cli_check(text_has(s_file, "; a line\nskeleton skeleton\n"), "the new file has the change");
+    file_read("fresh.skeleton");
+    cli_check(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_file, .other = s_made, .cap = CHECK_FILE_BYTES),
+              "the old file stays as its last save left it");
+    EMBED_CALL(r2d_text.closed, R2dTextCfg, .key = s_r2d.view_key);
+    s_r2d.viewed = 0;
+}
+
 int program_main(int word_count, char **words)
 {
     (void)words;
@@ -189,5 +245,6 @@ int program_main(int word_count, char **words)
     cli_check(text_has(s_file, "skeleton early\nsize 4 4\n") && text_has(s_file, "\nx -10\ny -100\nsize 40 100\n"),
               "the box of the setup pose gives the place and the size of a head with no place");
     atlases_checked();
+    files_checked();
     return cli_on_check();
 }
