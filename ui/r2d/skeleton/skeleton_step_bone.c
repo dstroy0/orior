@@ -836,6 +836,40 @@ int skeleton_step_value_stepped(const SkeletonStepCfg *args)
                            .continues = 0});
 }
 
+int skeleton_step_bones_stepped_called(const SkeletonStepCfg *args)
+{
+    const SkeletonEditor *const editor = args->state->editor;
+    const SkeletonReadCfg read = {.state = args->state};
+    const int held = skeleton_read_picks_held(&read);
+    R2dSkeletonChangeSteps change = {.bone = skeleton_read_bone_lead(&read), .down = args->args->at};
+    if ((editor->mode != R2D_SKELETON_EDITOR_SETUP) || (change.bone == REDDO2D_NONE))
+    {
+        return 0;
+    }
+    if (held)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = change.picks, .src = args->state->picks->bone_picks,
+                   .bytes = EMBED_SIZEOF(change.picks));
+    }
+    change.picks[change.bone / 64u] |= 1ULL << (change.bone % 64u);
+    skeleton_text_used(&(SkeletonTextCfg){
+        .key = editor->key, .use = r2d_skeleton_change.stepped, .setup = 1, .context = &change, .run = &change.run});
+    const unsigned int line =
+        skeleton_read_run_put(&(SkeletonReadCfg){.state = args->state, .key = editor->key, .run = &change.run});
+    if (line == 0u)
+    {
+        return 0;
+    }
+    skeleton_work_cursor_placed(&(SkeletonWorkCfg){.state = args->state, .key = editor->key, .line_u64 = line});
+    if (held)
+    {
+        skeleton_act_picks_put(
+            &(SkeletonActCfg){.state = args->state, .owns = args->owns, .picks = change.picks, .line_u64 = line});
+    }
+    job_ring_run(args->state->jobs->ring, args->state->jobs->tree_read, EMBED_NULL);
+    return 1;
+}
+
 int skeleton_step_value_flipped_called(const SkeletonStepCfg *args)
 {
     static const char s_flip[] = "*-1";

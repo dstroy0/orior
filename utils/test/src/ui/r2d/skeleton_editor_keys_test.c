@@ -1613,6 +1613,27 @@ static void curves_checked(Work *work, const WindowFrame *frame)
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 
+// Bone Order Up and Bone Order Down on the bones arm and idle, which the selection holds. They go past the bone goal
+// together, and they stay the selection, as the step back shows. The root holds them on the way down
+static void bones_ordered_checked(const char *key)
+{
+    static const char s_begun[] = "bone root.arm length 4\nbone root.idle x 3 length 2\nbone root.goal y 6\n";
+    static const char s_upper[] = "bone root.goal y 6\nbone root.arm length 4\nbone root.idle x 3 length 2\nik reach";
+    cli_check(!EMBED_CALL(r2d_skeleton_value.ordered, R2dSkeletonEditorCfg, .at = 1u) && view_holds(key, s_begun),
+              "Bone Order Down does not take a bone before its parent");
+    cli_check((EMBED_CALL(r2d_skeleton_value.ordered, R2dSkeletonEditorCfg, .at = 0u) == 1) && view_holds(key, s_upper),
+              "Bone Order Up takes the selected bones past the next one");
+    (void)stepped_at(key, 0ULL);
+    cli_check(!EMBED_CALL(r2d_skeleton_value.ordered, R2dSkeletonEditorCfg, .at = 0u), "the last bones do not go up");
+    cli_check((EMBED_CALL(r2d_skeleton_value.ordered, R2dSkeletonEditorCfg, .at = 1u) == 1) && view_holds(key, s_begun),
+              "Bone Order Down takes the same bones back");
+    text_undone(key);
+    cli_check(view_holds(key, s_upper), "one undo takes back a step of both bones");
+    text_undone(key);
+    (void)stepped_at(key, 0ULL);
+    cli_check(view_holds(key, s_begun), "the next undo takes back the first step");
+}
+
 // Key Constrained of Spine. A bone of an ik takes a key of the turn that the ik gives it, and a bone with no constraint
 // takes none. A second one finds the key, and it changes nothing
 static void constrained_checked(Work *work, const WindowFrame *frame)
@@ -1661,6 +1682,9 @@ static void constrained_checked(Work *work, const WindowFrame *frame)
     cli_check(EMBED_CALL(r2d_skeleton_value.flipped, R2dSkeletonEditorCfg, .at = 1u) &&
                   view_holds(key, "bone root.arm length 4 scaleY -1\n"),
               "Scale Y Flip works on y alone");
+    text_undone(key);
+    (void)stepped_at(key, 0ULL);
+    bones_ordered_checked(key);
     EMBED_CALL(r2d_skeleton_editor.closed, R2dSkeletonEditorCfg, .key = key);
 }
 

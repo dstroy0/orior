@@ -526,6 +526,27 @@ void r2d_skeleton_change_slotted(const Reddo2dSkeleton *skeleton, void *context)
     change_keyed(skeleton, (R2dSkeletonChangeKeys *)context, skeleton->count.slots, reddo2d_edit_slots.keyed);
 }
 
+void r2d_skeleton_change_stepped(const Reddo2dSkeleton *skeleton, void *context)
+{
+    R2dSkeletonChangeSteps *const change = (R2dSkeletonChangeSteps *)context;
+    VerbaLinea out;
+    // the statements change places, and the text gains one line end at most
+    if ((change->bone >= skeleton->count.bones) || !change_begun(&change->run, change->run.length + 2u, &out))
+    {
+        return;
+    }
+    unsigned int places[2] = {0u, 0u};
+    unsigned int line = 0u;
+    unsigned long long picks[REDDO2D_BONES / 64u];
+    const int made =
+        EMBED_CALL(reddo2d_edit_bones.stepped, Reddo2dEditCfg, .skeleton_read = skeleton, .bone = change->bone,
+                   .keep = change->down, .vertex_picks = change->picks, .picks_out = picks, .text = change->run.text,
+                   .length = change_length(&change->run), .out = &out, .places_out = places, .lines_out = &line);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = change->picks, .src = picks, .bytes = EMBED_SIZEOF(picks));
+    EMBED_CALL(r2d_skeleton_run.made, R2dSkeletonRunCfg, .run = &change->run, .places_read = places, .bytes = out.at,
+               .line = made ? line : 0u);
+}
+
 void r2d_skeleton_change_drawn(const Reddo2dSkeleton *skeleton, void *context)
 {
     R2dSkeletonChangeDrawn *const change = (R2dSkeletonChangeDrawn *)context;

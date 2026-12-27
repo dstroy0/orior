@@ -822,6 +822,24 @@ EMBED_TABLE_STORAGE Reddo2dEditBoneNs reddo2d_edit_bone EMBED_UNUSED = {
     .inherited = reddo2d_edit_bone_inherited,
 };
 
+// Bone Order Up of Spine for `keep` 0, and Bone Order Down for 1. Each bone whose bit is in `vertex_picks` draws one
+// place later or earlier, and it stays after its parent. The bones under a bone go up with it where they must. A bone
+// with no place to go stays.
+//
+// The change goes onto `out` as one run of the `length` bytes at `text`. The first line goes into `places_out`, and
+// then the line after the last. The bits of the same bones at their new places go into `picks_out`, and the new line of
+// the bone `bone` into `lines_out`. 1, or 0 where no bone moves or `out` is full (edit_bone_order.c)
+int reddo2d_edit_bones_stepped(const Reddo2dEditCfg *args);
+
+typedef struct
+{
+    int (*stepped)(const Reddo2dEditCfg *args);
+} Reddo2dEditBonesNs;
+EMBED_TABLE_LAYOUT(Reddo2dEditBonesNs, stepped);
+EMBED_TABLE_STORAGE Reddo2dEditBonesNs reddo2d_edit_bones EMBED_UNUSED = {
+    .stepped = reddo2d_edit_bones_stepped,
+};
+
 // The statements of the slots of `skeleton_read` whose bits are in `vertex_picks` onto `out`, each with a new value for
 // the key `key_word`, as `reddo2d_edit_bone_keyed` does it for bones (edit_bone.c)
 int reddo2d_edit_slots_keyed(const Reddo2dEditCfg *args);

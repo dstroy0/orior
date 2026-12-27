@@ -85,6 +85,9 @@ int r2d_skeleton_value_keyed(const R2dSkeletonEditorCfg *args);
 // Scale X Flip of Spine 4.3 for `at` 0, and Scale Y Flip for 1. The scale of each selected bone or attachment takes the
 // other sign. 1 where the selection changed
 int r2d_skeleton_value_flipped(const R2dSkeletonEditorCfg *args);
+// Bone Order Up of Spine 4.3 for `at` 0, and Bone Order Down for 1, in setup mode. Each selected bone draws one place
+// later or earlier. 1 where the text changed
+int r2d_skeleton_value_ordered(const R2dSkeletonEditorCfg *args);
 
 typedef struct
 {
@@ -94,8 +97,9 @@ typedef struct
     int (*turned)(const R2dSkeletonEditorCfg *args);
     int (*keyed)(const R2dSkeletonEditorCfg *args);
     int (*flipped)(const R2dSkeletonEditorCfg *args);
+    int (*ordered)(const R2dSkeletonEditorCfg *args);
 } R2dSkeletonValueNs;
-EMBED_TABLE_LAYOUT(R2dSkeletonValueNs, pressed, held, dragged, turned, keyed, flipped);
+EMBED_TABLE_LAYOUT(R2dSkeletonValueNs, pressed, held, dragged, turned, keyed, flipped, ordered);
 EMBED_TABLE_STORAGE R2dSkeletonValueNs r2d_skeleton_value EMBED_UNUSED = {
     .pressed = r2d_skeleton_value_pressed,
     .held = r2d_skeleton_value_held,
@@ -103,6 +107,7 @@ EMBED_TABLE_STORAGE R2dSkeletonValueNs r2d_skeleton_value EMBED_UNUSED = {
     .turned = r2d_skeleton_value_turned,
     .keyed = r2d_skeleton_value_keyed,
     .flipped = r2d_skeleton_value_flipped,
+    .ordered = r2d_skeleton_value_ordered,
 };
 
 // The camera `at`, R2D_SKELETON_CAMERA_*, at the zoom `zoom`, with the place `x`, `y` of the frame at its middle. A

@@ -129,6 +129,16 @@ typedef struct
     unsigned int line;
 } R2dSkeletonChangeWord;
 
+// A step of the picked bones in the order that they draw in: its run, the lead bone, and 1 for a step down. Then come
+// the bits of the bones, which take their new places
+typedef struct
+{
+    R2dSkeletonRun run;
+    unsigned int bone;
+    unsigned int down;
+    unsigned long long picks[REDDO2D_BONES / 64u];
+} R2dSkeletonChangeSteps;
+
 // the change of a R2dSkeletonChangeAttachment
 void r2d_skeleton_change_attachment(const Reddo2dSkeleton *skeleton, void *context);
 // the change of a R2dSkeletonChangeBones
@@ -205,6 +215,8 @@ void r2d_skeleton_change_drawn(const Reddo2dSkeleton *skeleton, void *context);
 // The new line of a R2dSkeletonChangeLine, the context of `args`, from the text of `args`. The caller puts it into the
 // view after the walk of the text
 void r2d_skeleton_change_stated(const EachTextLengthCfg *args);
+// the change of a R2dSkeletonChangeSteps
+void r2d_skeleton_change_stepped(const Reddo2dSkeleton *skeleton, void *context);
 
 typedef struct
 {
@@ -224,9 +236,10 @@ typedef struct
     void (*stated)(const EachTextLengthCfg *args);
     void (*head)(const Reddo2dSkeleton *skeleton, void *context);
     void (*images)(const Reddo2dSkeleton *skeleton, void *context);
+    void (*stepped)(const Reddo2dSkeleton *skeleton, void *context);
 } R2dSkeletonChangeNs;
 EMBED_TABLE_LAYOUT(R2dSkeletonChangeNs, attachment, bones, order, cleaned, layered, exported, rate, block, tint, word,
-                   boned, slotted, drawn, stated, head, images);
+                   boned, slotted, drawn, stated, head, images, stepped);
 EMBED_TABLE_STORAGE R2dSkeletonChangeNs r2d_skeleton_change EMBED_UNUSED = {
     .attachment = r2d_skeleton_change_attachment,
     .bones = r2d_skeleton_change_bones,
@@ -244,6 +257,7 @@ EMBED_TABLE_STORAGE R2dSkeletonChangeNs r2d_skeleton_change EMBED_UNUSED = {
     .stated = r2d_skeleton_change_stated,
     .head = r2d_skeleton_change_head,
     .images = r2d_skeleton_change_images,
+    .stepped = r2d_skeleton_change_stepped,
 };
 
 #endif

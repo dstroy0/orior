@@ -1017,6 +1017,11 @@ that key to the new one is then linear. Thus the value holds between the two. Th
 Scale X Flip and Scale Y Flip of the menu Skeleton give the scale of each selected bone or attachment the other sign.
 Preferences gives them keys.
 
+Bone Order Up and Bone Order Down of the menu Skeleton change the order that the bones draw in, in setup mode. A step up
+draws each selected bone over the next bone, and a step down draws it under the bone before it. A bone stays after its
+parent in the text. Thus the bones under it go up with it, and it does not go down past its parent. Preferences gives
+the two commands keys.
+
 Key Constrained of the menu Skeleton keys the selected bones as their constraints leave them, as in Spine 4.3. Thus it
 turns the motion of an ik or of a physics constraint into keys. A tool whose values no constraint changed takes no key.
 The command has no hotkey at the start.

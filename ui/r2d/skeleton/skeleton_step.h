@@ -704,6 +704,8 @@ int skeleton_step_files_merged_called(const SkeletonStepCfg *args);
 int skeleton_step_files_synced(const SkeletonStepCfg *args);
 // the PSD file of the row `at` with its settings into the pane Import PSD, which opens
 void skeleton_step_files_settled(const SkeletonStepCfg *args);
+// the work of `r2d_skeleton_value_ordered` (skeleton_editor_bone.h)
+int skeleton_step_bones_stepped_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_value_flipped` (skeleton_editor_bone.h)
 int skeleton_step_value_flipped_called(const SkeletonStepCfg *args);
 // the work of `r2d_skeleton_value_pressed` (skeleton_editor.h)

@@ -3410,6 +3410,11 @@ static int skeleton_editor_tree_followed(void)
 // In setup mode the statement of the bone takes the value, and Rotate shows 0 to 360. In animate mode the value is a
 // change of the bone, which Auto Key or K keys, as a drag in the viewport is (skeleton_editor.c)
 
+int r2d_skeleton_value_ordered(const R2dSkeletonEditorCfg *args)
+{
+    return skeleton_step_bones_stepped_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});
+}
+
 int r2d_skeleton_value_flipped(const R2dSkeletonEditorCfg *args)
 {
     return skeleton_step_value_flipped_called(&(SkeletonStepCfg){.state = &s_state, .owns = &s_own, .args = args});

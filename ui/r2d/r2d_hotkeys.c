@@ -74,6 +74,12 @@ static void act_flipped(unsigned int at)
     (void)EMBED_CALL(r2d_skeleton_value.flipped, R2dSkeletonEditorCfg, .at = at);
 }
 
+// each selected bone drawn one place later for `at` 0, and one place earlier for 1
+static void act_bones_ordered(unsigned int at)
+{
+    (void)EMBED_CALL(r2d_skeleton_value.ordered, R2dSkeletonEditorCfg, .at = at);
+}
+
 // the filter `at` turned in the view on show at the foot, the Dopesheet or the Graph
 static void act_filtered(unsigned int at)
 {
@@ -180,6 +186,8 @@ static const Hotkey s_hotkeys[] = {
     {.command = "key-constrained", .act = act_constrained, .animates = 1},
     {.command = "scale-x-flip", .act = act_flipped},
     {.command = "scale-y-flip", .act = act_flipped, .at = 1u},
+    {.command = "bone-order-up", .act = act_bones_ordered},
+    {.command = "bone-order-down", .act = act_bones_ordered, .at = 1u},
     {.command = "play-forward", .act = act_played, .at = R2D_SKELETON_EDITOR_PLAY, .animates = 1},
     {.command = "play-backward", .act = act_played, .at = R2D_SKELETON_EDITOR_REVERSE, .animates = 1},
     {.command = "first-frame", .act = act_played, .at = R2D_SKELETON_EDITOR_FIRST, .animates = 1},
