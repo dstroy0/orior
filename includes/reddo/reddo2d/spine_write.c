@@ -266,6 +266,11 @@ static void spine_constraints_put(SpineWrite *write, unsigned int kind)
         spine_write_opened(write, NULL, '{');
         spine_write_record_put(write, record, &source);
         spine_write_closed(write, '}');
+        // the maps of a transform are no keys of its record
+        if (constraint->maps != 0u)
+        {
+            spine_write_lost(write, "transform", "properties");
+        }
     }
     if (record != REDDO2D_NONE)
     {

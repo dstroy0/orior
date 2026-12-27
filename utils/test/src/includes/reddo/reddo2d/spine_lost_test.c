@@ -218,6 +218,20 @@ static void slider_checked(void)
               "the file has the animations, and nothing of the slider");
 }
 
+// the maps, the clamp and the localTarget of a transform stay out of an export in an older version, with a warning each
+static void maps_checked(void)
+{
+    static const char s_mapped[] = "skeleton mapped\nsize 8 8\nbone root\nbone root.lead\nbone root.follow\n"
+                                   "transform dial bones root.follow target root.lead local true localTarget false "
+                                   "clamp true rotate.x \"0 0 9 1\"\n";
+    cli_check((exported(s_mapped, sizeof(s_mapped) - 1u, 0u, "mapped") == REDDO2D_UNKNOWN) && (s_line == 6u),
+              "the newest version refuses a map at its line");
+    answer_checked(exported(s_mapped, sizeof(s_mapped) - 1u, CHECK_41, "mapped"), "mapped");
+    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "properties")), "a map gives its warning");
+    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "clamp")), "the clamp gives its warning");
+    cli_check(text_has(s_notes, sizeof(s_notes), CHECK_NOTE("6", "localTarget")), "localTarget gives its warning");
+}
+
 // A sample of an older version of Spine: its path under build/spine_samples, the place of its version and its name.
 // `near` is 1 where a curve moves a value by less than a hundredth. A float does not hold each part of such a step, and
 // the last digit of a handle can then differ from trip to trip
@@ -333,6 +347,7 @@ int program_main(int word_count, char **words)
     cli_check_folder("spine_lost", s_root);
     versions_checked();
     slider_checked();
+    maps_checked();
     meshes_checked();
     turns_checked();
     samples_checked();

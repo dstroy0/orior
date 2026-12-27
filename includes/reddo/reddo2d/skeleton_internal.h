@@ -26,6 +26,8 @@ _Static_assert(REDDO2D_CONSTRAINT_VALUES <= 32u, "the values of a record must fi
 #define SKELETON_WORDS_SEQUENCE 9u
 #define SKELETON_WORDS_PROPERTY 10u
 #define SKELETON_WORDS_TABLES 11u
+// the numbers of a map of a transform constraint
+#define SKELETON_MAP_NUMBERS 4u
 
 // The records of the ruleset of a skeleton (rulesets/skeleton.rrs). The constraints stand in the order of their kinds,
 // and the types of an attachment from SKELETON_RULES_REGION in the order of their codes. SKELETON_RULES_KEYED is the

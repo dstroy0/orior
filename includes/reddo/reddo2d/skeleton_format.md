@@ -261,13 +261,33 @@ place of the constraint in the order of the pose, and `skin`, a truth. `bones` t
 | Kind | Keys |
 |---|---|
 | `ik` | `bones` (1 or 2), `target`, `mix`, `softness`, `bendPositive`, `compress`, `stretch`, `uniform` |
-| `transform` | `bones`, `target`, `rotation`, `x`, `y`, `scaleX`, `scaleY`, `shearY`, `mixRotate`, `mixX`, `mixY`, `mixScaleX`, `mixScaleY`, `mixShearY`, `local`, `relative` |
+| `transform` | `bones`, `target`, `rotation`, `x`, `y`, `scaleX`, `scaleY`, `shearY`, `mixRotate`, `mixX`, `mixY`, `mixScaleX`, `mixScaleY`, `mixShearY`, `local`, `localTarget`, `relative`, `clamp`, and a key for each map |
 | `path` | `bones`, `target` (a `slot`), `positionMode`, `spacingMode`, `rotateMode`, `rotation`, `position`, `spacing`, `mixRotate`, `mixX`, `mixY` |
 | `physics` | `bone`, `x`, `y`, `rotate`, `scaleX`, `shearX`, `limit`, `fps`, `inertia`, `strength`, `damping`, `mass`, `wind`, `gravity`, `mix`, and the same seven with `Global` after them |
 | `slider` | `animation`, `time`, `mix`, `loop`, `additive`, `bone`, `property`, `local`, `from`, `to`, `scale`, `max` |
 
 `positionMode` is `fixed` or `percent`. `spacingMode` is `length`, `fixed`, `percent` or `proportional`. `rotateMode` is
 `tangent`, `chain` or `chainScale`. A value that a constraint leaves out takes the value that Spine gives it.
+
+A transform constraint takes the properties of its `target` to its bones, as in Spine 4.3. `local` reads the target in
+its parent, and `localTarget` moves the bones in their parents. `localTarget` takes the value of `local` where it is
+absent.
+
+`rotation`, `x`, `y`, `scaleX`, `scaleY` and `shearY` go onto the properties of the target. With `relative true` a value goes onto that of the bone. Else it takes the place of that value, by its mix.
+
+A map takes one property to another. Its key is the property of the target, a dot, and the property of the bones, as
+`rotate.x`. The properties are `rotate`, `x`, `y`, `scaleX`, `scaleY` and `shearY`.
+
+The value of a map has four numbers in
+quotes: the offset of the target, the offset of the bones, the maximum and the scale. The bones take their offset plus
+the scale for each unit of the target past its offset. `clamp true` keeps that value between the offset of the bones
+and the maximum. A turn in the world goes from 0 down to -360 degrees.
+
+With no map, each property goes to itself. With one map or more, only those maps move the bones.
+
+```
+transform dial bones face.needle target face.knob local true clamp true x.rotate "0 0 90 4.5"
+```
 
 A physics constraint gives its bone springs, as Spine gives them. `x` and `y` follow the moves of the bone, `rotate`
 and `shearX` follow the turn of its tip, and `scaleX` follows the stretch of its tip. Each is a weight from 0 to 1,

@@ -73,6 +73,8 @@ row mixScaleY mixScaleY number from mixScaleX
 row mixShearY mixShearY number default 1
 row local local truth default false
 row relative relative truth default false
+row localTarget localTarget truth from local
+row clamp clamp truth default false
 row bones bones bones
 row target target bone
 

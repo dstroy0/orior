@@ -128,6 +128,8 @@ typedef struct
 #define REDDO2D_TRANSFORM_MIX_SHEAR_Y 13u
 #define REDDO2D_TRANSFORM_LOCAL 14u
 #define REDDO2D_TRANSFORM_RELATIVE 15u
+#define REDDO2D_TRANSFORM_LOCAL_TARGET 16u
+#define REDDO2D_TRANSFORM_CLAMP 17u
 
 // The values of a `path`. The modes are codes in the order of their words in skeleton_format.md
 #define REDDO2D_PATH_POSITION_MODE 2u
@@ -355,9 +357,27 @@ typedef struct
     unsigned int end_line;
 } Reddo2dSkin;
 
+// A map of a transform constraint: a property of the target and a property of its bones, each one of
+// REDDO2D_PROPERTY_*. The value `from_offset` of the first gives `offset` of the second, and each unit past it gives
+// `scale`. With `clamp`, the second stays between `offset` and `max`
+typedef struct
+{
+    unsigned int from;
+    unsigned int to;
+    float from_offset;
+    float offset;
+    float max;
+    float scale;
+} Reddo2dTransformMap;
+
+// the count of the properties, and the most maps of a constraint, one for each pair of them
+#define REDDO2D_PROPERTIES 6u
+#define REDDO2D_TRANSFORM_MAPS (REDDO2D_PROPERTIES * REDDO2D_PROPERTIES)
+
 // A constraint: its kind, its chain, and the chain of its target with the place of the target. Then its bones in the
 // table of links, its given values, and its line. The target of a slider is an animation, and its bone, where it has
-// one, is the bone that it reads
+// one, is the bone that it reads. Last come the maps of a transform and their count. With none, each property maps to
+// itself
 typedef struct
 {
     unsigned int kind;
@@ -369,6 +389,8 @@ typedef struct
     unsigned int given;
     unsigned int line;
     double value[REDDO2D_CONSTRAINT_VALUES];
+    unsigned int maps;
+    Reddo2dTransformMap map[REDDO2D_TRANSFORM_MAPS];
 } Reddo2dConstraint;
 
 // An attachment: its type, its name in the `slot`, the image that `path` names, or for a clip the `slot` where it

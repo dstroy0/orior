@@ -105,6 +105,94 @@ static unsigned int skeleton_record_read(SkeletonRead *read, const StatementWord
                                     : answer;
 }
 
+// The map that the word `word` names, as the property of the target, a dot, and the property of the bones, into `map`.
+// 1, or 0 for a word that names none
+static int skeleton_map_named(StatementWord word, Reddo2dTransformMap *map)
+{
+    const StatementWords *const properties = &skeleton_words()[SKELETON_WORDS_PROPERTY];
+    const char *const dot = (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = word.text, .val = (unsigned char)'.',
+                                                     .bytes = word.length);
+    if (dot == NULL)
+    {
+        return 0;
+    }
+    // the dot lies inside the word, which is below REDDO2D_STATEMENT bytes
+    const unsigned int length = (unsigned int)(dot - word.text);
+    const StatementWord from = {.text = word.text, .length = length};
+    const StatementWord to = {.text = dot + 1, .length = word.length - length - 1u};
+    return (statement_code(from, properties, &map->from) == REDDO2D_READ) &&
+           (statement_code(to, properties, &map->to) == REDDO2D_READ);
+}
+
+// The four numbers of the word `word` of a map into `map`. The answer is REDDO2D_READ, or a refusal
+static unsigned int skeleton_map_read(StatementWord word, Reddo2dTransformMap *map)
+{
+    float *const numbers[SKELETON_MAP_NUMBERS] = {&map->from_offset, &map->offset, &map->max, &map->scale};
+    StatementWord words[SKELETON_MAP_NUMBERS];
+    unsigned int count = 0u;
+    // a word past the numbers of a map would pass the table
+    for (unsigned int at = 0u; at < word.length;)
+    {
+        at += (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = word.text + at, .cap = word.length - at,
+                                       .other = " \t");
+        const unsigned int length = (unsigned int)EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = word.text + at,
+                                                             .cap = word.length - at, .other = " \t");
+        if ((length != 0u) && (count == SKELETON_MAP_NUMBERS))
+        {
+            return REDDO2D_WORD_COUNT;
+        }
+        if (length != 0u)
+        {
+            words[count] = (StatementWord){.text = word.text + at, .length = length};
+            count += 1u;
+        }
+        at += length;
+    }
+    unsigned int answer = (count == SKELETON_MAP_NUMBERS) ? REDDO2D_READ : REDDO2D_WORD_COUNT;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < SKELETON_MAP_NUMBERS); at += 1u)
+    {
+        double number = 0.0;
+        answer = statement_number(words[at], &number);
+        // a place, a turn and a scale are far inside the range of a float
+        *numbers[at] = (float)number;
+    }
+    return answer;
+}
+
+// The maps of the transform `constraint` from the `count` words `words` of its keys. The other words go to `left`, and
+// their count to `left_count`. A map is a key with one word, and thus the list of the bones ends before it. The answer
+// is REDDO2D_READ, or a refusal
+static unsigned int skeleton_maps_read(const StatementWord *words, unsigned int count, Reddo2dConstraint *constraint,
+                                       StatementWord *left, unsigned int *left_count)
+{
+    unsigned int answer = REDDO2D_READ;
+    *left_count = 0u;
+    for (unsigned int at = 0u; (answer == REDDO2D_READ) && (at < count); at += 1u)
+    {
+        Reddo2dTransformMap map;
+        if (!skeleton_map_named(words[at], &map))
+        {
+            left[*left_count] = words[at];
+            *left_count += 1u;
+            continue;
+        }
+        at += 1u;
+        answer = (at < count) ? skeleton_map_read(words[at], &map) : REDDO2D_WORD_COUNT;
+        for (unsigned int own = 0u; (answer == REDDO2D_READ) && (own < constraint->maps); own += 1u)
+        {
+            const int same = (constraint->map[own].from == map.from) && (constraint->map[own].to == map.to);
+            answer = same ? REDDO2D_TWICE : answer;
+        }
+        if (answer == REDDO2D_READ)
+        {
+            // each pair of properties comes once, and thus the table has room for it
+            constraint->map[constraint->maps] = map;
+            constraint->maps += 1u;
+        }
+    }
+    return answer;
+}
+
 // A skin, which opens its block, or a constraint of the kind `kind`, with their keys. The answer is REDDO2D_READ, or a
 // refusal
 static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord *words, unsigned int count,
@@ -158,7 +246,16 @@ static unsigned int skeleton_linked_read(SkeletonRead *read, const StatementWord
     record.first_link = &constraint->first_link;
     record.link_count = &constraint->links;
     skeleton->count.constraints += (answer == REDDO2D_READ) ? 1u : 0u;
-    return (answer == REDDO2D_READ) ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
+    if ((answer != REDDO2D_READ) || (kind != REDDO2D_CONSTRAINT_TRANSFORM))
+    {
+        return (answer == REDDO2D_READ)
+                   ? statement_keys_read(read->text, skeleton_words(), words + 2u, count - 2u, &record)
+                   : answer;
+    }
+    StatementWord left[REDDO2D_WORDS];
+    unsigned int left_count = 0u;
+    answer = skeleton_maps_read(words + 2u, count - 2u, constraint, left, &left_count);
+    return (answer == REDDO2D_READ) ? statement_keys_read(read->text, skeleton_words(), left, left_count, &record)
                                     : answer;
 }
 

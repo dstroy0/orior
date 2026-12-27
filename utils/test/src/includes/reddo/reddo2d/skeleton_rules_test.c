@@ -64,7 +64,9 @@ static const StatementKey s_transform_keys[] = {{"order", REDDO2D_CONSTRAINT_ORD
                                                 {"mixScaleY", REDDO2D_TRANSFORM_MIX_SCALE_Y, STATEMENT_NUMBER, 0u},
                                                 {"mixShearY", REDDO2D_TRANSFORM_MIX_SHEAR_Y, STATEMENT_NUMBER, 0u},
                                                 {"local", REDDO2D_TRANSFORM_LOCAL, STATEMENT_TRUTH, 0u},
-                                                {"relative", REDDO2D_TRANSFORM_RELATIVE, STATEMENT_TRUTH, 0u}};
+                                                {"relative", REDDO2D_TRANSFORM_RELATIVE, STATEMENT_TRUTH, 0u},
+                                                {"localTarget", REDDO2D_TRANSFORM_LOCAL_TARGET, STATEMENT_TRUTH, 0u},
+                                                {"clamp", REDDO2D_TRANSFORM_CLAMP, STATEMENT_TRUTH, 0u}};
 static const StatementKey s_path_keys[] = {
     {"order", REDDO2D_CONSTRAINT_ORDER, STATEMENT_NUMBER, 0u},
     {"skin", REDDO2D_CONSTRAINT_SKIN, STATEMENT_TRUTH, 0u},

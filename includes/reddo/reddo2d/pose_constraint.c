@@ -1,32 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// pose_constraint.c: the constraints of a pose. An ik constraint and a transform constraint follow IkConstraint and
-// TransformConstraint of the runtimes of Spine, with a skeleton at a scale of 1. A path constraint goes to
-// pose_path.c, a physics constraint goes to pose_physics.c, and a slider goes to pose_slider.c
+// pose_constraint.c: the constraints of a pose. An ik constraint follows IkConstraint of the runtimes of
+// Spine, with a skeleton at a scale of 1. A transform constraint goes to pose_transform.c, and a path constraint goes
+// to pose_path.c. A physics constraint goes to pose_physics.c, and a slider goes to pose_slider.c
 #include "pose_internal.h"
 
 // the least length and the least determinant that the ik divides by
 #define POSE_IK_SMALL 0.0001f
-#define POSE_PI ((float)ARITH_PI)
 
 // a turn in degrees brought into -180 to 180
 static float pose_wrap(float degrees)
 {
     return (degrees > 180.0f) ? (degrees - 360.0f) : ((degrees < -180.0f) ? (degrees + 360.0f) : degrees);
-}
-
-// a turn in radians brought into -pi to pi
-static float pose_wrap_radians(float radians)
-{
-    return (radians > POSE_PI) ? (radians - (2.0f * POSE_PI))
-                               : ((radians < -POSE_PI) ? (radians + (2.0f * POSE_PI)) : radians);
-}
-
-// the applied values of the bone `bone` set, and its matrix taken again
-static void pose_bone_put(Reddo2dPose *pose, unsigned int bone, Reddo2dPoseValues value)
-{
-    pose->bones[bone].applied = value;
-    pose_bone_world(pose, bone);
 }
 
 // The ik of one bone to the place `target_x`, `target_y` in the world at the mix `alpha`, as IkConstraint.apply of one
@@ -79,7 +64,7 @@ static void pose_ik_one(Reddo2dPose *pose, unsigned int bone_at, float target_x,
         }
     }
     value.rotation += turn * alpha;
-    pose_bone_put(pose, bone_at, value);
+    pose_bone_set(pose, bone_at, value);
 }
 
 // The two turns in radians of an ik of two bones whose parent has a scale `scale_x` across and `scale_y` down that
@@ -198,7 +183,7 @@ static unsigned int pose_ik_two(Reddo2dPose *pose, unsigned int parent_at, unsig
         child.x = cx;
         child.y = cy;
         child.rotation = 0.0f;
-        pose_bone_put(pose, child_at, child);
+        pose_bone_set(pose, child_at, child);
         return 1u;
     }
     x = ik->target_x - above.x;
@@ -250,125 +235,15 @@ static unsigned int pose_ik_two(Reddo2dPose *pose, unsigned int parent_at, unsig
     parent_put.scale_y = scale_y;
     parent_put.shear_x = 0.0f;
     parent_put.shear_y = 0.0f;
-    pose_bone_put(pose, parent_at, parent_put);
+    pose_bone_set(pose, parent_at, parent_put);
     Reddo2dPoseValues child_put = child_value;
     const float child_turn =
         pose_wrap(((((turns[1] + os) * POSE_DEGREES) - child_value.shear_x) * s2) + os2 - child_value.rotation);
     child_put.x = cx;
     child_put.y = cy;
     child_put.rotation += child_turn * ik->alpha;
-    pose_bone_put(pose, child_at, child_put);
+    pose_bone_set(pose, child_at, child_put);
     return 1u;
-}
-
-// The transform constraint `values` from the bone `target_at` on the bone `bone_at` in the world, as applyAbsoluteWorld
-// and applyRelativeWorld give it. Then the applied values of the bone come from its new matrix
-static void pose_transform_world(Reddo2dPose *pose, unsigned int bone_at, unsigned int target_at, const float *values)
-{
-    Reddo2dPoseBone *const bone = &pose->bones[bone_at];
-    const Reddo2dPoseBone *const target = &pose->bones[target_at];
-    pose->transforms += 1u;
-    const int relative = values[REDDO2D_TRANSFORM_RELATIVE] != 0.0f;
-    const float reflect = (((target->a * target->d) - (target->b * target->c)) > 0.0f) ? POSE_RADIANS : -POSE_RADIANS;
-    const float offset_rotation = values[REDDO2D_TRANSFORM_ROTATION] * reflect;
-    const float offset_shear = values[REDDO2D_TRANSFORM_SHEAR_Y] * reflect;
-    const float target_turn = arith_atan2_f32(target->c, target->a);
-    const float mix_rotate = values[REDDO2D_TRANSFORM_MIX_ROTATE];
-    if (mix_rotate != 0.0f)
-    {
-        const float turn = relative ? (target_turn + offset_rotation)
-                                    : (target_turn - arith_atan2_f32(bone->c, bone->a) + offset_rotation);
-        const float r = pose_wrap_radians(turn) * mix_rotate;
-        const float cos = arith_cos_f32(r);
-        const float sin = arith_sin_f32(r);
-        const PoseMatrix was = {.a = bone->a, .b = bone->b, .c = bone->c, .d = bone->d};
-        bone->a = (cos * was.a) - (sin * was.c);
-        bone->b = (cos * was.b) - (sin * was.d);
-        bone->c = (sin * was.a) + (cos * was.c);
-        bone->d = (sin * was.b) + (cos * was.d);
-    }
-    const float mix_x = values[REDDO2D_TRANSFORM_MIX_X];
-    const float mix_y = values[REDDO2D_TRANSFORM_MIX_Y];
-    const float offset_x = values[REDDO2D_TRANSFORM_X];
-    const float offset_y = values[REDDO2D_TRANSFORM_Y];
-    const float place_x = (target->a * offset_x) + (target->b * offset_y) + target->world_x;
-    const float place_y = (target->c * offset_x) + (target->d * offset_y) + target->world_y;
-    bone->world_x += (relative ? place_x : (place_x - bone->world_x)) * mix_x;
-    bone->world_y += (relative ? place_y : (place_y - bone->world_y)) * mix_y;
-    const float mix_scale_x = values[REDDO2D_TRANSFORM_MIX_SCALE_X];
-    if (mix_scale_x != 0.0f)
-    {
-        const float target_scale = arith_hypot_f32(target->a, target->c);
-        float scale = arith_hypot_f32(bone->a, bone->c);
-        const float add = values[REDDO2D_TRANSFORM_SCALE_X];
-        scale = relative ? (((target_scale - 1.0f + add) * mix_scale_x) + 1.0f)
-                         : ((scale != 0.0f) ? ((scale + ((target_scale - scale + add) * mix_scale_x)) / scale) : 0.0f);
-        bone->a *= scale;
-        bone->c *= scale;
-    }
-    const float mix_scale_y = values[REDDO2D_TRANSFORM_MIX_SCALE_Y];
-    if (mix_scale_y != 0.0f)
-    {
-        const float target_scale = arith_hypot_f32(target->b, target->d);
-        float scale = arith_hypot_f32(bone->b, bone->d);
-        const float add = values[REDDO2D_TRANSFORM_SCALE_Y];
-        scale = relative ? (((target_scale - 1.0f + add) * mix_scale_y) + 1.0f)
-                         : ((scale != 0.0f) ? ((scale + ((target_scale - scale + add) * mix_scale_y)) / scale) : 0.0f);
-        bone->b *= scale;
-        bone->d *= scale;
-    }
-    const float mix_shear = values[REDDO2D_TRANSFORM_MIX_SHEAR_Y];
-    if (mix_shear > 0.0f)
-    {
-        const float by = arith_atan2_f32(bone->d, bone->b);
-        const float target_shear = arith_atan2_f32(target->d, target->b) - target_turn;
-        const float r = relative ? pose_wrap_radians(target_shear) - (POSE_PI / 2.0f)
-                                 : pose_wrap_radians(target_shear - (by - arith_atan2_f32(bone->c, bone->a)));
-        const float turn = by + ((r + offset_shear) * mix_shear);
-        const float scale = arith_hypot_f32(bone->b, bone->d);
-        bone->b = arith_cos_f32(turn) * scale;
-        bone->d = arith_sin_f32(turn) * scale;
-    }
-    pose_bone_applied(pose, bone_at);
-}
-
-// The transform constraint `values` from the bone `target_at` on the applied values of the bone `bone_at`, as
-// applyAbsoluteLocal and applyRelativeLocal give it
-static void pose_transform_local(Reddo2dPose *pose, unsigned int bone_at, unsigned int target_at, const float *values)
-{
-    Reddo2dPoseValues value = pose->bones[bone_at].applied;
-    const Reddo2dPoseValues *const target = &pose->bones[target_at].applied;
-    const float mix_scale_x = values[REDDO2D_TRANSFORM_MIX_SCALE_X];
-    const float mix_scale_y = values[REDDO2D_TRANSFORM_MIX_SCALE_Y];
-    const float add_x = values[REDDO2D_TRANSFORM_SCALE_X];
-    const float add_y = values[REDDO2D_TRANSFORM_SCALE_Y];
-    if (values[REDDO2D_TRANSFORM_RELATIVE] != 0.0f)
-    {
-        value.rotation +=
-            (target->rotation + values[REDDO2D_TRANSFORM_ROTATION]) * values[REDDO2D_TRANSFORM_MIX_ROTATE];
-        value.x += (target->x + values[REDDO2D_TRANSFORM_X]) * values[REDDO2D_TRANSFORM_MIX_X];
-        value.y += (target->y + values[REDDO2D_TRANSFORM_Y]) * values[REDDO2D_TRANSFORM_MIX_Y];
-        value.scale_x *= ((target->scale_x - 1.0f + add_x) * mix_scale_x) + 1.0f;
-        value.scale_y *= ((target->scale_y - 1.0f + add_y) * mix_scale_y) + 1.0f;
-        value.shear_y += (target->shear_y + values[REDDO2D_TRANSFORM_SHEAR_Y]) * values[REDDO2D_TRANSFORM_MIX_SHEAR_Y];
-        pose_bone_put(pose, bone_at, value);
-        return;
-    }
-    value.rotation +=
-        (target->rotation - value.rotation + values[REDDO2D_TRANSFORM_ROTATION]) * values[REDDO2D_TRANSFORM_MIX_ROTATE];
-    value.x += (target->x - value.x + values[REDDO2D_TRANSFORM_X]) * values[REDDO2D_TRANSFORM_MIX_X];
-    value.y += (target->y - value.y + values[REDDO2D_TRANSFORM_Y]) * values[REDDO2D_TRANSFORM_MIX_Y];
-    if ((mix_scale_x != 0.0f) && (value.scale_x != 0.0f))
-    {
-        value.scale_x = (value.scale_x + ((target->scale_x - value.scale_x + add_x) * mix_scale_x)) / value.scale_x;
-    }
-    if ((mix_scale_y != 0.0f) && (value.scale_y != 0.0f))
-    {
-        value.scale_y = (value.scale_y + ((target->scale_y - value.scale_y + add_y) * mix_scale_y)) / value.scale_y;
-    }
-    value.shear_y +=
-        (target->shear_y - value.shear_y + values[REDDO2D_TRANSFORM_SHEAR_Y]) * values[REDDO2D_TRANSFORM_MIX_SHEAR_Y];
-    pose_bone_put(pose, bone_at, value);
 }
 
 void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint_at, unsigned char *moved)
@@ -424,22 +299,5 @@ void pose_constraint_applied(Reddo2dPose *pose, unsigned int constraint_at, unsi
         }
         return;
     }
-    float mixes = 0.0f;
-    for (unsigned int value = REDDO2D_TRANSFORM_MIX_ROTATE; value <= REDDO2D_TRANSFORM_MIX_SHEAR_Y; value += 1u)
-    {
-        mixes += arith_abs_f32(values[value]);
-    }
-    for (unsigned int link = 0u; (mixes != 0.0f) && (link < constraint->links); link += 1u)
-    {
-        const unsigned int bone = REDDO2D_SKELETON_INDEX(links[link]);
-        if (values[REDDO2D_TRANSFORM_LOCAL] != 0.0f)
-        {
-            pose_transform_local(pose, bone, target_at, values);
-        }
-        else
-        {
-            pose_transform_world(pose, bone, target_at, values);
-        }
-        moved[bone] = 1u;
-    }
+    pose_transform_applied(pose, constraint_at, moved);
 }

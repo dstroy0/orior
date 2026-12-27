@@ -4,8 +4,7 @@
 // Bone.updateWorldTransform of the runtimes of Spine gives it. Then it is the applied values of one bone from its
 // matrix, as Bone.updateAppliedTransform gives them, and the apply of one constraint. The sources of the pose and its
 // tools alone include this (pose.c, pose_animation.c, pose_constraint.c, pose_path.c, pose_physics.c, pose_slider.c,
-// pose_track.c,
-// edit.c, edit_chain.c, edit_vertex.c, edit_knot.c, edit_vertex_write.c)
+// pose_transform.c, pose_track.c, edit.c, edit_chain.c, edit_vertex.c, edit_knot.c, edit_vertex_write.c)
 #ifndef REDDO2D_POSE_INTERNAL_H
 #define REDDO2D_POSE_INTERNAL_H
 #include "../../base/arith/arith.h"
@@ -24,6 +23,7 @@ EMBED_INLINE int pose_bit(const unsigned long long *bits, unsigned int place)
 // the radians of one degree, and the degrees of one radian
 #define POSE_RADIANS ((float)(ARITH_PI / 180.0))
 #define POSE_DEGREES ((float)(180.0 / ARITH_PI))
+#define POSE_PI ((float)ARITH_PI)
 
 // the cosine and the sine of a turn in degrees
 EMBED_INLINE float pose_cos(float degrees)
@@ -102,6 +102,19 @@ void pose_skin_activated(Reddo2dPose *pose, int every);
 void pose_bone_world(Reddo2dPose *pose, unsigned int bone);
 // the applied values of the bone `bone` of the pose, from its matrix and its parent
 void pose_bone_applied(Reddo2dPose *pose, unsigned int bone);
+// the applied values `value` of the bone `bone` set, and its matrix taken again
+EMBED_INLINE void pose_bone_set(Reddo2dPose *pose, unsigned int bone, Reddo2dPoseValues value)
+{
+    pose->bones[bone].applied = value;
+    pose_bone_world(pose, bone);
+}
+// The property `property` of the bone `bone`, one of REDDO2D_PROPERTY_*, as Spine 4.3 reads one. It comes from the
+// applied values with `local` 1, and else from the world. `offsets` has a number for each property that goes onto it,
+// or is NULL. A turn in the world goes from 0 down to -360 degrees (pose_transform.c)
+float pose_property(const Reddo2dPoseBone *bone, unsigned int property, int local, const float *offsets);
+// The transform constraint `constraint` of the skeleton of the pose applied. Each bone that it moves takes a 1 in
+// `moved` (pose_transform.c)
+void pose_transform_applied(Reddo2dPose *pose, unsigned int constraint, unsigned char *moved);
 // The values of a bone with the matrix `bone` under the matrix `parent` into `value`, as Bone.updateAppliedTransform
 // gives them. A root takes its parent as a place alone. The inherit and the turn of `value` choose how the bone reads
 // its parent
