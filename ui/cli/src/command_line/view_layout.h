@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_layout.h: where the parts of the view go. It holds the tools, the dock of each tool, the icons that the strip
 // hides, and the order of the status bar's items. The commands strip-icon, tool-dock, status-show, status-move and
 // status-reset change them, and the settings keep them. The window reads them and draws (view_layout.c)

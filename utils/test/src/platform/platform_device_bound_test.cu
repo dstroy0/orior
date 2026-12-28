@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_device_bound_test.cu: a crossing that passes the bound of its wait (platform_device.h) on the GPU. The
 // program declares a short bound. One thread of the device holds the launches for longer than the bound, and then
 // writes a pattern into a cell. The host crosses the cell out behind that launch.

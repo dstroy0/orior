@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // period_host_test.c: the host body of the period, with no device. It reads three volumes of the device test with the
 // same content and the same draws. The first has one axis of period 7. The second has three axes of periods 5, 0 and
 // 12. The third is the first smooth ramp with noise. The agreement of each lag must equal a direct count, and the

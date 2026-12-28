@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The pen fit. It holds each glyph to its print as the pen draws it, with no outline. The pen goes along the path of
 # each piece. Its half width goes from the half width at the start to the half width at the end. A sweep takes the
@@ -28,8 +28,8 @@ import pen
 GRID = 5.0
 LOW, HIGH = -100.0, 1100.0
 SIDE = int((HIGH - LOW) / GRID)
-# The steps of a move in design units, each with the step of a width. A step with no width step moves each piece
-# whole at its own width, so that a piece far from its ink comes onto it before a width can fall.
+# The steps of a move in design units, each with the step of a width. A step with no width step moves each piece whole
+# at its own width. A piece far from its ink then comes onto it before a width can fall.
 STEPS = ((96.0, 0.0), (64.0, 0.0), (48.0, 0.0), (32.0, 16.0), (16.0, 8.0), (8.0, 4.0), (4.0, 2.0))
 ROUNDS = 2
 WAYS = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
@@ -73,7 +73,7 @@ def drawn(piece):
     drawing = ImageDraw.Draw(image)
     xs = ((path[:, 0] - LOW) / GRID - left) * FINE
     ys = ((path[:, 1] - LOW) / GRID - top) * FINE
-    # the draw fills each pixel that its edge touches, so each radius is three quarters of a pixel less
+    # the draw fills each pixel that its edge touches, and thus each radius is three quarters of a pixel less
     radii = np.maximum(halves / GRID * FINE - 0.75, 0.0)
     for x, y, radius in zip(xs, ys, radii):
         if radius > 0.0:
@@ -153,9 +153,9 @@ def own_pieces(words_of):
 
 
 def inner_of(name, lines, pieces):
-    # Mark each own piece of the block that a later piece of its stroke follows. The renderer tapers a sweep to
-    # nothing at the end of its piece, so a sweep there makes a gap inside the stroke. Thus such a piece ends with a
-    # stop, and no move gives it a sweep.
+    # Mark each own piece of the block that a later piece of its stroke follows. The renderer tapers a sweep to nothing
+    # at the end of its piece, and a sweep there makes a gap inside the stroke. Thus such a piece ends with a stop, and
+    # no move gives it a sweep.
     number = 0
     numbers = {}
     for at, words in enumerate(lines[name]):
@@ -187,8 +187,8 @@ def words_of(piece):
 
 
 def moves(piece, step, wstep):
-    # Each change of a piece at one step: each point in eight ways, the piece whole in eight ways, each width and
-    # both widths up and down, and the other tip. A step with no width step moves the piece whole and nothing else.
+    # Each change of a piece at one step. They are each point in eight ways and the piece whole in eight ways. Then come
+    # each width and both widths up and down, and the other tip. A step with no width step moves the piece whole alone.
     coords = piece["coords"]
     if wstep == 0.0:
         for wx, wy in WAYS:
@@ -445,9 +445,9 @@ def written(font, target, fitted):
 
 
 def shared_fit(font, folder, target, procs, rounds):
-    # The fit of a font whose glyphs use their parts. Each round fits the places of the uses of each glyph, then the
-    # pieces of each component against its users, then the pieces of each glyph's own. The report gives the shares
-    # of each glyph before and after.
+    # The fit of a font whose glyphs use their parts. Each round fits the places of the uses of each glyph first. Then
+    # come the pieces of each component against its users, and last the pieces of each glyph's own. The report gives the
+    # shares of each glyph before and after.
     _, blocks = pen.read(font)
     lines = {block["name"]: block["lines"] for block in blocks}
     chosen = [b["name"] for b in blocks if not b["component"] and capture.has_crop(folder, b["name"])]
@@ -488,9 +488,9 @@ def shared_fit(font, folder, target, procs, rounds):
 
 
 def pen_fit(font, folder, target, procs, names=None, seeds=None):
-    # Fit each glyph of the font that has a crop in `folder`, or each of `names`, and write the font to `target`. A
-    # glyph that the file `seeds` holds is also fitted from its seed. The report gives each glyph's share of print
-    # under the pen and share of pen on the print, before and after, and whether the fit came from the seed.
+    # Fit each glyph of the font that has a crop in `folder`, or each of `names`, and write the font to `target`. The
+    # fit also starts a glyph that the file `seeds` holds from its seed. The report gives each glyph's share of print
+    # under the pen and share of pen on the print, before and after. It also gives whether the fit came from the seed.
     _, blocks = pen.read(font)
     lines = {block["name"]: block["lines"] for block in blocks}
     seed_lines = {}
@@ -505,8 +505,8 @@ def pen_fit(font, folder, target, procs, names=None, seeds=None):
             fitted[name] = words
             report.append("%s under %.3f on %.3f to under %.3f on %.3f from %s" % (name, before[0], before[1],
                                                                                      after[0], after[1], source))
-    # The write keeps each item of the font in its place, its layers and its inputs with them, and puts the fitted
-    # lines in each fitted glyph
+    # The write keeps each item of the font in its place, with its layers and its inputs. It puts the fitted lines in
+    # each fitted glyph
     items = font_file.items_of(font)
     for item in items:
         if item["kind"] == "glyph" and item["name"] in fitted:

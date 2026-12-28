@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // ladder_cases.c: the cases of the ladder and the relation that a question answers over them (ladder_cases.h)
 #include "ladder_cases.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"

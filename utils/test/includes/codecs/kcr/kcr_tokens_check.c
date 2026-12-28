@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_tokens_check.c: the rows of theory/noise_catalog/NoiseCatalog/Bytes.lean on the C of kcr_bytes.c. The Lean
 // proves that each parse of an input into tokens that fit comes back as the input. These rows check that the priced
 // parse gives such tokens. They also code parses drawn at random, and decode damaged codes. The functions are static

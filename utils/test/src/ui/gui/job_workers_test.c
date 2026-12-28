@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // job_workers_test.c: the check of the workers of a job ring. A ring of four places takes many laps of jobs. Each job
 // runs once, and its caller has it back after the wait for its ticket. Then the ring is idle. A second start of the
 // same count starts no thread, and a count past the most stops at the most

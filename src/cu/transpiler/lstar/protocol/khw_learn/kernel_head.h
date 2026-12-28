@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kernel_head.h: the head of the kernel blob, the encoding of a place of a kernel, and a path beside the machine file.
 // No call here keeps state (kernel_head.c)
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_KERNEL_HEAD_H

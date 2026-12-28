@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // sides_test.c: the side pane's check. A press shows a tool's pane, and a press on it while it shows collapses it.
 // The pane collapses a rest after the pointer leaves it. It does not collapse while the pointer is on the side_menu
 // or while a menu is open. A rest of the pointer on the edge brings it back. A tremble off the edge within the grace

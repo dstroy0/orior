@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // registers_read.h: the registers of a form, read from the answers of its questions. Each reader takes the first
 // question of the form at `questions`, and puts the runs, their places and the phase into the form. No call here asks a
 // question or keeps state (registers_read.c)

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower_lifting_check.c: the rows of theory/noise_catalog/NoiseCatalog/Tower.lean on the C of tower_lifting.h and
 // tower_host.c. The Lean proves the inverse of the forward for every line of two values or more. These rows hold the
 // model to the C, so that a change to either side shows here. Each line length up to CHECK_LENGTH also lifts and

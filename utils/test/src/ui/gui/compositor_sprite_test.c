@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_sprite_test.c: the check of the sprite of the compositor, the rectangle of an image through a matrix. A
 // scale repeats each texel, a turn moves the first texel, and a mirror puts the last texel first. A sprite with no
 // scale and no turn gives the pixels of a region. A reach past the rectangle repeats it, and the linear filter blends

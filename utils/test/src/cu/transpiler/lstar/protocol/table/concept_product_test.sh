@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # The tables of the pair modes that grow through a run, against plain ones (concept_product_test.cu). The C++ compiler
 # compiles the code generator beside it with no platform of the device (PLATFORM_DEVICE_ABSENT). The test needs no CUDA
 # toolchain and no device

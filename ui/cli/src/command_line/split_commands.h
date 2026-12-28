@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // split_commands.h: the split of the editor into two halves, and the commands that open it, turn it and close it. The
 // module holds how the halves lie and which of them has the keys. The window reads that and draws (split_commands.c)
 #ifndef CLI_SPLIT_COMMANDS_H

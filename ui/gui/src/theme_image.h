@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // theme_image.h: the image of the shown theme, behind the editor. theme_image.c holds its raster and the path of the
 // file that the raster shows. The raster sits in its part of the window's block
 #ifndef GUI_THEME_IMAGE_H

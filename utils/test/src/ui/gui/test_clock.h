@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_clock.h: the moment that the modules of the window read under the checks. A check gives it, or the clock of the
 // machine does at GUI_TEST_CLOCK_MACHINE. gui_test.sh compiles the clock_milliseconds of the modules as
 // test_clock_milliseconds

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // crumbs_test.c: the check of the status bar's crumbs. A view on src/code/a.py has its cursor inside a method. The bar
 // places the folders, the file and the declarations around the cursor, in that order, with the CLI's texts. Their
 // rectangles are in the order of x. A press finds the crumb under it, and none in a gap. A short row leaves out the

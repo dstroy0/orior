@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py window: the released window started, ended, watched, pictured and measured. On Windows the calls go
 through harness_win32.py, and on an X11 display through harness_x11.py, which has the same calls (screen()).
 
@@ -146,10 +146,11 @@ def windows_ended():
 
 def window_placed(process_id, display, titled=True):
     """The process's window waited for and moved onto the display's working area. It stays above every other window
-    there, the telemetry's windows too. The window of a started tab has its own title; with `titled` 0 the place
-    takes any title, as the title of another program can be the name of its file. A window under the person's pointer goes to the side of the
-    display that the pointer is not on, where one has the room. Else the moves of that pointer join the moves that the
-    harness posts. True once it is there."""
+    there, the telemetry's windows too. The window of a started tab has its own title. With `titled` 0 the place takes
+    any title, as the title of another program can be the name of its file.
+
+    A window under the person's pointer goes to the side of the display that the pointer is not on, where one has the
+    room. Else the moves of that pointer join the moves that the harness posts. True once it is there."""
     win = screen()
     display = display or display_numbered(1)
     areas = win.displays()

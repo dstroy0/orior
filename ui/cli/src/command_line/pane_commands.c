@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pane_commands.c: the commands of the Commit, Search, Git, Problems, Plugins and Testing panes, and the update of the
 // snapshots of a build. Each is a row of one table, with the tool or the choice that it stands for and its function. A
 // notice says what came of a command of git

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_pdf.c: the pages of a PDF file as items. The items and their blocks go into one movable cell, as the LaTeX
 // layout stores its own, and the path of the file into another. The items' unit is a hundredth of a TeX point
 #include "preview_pdf.h"

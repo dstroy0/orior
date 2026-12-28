@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_variants.h: the variants of the places of a kernel that a frame round puts, and the read of what they
 // answered. No call here asks a question or keeps state (frame_variants.c)
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_FRAME_VARIANTS_H

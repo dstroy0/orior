@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_palette.h: the palette of the program. Its colors come from the scheme, the tokens of a language, the settings,
 // the theme and the accent of a plugin, in that order. It is static state of gui_palette.c, one for each program. The
 // caller lays the window out for the new colors, and draws (gui_palette.c)

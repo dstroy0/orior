@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # program_sources.sh: sourced by the build of a program after library.sh. It holds the list of every source that a
 # program links. That is the sources of base and of window, and the folders of the programs.
 source "$TOP/deps/window/includes/window/window_sources.sh"

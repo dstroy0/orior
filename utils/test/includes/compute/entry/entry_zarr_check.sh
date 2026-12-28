@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Puts the zarr v2 stores of entry_zarr_stores.py through arto: each into a shard, through -t, and back through -d.
 #
 #     utils/test/includes/compute/entry/entry_zarr_check.sh <arto> <python of zarr-python 2>

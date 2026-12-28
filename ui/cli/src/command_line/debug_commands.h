@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_commands.h: the commands of the debugger. They start a session, attach to a process or to an address, and run
 // the steps and the own commands of the Debug pane (debug_commands.c)
 #ifndef CLI_DEBUG_COMMANDS_H

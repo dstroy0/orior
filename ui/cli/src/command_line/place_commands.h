@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // place_commands.h: the commands that act on the file on display and on the place of its cursor. These are Back and
 // Forward, the runs of SQL, and the file that the Outline stays on (place_commands.c)
 #ifndef CLI_PLACE_COMMANDS_H

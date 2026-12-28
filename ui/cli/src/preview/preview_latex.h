@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_latex.h: a LaTeX text arranged as the preview's items, as LaTeX sets an article on its pages. The text's own
 // macros expand first (preview_latex.c). The class, its size option, the paper, the geometry package and the text's own
 // lengths give the pages and the text block on them. Then its title, sections, paragraphs, lists, tables, theorems and

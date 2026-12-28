@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // install.h: programs installed from the folder that they are in, and taken out again (install.c). The caller gives the
 // programs. The install shows the license and takes the reader's answer. It copies the programs with the license texts
 // into the install folder. It puts each name on the PATH where nothing else has it, writes the defaults, and keeps a

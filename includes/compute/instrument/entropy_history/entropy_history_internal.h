@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history_internal.h: what the two bodies of entropy_history_project share. The count of one voxel is one
 // function, which the kernel of the device and the loop of the host both call. The check of a request and the close of
 // a projection are each one function of entropy_history.c. A program links one body: entropy_history_device.cu where it

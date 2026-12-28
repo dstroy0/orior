@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kernel_arranged.h: the code of a kernel arranged for a question. Which arrangement a question takes is state of
 // khw_learn.c. The fields that an arrangement writes come from the machine file and the .ksc, and stay read
 // (kernel_arranged.c)

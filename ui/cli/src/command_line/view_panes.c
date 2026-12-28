@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_panes.c: the state of the panes and the commands that change it. A tool shows in the part where it docks: the
 // side at the left, the panel at the foot, or the side at the right. The terminal keeps its own state of open
 #include "view_panes.h"

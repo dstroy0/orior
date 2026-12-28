@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_layout_check.c: the rows of theory/noise_catalog/NoiseCatalog/Layout.lean on the C of the bands. This file writes
 // bandAt of the Lean again from its text. Each band of kcr_context_bands must equal it. The bands must cover each value
 // of the plane one time. The parent of each value must lie in a band before its own.

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // minimap_test.c: the minimap's check. The map is whole, and its left is at its column's left. As the claim closes the
 // column, the map shows only within the column, and nothing of it shows past the editor's right edge. A press past the
 // column's edge misses the map, and a press within it lands. The column whole shows the overview side_menu at the

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_bundle.c: the program that builds the plugins of tabvla into impero. That is each folder under ui/plugins
 // that holds a plugin.json, by the folder's name. The program writes them as plugins_bundled.c, with the table
 // bundled_plugins of each one's id and bytes. It reads a coded plugin's code as the window reads a reader's, in the
@@ -366,7 +366,7 @@ int program_main(int count, char **words)
     // the plugins found, which the program keeps for its run
     BundleFound found = {EMBED_NULL, 0ULL, 0u};
     static const char s_head[] =
-        "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR "
+        "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR "
         "LicenseRef-Educational\n"
         "// plugins_bundled.c: the plugins that come with orior, each one's id and the bytes of its plugin.json, and "
         "the\n// bytes of scripts/host.js. bundle/plugins_bundle.c writes it as the program is built\n"

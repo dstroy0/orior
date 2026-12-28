@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_export.c: the command export-as-pdf. It finds the file, the folder that its \input files come from, its
 // language plugin and the path of its PDF. The text comes from the open view of the file, else from the disk, and
 // latex_pdf.c writes it

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_icons.h: the icons of tab, which it gives to the icon calls of includes/window as it starts. Each path is in
 // the path language of SVG, on a square of sixteen units or on a box of its own
 #ifndef GUI_ICONS_H

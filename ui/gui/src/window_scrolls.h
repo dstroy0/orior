@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_scrolls.h: the scroll of the editor, and the presses and the drags of the scrollbars and of the terminal's top
 // edge. The window comes through a const pointer, and a call that changes it goes through window_own.h
 // (window_scrolls.c)

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // door_commands.h: the commands that act on the window through its door. They are the sessions on other hosts, the door
 // macros, and the pointer that a test drives. They are also the raw input of the mouse, a question in the dialog, and
 // the telemetry (door_commands.c).

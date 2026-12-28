@@ -1,10 +1,12 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-"""pen.py: the strokes of a glyph made into closed contours. A stroke is a path of lines and cubic curves in font
-units with y up. A nib moves along it. The nib is broad: its width across the path is `thick` where the path goes
-straight up or down, and `thin` where it goes straight across, with the share between them by the sine of the path's
-angle. An even nib has `thick` equal to `thin`. Each end of a stroke is round or flat. A glyph's style moves the
-points of its paths before the nib draws them: a lean for italic, and a scale."""
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+"""pen.py: the strokes of a glyph made into closed contours. A stroke is a path of lines and cubic curves in font units
+with y up.
+
+A broad nib moves along it. Its width across the path is `thick` where the path goes straight up or down, and `thin`
+where it goes straight across. The sine of the path's angle gives the share between them. An even nib has `thick` equal
+to `thin`. Each end of a stroke is round or flat. A glyph's style moves the points of its paths before the nib draws
+them: a lean for italic, and a scale."""
 
 import math
 
@@ -124,9 +126,9 @@ def _end(point, before, nib):
 
 
 class Style:
-    """A style: the lean of italic as the share of x per unit of y, a scale across and a move right, and the nib's
-    factors. Then a scale up about the height `center`. A scale changes where the points go and not the nib, so a
-    larger glyph keeps the weight of its strokes."""
+    """A style. It is the lean of italic as the share of x per unit of y, a scale across, a move right and the nib's
+    factors. Then comes a scale up about the height `center`. A scale changes where the points go and not the nib. A
+    larger glyph thus keeps the weight of its strokes."""
 
     def __init__(self, lean=0.0, thick=1.0, thin=1.0, even=False, scale=1.0, shift=0.0, rise=1.0, center=0.0):
         self.lean = lean

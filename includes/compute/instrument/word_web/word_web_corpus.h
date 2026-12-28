@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // word_web_corpus.h: the word web of a corpus, an instrument. It joins the forms of a corpus by three types of edge.
 // The rows give each edge, and no list by hand gives any. A concept edge joins two forms that share a concept key. The
 // caller gives those keys: a content word of a gloss for a text, a tag or a word of a header for a file.

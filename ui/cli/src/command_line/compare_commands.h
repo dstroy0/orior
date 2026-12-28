@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // compare_commands.h: the commands of the two views that compare texts. One sets white space aside in the changes of a
 // file. The others settle the conflicts of a merge, and write the result (compare_commands.c)
 #ifndef CLI_COMPARE_COMMANDS_H

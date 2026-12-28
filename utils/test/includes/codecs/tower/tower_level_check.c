@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower_level_check.c: the rules of tower_level.c against levels that the check works out by hand. It also holds
 // them to a reference that cuts each pixel of both levels into units. Area there counts the units that two pixels
 // share. Linear finds each center by the units, and mean adds the 2 x 2 pixels. Sizes that a rule refuses give 0.

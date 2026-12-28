@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_lamp_test.c: the check of the lamps of the compositor, the 2D lights of Unity. The falloff curve is the
 // curve of Unity. A lamp with a field past its table changes nothing. A global lamp scales the color of its layer, and
 // an additive style adds light that the color does not scale. A mask scales the light of its style.

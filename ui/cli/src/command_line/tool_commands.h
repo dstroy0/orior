@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tool_commands.h: the commands of the containers, of the profiler, of the quick open and of the tabs of the terminal.
 // A few commands of the program itself are with them (tool_commands.c)
 #ifndef CLI_TOOL_COMMANDS_H

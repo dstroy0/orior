@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // assembled_blob.h: the texts that the protocol passes to the vendor's writer, and the code that the writer passes
 // back. Each is the blob of a record of the run (assembled_blob.oracle.tsv). The texts blob has a first line `call
 // <n>`, then each text, and a line that holds only a form feed ends each text. The code blob has the number of the call

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_comms_command.h: the commands of tabvla for the comms layer, which keep no state. Each call reads its values from
 // its arguments alone. The state of the layer is in deps/base/includes/network/comms/comms.c.
 #ifndef COMMS_CLI_COMMS_COMMAND_H

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // theme_css.h: the colors of the window as CSS, one variable each, and a theme read back from them. The text has the
 // colors of the window alone, and none of a language (theme_css.c)
 #ifndef CLI_THEME_CSS_H

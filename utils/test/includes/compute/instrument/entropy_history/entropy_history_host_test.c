@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history_host_test.c: the host body of the entropy history, with no device. It projects the seeded volume of
 // entropy_history_case.h. The history and the cloud must equal the count of the host, the count that the device test
 // holds the device body to. A voxel whose flips break parity must fail the projection, and so must a request with no

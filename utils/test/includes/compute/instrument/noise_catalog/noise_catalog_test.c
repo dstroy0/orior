@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_catalog_test.c: the theorems of the Lean catalog, checked on the C table, and the strip of each shape. With the
 // word `rows` the program prints the table in the Lean's own words instead. noise_catalog_check.py then compares that
 // text with Catalog.lean, row for row. The cases of the readers close it: the page, the depths, the step, the ranks,

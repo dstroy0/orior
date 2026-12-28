@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // foot_test.c: the check of a foot table's pane. A table with the `foot` mark is in the frame's terminal panel, and a
 // side table is in the side. The pane draws its rows inside the panel and not in the side. A pixel in the panel hits
 // its row, and a pixel in the side does not. The wheel scrolls the rows only until the last row fills the panel. The

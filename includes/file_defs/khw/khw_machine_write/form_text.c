@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // form_text.c: the text of a form. It finds the runs that print an operand, and composes the text of a form from them.
 // It stores a form in the machine under that text.
 #include "../../../compute/transpiler/transpiler_run_channel/transpiler_run_channel_calls.h"

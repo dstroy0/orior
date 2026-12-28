@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_periodic_bench.c: the offer of the reader of periodic interference on each source of the call. The bench reads
 // each source as arto reads it. Kcr prices the crystal of its samples. Then period reads the period of the rows and
 // of the columns.

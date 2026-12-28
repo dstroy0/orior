@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // save_commands.h: the save of the views to their files, by the commands of the File menu and by auto save. A command
 // that reads the files of the tree saves the views first through these calls (save_commands.c)
 #ifndef CLI_SAVE_COMMANDS_H

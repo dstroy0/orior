@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // passes.h: the passes that put questions of a shape of their own. They are the branch, the costs, the late, the reach
 // and the stale pass. Each one keeps its question and its code in its own file. Each one reads the kernel and the
 // working set of khw_learn.c through a const pointer

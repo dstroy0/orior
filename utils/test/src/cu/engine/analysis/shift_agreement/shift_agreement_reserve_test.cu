@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // shift_agreement_reserve_bytes against sums worked by hand from the layout. They are the six cells of the
 // words and the volumes, and the cells of the root and negation tables. Each holds its payload rounded up to the grain
 // of 8 bytes, and 16 bytes of header and owner word. The test is host arithmetic and touches no device.

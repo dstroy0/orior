@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // rank_form_check.c: the rows of theory/noise_catalog/NoiseCatalog/RankForm.lean on the C of entry_listing.c. The Lean
 // proves that the rank form restores each lane at any width. These rows hold its model to the C. They cover the turn of
 // a float, the passes of the sort, the search, the side of the square, and the read of the table. The functions are

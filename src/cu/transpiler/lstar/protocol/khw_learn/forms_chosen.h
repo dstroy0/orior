@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // forms_chosen.h: the forms of the working set that a pass asks. The working set is the `names` forms at `named`. Each
 // call adds the forms of its kind to `forms`, which has room for KHW_FORMS, after its `count`, and returns the count
 // with them. No call here keeps state (forms_chosen.c)

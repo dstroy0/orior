@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # pen_trace: glyphs for a font from the print of a page. The capture cuts the em box of each glyph from a PDF or an
 # image. The fit brings the pieces of a seed onto the printed centerlines and takes their widths. The trace gives
@@ -12,8 +12,8 @@
 # and changes its widths and its tip. With --seeds, it also fits each glyph from its seed, and the better fit stays.
 #
 # The share step makes each glyph of a set of drafts use one component for each part, so that the font holds a part
-# once. The placed step fits a font whose glyphs use their parts: the place of each use, then the pieces of each
-# component against the prints of its users at once, then the pieces of each glyph's own.
+# once. The placed step fits a font whose glyphs use their parts. It fits the place of each use first. Then it fits the
+# pieces of each component against the prints of its users at once. Last come the pieces of each glyph's own.
 #
 # The audit finds orders that do not fit their glyphs, spurs, pieces against the way of the brush, and pieces off
 # their print. The medians step holds the base order to a file of stroke medians. The gaps step finds joins of pieces

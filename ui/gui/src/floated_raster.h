@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // floated_raster.h: the raster of the floated tool's window. floated_raster.c holds the raster and the pixels that it
 // has room for. The raster sits in its part of the window's block
 #ifndef GUI_FLOATED_RASTER_H

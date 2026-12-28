@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // shells.c: a terminal's shell, a passthrough between its pseudo-terminal and its xterm (shells.h)
 #include "../../../../includes/develop/terminal/shells.h"
 #include "base/system_calls/command_line_base_calls.h"

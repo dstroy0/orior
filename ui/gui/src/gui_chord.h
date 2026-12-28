@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_chord.h: the chord of the keys, as Ctrl+K V. Its first stroke waits for the next one, and the two go on as one
 // key. It is static state of gui_chord.c, one for each program (gui_chord.c)
 #ifndef GUI_CHORD_H

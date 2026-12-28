@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_periodic_test.c: the reader of periodic interference, on the host body of period. The field has 4 frames of 64
 // rows and 96 columns. It holds a level, a profile of period 12 along the columns and a draw from 0 to 7.
 //

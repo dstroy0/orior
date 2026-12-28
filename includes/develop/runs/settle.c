@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // settle.c: each file that a run leaves, settled with the tree before the writer writes it in place. First come the
 // files that the steps read or may leave, in the order that they first name them. Then come the other files that the
 // run filed. No step names them, but the writer places each of them as the run ends.

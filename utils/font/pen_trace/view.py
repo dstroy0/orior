@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The view of glyphs for a review, COLUMNS to a row. Each glyph fills its outline in a light tint of the color of
 # each stroke. On the fill, each piece is a line in the color of its stroke, with a dot at its end. The middle of the
@@ -9,7 +9,7 @@
 # With the grid, a blue line marks each GRID units of the frame of the glyph, with its value at the edge.
 #
 # The plain view shows each glyph as the pen draws it: black ink on white, PLAIN_SIDE pixels, PLAIN_COLUMNS to a row.
-# It has no print, no tint, no piece line and no text.
+# The print, the tint, the piece lines and the text are not in it.
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -34,8 +34,9 @@ def tint(color):
 
 
 def plain_tile_of(name, lines):
-    # The draw of pen_fit and font_bake.c: a disc at each point of the path and a four-sided piece between each two
-    # points, each as wide as the pen there. The draw is PLAIN_FINE times the size of the tile, and then it shrinks.
+    # The draw of pen_fit and font_bake.c. It is a disc at each point of the path and a four-sided piece between each
+    # two points. Each is as wide as the pen there. The draw is PLAIN_FINE times the size of the tile, and then it
+    # shrinks.
     big = PLAIN_SIDE * PLAIN_FINE
     image = Image.new("L", (big, big), 255)
     drawing = ImageDraw.Draw(image)

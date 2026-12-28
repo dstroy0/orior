@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_owners.h: the owners of the command line and the window, which share one library. ui/cli/build.sh includes
 // this file ahead of each source of the library. The build of a program that links the library does the same. The table
 // of that program holds these owners too (platform_places.h)

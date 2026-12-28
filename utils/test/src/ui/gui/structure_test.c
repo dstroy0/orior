@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // structure_test.c: the check of the Outline pane. A C text under a key reads as rows of declarations in the order of
 // their lines. Each row has its table, its name, its line and its depth. The table of the pane draws them on the side,
 // under the title of the Structure group. A row is its number of rows under the head of the pane.

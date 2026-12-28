@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // dialog_window.h: the dialog's system window on the view's thread. dialog_window.c holds the dialog, its raster and
 // its lattice, the pointer on it, and the answer. It passes each input to the dialog part (deps/window/includes/window/dialog.c).
 // It sends the answer to the kept command of the interface, or keeps it for the caller. The view opens the window

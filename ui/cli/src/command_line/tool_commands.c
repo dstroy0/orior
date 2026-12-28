@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // tool_commands.c: the commands of the containers, of the profiler and of the program itself, each a row of one table
 // with its function. The quick open, the Database pane, the export of LaTeX and the tabs of the terminal know their
 // own commands. Each of them gets a name that the table does not have

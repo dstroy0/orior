@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // recording_replay_read.h: the calls of recording_replay.c that keep no state. Each call reads its values from its
 // arguments alone. The state machine is in recording_replay.c.
 #ifndef DEBUG_RECORDING_REPLAY_READ_H

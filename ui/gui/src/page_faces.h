@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // page_faces.h: the path of each face of the pages and of the math face. They are the files that the LaTeX preview
 // measures with and its PDF embeds. Its plugin names them, and they follow each change of its choice (page_faces.c)
 #ifndef GUI_PAGE_FACES_H

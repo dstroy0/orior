@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_range_check.c: the rows of theory/noise_catalog/NoiseCatalog/Range.lean on the C of kcr_core.h and kcr_range.c.
 // The Lean states that the decoder gives back every list of decisions, for any chance of a 0 from 32 to 65,504 that
 // the decisions before it decide. These rows run kcr_code over fixed lists of chances, the two ends of the span

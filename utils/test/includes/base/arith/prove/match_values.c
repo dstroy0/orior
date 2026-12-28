@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // match_values.c: the bits of each function of arith.c on a fixed set of inputs, one line each, for harness.py arith
 // match. The Lean file theory/arith/ArithMatch.lean writes the same lines from the model. A line is the name of the
 // function, the round, and the value. The value is the bits in hex, an integer in decimal, or the word nan for a NaN.

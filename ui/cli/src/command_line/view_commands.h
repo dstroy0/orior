@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_commands.h: the commands that change what a view of the tree shows. The menus, the keys and the door all run
 // them here. Each command leaves what it changed in this module's state, and the window reads that state and draws it.
 // The state holds the question for the words that a command needs, and the view over the editor. It also holds what a

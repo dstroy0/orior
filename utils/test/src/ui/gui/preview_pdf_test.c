@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // preview_pdf_test.c: the PDF that export-as-pdf writes has the pages that the preview draws. Each page of the preview
 // draws on a raster as the window draws it. The same page of the PDF draws at the same size, from the bytes of its
 // file. The two agree where each pixel of one stands within a pixel of its like in the other. The window also draws the

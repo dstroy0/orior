@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_faces.h: the font files that the LaTeX preview measures its text with, and that its PDF embeds. The window
 // draws the preview with the same files. They are a sans, a monospace and a serif family, each in four styles, and a
 // math face. The plugin of the text names them. The call reads each file once, at its first use, and keeps it until

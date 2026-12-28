@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history_device.cu: the body of entropy_history_project on the device. A thread counts its voxels with
 // entropy_history_voxel, and a block sums the products of their densities in shared memory before one add to the cloud
 #include "platform/platform.h"

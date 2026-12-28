@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // history_commands.h: the commands on the past of a file. They compare a file with a commit, with a save of Local
 // History or with the clipboard. They also open a file of a commit, and write a save back (history_commands.c)
 #ifndef CLI_HISTORY_COMMANDS_H

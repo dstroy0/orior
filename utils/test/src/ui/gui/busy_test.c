@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // busy_test.c: the check of the busy circle. It finds an ask from the time it begins, and the circle comes after
 // the wait of the ask, and not before. Its stage steps with the clock, and it stays at the first stage while it is
 // stationary. It sits at the foot of the editor on its right. The window draws it again only after a first draw, and

@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The fit of a pen to the print. A round has two passes. The first pass fits each glyph with each component fixed:
 # the points of its pieces, and the move and two scales of each use. The second pass fits each component: its
@@ -11,8 +11,8 @@
 # The cost of a fit is the mean square way between the points of the pen and the printed centerline, in both
 # directions. Each piece weighs the same in the way from the pen.
 #
-# A wide stage moves each stroke whole. A stroke far from its print then comes onto its ink, and no end of a piece
-# leaves its stroke for the ink of another stroke. The narrow stages then move each point and each piece.
+# A wide stage moves each stroke whole. A stroke far from its print then comes onto its ink. No end of a piece leaves
+# its stroke for the ink of another stroke. The narrow stages then move each point and each piece.
 from math import comb
 from multiprocessing import Pool
 

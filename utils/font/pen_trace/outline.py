@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The outline of each piece from its printed ink. Each glyph splits its printed ink between its pieces. A piece
 # takes each point of ink within its half width of its path, and each point of ink where it is the nearest piece.
@@ -9,8 +9,9 @@
 # mean of the ink over the uses is the ink of the piece, and the line at half of it is the outline.
 #
 # The outline splits at its corners. Each part between two corners is a line, or cubics within TOLERANCE of the
-# outline. The corner then moves to the point where the two tangents beside it cross, and the corner stays sharp. A
-# piece with more than EDGES edges takes a wider tolerance. A wider tolerance does not remove a corner, so the
+# outline. The corner then moves to the point where the two tangents beside it cross, and the corner stays sharp.
+#
+# A piece with more than EDGES edges takes a wider tolerance. A wider tolerance does not remove a corner, and thus the
 # tolerance stops at WIDEST. At WIDEST, each part between two corners is one line. A piece that still has more than
 # EDGES edges then keeps fewer corners, the sharpest first, until its edges fit in EDGES.
 from math import comb

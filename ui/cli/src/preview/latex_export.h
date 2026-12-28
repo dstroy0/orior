@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_export.h: the command export-as-pdf. The terminal, the menus, the keys and the door all run it here. The PDF of
 // a LaTeX file goes beside the file, with .pdf in place of its ending. The preview draws the same layout
 // (latex_export.c)

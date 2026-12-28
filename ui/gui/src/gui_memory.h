@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_memory.h: the working set of the program, as the status bar shows it. The free pages of the cellblock go back to
 // the system here. It is static state of gui_memory.c, one for each program (gui_memory.c)
 #ifndef GUI_MEMORY_H

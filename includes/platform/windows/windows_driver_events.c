@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_driver_events.c: the errors of the display driver in the System log of Windows
 // (transpiler_driver_events_calls.h). The file reaches the event log reader of the system by name and by its own entry
 // points, as the carrier reaches the driver. It subscribes once, and pulls from the subscription with no wait. A pull

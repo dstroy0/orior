@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_work.h: the work that waits for git, on workers of the job ring. The thread of the window begins a work and goes
 // on. The worker wakes the window at the end, and a later step takes the result (git_work.c)
 #ifndef CLI_GIT_WORK_H

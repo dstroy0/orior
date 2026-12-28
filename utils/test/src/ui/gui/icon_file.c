@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // icon_file.c: the write of the icon file of tab. The writer of the run puts it into the folder it runs in. The file
 // orior.ico has the eye that the window of tab draws as its icon. It has every size at which the system shows an icon
 // (formats/ico/ico_write.h)

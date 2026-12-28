@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // word_web_corpus.c: the word web of a corpus. One sort lays out the forms, and each form takes its place as its name.
 // Every membership of a form in a group is a record, and one sort lays the groups out. Each group then gives its pairs,
 // and a last sort counts the pairs that more than one group gives.

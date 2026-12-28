@@ -1,16 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // What the record_table_test_*.cu pieces share: its includes, types and the functions one piece calls in another
 #ifndef RECORD_TABLE_TEST_INTERNAL_H
 #define RECORD_TABLE_TEST_INTERNAL_H
 
 //
-// The lookup table (ENGINE_RECORD_TABLE) proved against the ordinary record operations. Every table is
-// filled by running an ordinary-ops program over its whole alphabet. The ops are the oracle: a table
-// step must then reproduce those ops lane for lane, on the device and on the host, and a chain of table
-// steps must compose the way reading one table through another does. The register reuse the scheduler
-// grew for long programs is proved to leave the output unchanged while shrinking the file. The test is one job on the
-// device's tessera daemon, submitted before its first device work.
+// The lookup table (ENGINE_RECORD_TABLE) proved against the ordinary record operations. A program of ordinary ops fills
+// every table over its whole alphabet. The ops are the oracle. A table step must then reproduce those ops lane for
+// lane, on the device and on the host. A chain of table steps must compose as a read of one table through another does.
+// The register reuse of the scheduler makes the file of a long program smaller, and the test proves that the output
+// does not change. The test is one job on the device's tessera daemon, submitted before its first device work.
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -54,7 +53,7 @@ typedef struct
 unsigned int table_random(void);
 
 // Sets the count pass of the test, and starts the draws of the atoms again. In the count pass the loads and the runs on
-// the device take no cell, and the test declares table_counted, the most bytes that one of them would hold at once
+// the device take no cell. The test declares table_counted, the most bytes that one of them would hold at once
 void table_counting_set(int counting);
 
 unsigned long long table_counted(void);

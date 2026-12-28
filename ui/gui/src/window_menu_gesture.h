@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_menu_gesture.h: the gesture of the system for a menu, which opens the menu of what is under the pointer. The
 // window comes through a const pointer, and a call that changes it goes through window_own.h (window_menu_gesture.c)
 #ifndef GUI_WINDOW_MENU_GESTURE_H

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // latex_pictures.h: the PNG, JPEG and PDF files that \includegraphics of the LaTeX preview puts on a page. The window
 // draws them, and the exported PDF embeds them. Each picture reads as a raster on the white of the page, thus none of
 // its pixels is clear. The window keeps the rasters that it draws until a layout finds them changed or not drawn

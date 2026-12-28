@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // theme_commands.h: the commands of the reader's themes and of the light and the dark scheme. The module holds the
 // themes, the theme that shows and the scheme, and the window draws them (theme_commands.c)
 #ifndef CLI_THEME_COMMANDS_H

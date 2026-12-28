@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #ifndef UNIT_SWEEP_H
 #define UNIT_SWEEP_H
 
@@ -38,9 +38,9 @@ extern "C"
     // order, 2 for each spaced pair, and the `bit_length(n - 1)` of a comb
     unsigned long long unit_sweep_bits(const UnitSweepRequest *request);
 
-    // the device bytes unit_sweep_residual takes for the request: its two planes, narrow and wide, and where the request
-    // gives planes, the word that counts the readings past the width. Each is a cell of the device pool as
-    // platform_cell_bytes counts it
+    // the device bytes that unit_sweep_residual takes for the request. They are its two planes, narrow and wide. Where
+    // the request gives planes, they are also the word that counts the readings past the width. Each is a cell of the
+    // device pool as platform_cell_bytes counts it
     unsigned long long unit_sweep_bytes(const UnitSweepRequest *request);
 
     typedef struct

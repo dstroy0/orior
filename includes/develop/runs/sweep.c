@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // sweep.c: the host swept, in a run of its own. That is a list walk of the sizes that the run's writer and the editor's
 // file window take. The call times each entry on the run's one clock. The nanoseconds that it took a MiB go a word each
 // in the run's blob `sweep`, with an entry's QUERY_SWEEP_ROUNDS words together. Each round starts one entry further
@@ -276,7 +276,7 @@ EMBED_INLINE int sweep_pick(const SweepCtx *args)
     char text[1024];
     VerbaLinea header = {text, EMBED_SIZEOF(text), 0ULL};
     mmgr_line_put(&header,
-                  "// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR "
+                  "// SPDX-License-Identifier: AGPL-3.0-or-later OR "
                   "LicenseRef-Commercial OR LicenseRef-Educational\n// platform_host.h: this host's sizes for the "
                   "platform's file writes, the fastest "
                   "of each size's median over the host's\n// sweeps, written by the sweep of the protocol and "

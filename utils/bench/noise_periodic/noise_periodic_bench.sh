@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds the bench of the reader of periodic interference with the parts of the device arto. It then runs the bench once
 # for each source. The cells that period keeps fit the first read of a process. Thus each source has a process of its
 # own. The output of each run goes to build/noise_periodic_bench/runs/<source name>.txt. -M names the budget of each

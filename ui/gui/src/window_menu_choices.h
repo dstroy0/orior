@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_menu_choices.h: what a choice of a menu or of the quick open runs, and the close of the open menus. The window
 // comes through a const pointer, and a call that changes it goes through window_own.h (window_menu_choices.c)
 #ifndef GUI_WINDOW_MENU_CHOICES_H

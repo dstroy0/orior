@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // change_peek_test.c: the check of the change peek. A view with one changed line shows its change under the line. The
 // removed row has its minus in the first mark's color, and the added row has its plus in the second's. A press lands on
 // the box and on each control.

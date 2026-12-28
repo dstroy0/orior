@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // project_commands.c: the commands that open and make files, folders, projects, repositories and workspaces, each a row
 // of one table with its function. A command leaves a file for the view to open, or starts this program again on another
 // tree. The clone and the picker each push a record on a ring as they end, and the step of the view takes it

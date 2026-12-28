@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // krep_head_check.c: the rows of theory/noise_catalog/NoiseCatalog/Head.lean on the C of krep_io.c. The Lean proves
 // that a crystal's head reads back against any base, and that it has one byte form alone. These rows hold its
 // model to the C. They cover the numbers, the mask, the product of the extent and the checks of the ranks and the

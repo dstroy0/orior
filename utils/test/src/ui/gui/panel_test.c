@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // panel_test.c: the check of the panels' shared box and Markdown. The widget's ground fills the box inside its line. A
 // paragraph is one line high, and two paragraphs are two lines with the margin between. A fenced block gives a line for
 // each code line, and a rule gives its margins and its line. A long paragraph wraps in a narrow width, and inline code

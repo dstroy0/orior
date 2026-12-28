@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // entry_names_check.c: the names that the bridge writes (entry_names.h), on both sides of ENGINE_NAMES_WINDOWS.
 // The script builds the check once with the Windows map and once without it. With the map, each name of the check
 // and each name of one byte 1 to 127 among other bytes must hold no byte that Windows refuses. No part may end in a

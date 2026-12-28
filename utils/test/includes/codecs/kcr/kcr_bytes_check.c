@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kcr_bytes_check.c: kcr's byte coder over one file, in the blocks of the byte form of a crystal. Each block codes on
 // its own, as compression_bytes_encode codes it, and then decodes. The check gives the coded bytes, the time of the
 // encode and of the decode, and whether each block comes back byte for byte. Each block then codes again with no out,

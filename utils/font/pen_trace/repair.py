@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The repairs of a pen font, in place.
 #
@@ -88,9 +88,9 @@ def strokes_of(items):
 
 
 def gaps(path):
-    # Each join of two pieces in a stroke where the end of the first piece is not the start of the second. The
-    # renderer draws a stroke as one path, so a gap there bends the stroke. The answer is the report, one join to a
-    # line, with the two points in the frame of the glyph.
+    # Each join of two pieces in a stroke where the end of the first piece is not the start of the second. The renderer
+    # draws a stroke as one path, and a gap there bends the stroke. The answer is the report, one join to a line, with
+    # the two points in the frame of the glyph.
     blocks, groups = strokes_of(font_file.items_of(path))
     report = set()
     for name, strokes in groups.items():
@@ -108,9 +108,9 @@ def gaps(path):
 
 
 def sweeps(path):
-    # Each piece with a sweep that a later piece of its stroke follows ends with a stop. The renderer tapers a sweep
-    # to nothing at the end of its piece, so a sweep there makes a gap inside the stroke. A piece of a component that
-    # is inside a stroke of one user ends with a stop in each user.
+    # Each piece with a sweep that a later piece of its stroke follows ends with a stop. The renderer tapers a sweep to
+    # nothing at the end of its piece, and a sweep there makes a gap inside the stroke. A piece of a component that is
+    # inside a stroke of one user ends with a stop in each user.
     items = font_file.items_of(path)
     blocks, groups = strokes_of(items)
     stops = set()
@@ -478,8 +478,8 @@ def uses_of(item):
 
 
 def unused_dropped(items, names):
-    # Take out each of the named components that no glyph, component or form uses. A component that only a dropped
-    # component used is then dropped too.
+    # Take out each of the named components that no glyph, component or form uses. The call then drops a component that
+    # only a dropped component used.
     dropped = 0
     while names:
         used = set()
@@ -499,8 +499,7 @@ def unused_dropped(items, names):
 
 
 def unfit_orders(items, names):
-    # Each order of a layer for one of the named glyphs that does not hold each piece of the glyph once, with the tag
-    # of its layer
+    # Each order of a layer for one of the named glyphs, with the tag of its layer, that does not hold each piece once
     blocks = {item["name"]: [line.split() for line in item["lines"][1:-1]] for item in items
               if item["kind"] == "glyph"}
     out = []
@@ -515,9 +514,9 @@ def unfit_orders(items, names):
 
 
 def replace(target, blocks):
-    # The answer is the counts of the blocks replaced, the blocks added and the components dropped, then each order
-    # of a layer for a new block that no longer holds each piece of its glyph once. That order needs an edit by hand,
-    # since the new pieces can split or join the strokes of the old ones.
+    # The answer is the counts of the blocks replaced, the blocks added and the components dropped. Then comes each
+    # order of a layer for a new block that no longer holds each piece of its glyph once. That order needs an edit by
+    # hand, since the new pieces can split or join the strokes of the old ones.
     items = font_file.items_of(target)
     new = [item for item in font_file.items_of(blocks) if item["kind"] == "glyph"]
     place = {item["name"]: at for at, item in enumerate(items) if item["kind"] == "glyph"}

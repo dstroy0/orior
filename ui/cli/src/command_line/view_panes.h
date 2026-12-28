@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_panes.h: which tool's pane shows in each part of the view, and which tool or part is in a window of its own. The
 // commands pane-open, pane-show, float, solo and the views of the tools change them. The window reads them and draws
 // (view_panes.c)

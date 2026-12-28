@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_scroll.h: the scroll of the editor's first split. It holds the eased scroll, the flick of the wheel and the
 // autoscroll of a middle press. The scroll is static state of gui_scroll.c, one for each program. The caller gives the
 // height of a line and the width of a cell to each call. It takes the view's frame anew and draws (gui_scroll.c)

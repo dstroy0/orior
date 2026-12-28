@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // transpiler_driver_events_calls.h: the errors that the display driver writes to the log of the system, which the
 // platform reads in windows/windows_driver_events.c and posix/posix_driver_events.c. The provider nvlddmkm writes each
 // error to the System log of Windows. Linux and macOS record no such log, and their calls find no event

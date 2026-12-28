@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // path_icon_test.c: the check of the draw of an icon, on a prism that has holes. The prism has its three sides, one
 // beam at its left and three at its right, and its hollows show the ground. Each size has the prism, and each pixel is
 // opaque. A raster with no size, past the most, or not a square is a refusal. The pair for a window has the two sides

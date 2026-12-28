@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // turns_listed.h: the turned encodings that a widen step asks. The list asks no question (turns_listed.c)
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_TURNS_LISTED_H
 #define CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_TURNS_LISTED_H

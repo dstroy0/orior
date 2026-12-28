@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // qualifiers.c: the bits that tell the operations of one operation key apart, learned over the instructions of the
 // compiler's listing (sass_listing_seeds_internal.h). The listing names LDG.E, LDG.E.64 and LDG.E.CONSTANT with one
 // key. A qualifier bit is a modifier bit that every instruction of one name holds alike, and two names hold apart. The

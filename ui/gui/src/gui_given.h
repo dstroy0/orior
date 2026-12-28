@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_given.h: what the window last gave each part that takes a size, lines or colors of it. The window gives a value
 // again only where it moved. Each call here keeps the value that it gets, and its answer is 1 where that value moved
 // since the last call (gui_given.c)

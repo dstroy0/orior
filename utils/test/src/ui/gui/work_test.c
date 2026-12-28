@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // work_test.c: the check of the work host. With no table open, the host draws nothing, hits nothing and takes nothing.
 // The host turns a table that opens by the wheel of no rows. The table draws in the editor rectangle of the frame
 // alone. It answers a hit on the editor with its index, and a hit on the map with none.

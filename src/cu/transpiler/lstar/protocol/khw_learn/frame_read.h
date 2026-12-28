@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_read.h: the cases of the frame, and the frame relation that a question answers over them. The cases and the
 // answer of nothing are static state of frame_read.c
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_FRAME_READ_H

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_chrome.h: the chrome round the work of the main window, and its menu bar. The two are static state of
 // gui_chrome.c, one of each for the program. Each call here is the call of that name in chrome.h, menubar.h or sides.h.
 // It gives that call the program's own record, and the caller gives the other arguments (gui_chrome.c)

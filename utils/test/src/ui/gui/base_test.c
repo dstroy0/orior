@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // base_test.c: the base's check. The base places its map for a frame, and places it again only as the frame changes.
 // One pass draws the frame's start through the map. The grounds of the editor and of the tabs row are the blend of the
 // fill. The sheet and a pane are the ink with the grain. The lines' ring and the map's column are the lattice, and a

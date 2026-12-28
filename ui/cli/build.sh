@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # build.sh: builds impero from the tree's C for the target given, or the machine's own where the call names none, into
 # build/cli/<target>/imp. First it builds the bundlers for this machine. One writes library_bundled.c from the
 # toolchains, the commands and the messages, and one writes plugins_bundled.c from the plugins.

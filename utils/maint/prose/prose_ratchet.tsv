@@ -645,11 +645,10 @@ utils/maint/prose/check_fixes.py	15
 utils/maint/prose/docs_check/__init__.py	29
 utils/maint/prose/docs_check/__main__.py	8
 utils/maint/prose/docs_check/bans.py	26
-utils/maint/prose/docs_check/bans_detected.py	9
+utils/maint/prose/docs_check/bans_detected.py	4
 utils/maint/prose/docs_check/bans_outright.py	27
-utils/maint/prose/docs_check/bans_register.py	2
+utils/maint/prose/docs_check/bans_register.py	1
 utils/maint/prose/docs_check/bans_shapes.py	5
-utils/maint/prose/docs_check/bans_words.py	3
 utils/maint/prose/docs_check/changed.py	13
 utils/maint/prose/docs_check/context.py	2
 utils/maint/prose/docs_check/fixes.py	29
@@ -739,7 +738,7 @@ utils/test/harness_evidence.py	2
 utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
 utils/test/harness_window_test.py	5
-utils/test/harness_wsl.py	16
+utils/test/harness_wsl.py	4
 utils/test/includes/codecs/ed25519/ed25519_check.c	3
 utils/test/includes/codecs/ed25519/ed25519_check.sh	1
 utils/test/includes/codecs/obsignatio/obsignatio_job_test.sh	2
@@ -808,7 +807,7 @@ utils/test/src/cu/engine/analysis/cycle/record_gaussian_test_main.cu	5
 utils/test/src/cu/engine/analysis/cycle/record_guide_test.cu	6
 utils/test/src/cu/engine/analysis/cycle/record_image.h	9
 utils/test/src/cu/engine/analysis/cycle/record_lane_test_enumerate.cu	2
-utils/test/src/cu/engine/analysis/cycle/record_lane_test_internal.h	9
+utils/test/src/cu/engine/analysis/cycle/record_lane_test_internal.h	7
 utils/test/src/cu/engine/analysis/cycle/record_order_test_floors.cu	3
 utils/test/src/cu/engine/analysis/cycle/record_order_test_internal.h	7
 utils/test/src/cu/engine/analysis/cycle/record_order_test_omega.cu	2
@@ -817,7 +816,7 @@ utils/test/src/cu/engine/analysis/cycle/record_sort_test.cu	10
 utils/test/src/cu/engine/analysis/cycle/record_speed_test.cu	9
 utils/test/src/cu/engine/analysis/cycle/record_sum_test.cu	6
 utils/test/src/cu/engine/analysis/cycle/record_table_test_compose.cu	2
-utils/test/src/cu/engine/analysis/cycle/record_table_test_internal.h	4
+utils/test/src/cu/engine/analysis/cycle/record_table_test_internal.h	1
 utils/test/src/cu/engine/analysis/cycle/record_table_test_run.cu	2
 utils/test/src/cu/engine/analysis/cycle/record_test.c	6
 utils/test/src/cu/engine/analysis/cycle/record_test.sh	2

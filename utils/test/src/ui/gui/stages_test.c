@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // stages_test.c: the stages' check. Every stage of the claim's slide has its place in one cell. The first stage is at
 // the slide's start, and the last is at its rest. A moment reads to its stage, and the map of each stage is the base's
 // bands. The claim's slats go back to a stage

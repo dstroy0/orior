@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // lng.h: the check of the three language tables against the tree and against each other (lng_check.c). The check reads
 // a table whole as a tsv, its head and its rows. The check reads every file as the run stores it, each line without
 // its end (kfile_lines.h). It reads the text of a block of the ruleset's language, `__krs__(` to `)__krs__` (klang.h),

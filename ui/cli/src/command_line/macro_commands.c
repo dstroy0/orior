@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // macro_commands.c: a macro is a text with a line for each input, `key <name>` or `text <bytes>`. The bytes of a text
 // have a backslash before each backslash, and `\n` for each line break. A retained macro is a setting of its own, and
 // its keys are a second one

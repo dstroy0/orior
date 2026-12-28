@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // menubar_test.c: the menu bar's check. A menu asked for at a point is there, turned in from the window's edges. A
 // menu too long for the window is no taller than the window less 3.5rem, and it scrolls. The wheel over it moves its
 // rows a hundred pixels a notch, no further than its last. The menu scrolls a row marked anew into view, and a menu

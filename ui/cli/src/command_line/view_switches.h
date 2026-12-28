@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_switches.h: the commands that turn one setting of the views on or off, and whether each is on. The settings give
 // the state as a program starts, and a command turns it and saves it (view_switches.c)
 #ifndef CLI_VIEW_SWITCHES_H

@@ -1,10 +1,10 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 """variants.py: the larger sizes of the math symbols and the pieces that build a symbol at any size, as the MATH
 table's MathVariants holds them. A delimiter comes in four sizes after its own, each as tall as one of TeX's \\big,
 \\Big, \\bigg and \\Bigg, about the math axis. A large operator comes in one size for display style. A wide accent
-comes in four widths after its own. A construction past its largest size is built of its pieces, bottom to top or
-left to right, where each extender repeats as many times as the size needs.
+comes in four widths after its own. Past its largest size, a construction takes its pieces, bottom to top or left to
+right. Each extender repeats as many times as the size needs.
 
 A size or a piece that Unicode has no character for takes one in the Private Use Area, from FIRST on. GLYPHS holds
 each new glyph: its character, its advance and its draw. VERTICAL and HORIZONTAL hold the constructions: the
@@ -133,8 +133,8 @@ def _brace_sizes(left):
 
 
 def _brace_pieces(left):
-    """The hook at the top, the middle and the hook at the foot of a brace, at U+23A7 to U+23A9 and U+23AB to U+23AD.
-    The two braces share their extender, U+23AA, as their stems stand at the middle of the same advance."""
+    """The hook at the top of a brace, its middle and the hook at its foot. They are at U+23A7 to U+23A9 and U+23AB to
+    U+23AD. The two braces share their extender, U+23AA, as their stems stand at the middle of the same advance."""
     advance = 889
     stem = 0.5 * advance
     sign = 1 if left else -1

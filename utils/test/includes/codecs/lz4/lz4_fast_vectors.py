@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # lz4_fast_vectors.py: the blocks that liblz4's fast compressor itself writes, for lz4_fast_check to match byte for byte.
 #
 #     python3 -I lz4_fast_vectors.py <folder> <liblz4.so> <a text file>

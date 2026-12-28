@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 """harness.py wsl: the ext4 test volume under WSL, the tree copied onto it, and commands run there.
 
     harness.py wsl mount                  the volume's state: mounted, made and not mounted, or not made
@@ -9,14 +9,17 @@
                                           only the paths that git lists as changed, untracked or deleted carried across
     harness.py wsl run -- COMMAND...      a command run in the volume's tree under bash -lc, the tree copied first
 
-The repository sits on a Windows drive, which WSL reaches through its 9p mount; a build there spends its time in the
-mount. The volume is an image file on the distro's own ext4 disk, /var/lib/orior_test.img, 64 GB, holding an ext4
-file system mounted through a loop device as /mnt/orior_test. What runs on it runs at the disk's own speed and
-cannot grow past the image. An /etc/fstab line mounts it at boot. Its tree holds the copy of the working tree the
-suites build, and its tools hold the programs the suites need and the toolchains sheet looks for there, Ghidra among
-them. Making and mounting take root, which WSL gives through `wsl -u root` with no password; a disk attached from
-Windows with `wsl --mount` is not used, as an elevated PowerShell attaches it to the elevated session's own WSL
-instance, where the suites do not run."""
+The repository sits on a Windows drive, which WSL reaches through its 9p mount. A build there spends its time in the
+mount.
+
+The volume is an image file of 64 GB on the distro's own ext4 disk, /var/lib/orior_test.img. It holds an ext4 file
+system, which a loop device mounts as /mnt/orior_test. What runs on it runs at the disk's own speed and cannot grow past
+the image. An /etc/fstab line mounts it at boot. Its tree holds the copy of the working tree that the suites build. Its
+tools hold the programs that the suites need, Ghidra among them.
+
+The make and the mount take root, which WSL gives through `wsl -u root` with no password. The volume is no disk that
+Windows attaches with `wsl --mount`. An elevated PowerShell attaches such a disk to the WSL instance of its own session,
+and the suites do not run there."""
 
 import os
 import shlex
@@ -127,13 +130,15 @@ def gitlinks(root):
 def repository_synced(root, tree, state_name):
     """The repository at `root` put on the volume at `tree`: the first exit code that is not zero.
 
-    The tree on the volume is a repository of its own. Its git fetches HEAD from the repository on Windows and checks
-    it out on ext4, so a commit crosses the 9p mount as one pack. Then the mount carries only the paths that git on
-    Windows lists: a change to a tracked file, an untracked file that no ignore names, and a path that the last sync
-    carried and this one does not. A deleted path goes from the volume. An ignored file never crosses, so a cache such
-    as a Lean package folder stays on Windows. A file copied takes WSL's clock, which runs apart from the system's, so
-    a build on the volume sees it as newer than what it built. Each repository that `root` records goes on the volume
-    the same way, at its own path."""
+    The tree on the volume is a repository of its own. Its git fetches HEAD from the repository on Windows and checks it
+    out on ext4. A commit thus crosses the 9p mount as one pack. Then the mount carries only the paths that git on
+    Windows lists. They are a change to a tracked file and an untracked file that no ignore names. They are also a path
+    that the last sync carried and this one does not.
+
+    A deleted path goes from the volume. An ignored file never crosses, and a cache such as a Lean package folder stays
+    on Windows. A copied file takes WSL's clock, which runs apart from the system's. A build on the volume thus sees it
+    as newer than what it built. Each repository that `root` records goes on the volume the same way, at its own
+    path."""
     links = gitlinks(root)
     head = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     changed = git_listed(root, "diff", "--name-only", "--no-renames", "-z", "--diff-filter=d", "HEAD")
@@ -164,8 +169,8 @@ def repository_synced(root, tree, state_name):
     source = wsl_path(root)
     # The test is for a folder: a tree below the volume's own repository finds that repository's git as its own. An
     # index that git cannot read goes, and the checkout then writes every tracked file again. WSL can stop its machine
-    # as soon as the command ends, and a write that the volume holds in memory is then lost, so the command ends with a
-    # flush of every file system.
+    # as soon as the command ends, and the volume then loses a write that it holds in memory. The command thus ends with
+    # a flush of every file system.
     command = (
         "set -o pipefail; export P=%(tree)s; mkdir -p \"$P\" && cd \"$P\" && "
         "{ [ -d .git ] || { c=.git; rm -f -- \"${P:?}/${c:?}\"; git init -q; }; } && "

@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # The share step. It makes each glyph use its parts, so that the font holds a part once.
 #
@@ -16,16 +16,17 @@
 # - A range of strokes that one use of the source holds uses the component of that use.
 # - A component `part_<code>_<role>` or `part_<code>_<first>_<last>` of the font with the same kinds of pieces holds
 #   the part.
-# - Else the step makes the component `part_<code>_<role>` or `part_<code>_<first>_<last>_<role>`. Each point and
-#   each width of its pieces is the median over the glyphs that use it, each taken back to the frame of the component.
+# - Else the step makes the component `part_<code>_<role>` or `part_<code>_<first>_<last>_<role>`. Each point and each
+#   width of its pieces is the median over the glyphs that use it. The step first takes each of them back to the frame
+#   of the component.
 #
-# The place of a use takes the pieces of the component onto the pieces of the glyph that the use takes the place of,
-# in least squares. Thus the use stays where the fit put the glyph. Where those pieces are far from the component,
-# the place comes from the box of the draft, and the glyph gives no median.
+# A use takes the place of some pieces of the glyph. Its place takes the pieces of the component onto those pieces, in
+# least squares. Thus the use stays where the fit put the glyph. Where those pieces are far from the component, the
+# place comes from the box of the draft, and the glyph gives no median.
 #
 # A `use` puts the pieces of its component in the order of the component's file, and not in the order of its strokes.
-# Thus the step numbers the pieces of the glyph again, and it changes the glyph's order and each order of a layer for
-# the glyph to the new numbers. A glyph with uses before the step stays as it is.
+# Thus the step numbers the pieces of the glyph again. It changes the glyph's order, and each order of a layer for the
+# glyph, to the new numbers. A glyph with uses before the step stays as it is.
 #
 # Before the parts, the step joins each copy of a component into the component. A copy is a component `<name>_<n>`
 # with the same kinds of pieces and the same order as the component `<name>`, near to a place of the component. Each

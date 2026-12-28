@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // listings.c: the vendor's listing of each code that the engine answered. The engine files the code of each kernel
 // into the run, and then writes the row of the kernel in `engine.tsv`. The call takes the code of each answered row.
 // The vendor's disassembler reads all the codes in one start.

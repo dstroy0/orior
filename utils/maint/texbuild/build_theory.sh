@@ -31,8 +31,7 @@ if [ -d "$MIKTEX" ]; then
     export PATH
 fi
 
-# Each directory under theory/ with a main.tex. A new research paper builds once it exists. This list
-# once had four names, and a research paper added after that line would not build.
+# Each directory under theory/ with a main.tex. A new research paper builds once it exists.
 if [ $# -gt 0 ]; then
     RESEARCH_PAPERS=$*
 else
@@ -49,12 +48,31 @@ else
 fi
 STATUS=0
 
+# Each paper builds apart from the others, and the script calls itself with THEORY_LANE=1 for one paper. LANES papers
+# build at the same time. A generate.sh measures, and thus a run that calls it takes one paper at a time.
+if [ "${THEORY_LANE:-0}" = 1 ]; then
+    LANES=0
+elif [ "${THEORY_GENERATE:-1}" != 0 ]; then
+    LANES=1
+else
+    LANES=$(( $(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2) / 2 ))
+    [ "$LANES" -ge 1 ] || LANES=1
+fi
+
 # The chapters of a research paper come from the markdown beside them (theory_tex.py) before any paper
 # goes to the engine, with THEORY_GENERATE or not. The markdown is the source, and a chapter not written from it
 # says what the markdown no longer says.
-if ! python "$ROOT/utils/maint/texbuild/theory_tex.py"; then
+if [ "$LANES" -gt 0 ] && ! python "$ROOT/utils/maint/texbuild/theory_tex.py"; then
     echo "  theory_tex.py failed, and no chapter is written from its markdown"
     exit 1
+fi
+
+# the lines of one paper come out together, after its build
+if [ "$LANES" -gt 0 ]; then
+    export THEORY_LANE=1
+    # shellcheck disable=SC2016
+    printf '%s\n' $RESEARCH_PAPERS | xargs -P "$LANES" -n 1 sh -c 'said=$(sh "$0" "$1" 2>&1); code=$?; printf "%s\n" "$said"; exit $code' "$ROOT/utils/maint/texbuild/build_theory.sh"
+    exit $?
 fi
 
 for research_paper in $RESEARCH_PAPERS; do

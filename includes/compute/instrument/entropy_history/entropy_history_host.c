@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history_host.c: the body of entropy_history_project on a host with no device, for arto. It counts each voxel
 // with entropy_history_voxel, the function that the kernel of the device calls. The products of the densities add in
 // the order of the voxels, and an integer sum has no order. The history and the cloud thus equal those of the device

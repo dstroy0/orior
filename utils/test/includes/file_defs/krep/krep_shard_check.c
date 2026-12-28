@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // krep_shard_check.c: the rows of theory/noise_catalog/NoiseCatalog/Shard.lean on the C of krep_io.c. The Lean proves
 // that the index of a shard gives each part back, and that a shard has one byte form alone. These rows hold its
 // model to the C. The file is a run of bytes in memory, and each read notes its place. The check takes

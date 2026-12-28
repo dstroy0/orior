@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // compositor_capsule_test.c: the check of the capsule of the compositor. A capsule across covers the pixels inside its
 // radius whole, and a pixel at its edge by the share that its distance gives. Its round ends reach past its ends. A
 // line of no length is a disc. A slant line goes from its top end to its bottom end, at the right or at the left.

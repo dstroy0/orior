@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // print_form.h: the settings of the print and its two commands. Print opens the form over the editor, and Print Here
 // prints with the settings as they are. The window draws the form (print_form.c)
 #ifndef CLI_PRINT_FORM_H

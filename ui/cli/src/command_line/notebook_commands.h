@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_commands.h: the commands of a tab that is a notebook. Open As makes the tab a notebook or text, and opens a
 // skeleton or a game in r2d. The others act on the kernel and on the cells (notebook_commands.c)
 #ifndef CLI_NOTEBOOK_COMMANDS_H

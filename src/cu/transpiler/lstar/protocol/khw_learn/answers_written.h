@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // answers_written.h: what the learner passes to the run. It is the answers, the working set, and the lines that leave
 // the machine file. The text that a call puts together is static state of answers_written.c
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_ANSWERS_WRITTEN_H

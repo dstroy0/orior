@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 """glyph_info.py: the measures of a glyph that the MATH table's MathGlyphInfo holds, each from the glyph's ink. They
 are its italic correction, the place across where an accent over it centers, and the kerns at its four corners.
 Each is in font units."""
@@ -37,9 +37,9 @@ def accent(glyph):
 
 def kerns(glyph, ic):
     """The kerns at the corners of a glyph that leans: top right, top left, bottom right and bottom left, as the MATH
-    table orders them. Each corner holds two heights, a third and two thirds of the way up its ink, and a kern for
-    each of the three bands that they part. A script beside a corner moves by the kern of the band of its own edge:
-    in toward the ink where the ink leaves room, with the clearance kept."""
+    table orders them. Each corner holds two heights, a third and two thirds of the way up its ink. It holds a kern for
+    each of the three bands that they part. A script beside a corner moves by the kern of the band of its own edge. It
+    moves in toward the ink where the ink leaves room, and the clearance stays."""
     points = _points(glyph)
     foot = min(y for _, y in points)
     top = max(y for _, y in points)

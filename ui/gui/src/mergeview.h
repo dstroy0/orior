@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // mergeview.h: a file in conflict over the editor, the work host's view of the CLI's merge (code/merge_view.h). A bar
 // at its top names the file and how many conflicts stay open. Mark Resolved, Previous, Next and the close tool go at
 // its right.

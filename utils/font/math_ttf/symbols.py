@@ -1,5 +1,5 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 """symbols.py: the math symbols, each drawn on a drawing in font units with y up and the baseline at 0. A symbol sits
 on the math axis, 250 up, where it has one. Its strokes take an even nib as thick as a fraction's rule. The advances
 are those of Computer Modern at an em of 1000. SYMBOLS maps each character to its advance and its draw."""
@@ -184,8 +184,8 @@ DESCENT = Nib(70, 70)
 
 
 def radical(d, advance, top, bottom):
-    """A radical from `bottom` to `top`: a tick, a descent to the V, and a rise to the right of `advance` at the top,
-    where the rule over the radicand starts. The tick and the descent keep their size at each height."""
+    """A radical from `bottom` to `top`. It is a tick, a descent to the V, and a rise to the right of `advance` at the
+    top. The rule over the radicand starts there. The tick and the descent keep their size at each height."""
     d.line(80, bottom + RADICAL_DESCENT - 60, 170, bottom + RADICAL_DESCENT, RULE)
     d.line(170, bottom + RADICAL_DESCENT, RADICAL_V, bottom, DESCENT)
     d.line(RADICAL_V, bottom, advance, top, RULE)

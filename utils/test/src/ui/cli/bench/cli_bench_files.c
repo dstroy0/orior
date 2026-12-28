@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_bench_files.c: the passes of the bench over the files of the tree. Several threads read the corpus at once,
 // through the cells or through the allocator of the system alone. One pass picks the view of the files as a search
 // does, and one searches the tree as the window does

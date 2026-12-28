@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // run_channel_lines.h: the calls of run_channel.c that keep no state. Each call reads its values from its arguments
 // alone. The state machine is in run_channel.c.
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_TEACHER_RUN_CHANNEL_RUN_CHANNEL_LINES_H

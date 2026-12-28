@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // word_web_corpus_test.c: the cases of the word web that the Salishan corpus does not pin down. The first is the unit
 // of a byte. The bound of a group of context holds at WORD_WEB_CONTEXT_MOST and fails one past it. A form given twice
 // is one form, and two shared keys count 2. A leading run equal to a trailing run makes two groups

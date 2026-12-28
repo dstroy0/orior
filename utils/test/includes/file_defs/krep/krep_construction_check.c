@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // krep_construction_check.c: the rows of theory/noise_catalog/NoiseCatalog/Construction.lean on the C of krep_io.c.
 // The Lean proves that a construction set reads back, and that no shorter or longer form of it reads. These rows
 // hold its model to the C, through kcr's own byte coder. Some functions are static there, and so this file takes

@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pass_lines.h: the console lines of the passes of khw_learn.c. Each call prints one line from its arguments alone, and
 // keeps no state (pass_lines.c). In each, `queries` is how many questions the program put
 #ifndef CU_TRANSPILER_LSTAR_PROTOCOL_KHW_LEARN_PASS_LINES_H

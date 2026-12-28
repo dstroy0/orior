@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_bench.c: the time of the common paths of the command line over a corpus, the C sources of the tree. A pass reads
 // each file, reads it as UTF-8, counts its UTF-16 units, or decodes its characters. Other passes search it for a
 // needle, sift it, read its declarations, and color its lines with the C grammar. Then come a sort of the paths, the

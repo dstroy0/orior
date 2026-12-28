@@ -1,5 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-// SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_redraw.h: what the main window owes the screen. That is a whole frame, the parts of the frame that changed, or
 // the caret or the busy circle alone. It is static state of gui_redraw.c, one for each program. The view's thread reads
 // it after each step and pays it (gui_redraw.c)

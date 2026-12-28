@@ -1,15 +1,16 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-# SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 """opentype_math.py: the MATH table of the math font, version 1.0 of the OpenType specification. It holds the
-MathConstants, the MathGlyphInfo with its italic corrections, its accent places, its extended shapes and its kerns,
-and the MathVariants with the sizes and the pieces of the symbols that grow. CONSTANTS holds the constants in the
-order of the table, each its name and its value in font units, or in percent for the first two and the last.
+MathConstants. It holds the MathGlyphInfo with its italic corrections, its accent places, its extended shapes and its
+kerns. It holds the MathVariants with the sizes and the pieces of the symbols that grow. CONSTANTS holds the constants
+in the order of the table, each its name and its value. A value is in font units, or in percent for the first two and
+the last.
 
-The constants follow the measures of Computer Modern that the symbols take, as the TeXbook's Appendix G names them:
-the shifts of a fraction's parts are num1, num2, num3, denom1 and denom2. The shifts of the scripts are sup2, sup3
-and sub1, and their drops sup_drop and sub_drop. The gaps of the limits are big_op_spacing1 to big_op_spacing4. The
-gaps of the rules are a multiple of the rule's thickness. The scripts take the sizes of the math face that LaTeX
-reads, 80 and 60 percent."""
+The constants follow the measures of Computer Modern that the symbols take, by the names of the TeXbook's Appendix G.
+The shifts of a fraction's parts are num1, num2, num3, denom1 and denom2. The shifts of the scripts are sup2, sup3 and
+sub1, and their drops sup_drop and sub_drop. The gaps of the limits are big_op_spacing1 to big_op_spacing4. The gaps of
+the rules are a multiple of the rule's thickness. The scripts take the sizes of the math face that LaTeX reads, 80 and
+60 percent."""
 
 import struct
 
@@ -112,8 +113,8 @@ def _constants():
 
 
 def _values_by_glyph(values):
-    """A subtable of a coverage and a value for each glyph of it, as the italic corrections and the accent places
-    are: its coverage after its values."""
+    """A subtable of a coverage and a value for each glyph of it, as the italic corrections and the accent places are.
+    Its coverage comes after its values."""
     glyphs = sorted(values)
     head_length = 4 + 4 * len(glyphs)
     return struct.pack(">HH", head_length, len(glyphs)) + b"".join(_value(values[g]) for g in glyphs) + _coverage(glyphs)
@@ -167,8 +168,8 @@ def _construction(sizes, pieces):
 
 
 def _variants(vertical, horizontal):
-    """The MathVariants: the least overlap of two pieces, then the coverages and the constructions of the symbols
-    that grow up and of those that grow across, each in the order of its coverage."""
+    """The MathVariants. The least overlap of two pieces comes first. Then come the coverages and the constructions of
+    the symbols that grow up, and of those that grow across. Each construction is in the order of its coverage."""
     vertical_glyphs = sorted(vertical)
     horizontal_glyphs = sorted(horizontal)
     head = 10 + 2 * (len(vertical_glyphs) + len(horizontal_glyphs))
@@ -189,9 +190,9 @@ def _variants(vertical, horizontal):
 
 def table(italics, accents, extended, kerns, vertical, horizontal):
     """The MATH table. `italics` and `accents` map a glyph to its value, and `extended` is the glyphs of extended
-    shape. `kerns` maps a glyph to its four corners, each its heights and its kerns. `vertical` and `horizontal` map
-    a glyph to its construction: its sizes, each its glyph and its measure, and its pieces, each its glyph, its
-    connectors at its start and its end, its full length and whether it repeats."""
+    shape. `kerns` maps a glyph to its four corners, each its heights and its kerns. `vertical` and `horizontal` map a
+    glyph to its construction, which is its sizes and its pieces. A size is its glyph and its measure. A piece is its
+    glyph, its connectors at its start and its end, its full length and whether it repeats."""
     constants = _constants()
     glyph_info = _glyph_info(italics, accents, extended, kerns)
     variant_table = _variants(vertical, horizontal)
