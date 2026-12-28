@@ -345,8 +345,12 @@ def check_transplant(say):
 
 
 # The matrices live in the document and are read from it. Nothing here can drift from what the
-# document says, because nothing is copied here.
-MATRIX_DOC = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "src", "cu", "transpiler", "gnascor.md")
+# document says, because nothing is copied here. The document is verto's. MATRIX_DOC is its path here or in the deps.
+# Where neither has it, MATRIX_DOC names no file
+TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+MATRIX_PAGE = os.path.join("src", "cu", "transpiler", "gnascor.md")
+MATRIX_DOC = next((page for page in (os.path.join(TOP, MATRIX_PAGE), os.path.join(TOP, "deps", "verto", MATRIX_PAGE))
+                   if os.path.isfile(page)), os.path.join(TOP, MATRIX_PAGE))
 MATRIX_HEAD = re.compile(r"^\|\s*past \(N-1\)")
 
 
@@ -476,7 +480,7 @@ def check_tables_agree(say):
     say("   A pair named apart in the two tables is two candidates, and the asks that read the")
     say("   transition decide between them in that situation: a bit excludes, a magnitude ranks.")
     say("   A transition and its mirror named apart is a direction, which the part is asked for:")
-    say("   deps/LStar/utils/test/src/cu/transpiler/lstar/protocol/branch_side_check.c reads whether a side leaves a mark.")
+    say("   utils/test/src/cu/transpiler/lstar/protocol/branch_side_check.c of LStar reads whether a side leaves a mark.")
     return len(contradicted), len(mirrored)
 
 def main():
@@ -502,10 +506,13 @@ def main():
     say()
     stale, spliced = check_transplant(say)
     say()
-    shared = check_mnemonics(say)
-    say()
-    apart, unmirrored = check_tables_agree(say)
-    say()
+    # checks 12 and 13 read the tables of the document, which only a repository with verto has
+    tables = os.path.isfile(MATRIX_DOC)
+    if tables:
+        shared = check_mnemonics(say)
+        say()
+        apart, unmirrored = check_tables_agree(say)
+        say()
 
     say("=" * 76)
     say("WHAT THIS RUN SAYS")
@@ -521,12 +528,15 @@ def main():
     say("11  an answer read at the wrong size costs %sx and on the wrong part %sx. It carries"
         % (show(stale), show(spliced)))
     say("   both, or it answers nothing.")
-    say("12  one name in the document covers %d separate transitions. Each name covering more"
-        % shared)
-    say("   than one owes an answer to where the distinction is retained.")
-    say("13  the two tables name %d transitions apart, and %d transitions read otherwise from the"
-        % (apart, unmirrored))
-    say("   other side of the branch.")
+    if tables:
+        say("12  one name in the document covers %d separate transitions. Each name covering more"
+            % shared)
+        say("   than one owes an answer to where the distinction is retained.")
+        say("13  the two tables name %d transitions apart, and %d transitions read otherwise from the"
+            % (apart, unmirrored))
+        say("   other side of the branch.")
+    else:
+        say("12, 13  not run: they read %s of verto, which is not here." % MATRIX_PAGE.replace("\\", "/"))
     say()
     say("Every finding above holds whatever a cost reading says. To keep the two files apart is")
     say("worth it for that property alone.")

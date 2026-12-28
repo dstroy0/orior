@@ -17,11 +17,21 @@ ROOTS = ("src", "includes", "utils", "examples")
 HEAD = "number\tsource"
 
 
+def listed(top):
+    """the sources of the repository at `top` under ROOTS, tracked or not and not ignored, by their paths from it"""
+    paths = subprocess.run(["git", "-C", str(top), "ls-files", "--cached", "--others", "--exclude-standard", "--",
+                            *ROOTS], capture_output=True, text=True, check=True).stdout.splitlines()
+    return {path for path in paths if path.endswith(SUFFIXES) and (top / path).is_file()}
+
+
 def sources(top):
-    """every source of the tree under ROOTS, tracked or not and not ignored, by its path from the top"""
-    listed = subprocess.run(["git", "-C", str(top), "ls-files", "--cached", "--others", "--exclude-standard", "--",
-                             *ROOTS], capture_output=True, text=True, check=True).stdout.splitlines()
-    return sorted({path for path in listed if path.endswith(SUFFIXES) and (top / path).is_file()})
+    """Every source of the tree, and of each dep that has a who table. The code of such a dep writes under a who. A
+    program of the tree finds the number of that source in the table of the tree alone"""
+    found = listed(top)
+    for dep in sorted((top / "deps").glob("*")):
+        if (dep / "utils" / "maint" / "who" / "who.tsv").is_file():
+            found |= {"deps/%s/%s" % (dep.name, path) for path in listed(dep)}
+    return sorted(found)
 
 
 def held(table):
