@@ -16,7 +16,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../../.." && pwd)"
 # the CUDA toolkit as this tree's imp finds it, which says how to give its folder where it finds none
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 toolchain_where cuda > /dev/null || exit 1
 OUT="$TOP/build/monolith/run"
 mkdir -p "$OUT"

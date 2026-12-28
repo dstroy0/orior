@@ -9,7 +9,7 @@ set -u
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../.." && pwd)"
 source "$TOP/utils/maint/engine/build_stamp.sh"
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 build_stamp exact_transform_test
 

@@ -25,7 +25,7 @@ KREP="$TOP/deps/base/includes/file_defs/krep"
 KREP_CU="$TOP/deps/base/includes/file_defs/krep"
 NO_ROUNDING_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp record_vhdl_test

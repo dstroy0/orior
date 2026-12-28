@@ -12,7 +12,7 @@ SCAN="$TOP/cell_tracking/src/scan"
 HEAVIEST="$ENGINE/nbody/heaviest_matching"
 NO_ROUNDING_EXPORT="$ENGINE/../../../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$ENGINE/../../../deps/base/includes/base/exact_types/integers"
-source "$ENGINE/../../../ui/cli/toolchain_where.sh"
+source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
 build_stamp sort_test
 

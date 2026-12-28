@@ -12,7 +12,7 @@ $obj = Join-Path $repo 'build\harness\mmio\obj'
 New-Item -ItemType Directory -Force -Path $out, $obj | Out-Null
 
 # the MSVC host-x64 compiler and linker, as this tree's imp finds them
-. (Join-Path $repo 'ui\cli\toolchain_where.ps1')
+. (Join-Path $repo 'utils\tools\toolchain_where.ps1')
 $cl = Get-ToolchainPath msvc cl
 if (-not $cl) {
     exit 1

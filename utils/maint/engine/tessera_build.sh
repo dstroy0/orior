@@ -20,7 +20,7 @@ TESSERA_INCLUDES=(-I "$ENGINE/../../sims/cu" -I "$ENGINE/../../../deps/tessera/i
 # the daemon and tessera_run are programs of the platform, as every program is. They link its process stage, its pool
 # and system calls, and the carcer of the pool. TESSERA_PLATFORM holds the stage, the pool and the system calls, which
 # tessera_build compiles. The carcer comes with the line of the caller
-source "$ENGINE/../../../ui/cli/toolchain_where.sh"
+source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
 
 # the words that compile a C source of the daemon or of tessera_run, in the array that $1 names

@@ -17,7 +17,7 @@ rm -rf "$OUT/vectors"
 mkdir -p "$OUT/vectors"
 python3 -I "$HERE/deflate_zlib_vectors.py" "$OUT/vectors" "$TOP/deps/export/includes/codecs/deflate/deflate_zlib.c" ||
     { echo "  vectors failed: deflate_zlib_vectors.py wrote no streams"; exit 2; }
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/deflate_zlib_check" "$HERE/deflate_zlib_check.c" \

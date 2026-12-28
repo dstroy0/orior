@@ -98,7 +98,7 @@ INGEST=(../deps/base/includes/formats/zarr ../deps/export/includes/codecs/zstd .
 FUNCTIONALS+=("${INGEST[@]}")
 FUNCTIONAL_INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$ENGINE/../../../deps/base/includes/codecs/crc" -I "$ENGINE/../../../deps/tessera/includes/compute/tessera")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
-source "$ENGINE/../../../ui/cli/toolchain_where.sh"
+source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
 # every device compile of the program, the device line among them, compiles with no fused multiply-add
 EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)

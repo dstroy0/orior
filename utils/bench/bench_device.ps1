@@ -39,7 +39,7 @@ foreach ($name in $wanted) {
     }
 }
 
-. (Join-Path $PSScriptRoot "..\..\ui\cli\toolchain_where.ps1")
+. (Join-Path $PSScriptRoot "..\..\utils\tools\toolchain_where.ps1")
 $vcvars = Get-ToolchainVcvars
 if (-not $vcvars) {
     Write-Error "vcvars64.bat not found. Install the VC++ build tools workload."

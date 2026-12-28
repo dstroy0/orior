@@ -13,7 +13,7 @@ SHIFT="$ENGINE/analysis/shift_agreement"
 SHIFT_CU="$ENGINE/../../cu/engine/analysis/shift_agreement"
 NO_ROUNDING_EXPORT="$ENGINE/../../../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$ENGINE/../../../deps/base/includes/base/exact_types/integers"
-source "$ENGINE/../../../ui/cli/toolchain_where.sh"
+source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
 build_stamp hessian_test
 

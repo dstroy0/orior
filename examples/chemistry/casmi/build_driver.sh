@@ -89,7 +89,7 @@ for module in "${MODULES[@]}"; do
 done
 INCLUDES+=("${TESSERA_INCLUDES[@]}")
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
-source "$ENGINE/../../../ui/cli/toolchain_where.sh"
+source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
 # the seal of the device and its job, which are in tessera
 SOURCES+=("${TESSERA_SEAL_SOURCES[@]}")

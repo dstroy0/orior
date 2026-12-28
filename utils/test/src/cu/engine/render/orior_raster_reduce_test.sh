@@ -8,7 +8,7 @@ TOP="$(cd "$TEST/../../../../../.." && pwd)"
 RENDER="$TOP/src/cu/engine/render"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 # the test is a program of the platform, which writes its lines through MMgr's line
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 build_stamp orior_raster_reduce_test
 

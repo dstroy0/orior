@@ -38,7 +38,7 @@ fi
 # folders that includes/develop/toolchains/toolchains.json names, and that folder goes on PATH for the configure. Without
 # this, the build silently leaves out the device arm, and the renderer falls back to the host on a
 # machine that has a card.
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/ui/cli/toolchain_where.sh"
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/utils/tools/toolchain_where.sh"
 if [ -z "${CUDA_PATH:-}" ] && [ -n "${TOOLCHAIN_NVCC:-}" ]; then
     # CMake finds the compiler on the PATH, and the folder of the one that this tree's imp finds goes first there
     PATH="$(dirname "$TOOLCHAIN_NVCC"):$PATH"

@@ -96,7 +96,7 @@ if ($Sign) {
         }
     }
     # the SDK's signtool, beside its rc, as this tree's imp finds it
-    . (Join-Path $PSScriptRoot '..\..\..\..\..\..\ui\cli\toolchain_where.ps1')
+    . (Join-Path $PSScriptRoot '..\..\..\..\..\..\utils\tools\toolchain_where.ps1')
     $signtool = Get-ToolchainPath winsdk signtool
     if (-not $signtool) {
         exit 1

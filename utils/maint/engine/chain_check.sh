@@ -125,7 +125,7 @@ chain_wanted()
 }
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/engine"
 mkdir -p "$OUT"

@@ -52,7 +52,7 @@ while IFS= read -r object; do
     esac
 done < "$OBJECTS_LIST"
 
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 # the device objects of the engine, which the device link of the program takes with its objects
 exact_types_split_devices_read "${OBJECTS_LIST%.objects}.devices" || { echo "  build failed: the engine wrote no list of device objects"; exit 1; }

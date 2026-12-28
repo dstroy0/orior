@@ -22,7 +22,7 @@ if [ "${1:-}" = "--" ]; then
     SIM_ARGUMENTS=("$@")
 fi
 
-source "$TOP/../ui/cli/toolchain_where.sh"
+source "$TOP/../utils/tools/toolchain_where.sh"
 source "$TOP/../includes/build_sources.sh"
 
 source "$TOP/../includes/build_sources.sh"

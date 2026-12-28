@@ -15,7 +15,7 @@ HIGH="$2"
 ARCH="${3:-SM86}"
 
 # the CUDA toolkit's disassembler as this tree's imp finds it, which says how to give its folder where it finds none
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 toolchain_where cuda nvdisasm > /dev/null || exit 1
 
 OUT="$TOP/build/sass_widen_ask"

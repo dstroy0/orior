@@ -38,7 +38,7 @@ if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
     exit 1
 }
 
-. (Join-Path $PSScriptRoot "..\..\..\ui\cli\toolchain_where.ps1")
+. (Join-Path $PSScriptRoot "..\..\..\utils\tools\toolchain_where.ps1")
 $vcvars = Get-ToolchainVcvars
 if ($vcvars) {
     Write-Host "[*] importing MSVC environment"

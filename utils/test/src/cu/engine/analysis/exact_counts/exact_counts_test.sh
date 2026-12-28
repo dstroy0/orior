@@ -8,7 +8,7 @@ set -u
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../../.." && pwd)"
 PART="$TOP/src/cu/engine/analysis/exact_counts"
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp exact_counts_test

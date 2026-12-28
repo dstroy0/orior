@@ -7,7 +7,7 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODULE="$(cd "$TEST/../../../../../deps/base/includes/codecs/obsignatio" && pwd)"
 MODULE_CU="$MODULE"
 TOP="$(cd "$TEST/../../../../../src" && pwd)"
-source "$TOP/../ui/cli/toolchain_where.sh"
+source "$TOP/../utils/tools/toolchain_where.sh"
 source "$TOP/../includes/build_sources.sh"
 # utils/maint/ is at the repository's root, one above src/
 source "$(cd "$TOP/.." && pwd)/utils/maint/engine/build_stamp.sh"

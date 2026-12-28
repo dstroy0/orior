@@ -13,7 +13,7 @@ CODEGEN_CU_2_EXPORT="$TOP/deps/export/includes/text/parsers"
 CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 # the check is a program of the platform, which writes its lines through MMgr's line
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 build_stamp web_check
 

@@ -55,8 +55,8 @@ FIXES = (
     ("no Python", "install Python 3, and put it on the PATH as python3 (python on Windows)"),
     ("no keychain", "on Linux, install secret-tool (package libsecret-tools) and run a Secret Service, such as "
                     "GNOME Keyring, in the session; on macOS and Windows the system's keychain serves"),
-    ("no C compiler", "install clang, or give its folder: imp file toolchains use llvm <folder>"),
-    ("no nvcc is found", "install the CUDA toolkit, or give its bin folder: imp file toolchains use cuda <folder>"),
+    ("no C compiler", "install clang, or add its folder to utils/tools/toolchain_folders.tsv"),
+    ("no nvcc is found", "install the CUDA toolkit, or add its folder to utils/tools/toolchain_folders.tsv"),
     ("the machine has no bash", "install bash, and put it on the PATH"),
     ("the job shows no line, the machine having no bash", "install bash, and put it on the PATH"),
     ("no bash on this machine", "install bash, and put it on the PATH"),
@@ -136,7 +136,7 @@ def machine_read():
                                ("bash", "bash", "the jobs' shell"), ("git", "git", "the suites' fixtures")):
         where = toolchain_where.where(tool, program, quiet=True)
         line(where is not None, program, where if where else
-             "not found, for %s: imp file toolchains use %s <folder>" % (use, tool))
+             "not found, for %s: add its folder to utils/tools/toolchain_folders.tsv" % use)
     for program, use in (("ssh", "the tunnels"), ("secret-tool", "the keychain")):
         if program == "secret-tool" and not sys.platform.startswith("linux"):
             continue
@@ -146,14 +146,15 @@ def machine_read():
 
 
 def toolchains_read():
-    """Every toolchain of includes/develop/toolchains/toolchains.json as this tree's imp finds it, and how to give the folder of one."""
-    imp = toolchain_where.imp()
+    """Each toolchain of utils/tools/toolchain_folders.tsv for this system, with the path of its program."""
     print("\nthe toolchains")
-    listed = subprocess.run([imp, "file", "toolchains", "check"], stdin=subprocess.DEVNULL, capture_output=True,
-                            text=True, errors="replace", check=False)
-    print(listed.stdout.rstrip())
-    print("\n  a toolchain that is not found: install it, or give its folder with imp file toolchains use <tool> "
-          "<folder>")
+    system = toolchain_where.system_named()
+    with open(toolchain_where.TABLE, encoding="utf-8") as table:
+        rows = [text.rstrip("\r\n").split("\t") for text in table if not text.startswith("#")]
+    for tool in dict.fromkeys(row[0] for row in rows if row[1] == system):
+        where = toolchain_where.where(tool, quiet=True)
+        line(where is not None, tool, where if where else "not found")
+    print("\n  a toolchain that is not found: install it, or add its folder to utils/tools/toolchain_folders.tsv")
 
 
 def skips_read():

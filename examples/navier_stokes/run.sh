@@ -22,7 +22,7 @@ source "$TOP/../utils/maint/engine/build_stamp.sh"
 build_stamp navier_stokes
 
 SIMS_CU="$SRC/sims/cu"
-source "$SRC/../ui/cli/toolchain_where.sh"
+source "$SRC/../utils/tools/toolchain_where.sh"
 source "$SRC/../includes/build_sources.sh"
 NO_ROUNDING_EXPORT="$SRC/../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$SRC/../deps/base/includes/base/exact_types/integers"

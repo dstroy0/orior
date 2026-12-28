@@ -4,7 +4,7 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$ROOT/.." && pwd)"
 source "$ROOT/maint/build_stamp.sh"
-source "$ROOT/../../ui/cli/toolchain_where.sh"
+source "$ROOT/../../utils/tools/toolchain_where.sh"
 source "$ROOT/../../includes/build_sources.sh"
 build_stamp cell_shift
 rm -f "$OUT/cell_shift.exe"

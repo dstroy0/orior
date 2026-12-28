@@ -34,7 +34,7 @@ INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$OUTPUT" -I "$SORT" -I "
 rm -f "$BINARY"
 # the test is host work: the output reads and writes files and asks nothing of the device. It is no job
 # the test is a program of the platform, and links MMgr's line with the platform (exact_types_platform_link)
-source "$TOP/../ui/cli/toolchain_where.sh"
+source "$TOP/../utils/tools/toolchain_where.sh"
 source "$TOP/../includes/build_sources.sh"
 exact_types_device_platform_link || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=(-DOUTPUT_TEST_FAULTS "${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")

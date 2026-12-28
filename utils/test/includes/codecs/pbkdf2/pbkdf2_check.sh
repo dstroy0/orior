@@ -72,7 +72,7 @@ if [ "${#FILES[@]}" -ne 4 ]; then
 fi
 
 # the codecs copy and fill through MMgr, whose sources the check compiles beside them
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/pbkdf2_check" "$HERE/pbkdf2_check.c" \
     "$TOP/deps/base/includes/codecs/pbkdf2/pbkdf2.c" "$TOP/deps/base/includes/codecs/sha512/sha512.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1

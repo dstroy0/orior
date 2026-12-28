@@ -22,7 +22,7 @@ rm -rf "$OUT/vectors"
 mkdir -p "$OUT/vectors"
 python3 -I "$HERE/zstd_libzstd_vectors.py" "$OUT/vectors" "$1" "$TOP/deps/base/includes/codecs/zstd/zstd_libzstd.c" ||
     { echo "  vectors failed: zstd_libzstd_vectors.py wrote no frames"; exit 2; }
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/zstd_libzstd_check" "$HERE/zstd_libzstd_check.c" \

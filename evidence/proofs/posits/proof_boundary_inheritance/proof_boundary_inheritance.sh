@@ -14,7 +14,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../.." && pwd)"
 RING="$TOP/examples/0_experimental/exact_navier_stokes"
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 # One folder per platform. A Linux shell and a Windows shell can share this tree, and neither runs the
 # binary of the other.

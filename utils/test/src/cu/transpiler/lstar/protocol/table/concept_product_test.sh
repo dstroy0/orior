@@ -13,7 +13,7 @@ CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU_2_EXPORT="$TOP/deps/export/includes/text/parsers"
 CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 build_stamp concept_product_test
 

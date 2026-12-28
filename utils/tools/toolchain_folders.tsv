@@ -1,0 +1,23 @@
+# The folders of each toolchain that a script looks in after the PATH. The columns, tab separated, are the tool, the system,
+# the program that names the tool, and the folder. A star in a folder stands for a version, and the scripts take the newest.
+# A folder that starts with $NAME starts with the value of that variable of the environment. The rows of a tool go in order.
+cuda	windows	nvcc	$CUDA_PATH/bin
+cuda	windows	nvcc	C:/Program Files/NVIDIA GPU Computing Toolkit/CUDA/v*/bin
+cuda	linux	nvcc	$CUDA_PATH/bin
+cuda	linux	nvcc	/usr/local/cuda/bin
+cuda	linux	nvcc	/opt/cuda/bin
+msvc	windows	cl	C:/Program Files/Microsoft Visual Studio/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64
+msvc	windows	cl	C:/Program Files (x86)/Microsoft Visual Studio/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64
+winsdk	windows	rc	C:/Program Files (x86)/Windows Kits/10/bin/*/x64
+llvm	windows	clang	C:/Program Files/LLVM/bin
+llvm	linux	clang	/usr/lib/llvm-*/bin
+llvm	macos	clang	/opt/homebrew/opt/llvm/bin
+llvm	macos	clang	/usr/local/opt/llvm/bin
+cdb	windows	cdb	C:/Program Files (x86)/Windows Kits/10/Debuggers/x64
+gdb	linux	gdb	/usr/bin
+docker	windows	docker	C:/Program Files/Docker/Docker/resources/bin
+cmake	windows	cmake	C:/Program Files/CMake/bin
+bash	windows	bash	C:/Program Files/Git/bin
+bash	linux	bash	/bin
+bash	macos	bash	/bin
+r	windows	Rscript	C:/Program Files/R/R-*/bin

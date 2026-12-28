@@ -11,7 +11,7 @@ REPOSITORY="$(cd "$TOP/.." && pwd)"
 source "$REPOSITORY/utils/maint/engine/build_stamp.sh"
 TOP="$REPOSITORY" build_stamp tessera_test
 
-source "$TOP/../ui/cli/toolchain_where.sh"
+source "$TOP/../utils/tools/toolchain_where.sh"
 source "$TOP/../includes/build_sources.sh"
 # where the run goes, --host or --device; a host run leaves out the two tests that measure the device
 platform_device_choice "$@"

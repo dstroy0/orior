@@ -26,7 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 OUT="$ROOT/build/engine_gpu"
 mkdir -p "$OUT"
 
-source "$ROOT/ui/cli/toolchain_where.sh"
+source "$ROOT/utils/tools/toolchain_where.sh"
 MSVC_BIN="$(toolchain_folder msvc cl)"
 if [ -z "$MSVC_BIN" ]; then
     echo "  no MSVC host compiler found. nvcc cannot build on Windows without one."

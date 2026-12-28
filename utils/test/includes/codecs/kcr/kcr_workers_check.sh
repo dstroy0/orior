@@ -12,7 +12,7 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/kcr_workers_check"
 KCR="$TOP/deps/base/includes/codecs/kcr"
 mkdir -p "$OUT"
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -I "$TOP/deps/embedded_types/include" -o "$OUT/kcr_workers_check" \

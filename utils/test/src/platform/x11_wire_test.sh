@@ -32,7 +32,7 @@ fi
 COMMIT="$(sed -n 's/^KEYSYMS_COMMIT = "\([0-9a-f]*\)"$/\1/p' "$TOP/utils/maint/engine/ucs_case_tables.py")"
 KEYSYMS="$TOP/build/xorgproto/$COMMIT/keysymdef.h"
 
-source "$TOP/ui/cli/toolchain_where.sh"
+source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/x11_wire_test" "$HERE/x11_wire_test.c" "$LINUX/x11_wire.c" \

@@ -42,14 +42,14 @@ function Get-ToolchainPath([string]$Tool, [string]$Program = "") {
 }
 
 # The vcvars64.bat of the MSVC whose cl imp finds. A toolset's cl is VC\Tools\MSVC\<version>\bin\Hostx64\x64\cl.exe.
-# Its vcvars64.bat is VC\Auxiliary\Build\vcvars64.bat, six folders up and two down
+# Its vcvars64.bat is VC\Auxiliary\Build\vcvars64.bat, seven folders up and three down
 function Get-ToolchainVcvars {
     $cl = Get-ToolchainPath msvc cl
     if (-not $cl) {
         return $null
     }
     $vc = $cl
-    foreach ($step in 1..6) {
+    foreach ($step in 1..7) {
         $vc = Split-Path -Parent $vc
     }
     $vcvars = Join-Path $vc "Auxiliary\Build\vcvars64.bat"
