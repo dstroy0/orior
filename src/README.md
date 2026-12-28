@@ -601,7 +601,7 @@ never touch the device, and they submit nothing.
 
 `arithmetic/no_rounding/exact_integer.h`, `arithmetic/no_rounding/exact_integer_*.c` holds an exact integer as a fixed width array of 32 bit limbs. The directory name states what the arithmetic is for. It removes rounding, and a comparison is then exact.
 
-It is the same value that orior's `archive/src/python/types/integers/exact.py` ingests, in a different transform. Python carries the arbitrary precision form. This carries the fixed width form, and a GPU carries the same fixed width form one warp to a number. No arm gets its own arithmetic doctrine.
+It is the same value that orior's [`src/python/types/integers/exact.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/types/integers/exact.py) ingests, in a different transform. Python carries the arbitrary precision form. This carries the fixed width form, and a GPU carries the same fixed width form one warp to a number. No arm gets its own arithmetic doctrine.
 
 Fixed width is the only bound of the representation, and a build declares it instead of a discovery. The default is 128 limbs, 4096 bits. That holds the 1024 decimal digits at which the Python side ingests (`arithmetic/no_rounding/exact_integer.h`, `ORIOR_EXACT_LIMBS`). The build of this tree fits it to 256 limbs, from `ENGINE_RECORD_LIMBS_MAX`.
 

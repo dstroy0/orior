@@ -8,7 +8,7 @@ sh utils/maint/texbuild/build_theory.sh
 
 To read the code instead of the papers, go in this order:
 
-1. [`archive/src/python/README.md`](https://github.com/dstroy0/orior/blob/main/archive/src/python/README.md)
+1. [`src/python/README.md`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/README.md)
 2. [`src/README.md`](https://github.com/dstroy0/orior/blob/main/src/README.md)
 3. [`examples/README.md`](https://github.com/dstroy0/orior/blob/main/examples/README.md)
 4. [`examples/any_corpus/`](https://github.com/dstroy0/orior/tree/main/examples/any_corpus)

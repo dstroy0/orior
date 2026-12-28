@@ -2,8 +2,8 @@
 
 **Purpose:** Measure how much of a game's result is still open after the choice of a move. Use four
 games that carry their own answer key. Show what a prune of the opponent's replies does to that number.
-**Scope:** `examples/game_theory/`, over `archive/src/python/includes/formats/representation/game/`,
-`archive/src/python/engine/analysis/measure/outcome_entropy.py` and `archive/src/python/engine/analysis/measure/periodicity.py`
+**Scope:** `examples/game_theory/`, over [`src/python/includes/formats/representation/game/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/game),
+[`src/python/engine/analysis/measure/outcome_entropy.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure/outcome_entropy.py) and [`src/python/engine/analysis/measure/periodicity.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure/periodicity.py)
 
 | stage         | script                                     | what it answers                                                            |
 | ------------- | ------------------------------------------ | -------------------------------------------------------------------------- |

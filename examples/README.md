@@ -11,7 +11,7 @@ examples/<subject>/<stage>/<file>.py
 
 The subject says what type of corpus it reads. The stage says which step of the reading it does. So `language/4_measure/cross_corpus.py` measures text.
 
-Every script sits at that depth, and not one counts parent directories to locate the repository. They start at their own directory and walk up until they find `archive/src/python`. A count of parent directories breaks when a file moves. Its distance from the root changes, and its imports fail. The breakage does not show until somebody runs the script.
+Every script sits at that depth, and not one counts parent directories to locate the repository. They start at their own directory and walk up until they find `src/cu/engine`. A count of parent directories breaks when a file moves. Its distance from the root changes, and its imports fail. The breakage does not show until somebody runs the script.
 
 ## Stages
 

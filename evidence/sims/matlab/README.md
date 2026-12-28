@@ -19,7 +19,7 @@ Runs unchanged on Octave, and needs no toolboxes.
 
 ## What it is checked against
 
-The Python at `archive/src/python/engine/analysis/measure/dispersion.py` is the reference, because every figure in the ledger came out of it. `evidence/proofs/posits/proof_conservation.py` computes the same rare half. Each language draws its null from its own generator. No port agrees with the reference to the last digit.
+The Python at [`src/python/engine/analysis/measure/dispersion.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure/dispersion.py) is the reference, because every figure in the ledger came out of it. `evidence/proofs/posits/proof_conservation.py` computes the same rare half. Each language draws its null from its own generator. No port agrees with the reference to the last digit.
 
 One draw against one draw does not settle a port. Each carries its own reseed floor. The two differ by about 1.4 floors in spread. A correct port lands outside one floor of the reference about half the time. Nobody can tell a shift smaller than a floor from none. The mean over reseeds on both sides narrows that by the square root of the seeds, to about 0.4 of a floor at 12.
 

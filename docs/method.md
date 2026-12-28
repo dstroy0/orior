@@ -35,11 +35,11 @@ The sift and the oracle sit on either side. The sift throws out candidates, and 
 | `sift`           | the sound filter, a necessary condition over any index set                                         |
 | `oracle`         | agreement with ground truth that somebody else published                                           |
 
-Each part is a name you can import. The file [`archive/src/python/manifest.tsv`](https://github.com/dstroy0/orior/blob/main/archive/src/python/manifest.tsv) lists them, along with `instrument` and `render`. Each row gives the name a program imports and the path under `archive/src/python/` that provides it. A program adds `archive/src/python/` to its path and imports `manifest` first.
+Each part is a name you can import. The file [`src/python/manifest.tsv`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/manifest.tsv) lists them, along with `instrument` and `render`. Each row gives the name a program imports and the path under `src/python/` that provides it. A program adds `src/python/` to its path and imports `manifest` first.
 
 Only `representation` knows what the object is. Everything after it sees just points and values, and one instrument reads every subject. Seven subjects have their own directories under `representation`: `atom`, `game`, `particle`, `picture`, `sound`, `structure` and `text`. `representation.constants` works out the natural constants, each one two different ways that have to agree.
 
-[`archive/src/python/README.md`](https://github.com/dstroy0/orior/blob/main/archive/src/python/README.md) is the map. [`examples/`](https://github.com/dstroy0/orior/tree/main/examples) runs the same six parts from start to finish on real data, with one stage directory per part.
+[`src/python/README.md`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/README.md) is the map. [`examples/`](https://github.com/dstroy0/orior/tree/main/examples) runs the same six parts from start to finish on real data, with one stage directory per part.
 
 ## No cutoff, no tuning
 
@@ -54,7 +54,7 @@ A number picked to make a result come out right is not a measurement. This work 
 
 ## The detector and the measure are not the same reading
 
-The engine has many readers, one per file under [`archive/src/python/engine/analysis/measure/`](https://github.com/dstroy0/orior/tree/main/archive/src/python/engine/analysis/measure) and [`archive/src/python/engine/analysis/reference/`](https://github.com/dstroy0/orior/tree/main/archive/src/python/engine/analysis/reference). The examples run each one on real data. Two of them get mixed up more than any others, and reporting one as the other is a mistake.
+The engine has many readers, one per file under [`src/python/engine/analysis/measure/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure) and [`src/python/engine/analysis/reference/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/reference). The examples run each one on real data. Two of them get mixed up more than any others, and reporting one as the other is a mistake.
 
 - **The shift agreement detector** finds a period or an offset. It looks at how often the object matches itself when shifted.
 - **The permutation null measure** finds how far an object sits from a shuffle of its own parts. Its bit form finds the exact patterns that survive the shuffle.

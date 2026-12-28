@@ -20,11 +20,11 @@ All six stages are present.
 
 ## The element is its electrons, and the state is an integer
 
-An element is its neutral atom: Z protons and Z electrons. The representation is the electron set. Each electron is a point at a quantum state with its subshell as a value like `2p`. The state is four integers: principal, azimuthal, magnetic and doubled spin. The spin is its double, `+1` and `-1` for the two halves. The state stays an integer, as `archive/src/python/includes/formats/representation/structure/symmetry.py` carries thirds in units of 1/24.
+An element is its neutral atom: Z protons and Z electrons. The representation is the electron set. Each electron is a point at a quantum state with its subshell as a value like `2p`. The state is four integers: principal, azimuthal, magnetic and doubled spin. The spin is its double, `+1` and `-1` for the two halves. The state stays an integer, as [`src/python/includes/formats/representation/structure/symmetry.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/structure/symmetry.py) carries thirds in units of 1/24.
 
 There is no decimal scale. `representation.exact` carries 1024 digits for a crystal coordinate, and an electron count is already an integer.
 
-The element ledger, Z and symbol and the Madelung fill order, lives once at `archive/src/python/includes/formats/representation/atom/element.py`. This subject reads it for the periodic law, and `examples/chemistry` reads the same file for bonds. The element table has one transcription, and no two readers copy it apart.
+The element ledger, Z and symbol and the Madelung fill order, lives once at [`src/python/includes/formats/representation/atom/element.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/atom/element.py). This subject reads it for the periodic law, and `examples/chemistry` reads the same file for bonds. The element table has one transcription, and no two readers copy it apart.
 
 ## One element read twice
 
@@ -151,7 +151,7 @@ The ten predicted configurations follow the ideal order. Every exception is a me
 
 ## The particles, and the structure the exact numbers emit
 
-The subject also reads the level below the atom. `particles_as_exact_charges.py` represents the confirmed Standard Model particles by exact integer quantum numbers. They are six quarks, six leptons and five force carriers, stored in `archive/src/python/includes/formats/representation/particle/standard_model.py`. Charge is in thirds, with an up quark at +2 and an electron at -3, and spin is its double.
+The subject also reads the level below the atom. `particles_as_exact_charges.py` represents the confirmed Standard Model particles by exact integer quantum numbers. They are six quarks, six leptons and five force carriers, stored in [`src/python/includes/formats/representation/particle/standard_model.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/particle/standard_model.py). Charge is in thirds, with an up quark at +2 and an electron at -3, and spin is its double.
 
 The reader reads the ledger by equality and by exact sums. No mass enters and nobody chooses a tolerance. A mass would force a bound, and this reading takes none. The particles and their masses come from the Particle Data Group at CERN, and nothing derives them. What emerges is how the exact numbers organize themselves.
 

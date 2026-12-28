@@ -7,7 +7,7 @@
 #   Usage:  python utils/maint/analysis/sound/binary_sound.py [<stem> ...]
 #
 # Reads build/audio/ and writes build/sound/<stem>.bits.tsv, one row per 10 ms frame: the time, the
-# segment field, and the prosody field. archive/src/python/includes/formats/representation/sound/perceived_sound.py
+# segment field, and the prosody field. perceived_sound.py of the Python engine
 # carries the method and says why it has the shape it has.
 #
 # A GENERIC TOOL, AND THE CORPUS IS WHAT IS WITHHELD

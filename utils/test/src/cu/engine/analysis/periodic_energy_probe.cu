@@ -3,7 +3,7 @@
 //
 // Calls the functions of src/sims/cu/engine/analysis/art/periodic_energy.h on the sequences a file contains and prints
 // each result in full, every exact integer in hexadecimal with its sign. It is the engine's side of
-// archive/utils/test/src/python/engine/analysis/periodic_energy_test.py, which writes the file and reads these lines
+// periodic_energy_test.py of the Python engine, which writes the file and reads these lines
 // against measure/periodic_energy.py.
 //
 //   periodic_energy_probe <requests file>
@@ -24,7 +24,7 @@
 //
 // energy_print also prints each measurement, at `places` decimals where the probe calls sim_ratio_print itself. The
 // results' own lines, where a device call failed, start with "results", and
-// archive/utils/test/src/python/engine/analysis/periodic_energy_test.py leaves them out of the comparison.
+// periodic_energy_test.py of the Python engine leaves them out of the comparison.
 //
 // The probe is a job on the device's tessera daemon (sims/cu/sim_job.cu). It reads the file once to size its
 // declaration, submits the job, and then runs the records. Its exit status is that of the file and the job. A device

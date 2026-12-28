@@ -158,6 +158,6 @@ The engine has a large set of transforms. A transform turns the object into anot
 
 **The image transform program.** [`theory/theory/image_transforms`](https://github.com/dstroy0/orior/tree/main/theory/theory/image_transforms) is a research paper on exact image transforms: translation, rotation with scale and perspective, observed motion, and waves on a surface. Translation exists, and it is the number-theoretic transform above. The research paper describes the others, which do not exist yet, and the paper says which is which.
 
-The full set lives one per file under `archive/src/python/` and in the C renderer. The workbook records what each one showed it can do. A fair count is eleven families of reversible transforms, or seventeen with a count of each render layout on its own. There are also several one-way maps.
+The full set lives one per file under [`src/python/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python) and in the C renderer. The workbook records what each one showed it can do. A fair count is eleven families of reversible transforms, or seventeen with a count of each render layout on its own. There are also several one-way maps.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>

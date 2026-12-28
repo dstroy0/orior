@@ -223,7 +223,7 @@ reads changes.
 1. **The device engine and this plan disagree where the list below says.** The check reads each file of
    `src/cu/engine`, `src/cu/transpiler`, `src/cu/types` and `includes`. It also reads the bootstrap, codegen,
    cubin, emit and interface folders of `src/cu/transpiler`. Each meets this plan, `gnascor.md`, the engine table
-   and the query protocol table. `archive/src/python/engine`, `src/cu/types`, `includes` and the host qasm meet
+   and the query protocol table. `src/cu/types`, `includes` and the host qasm meet
    the other engines. Each entry gets a fix in the code or in the document that it contradicts.
    - Named here and not built, or built and not called.
      - The run channel. `run_channel.h` declares `run_channel_open`, `run_channel_ask`, `run_channel_close` and

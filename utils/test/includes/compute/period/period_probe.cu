@@ -3,7 +3,7 @@
 //
 // Calls period_read and period_draw (includes/compute/period/) on the requests a file contains and prints
 // each measurement in full, every count and every ratio as its exact numerator and denominator. It is the engine's side
-// of archive/utils/test/src/python/engine/analysis/period/period_test.py, which writes the file and reads these lines
+// of period_test.py of the Python engine, which writes the file and reads these lines
 // against measure/period.py.
 //
 //   period_probe <requests file>
