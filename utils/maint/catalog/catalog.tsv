@@ -130,8 +130,8 @@ LNG-4-013	live	examples/language/4_measure/descriptor_bakeoff.py
 LNG-4-014	live	examples/language/4_measure/drav_inventory.py
 LNG-4-015	live	examples/language/4_measure/dravidian_structure.c
 LNG-4-016	live	examples/language/4_measure/evidential_pressure.py
-LNG-4-017	live	examples/language/4_measure/german_centuries.py
-LNG-4-018	live	examples/language/4_measure/german_variation.py
+LNG-4-017	live	examples/language/4_measure/german_centuries.c
+LNG-4-018	live	examples/language/4_measure/german_variation.c
 LNG-4-019	live	examples/language/4_measure/head_tail_parts.py
 LNG-4-020	live	examples/language/4_measure/identity.c
 LNG-4-021	live	examples/language/4_measure/indic_common.c

@@ -34,7 +34,11 @@ if [ -z "$PROGRAM" ]; then
 fi
 
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/$NAME" "$PROGRAM" \
-    "$HERE/language_sources.c" "$HERE/language_report.c" \
+    "$HERE/german_texts.c" "$HERE/language_sources.c" "$HERE/language_report.c" \
+    "$TOP/examples/0_experimental/exact_zeta/zeta_shuffle.c" \
+    "$TOP/includes/compute/instrument/text_archive/text_archive.c" \
+    "$TOP"/deps/base/includes/codecs/zip/zip_{archive,index}.c "$TOP/deps/export/includes/codecs/zip/zip_crc.c" \
+    "$TOP"/deps/export/includes/codecs/inflate/inflate*.c \
     "$TOP/includes/compute/instrument/language_family/language_family.c" \
     "$TOP/includes/compute/instrument/corpus_gate/corpus_gate.c" \
     "$TOP/includes/compute/instrument/indic_text/indic_text.c" \
