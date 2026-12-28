@@ -103,7 +103,7 @@ GAM-6-003	live	examples/game_theory/6_oracle/kpk_value_of_move.py
 GAM-6-004	live	examples/game_theory/6_oracle/krk_both_sides.py
 GAM-6-005	live	examples/game_theory/6_oracle/bouton_and_wythoff.cu
 GAM-6-006	live	examples/game_theory/6_oracle/sturmian_convergents.cu
-LNG-1-001	live	examples/language/1_represent/akshara_web.py
+LNG-1-001	live	examples/language/1_represent/akshara_web.c
 LNG-1-002	live	examples/language/1_represent/binary_web.py
 LNG-1-003	live	examples/language/1_represent/case_channel.py
 LNG-1-004	live	examples/language/1_represent/encode_percussive.py
@@ -120,7 +120,7 @@ LNG-4-003	live	examples/language/4_measure/case_cue.py
 LNG-4-004	live	examples/language/4_measure/case_or_splitting.py
 LNG-4-005	live	examples/language/4_measure/category_or_inflection.py
 LNG-4-006	live	examples/language/4_measure/chicago_bibliography.py
-LNG-4-007	live	examples/language/4_measure/clean_dravidian.py
+LNG-4-007	live	examples/language/4_measure/clean_dravidian.c
 LNG-4-008	live	examples/language/4_measure/click_letters.c
 LNG-4-009	live	examples/language/4_measure/cluster_branch.py
 LNG-4-010	live	examples/language/4_measure/cluster_profiles.py
@@ -134,7 +134,7 @@ LNG-4-017	live	examples/language/4_measure/german_centuries.py
 LNG-4-018	live	examples/language/4_measure/german_variation.py
 LNG-4-019	live	examples/language/4_measure/head_tail_parts.py
 LNG-4-020	live	examples/language/4_measure/identity.c
-LNG-4-021	live	examples/language/4_measure/indic_common.py
+LNG-4-021	live	examples/language/4_measure/indic_common.c
 LNG-4-022	live	examples/language/4_measure/japanese_variation.py
 LNG-4-023	live	examples/language/4_measure/language_constant.py
 LNG-4-024	live	examples/language/4_measure/language_convergence.py
@@ -143,7 +143,7 @@ LNG-4-026	live	examples/language/4_measure/malagasy_test.c
 LNG-4-027	live	examples/language/4_measure/measure_drift.py
 LNG-4-028	live	examples/language/4_measure/nguni_test.c
 LNG-4-029	live	examples/language/4_measure/onomatopoeia_overlap.py
-LNG-4-030	live	examples/language/4_measure/phoneme_lexer.py
+LNG-4-030	live	examples/language/4_measure/phoneme_lexer.c
 LNG-4-031	live	examples/language/4_measure/positional_ambiguity.py
 LNG-4-032	live	examples/language/4_measure/prime_ranks.py
 LNG-4-033	live	examples/language/4_measure/procedure_arc.py

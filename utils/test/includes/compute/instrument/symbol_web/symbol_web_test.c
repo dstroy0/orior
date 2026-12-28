@@ -5,6 +5,7 @@
 // symbols of one count, and a pair that a dropped symbol breaks. A row alone in its label comes next. The last are the
 // classes of Unicode and the gate of a corpus
 #include "../../../../../../includes/compute/instrument/corpus_gate/corpus_gate.h"
+#include "../../../../../../includes/compute/instrument/indic_text/indic_text.h"
 #include "../../../../../../includes/compute/instrument/symbol_web/symbol_web.h"
 #include "../../../../../../includes/compute/instrument/text_corpus/text_corpus.h"
 #include "../../../../../../includes/compute/instrument/unicode_class/unicode_class.h"
@@ -204,6 +205,35 @@ static void test_deep(void)
                "pairs that follow the frequencies are zero");
 }
 
+static void test_indic(void)
+{
+    // ka, kha and nga of Devanagari, ga of Tamil's block by offset, the last code point of Sinhala, and a letter
+    static const unsigned int text[] = {0x0915u, 0x0916u, 0x0919u, 0x0B95u, 0x0DFFu, 0x0E00u, 'a'};
+    unsigned int aligned[7];
+    indic_text_aligned(text, 7u, 0, aligned);
+    test_check((aligned[0] == 0xE015u) && (aligned[1] == 0xE016u) && (aligned[2] == 0xE019u) &&
+                   (aligned[3] == 0xE015u) && (aligned[4] == 0xE07Fu) && (aligned[5] == 0x0E00u) && (aligned[6] == 'a'),
+               "one sound of two scripts has one offset, and Thai has none");
+    indic_text_aligned(text, 7u, 1, aligned);
+    test_check((aligned[0] == 0xE015u) && (aligned[1] == 0xE015u) && (aligned[2] == 0xE019u),
+               "the stops of a row fold onto the first, and the nasal stays");
+    // ka virama ssa, ka with a vowel sign, a space, ka virama ssa again, and an accent on a letter
+    static const unsigned int joined[] = {0x0915u, 0x094Du, 0x0937u, 0x0915u, 0x093Eu, ' ',
+                                          0x0915u, 0x094Du, 0x0937u, 'e',     0x0301u};
+    unsigned int clusters[11];
+    unsigned int count = 0u;
+    unsigned int distinct = 0u;
+    const int made = indic_text_clusters(&(IndicTextClustersCfg){.symbols = joined,
+                                                                 .count = 11u,
+                                                                 .place = TEST_PLACE,
+                                                                 .clusters = clusters,
+                                                                 .cluster_count = &count,
+                                                                 .distinct = &distinct});
+    test_check(made && (count == 5u) && (distinct == 4u) && (clusters[0] == 0u) && (clusters[1] == 1u) &&
+                   (clusters[2] == 2u) && (clusters[3] == 0u) && (clusters[4] == 3u),
+               "a virama binds two consonants, and equal clusters have one number");
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -214,6 +244,7 @@ int program_main(int argc, char **argv)
     test_classes();
     test_gate();
     test_deep();
+    test_indic();
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  symbol web: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

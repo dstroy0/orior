@@ -37,6 +37,7 @@ fi
     "$HERE/language_sources.c" "$HERE/language_report.c" \
     "$TOP/includes/compute/instrument/language_family/language_family.c" \
     "$TOP/includes/compute/instrument/corpus_gate/corpus_gate.c" \
+    "$TOP/includes/compute/instrument/indic_text/indic_text.c" \
     "$TOP/includes/compute/instrument/unicode_class/unicode_class.c" \
     "$TOP/includes/compute/instrument/symbol_web/symbol_web.c" \
     "$TOP/includes/compute/instrument/text_corpus/text_corpus.c" \

@@ -94,7 +94,7 @@ def lines_of(command, cwd):
 def cmd_compare(a):
     engine_ready()
     script = "examples/%s.py" % a.name
-    archived(SCRIPTS, script)
+    archived(a.script, script)
     count = corpora_ready(a.texts, a.names.split(",") if a.names else [], a.least)
     corpora = os.path.join(OUT, "build", "corpora")
     folder, name = a.name.split("/")[0], a.name.split("/")[-1]
@@ -120,6 +120,8 @@ def register(sub):
     p.add_argument("name", metavar="FOLDER/STAGE/NAME")
     p.add_argument("--texts", metavar="FOLDER", help="a folder of .txt files to read as the corpora")
     p.add_argument("--as", dest="names", metavar="NAME,...", help="the corpus name of each text, with no suffix")
+    p.add_argument("--script", default=SCRIPTS, metavar="COMMIT",
+                   help="the commit of the Python example (%s)" % SCRIPTS)
     p.add_argument("--least", type=int, default=90000, metavar="BYTES", help="the least size of a text (90000)")
     p.add_argument("arguments", nargs="*", metavar="ARGUMENT", help="words that both examples take, after --")
     p.set_defaults(fn=cmd_compare)

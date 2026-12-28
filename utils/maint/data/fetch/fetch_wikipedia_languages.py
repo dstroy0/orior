@@ -37,15 +37,16 @@ CORPORA = os.path.join(ROOT, "build", "corpora")
 AGENT = {"User-Agent": "orior-research/1.0 (linguistic invariance study)"}
 
 WANTED_CHARACTERS = 220000
-PER_REQUEST = 20
-MAX_REQUESTS = 40
+# The interface gives the whole text of one article in a request, whatever limit a request asks for
+PER_REQUEST = 1
+MAX_REQUESTS = 150
 # One language at a time with a pause between requests. Six at once with no pacing errored outright
 # for every language, and a public interface that answers 429 is asking to be asked more slowly. The
 # waits are retained short: quadrupling four times means a language whose requests are all errored takes
 # hours to report that it failed. The first attempt spent its time exactly that way.
 WORKERS = 1
 PAUSE = 1.1
-RETRIES = 2
+RETRIES = 4
 
 MISSING = ("vi", "ur", "hi", "bn", "ta", "ko", "id", "uk", "ar", "fa", "th", "sw", "tr", "ms")
 # Stored from the book catalog as well. The difference between an encyclopedia and a novel is a number
@@ -85,20 +86,22 @@ def pull(code, seen, offset):
         except urllib.error.HTTPError as error:
             if error.code != 429:
                 raise
-            # Backing off further each time, since an error means the last pace was still too fast
-            time.sleep(PAUSE * (3 ** (attempt + 1)))
+            # The server names the wait that it wants, and without one each wait is three times the last
+            asked = error.headers.get("Retry-After", "")
+            time.sleep(min(int(asked), 120) if asked.isdigit() else PAUSE * (3 ** (attempt + 1)))
     if payload is None:
         raise RuntimeError("errored after %d attempts" % RETRIES)
     time.sleep(PAUSE)
 
     found = []
-    for page in payload.get("query", {}).get("pages", {}).values():
+    pages = payload.get("query", {}).get("pages", {})
+    for page in pages.values():
         text = page.get("extract", "")
         title = page.get("title", "")
         if (len(text) > 600) and (title not in seen):
             seen.add(title)
             found.append(text)
-    return found
+    return found, bool(pages)
 
 
 def gather(code):
@@ -117,12 +120,12 @@ def gather(code):
         if total >= WANTED_CHARACTERS:
             break
         try:
-            found = pull(code, seen, offset)
+            found, more = pull(code, seen, offset)
         except Exception as failure:
             trouble = str(failure)
             break
         offset += PER_REQUEST
-        if not found:
+        if not more:
             break
         for text in found:
             pieces.append(text)

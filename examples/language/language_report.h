@@ -22,6 +22,9 @@ int language_report_path(char *path, unsigned int room, const char *folder, cons
 // `value` to `decimals` digits, with spaces after it up to `columns`
 void language_report_number(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns);
 
+// `count` with spaces after it up to `columns`, and one space more
+void language_report_count(VerbaLinea *line, unsigned int count, unsigned int columns);
+
 // `name` with spaces after it up to `columns`, and one space more
 void language_report_name(VerbaLinea *line, const char *name, unsigned int columns);
 
@@ -34,6 +37,9 @@ void language_report_table(VerbaLinea *line, const LanguageFamilyCfg *family, un
 
 // a code point as UTF-8
 void language_report_symbol(VerbaLinea *line, unsigned int symbol);
+
+// the Dravidian order and its distances in the languages, under `label`
+void language_report_dravidian(VerbaLinea *line, const LanguageFamilyCfg *family, const char *label);
 
 // the distance between two rows of the languages
 double language_report_apart(const LanguageFamilyCfg *family, unsigned int one, unsigned int other);

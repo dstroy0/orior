@@ -487,7 +487,7 @@ utils/maint/data/fetch/fetch_sinitic.py	16
 utils/maint/data/fetch/fetch_statecraft.py	12
 utils/maint/data/fetch/fetch_treebanks.py	18
 utils/maint/data/fetch/fetch_urdu.py	9
-utils/maint/data/fetch/fetch_wikipedia_languages.py	22
+utils/maint/data/fetch/fetch_wikipedia_languages.py	21
 utils/maint/data/fetch/find_commons.py	7
 utils/maint/data/fetch/gen_monkey_corpus.py	14
 utils/maint/data/fetch/german_archives_probe.py	5

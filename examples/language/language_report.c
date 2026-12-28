@@ -131,3 +131,54 @@ void language_report_symbol(VerbaLinea *line, unsigned int symbol)
         mmgr_line_ch(line, (char)(unsigned char)(0x80u | ((symbol >> (6u * (left - 1u))) & 0x3Fu)));
     }
 }
+
+// a label and a distance after it
+static void language_report_value(VerbaLinea *line, const char *label, double value)
+{
+    mmgr_line_put(line, label);
+    mmgr_line_fixed(line, value, 4u, 0u, EMBED_FALSE);
+}
+
+void language_report_dravidian(VerbaLinea *line, const LanguageFamilyCfg *family, const char *label)
+{
+    const LanguageFamilyDravidian found = language_family_dravidian(family);
+    mmgr_line_put(line, "\n  ");
+    mmgr_line_put(line, label);
+    mmgr_line_ch(line, '\n');
+    if (found.graded)
+    {
+        language_report_value(line, "    tamil to malayalam ", found.pair);
+        language_report_value(line, ", kannada ", found.kannada);
+        language_report_value(line, ", telugu ", found.telugu);
+        mmgr_line_put(line, ", order holds: ");
+        mmgr_line_put(line, found.order_holds ? "yes\n" : "no\n");
+    }
+    if (!found.nearest_known)
+    {
+        return;
+    }
+    if ((found.within_count != 0u) && (found.across_count != 0u))
+    {
+        language_report_value(line, "    dravidian to dravidian ", found.within);
+        language_report_value(line, ", to indo aryan ", found.across);
+        mmgr_line_put(line, ", apart: ");
+        mmgr_line_put(line, found.apart_holds ? "yes\n" : "no\n");
+    }
+    mmgr_line_put(line, "    every dravidian nearest is dravidian: ");
+    mmgr_line_put(line, (found.stray_count == 0u) ? "yes" : "no");
+    for (unsigned int at = 0u; at < found.stray_count; at += 1u)
+    {
+        mmgr_line_put(line, ", ");
+        mmgr_line_put(line, family->rows[found.strays[at]].name);
+    }
+    mmgr_line_put(line, (found.stray_count != 0u) ? " leaves\n" : "\n");
+}
+
+void language_report_count(VerbaLinea *line, unsigned int count, unsigned int columns)
+{
+    char cell[LANGUAGE_REPORT_NUMBER];
+    VerbaLinea number = mmgr_line_over(cell, LANGUAGE_REPORT_NUMBER);
+    mmgr_line_decimal(&number, count, 1u);
+    (void)mmgr_line_finish(&number);
+    language_report_name(line, cell, columns);
+}

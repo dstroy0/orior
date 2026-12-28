@@ -14,6 +14,7 @@ mkdir -p "$OUT"
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/symbol_web_test" "$HERE/symbol_web_test.c" \
     "$TOP/includes/compute/instrument/symbol_web/symbol_web.c" \
     "$TOP/includes/compute/instrument/corpus_gate/corpus_gate.c" \
+    "$TOP/includes/compute/instrument/indic_text/indic_text.c" \
     "$TOP/includes/compute/instrument/unicode_class/unicode_class.c" \
     "$TOP/includes/compute/instrument/text_corpus/text_corpus.c" \
     "$TOP/deps/export/includes/base/arith/arith.c" "$TOP/deps/export/includes/text/utf8/utf8.c" \
