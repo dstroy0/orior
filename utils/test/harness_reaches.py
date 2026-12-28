@@ -13,7 +13,7 @@ The data that comes with a program is no source of ui. The bundler writes it for
 one name in all of them.
 
 With --program, it lists each source of ui that the program takes from the archives, with the name that brings it in.
-The program is one whose build leaves the list of its objects, as r2d.
+The program is one whose build leaves the list of its objects, as tab.
 """
 
 import os

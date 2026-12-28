@@ -9,7 +9,7 @@ through harness_win32.py, and on an X11 display through harness_x11.py, which ha
 - `harness.py window watch [--seconds 25]`: started alone with its output kept, ended after.
 - `harness.py window shot [--id N] [--width 480] [--height 320] [--to NAME] [--crop X Y W H] [--half]`: its top-left
   pictured to build/harness/window_shot.png, or to NAME.png. A width or a height of 0 takes the whole window.
-- `harness.py window rest|press|read|probe|r2d`: a window driven and read live, as a person and a debugger do
+- `harness.py window rest|press|read|probe`: a window driven and read live, as a person and a debugger do
   (harness_window_live.py).
 - `harness.py window zoom [--x --y --width --height --scale]`: a part drawn larger to build/harness/window_zoom.png.
 - `harness.py window record [--for 3000] [--start]`: recorded as a video at the display's rate, lossless, into
@@ -147,7 +147,7 @@ def windows_ended():
 def window_placed(process_id, display, titled=True):
     """The process's window waited for and moved onto the display's working area. It stays above every other window
     there, the telemetry's windows too. The window of a started tab has its own title; with `titled` 0 the place
-    takes any title, as r2d's title is the name of its file. A window under the person's pointer goes to the side of the
+    takes any title, as the title of another program can be the name of its file. A window under the person's pointer goes to the side of the
     display that the pointer is not on, where one has the room. Else the moves of that pointer join the moves that the
     harness posts. True once it is there."""
     win = screen()
@@ -616,7 +616,7 @@ class WindowPipe:
 
 
 _JOINED = []
-# the handle of a window that has no pipe of its own, as r2d. The command posts its moves to the window's queue
+# the handle of a window that has no pipe of its own. The command posts its moves to the window's queue
 _POSTED = []
 # the handle of the window that a move goes to where its pipe has no pointer command
 _QUEUED = []
@@ -795,8 +795,6 @@ def cmd_pointer(a):
 
 
 GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
-# the program that writes the icon file of reddo
-REDDO_ICON_CHECKS = os.path.join(ROOT, "utils", "test", "src", "includes", "reddo", "icon", "icon_test.sh")
 
 
 def cmd_check(a):
@@ -817,31 +815,24 @@ def cmd_check(a):
 
 
 def cmd_icon(a):
-    """The icon files of the programs. Each run builds the program that writes one, as it builds a check, and runs it. Each
-    file goes beside the .rc that names it. A build on Windows compiles that .rc into its program. The file orior.ico is
-    the icon of tab, from icon_file.c. The file reddo.ico is the icon of r2d and of reddo2d, from reddo_icon_file.c."""
+    """The icon file of tab. The run builds the program that writes it, as it builds a check, and runs it. The file goes
+    beside the .rc that names it. A build on Windows compiles that .rc into its program."""
     import harness_cli
     import shutil
 
-    icons = (("orior.ico", ("ui", "gui", "src"), "gui_test", GUI_CHECKS, "icon_file"),
-             ("reddo.ico", ("includes", "reddo", "icon"), "icon_test", REDDO_ICON_CHECKS, "reddo_icon_file"))
-    written = [os.path.join(ROOT, "build", folder, name) for name, _, folder, _, _ in icons]
-    for path in written:
-        if os.path.exists(path):
-            os.remove(path)
-    for _, _, _, script, program in icons:
-        code = harness_cli.streamed([harness_cli.bash(), script, program])
-        if code:
-            return code
+    written = os.path.join(ROOT, "build", "gui_test", "orior.ico")
+    if os.path.exists(written):
+        os.remove(written)
+    code = harness_cli.streamed([harness_cli.bash(), GUI_CHECKS, "icon_file"])
+    if code:
+        return code
     # The script prints the exit of the program and does not return it. An absent file is thus the failure
-    absent = [os.path.basename(path) for path in written if not os.path.exists(path)]
-    if absent:
-        print("icon: not written: %s" % ", ".join(absent), flush=True)
+    if not os.path.exists(written):
+        print("icon: not written: orior.ico", flush=True)
         return 1
-    for path, (name, folder, _, _, _) in zip(written, icons):
-        retained = os.path.join(ROOT, *folder, name)
-        shutil.copyfile(path, retained)
-        print("icon: %s, %d bytes" % (os.path.relpath(retained, ROOT), os.path.getsize(retained)), flush=True)
+    retained = os.path.join(ROOT, "ui", "gui", "src", "orior.ico")
+    shutil.copyfile(written, retained)
+    print("icon: %s, %d bytes" % (os.path.relpath(retained, ROOT), os.path.getsize(retained)), flush=True)
     return 0
 
 
@@ -1881,7 +1872,7 @@ def register(sub):
     p.add_argument("--on", nargs="?", const="", default=None, metavar="HOST", help="the checks run on this Linux host over ssh, as user@host; alone, on the host the preference checks.host names (harness_window_host.py)")
     p.add_argument("--docker", action="store_true", help="the checks run in the harness's Linux image, the container orior-ui-linux (harness_window_host.py)")
     p.set_defaults(fn=cmd_check)
-    p = window.add_parser("icon", help="the icon files of the programs on Windows: orior.ico for tab, and reddo.ico for r2d and reddo2d")
+    p = window.add_parser("icon", help="the icon file of tab on Windows, orior.ico")
     p.set_defaults(fn=cmd_icon)
     p = window.add_parser("session", help="the tree's retained session in orior's state: written from the tabs given, or printed")
     p.add_argument("tabs", nargs="*", help="the tabs' paths from the tree's top, in order")

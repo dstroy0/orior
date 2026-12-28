@@ -57,12 +57,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from utils.tools import findroot  # noqa: E402
 from utils.tools import toolchain_where  # noqa: E402
 
-import harness_lift  # noqa: E402
-import harness_part  # noqa: E402
 import harness_includes  # noqa: E402
 import harness_reaches  # noqa: E402
 import harness_move  # noqa: E402
-import harness_reddo2d  # noqa: E402
 import harness_rename  # noqa: E402
 import harness_unity  # noqa: E402
 
@@ -73,7 +70,7 @@ MMGR = os.path.join(ROOT, "deps", "mmgr")
 EMBEDDED_TYPES = os.path.join(ROOT, "deps", "embedded_types")
 MMGR_FLAGS = ["-I", os.path.join(MMGR, "include"), "-I", os.path.join(MMGR, "src"), "-I", os.path.join(EMBEDDED_TYPES, "include"), "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_CARCER_OWNERS=1024u",
               "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
-              "-include", os.path.join(ROOT, "ui", "cli", "src", "cli_owners.h"), "-include", os.path.join(ROOT, "ui", "r2d", "r2d_owners.h")]
+              "-include", os.path.join(ROOT, "ui", "cli", "src", "cli_owners.h")]
 FRAME_LARGEST = 65536
 FRAME_JOBS = 16
 MIB = 1048576.0
@@ -883,7 +880,7 @@ def byte_loop_plain(text):
 MESSAGES_SHARED = "deps/base/includes/text/messages/catalogs"
 # the includes of orior and of each dep
 INCLUDES_TOPS = ("includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
-MESSAGES_PROGRAMS = (("ui/cli/messages", ("ui/cli", "ui/gui", "ui/query")), ("ui/r2d/messages", ("ui/r2d",)), ("", ("ui/reddo2d",)))
+MESSAGES_PROGRAMS = (("ui/cli/messages", ("ui/cli", "ui/gui", "ui/query")),)
 # The ID of a command_line_message call, or the expression of the id of a MessageCfg. A choice between two IDs has each of
 # its literals read as an ID
 MESSAGE_NAMED = re.compile(r'command_line_message\(\s*"([^"]+)"|MessageCfg\)\{\s*\.id = ([^,]+),', re.S)
@@ -1120,6 +1117,3 @@ def register(sub):
     harness_move.register(source)
     harness_includes.register(source)
     harness_reaches.register(source)
-    harness_lift.register(source)
-    harness_part.register(source)
-    harness_reddo2d.register_source(source)

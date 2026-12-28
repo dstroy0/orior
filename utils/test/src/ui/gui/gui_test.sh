@@ -15,7 +15,7 @@ fi
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
-# The folder of the checks, and the folder under build/ that they run in. A caller such as reddo2d_test.sh sets
+# The folder of the checks, and the folder under build/ that they run in. A caller such as vector_test.sh sets
 # ORIOR_CHECKS and ORIOR_CHECKS_RUN, and the script runs the checks of that folder in place of its own. The path of the
 # folder takes the form that TOP has
 CHECKS="$(cd "${ORIOR_CHECKS:-$HERE}" && pwd)" || exit 1
@@ -29,14 +29,12 @@ CC="${CC:-clang}"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/deps/window/includes/platform/windows/windows_window.c"
                           BODY_PADS="$TOP/deps/window/includes/platform/windows/windows_pad.c"
-                          BODY_AUDIO="$TOP/includes/reddo/audio/windows_audio.c"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
     Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/deps/window/includes/platform/posix/macos/macos_window.c"
             BODY_PADS="$TOP/deps/window/includes/platform/posix/macos/macos_pad.c"
-            BODY_AUDIO="$TOP/includes/reddo/audio/macos_audio.c"
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
-                       -framework CoreServices -framework Security -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
+                       -framework CoreServices -framework Security -framework IOKit) ;;
     # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
     # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
     # entry, and the check defines program_main
@@ -44,7 +42,7 @@ case "$(uname -s)" in
        BODY_CLIENT="$TOP/deps/window/includes/platform/posix/linux/x11_wire.c"
        BODY_REQUESTS="$TOP/deps/window/includes/platform/posix/linux/x11_wire_requests.c"
        BODY_PADS="$TOP/deps/window/includes/platform/posix/linux/linux_pad.c"
-       BODY_AUDIO="$TOP/includes/reddo/audio/linux_audio.c"; LIBRARIES=(-nostdlib -static) ;;
+       LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
     HOST="$(uname -m)-alpine-linux-musl"
@@ -63,7 +61,7 @@ esac
 MMGR="$TOP/deps/mmgr"
 MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/deps/embedded_types/include" -DMMGR_ENABLE_DMA=0
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
-    -DMMGR_CARCER_OWNERS=1024u -include "$TOP/ui/cli/src/cli_owners.h" -include "$TOP/ui/r2d/r2d_owners.h"
+    -DMMGR_CARCER_OWNERS=1024u -include "$TOP/ui/cli/src/cli_owners.h"
     -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
 # the window block's parts of the program's own, as ui/cli/build.sh gives them. A check sees the block that the
 # library has
@@ -92,21 +90,6 @@ LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/lib$CLI_NAME.a"
 export ORIOR_IMP="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/$CLI_NAME$SUFFIX"
 RUN="$TOP/build/$CHECKS_RUN$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
 mkdir -p "$RUN"
-# A program with a catalog of its own, as r2d, links what comes with it ahead of the library, as its build.sh links
-# it. The bundler that ui/cli/build.sh built writes it once: the catalog of the program, and the messages of the
-# library joined with the program's own
-PROGRAM_BUNDLE=()
-BUNDLED_PROGRAM="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-}"
-if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]; then
-    source "$TOP/deps/base/includes/program/build_parts/library.sh"
-    source "$TOP/ui/program_sources.sh"
-    LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
-    PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")
-    library_bundled "$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/bundle/$(bin_named library_bundle)$SUFFIX" \
-        "${PROGRAM_BUNDLE[0]}" "$BUNDLED_PROGRAM/commands.json" "$TOP/ui/release_notes.md" \
-        "$BUNDLED_PROGRAM/messages" ||
-        { echo "  build failed: the bundler did not write ${ORIOR_CHECKS_PROGRAM}_bundled.c"; echo "test exit 1"; exit 1; }
-fi
 sanitized_checks_begin
 # Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check
 # reads what another saved
@@ -127,7 +110,6 @@ MODULES=()
 [ -n "${BODY_CLIENT:-}" ] && MODULES+=("$BODY_CLIENT")
 [ -n "${BODY_REQUESTS:-}" ] && MODULES+=("$BODY_REQUESTS")
 [ -n "${BODY_PADS:-}" ] && MODULES+=("$BODY_PADS")
-[ -n "${BODY_AUDIO:-}" ] && MODULES+=("$BODY_AUDIO")
 while IFS= read -r source; do
     case "$source" in
         */main.c) ;;
@@ -186,12 +168,11 @@ pool_run() {
 }
 
 # The sources of the program of the check `test`, each on a line. A check can be of a program of its own in ui/<program>.
-# That is ORIOR_CHECKS_PROGRAM where the caller sets it, as r2d_test.sh sets it for each check of r2d. Else it is the
-# program that the name of a check `<program>_test.c` gives. The sources are those of each of its folders, without its
-# main.c
+# That is the program that the name of a check `<program>_test.c` gives. The sources are those of each of its folders,
+# without its main.c
 program_sources() {
     local name="$1" source
-    local program="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-${name%_test}}"
+    local program="$TOP/ui/${name%_test}"
     if [ -f "$program/build.sh" ] && [ -f "$program/main.c" ]; then
         find "$program" -name '*.c' | sort | while IFS= read -r source; do
             [ "$source" = "$program/main.c" ] || printf '%s\n' "$source"
@@ -236,17 +217,8 @@ for optimized in -O1 -O2; do
     done | sort -u)
     [ "${#SOURCES[@]}" -gt 0 ] || continue
     WORDS=("$CC" "${COMPILE_WORDS[@]}" "$optimized" -c)
-    compile_objects "$OBJECT_FOLDER/${optimized#-}" "${SHARED[@]}" "${SOURCES[@]}" ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"} || true
+    compile_objects "$OBJECT_FOLDER/${optimized#-}" "${SHARED[@]}" "${SOURCES[@]}" || true
 done
-# The checks of reddo and of r2d link the pool of reddo ahead of the library, as the builds of those programs do. The
-# caller asks for it with ORIOR_CHECKS_POOL=reddo. The two objects have a folder of their own, as their words differ
-POOL_OBJECTS=()
-if [ "${ORIOR_CHECKS_POOL:-}" = reddo ]; then
-    source "$TOP/includes/reddo/reddo2d/pool_words.sh"
-    WORDS=("$CC" "${COMPILE_WORDS[@]}" -UMMGR_CARCER_LARGE_REGION_BYTES "$REDDO_LARGE_REGION_WORD" -O2 -c)
-    compile_objects "$OBJECT_FOLDER/reddo_pool" "${REDDO_POOL_SOURCES[@]}" || { echo "test exit 1"; exit 1; }
-    POOL_OBJECTS=("${OBJECTS[@]}")
-fi
 # The objects that every check links, in one file of words for each optimization, with the newest of them. A source of
 # them that does not compile stops the run, and a source of one check stops that check alone
 SHARED_FAILED=0
@@ -263,10 +235,6 @@ for optimized in O1 O2; do
         if [ -z "$newest" ] || [ "$OBJECT" -nt "$newest" ]; then
             newest="$OBJECT"
         fi
-    done
-    for OBJECT in ${POOL_OBJECTS[@]+"${POOL_OBJECTS[@]}"}; do
-        objects+=("$OBJECT")
-        [ ! "$OBJECT" -nt "$newest" ] || newest="$OBJECT"
     done
     words_into "$RUN/shared_$optimized.words" "${objects[@]}"
     [ "$optimized" = O1 ] && NEWEST_O1="$newest" || NEWEST_O2="$newest"
@@ -302,7 +270,7 @@ link_one() {
             : > "$RUN/$name.failed"
         fi
         objects+=("$OBJECT")
-    done < <(printf '%s\n' "$test" ${PROGRAM_BUNDLE[@]+"${PROGRAM_BUNDLE[@]}"}; program_sources "$name")
+    done < <(printf '%s\n' "$test"; program_sources "$name")
     [ ! -f "$RUN/$name.failed" ] || return 0
     # a source that every check links stays out of the words of the check that includes it
     local shared="$RUN/shared_$optimized.words" words

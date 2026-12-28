@@ -31,8 +31,6 @@ source "$HERE/build_needs.sh"
 needs_submodules_met || exit 1
 source "$TOP/deps/base/includes/program/build_parts/library.sh"
 source "$TOP/ui/program_sources.sh"
-# the rulesets of reddo2d, which each program that links reddo bundles
-LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
 CLI_NAME="$(bin_named cli)"
 BUNDLE_NAME="$(bin_named plugins_bundle)"
 LIBRARY_BUNDLE_NAME="$(bin_named library_bundle)"
@@ -281,18 +279,14 @@ if [[ "$LIBRARY" = 1 ]] || [[ "$WINDOW" != 1 ]]; then
 fi
 # the window: its own sources, with the system's body for the target among them. The code compiles them as it compiles
 # the command line's, and links them with the same objects and the system's own libraries. On Windows, it is a program
-# of the windows subsystem that enters at main, which opens no console with it. The body holds the pads and the sound
-# device of the system, for the game of the preview
+# of the windows subsystem that enters at main, which opens no console with it. The body holds the pads of the
+# system
 if [[ "$WINDOW" = 1 ]]; then
     window_body_of "$TARGET"
     GUI_SOURCES=("${WINDOW_BODY[@]}")
     GUI_LIBRARIES=(${WINDOW_LIBRARIES[@]+"${WINDOW_LIBRARIES[@]}"})
     case "$TARGET" in
-        *windows*) GUI_SOURCES+=("$TOP/includes/reddo/audio/windows_audio.c")
-                   GUI_LIBRARIES+=(-Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
-        *darwin*) GUI_SOURCES+=("$TOP/includes/reddo/audio/macos_audio.c")
-                  GUI_LIBRARIES+=(-framework AudioToolbox -framework CoreAudio) ;;
-        *) GUI_SOURCES+=("$TOP/includes/reddo/audio/linux_audio.c") ;;
+        *windows*) GUI_LIBRARIES+=(-Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
     esac
     # the archive leaves out the window's entry, since a suite that links it has an entry of its own
     while IFS= read -r source; do
