@@ -5,9 +5,9 @@
 
 | stage         | script                               | what it answers                                                                             |
 | ------------- | ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `1_represent` | `assembly_from_atomic_properties.py` | the bonds an atom forms, read off its shell, and the assembly they dictate                  |
-| `1_represent` | `build_legal_molecules.py`           | build the molecules the valence rules allow, ten thousand and more, from the ledger         |
-| `6_oracle`    | `legal_against_a_wide_set.py`        | whether a formula can carry a valence structure, tested against ten thousand real molecules |
+| `1_represent` | `assembly_from_atomic_properties.c`  | the bonds an atom forms, read off its shell, and the assembly they dictate                  |
+| `1_represent` | `build_legal_molecules.c`            | build the molecules the valence rules allow, ten thousand and more, from the ledger         |
+| `6_oracle`    | `legal_against_a_wide_set.c`         | whether a formula can carry a valence structure, tested against ten thousand real molecules |
 
 The other stages do not exist yet. This subject reads the count. The measured side of a bond is its length, its angle and its energy. That is the chemistry subject's oracle, and nothing here reaches for it.
 
@@ -17,7 +17,7 @@ An atom assembles by one magnitude of its outermost shell: the deficit to a clos
 
 An atom with `v` electrons in its outermost shell is `v` short of empty one way, and `closed - v` short of full the other. It forms the smaller of the two in bonds, `min(v, closed - v)`. That integer is the capacity.
 
-The rule takes nothing from outside. The capacity comes from `element.electrons`, the same ledger that the atom stage represents, and the closures come from the same shells. What comes out is the simplest hydride of each element, with the capacity as the count of hydrogens. Carbon at four binds four for methane, nitrogen at three for ammonia, oxygen at two for water. The noble gases at zero bind nothing.
+The rule takes nothing from outside. The capacity comes from the electrons of `element_ledger.h`, the same ledger that the atom stage represents, and the closures come from the same shells. What comes out is the simplest hydride of each element, with the capacity as the count of hydrogens. Carbon at four binds four for methane, nitrogen at three for ammonia, oxygen at two for water. The noble gases at zero bind nothing.
 
 The same capacity gives the bond order of the elements that pair off as gases: H2 single, N2 triple, O2 double, F2 and Cl2 single. It is the deficit to the octet, an integer, with no measured length and no chosen tolerance anywhere.
 
@@ -27,9 +27,9 @@ One magnitude reads the main group, the first eighteen elements, where the outer
 
 ## Building the legal space
 
-`build_legal_molecules.py` walks the assembly the other way. It enumerates the compositions of carbon, hydrogen, nitrogen and oxygen within a bound. It turns each into the degree list of its atoms, and keeps the ones that a molecule graph can hold. Each atom's degree is its capacity, read from the ledger through the assembly stage. The build takes its valences from the shells, and puts none in by hand. Over carbon zero to twenty, hydrogen to forty-four, nitrogen to six and oxygen to eight, 17499 compositions carry a legal valence structure.
+`build_legal_molecules.c` walks the assembly the other way. It enumerates the compositions of carbon, hydrogen, nitrogen and oxygen within a bound. It turns each into the degree list of its atoms, and keeps the ones that a molecule graph can hold. Each atom's degree is its capacity, read from the ledger through the assembly stage. The build takes its valences from the shells, and puts none in by hand. Over carbon zero to twenty, hydrogen to forty-four, nitrogen to six and oxygen to eight, 17499 compositions carry a legal valence structure.
 
-The keep decision is `connected_multigraph` in [`src/python/engine/analysis/measure/graph_realizable.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure/graph_realizable.py). It is a domain-blind test of whether a connected multigraph exists for a given list of degrees. It is the same gate that the wide-set detector runs: the build of the legal and the detection of the legal are one test. It is a necessary condition, and not a sufficient one. The built space is far larger than the molecules that exist. CO2 is in it, and so are CO4 through CO8, which are not molecules.
+The keep decision is `formula_joined` in `molecule_formula.c`. It is a domain-blind test of whether a connected multigraph exists for a given list of degrees. It is the same gate that the wide-set detector runs: the build of the legal and the detection of the legal are one test. It is a necessary condition, and not a sufficient one. The built space is far larger than the molecules that exist. CO2 is in it, and so are CO4 through CO8, which are not molecules.
 
 The build carries the verification itself, as the crystallography oracle checks a deposit. It never read which molecules exist, and it agrees with the real set on a truth that it did not use. Of the 3982 real neutral C/H/N/O molecules inside the bound, the build makes 3979. The gate names the three misses: two net-neutral salts, and carbon monoxide, whose triple bond and lone pair one fixed valence cannot hold.
 
@@ -37,7 +37,7 @@ The built space is the outer bound that the valence rules draw, and reality is a
 
 ## Legal against a wide set
 
-`legal_against_a_wide_set.py` asks whether a molecular formula can carry a valence structure at all. Read the valence of each atom, the bonds it makes. Three integer conditions then decide it:
+`legal_against_a_wide_set.c` asks whether a molecular formula can carry a valence structure at all. Read the valence of each atom, the bonds it makes. Three integer conditions then decide it:
 - the sum of the valences is even, because a bond spends two, one at each end;
 - no atom carries more valence than all the others together;
 - the sum is at least twice the atom count less one; else too few bonds join the atoms into one piece.
@@ -61,10 +61,10 @@ The two meet at one integer as a cross-check. The capacity here, `min(valence, c
 ## Running it
 
 ```
-python examples/molecules/1_represent/assembly_from_atomic_properties.py
-python examples/molecules/1_represent/build_legal_molecules.py
-python utils/maint/data/fetch/fetch_pubchem_formulae.py
-python examples/molecules/6_oracle/legal_against_a_wide_set.py
+examples/molecules/build_molecules.sh assembly_from_atomic_properties
+python utils/test/harness.py corpora fetch pubchem_formulae
+examples/molecules/build_molecules.sh build_legal_molecules
+examples/molecules/build_molecules.sh legal_against_a_wide_set
 ```
 
 The element ledger generates the assembly stage, with no corpus and no fetch, and its output does not drift between runs. The detector reads a wide set that the fetcher gathers from PubChem once, in polite chunks, cached under `build/pubchem`. Without it, the detector still runs its controls.

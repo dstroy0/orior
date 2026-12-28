@@ -14,6 +14,7 @@ Every request carries one plain client name. It holds no address and no name of 
 import collections
 import glob
 import importlib.util
+import inspect
 import os
 import subprocess
 import sys
@@ -69,7 +70,8 @@ def fetched(name):
     spec.loader.exec_module(module)
     if hasattr(module, "agent"):
         module.agent = dict
-    return module.main()
+    # a fetcher can take the words of its command line as an argument of its own
+    return module.main(sys.argv[1:]) if inspect.signature(module.main).parameters else module.main()
 
 
 def cmd_fetch(a):

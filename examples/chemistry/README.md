@@ -7,10 +7,10 @@ tree. Valence is a necessary condition, and the bond length is an oracle.
 | stage         | script                                        | what it answers                                                                                                  |
 | ------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `1_represent` | `build_molecules.py`                          | building a molecule as atoms and bonds, and that a formula does not fix a molecule                               |
-| `3_reference` | `two_nulls_two_questions.py`                  | which null the octet departs from, and which it does not                                                         |
-| `4_measure`   | `a_histogram_cannot_see_structure.py`         | what a histogram measure reads of a molecule, and what it cannot                                                 |
-| `4_measure`   | `a_single_period_cannot_see_a_growing_one.py` | why a single-period reader misses a growing recurrence, and why the boundaries must be supplied                  |
-| `5_sift`      | `valence_is_a_necessary_condition.py`         | whether the octet errors on no real molecule and prunes the rest, and whether a shuffle of the same atoms loses it |
+| `3_reference` | `two_nulls_two_questions.c`                   | which null the octet departs from, and which it does not                                                         |
+| `4_measure`   | `a_histogram_cannot_see_structure.c`          | what a histogram measure reads of a molecule, and what it cannot                                                 |
+| `4_measure`   | `a_single_period_cannot_see_a_growing_one.c`  | why a single-period reader misses a growing recurrence, and why the boundaries must be supplied                  |
+| `5_sift`      | `valence_is_a_necessary_condition.c`          | whether the octet errors on no real molecule and prunes the rest, and whether a shuffle of the same atoms loses it |
 
 Stages two and six are not present yet, and stage four is present only in the readings that need no geometry. The reason is a boundary instead of an omission.
 
@@ -30,7 +30,7 @@ and not the structure. It holds only chemistry's own valence layer. It runs befo
 lands, and transcribes no element identity.
 
 Stage three grades the null. A departure is only as good as the background of its read.
-`two_nulls_two_questions.py` draws two, and each deletes a different property. A permutation of which
+`two_nulls_two_questions.c` draws two, and each deletes a different property. A permutation of which
 element sits on which site deletes the element-to-site match. The octet departs from it: the real
 molecule closes, and most permutations do not.
 
@@ -42,16 +42,15 @@ To tell one isomer from another is a measure question, and not a valence questio
 Stage four measures, and it measures a limit. Collision entropy reads the atom counts alone, and is
 permutation invariant.
 
-`a_histogram_cannot_see_structure.py` shows that a molecule and any rearrangement
+`a_histogram_cannot_see_structure.c` shows that a molecule and any rearrangement
 of its atoms carry the identical value to machine precision. The two isomers read the same number. A
 histogram reads the formula, and stops there. The sift gets the arrangement, and a geometry that the
 bond-length oracle carries gets the choice among isomers. This is the measure that composition is not
 structure, and it needs no coordinate to make the point.
 
 The second stage-four reading is a different measure with a different limit.
-`a_single_period_cannot_see_a_growing_one.py` reads a recurrence two ways. The engine's
-`measure.periodicity` finds one period, and scores a candidate against its own multiples.
-`reference.periodic` builds the phase background at that period. Both fix a single period. A periodic
+`a_single_period_cannot_see_a_growing_one.c` reads a recurrence two ways. The reader
+of `sequence_period.h` finds one period, and scores a candidate against its own multiples. A periodic
 property along Z is not one period, because the shell lengths 2, 8, 8, 18, 18, 32 grow.
 
 The single-period reader goes flat on the recurrence that grows, while a reader given the boundaries
@@ -65,7 +64,7 @@ check confirms each survivor. Valence is that proposition in chemistry. Each ato
 closes its octet. The octet errors on no molecule and prunes arrangements, and the error is one
 directional.
 
-That runs today with `reference.shuffles` for a drawn null, and needs no new engine part.
+That runs today with a shuffle for a drawn null, and needs no new engine part.
 
 The script reads two routes and shows them able to disagree. The per-atom octet is the strong one. The
 handshake sum says that the valences add to twice the bond count. It is weaker, and passes on a
@@ -83,12 +82,12 @@ the band that the shuffles occupy. No number here is a value; each is a departur
 
 They wait on a boundary that the engine holds. The element ledger is the atomic structure. That is the
 proton count, the electron set, and the Pauli behavior behind the shell counts and the periodic
-recurrence. The atomic-structure subject writes it once, in a shared `representation/atom` home.
+recurrence. It has one home, `includes/compute/instrument/element_ledger`.
 Chemistry consumes it and does not transcribe it. A second element table is a second source of truth
 for a fact that chemistry did not establish.
 
 Stage two, and the geometric measures of stage four, need a molecule reader in
-`representation/structure`, beside the protein and crystal readers. It imports that ledger, and places
+`includes/compute/instrument`, beside the protein and crystal readers. It imports that ledger, and places
 atoms as points in space. Stage six needs `oracle/chemistry`: the bond lengths stored as facts, apart
 from the language family trees. The oracle README already reserves a directory for it.
 
@@ -105,10 +104,10 @@ research paper.
 
 ```
 python examples/chemistry/1_represent/build_molecules.py
-python examples/chemistry/3_reference/two_nulls_two_questions.py
-python examples/chemistry/4_measure/a_histogram_cannot_see_structure.py
-python examples/chemistry/4_measure/a_single_period_cannot_see_a_growing_one.py
-python examples/chemistry/5_sift/valence_is_a_necessary_condition.py
+examples/chemistry/build_chemistry.sh two_nulls_two_questions
+examples/chemistry/build_chemistry.sh a_histogram_cannot_see_structure
+examples/chemistry/build_chemistry.sh a_single_period_cannot_see_a_growing_one
+examples/chemistry/build_chemistry.sh valence_is_a_necessary_condition
 ```
 
 Not one reads a file or reaches a network. The molecules and their valences are in the scripts, as

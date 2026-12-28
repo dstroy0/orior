@@ -180,6 +180,22 @@
         "examples/proteins"
       ]
     },
+    "molecules": {
+      "desc": "The molecules programs, built.",
+      "script": "examples/molecules/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/molecules"
+      ]
+    },
+    "chemistry": {
+      "desc": "The chemistry programs, built.",
+      "script": "examples/chemistry/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/chemistry"
+      ]
+    },
     "language": {
       "desc": "The language programs, built.",
       "script": "examples/language/test/run.sh",
