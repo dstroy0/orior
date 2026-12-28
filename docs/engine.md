@@ -103,7 +103,7 @@ The engine can read zarr v2/v3/N5 with every codec, TIFF, HDF5, npy/npz, NRRD, N
 
 ## Compression
 
-The true floor for a set of data is its Kolmogorov complexity, K(x): the length of the shortest program that prints it. Nobody can compute K, or measure it directly. What a measurement can reach is a ladder of bounds. Each one is exact for a named type of coder. Each is lower than the one before, because its coder may see more. [compression_table.md](https://github.com/dstroy0/orior/blob/main/theory/workbooks/compression/compression_table.md) gives the ladder for each set.
+The true floor for a set of data is its Kolmogorov complexity, K(x): the length of the shortest program that prints it. Nobody can compute K, or measure it directly. What a measurement can reach is a ladder of bounds. Each one is exact for a named type of coder. Each is lower than the one before, because its coder may see more. [compression_table.md](https://github.com/dstroy0/arto/blob/main/theory/workbooks/compression/compression_table.md) gives the ladder for each set.
 
 | rung | the bound                        | exact for                                                                   |
 | ---- | -------------------------------- | --------------------------------------------------------------------------- |

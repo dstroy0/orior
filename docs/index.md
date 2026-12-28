@@ -123,7 +123,7 @@ Nothing here asks for belief. Each result is traceable, and each validated measu
 
     No program can compute Kolmogorov complexity, and nothing here claims to. On 25 volumes of cell tracking images, the noise of the camera means no file can get below 38.9 percent of the raw size. The engine gets to 42.0 percent.
 
-    [:octicons-arrow-right-24: Compression](https://github.com/dstroy0/orior/tree/main/theory/workbooks/compression)
+    [:octicons-arrow-right-24: Compression](https://github.com/dstroy0/arto/tree/main/theory/workbooks/compression)
 
 -   :material-chip:{ .lg .middle } __One program at every width__
 
@@ -174,7 +174,7 @@ Nothing here asks for belief. Each result is traceable, and each validated measu
 
 - It doesn't compute Kolmogorov complexity. It puts an upper limit on the complexity of a file when it actually writes the file smaller. For that it uses its own categories of noise in the set N\*, and lossless compression in exact integers modeled on JPEG 2000.
 - It doesn't claim any weakness in SHA-256. A measurement of where SHA-256 is uneven matters for one reason. It shows the deformation of the field, once we know the bits that carry the largest change.
-- It can't hold every quantum state in a few numbers. A state as plain as 100 quantum bits all 0 or all 1 together fits in 792 numbers, and a general state of 100 quantum bits still needs 2^100. It can run an operation on a file that represents the state. That is a continuous, error-corrected transform over a window that slides, in exact integers of any number of limbs and bits. The file bus is as wide as the machine allows, and stays within the max register width. A definition of the platform and its register width supports a wider register that no hardware has yet; [`embedded_types`](https://github.com/dstroy0/orior/tree/main/deps/embedded_types) holds every platform switch for types.
+- It can't hold every quantum state in a few numbers. A state as plain as 100 quantum bits all 0 or all 1 together fits in 792 numbers, and a general state of 100 quantum bits still needs 2^100. It can run an operation on a file that represents the state. That is a continuous, error-corrected transform over a window that slides, in exact integers of any number of limbs and bits. The file bus is as wide as the machine allows, and stays within the max register width. A definition of the platform and its register width supports a wider register that no hardware has yet; [`embedded_types`](https://github.com/dstroy0/orior/blob/main/deps/embedded_types) holds every platform switch for types.
 - It isn't a model, and it has no training. The engine is a search algorithm, and the transpiler uses binary relations and several algorithms. There is no neural network and no weighting.
 - Other people found some results first. Where we know that, the page names the published work. I'm autistic and I work this out as I go. I name prior art when I read it. If you see prior work that the page does not cite, please tell us, and the page will cite it.
 - The thought experiments are ideas whose experiment nobody can build as written. They stay apart from the results, and none of them is one.

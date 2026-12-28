@@ -59,10 +59,6 @@ theory/workbooks/cell_tracking/ledger.md	5
 theory/workbooks/cell_tracking/on_the_engine.md	51
 theory/workbooks/cell_tracking/scan_then_sort.md	4
 theory/workbooks/cell_tracking/walk_back.md	9
-theory/workbooks/compression/README.md	6
-theory/workbooks/compression/build_plan.md	1
-theory/workbooks/compression/compression_table.md	108
-theory/workbooks/compression/ledger.md	9
 theory/workbooks/engine/README.md	7
 theory/workbooks/engine/build_plan.md	220
 theory/workbooks/engine/build_time.md	9
@@ -79,7 +75,6 @@ theory/workbooks/engine/noise_sieve_tower.md	129
 theory/workbooks/engine/noise_vector_integration_table.md	151
 theory/workbooks/engine/obsignatio_seal.md	54
 theory/workbooks/engine/scriptura_blocks.md	5
-theory/workbooks/engine/tessera_scheduler.md	94
 theory/workbooks/engine/two_crystals.md	270
 theory/workbooks/engine/vertical_time_compression.md	67
 theory/workbooks/engine/wants.md	208

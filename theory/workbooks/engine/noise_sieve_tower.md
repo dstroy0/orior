@@ -84,7 +84,7 @@ Read right to left, it is the engine's run order:
 | time is a structural axis of the tower | proved: t is lifted with z, y and x, and undone exactly |
 | the tower reaches an irreducible floor | measured: 42.0% of raw over 25 samples; the low five bit planes show no anchor |
 | the floor is per sample, not per set | measured: no voxel anchored in every sample; anchors differ per sample |
-| one line of n dimensional embedding to radix the residue around | refuted as a size win: every radix around a line along x, y or t made the stream larger; grouping per floor helped (see the compression workbook's [ledger.md](../compression/ledger.md)) |
+| one line of n dimensional embedding to radix the residue around | refuted as a size win: every radix around a line along x, y or t made the stream larger; grouping per floor helped (see the compression workbook's [ledger.md](https://github.com/dstroy0/arto/blob/main/theory/workbooks/compression/ledger.md)) |
 | a golden spiral scan instead of the raster | not yet tested: the scan measured swept each shell by angle, not in the golden order, and its +658,073 bytes refute only that sweep |
 | the savings ratio 1.7174 near e − 1 | refuted: on four more samples the ratio was −8.29, 0.44, −73.2 and −1.60 |
 | a master schedule by family and order of operation | built for linear keys (the scheduler composes in program order) and for pointwise steps as tables (A13 of [engine_table.md](engine_table.md)); a schedule by family is theory |

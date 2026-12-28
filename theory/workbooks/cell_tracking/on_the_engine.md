@@ -1,7 +1,7 @@
 # The cell program on the engine
 
 **Purpose:** Hold what the engine's workbooks measured on the cell program's samples, and the sieve's sections that set it on the cells. The engine workbook carries the machine alone and points here for the program's numbers.
-**Scope:** text from the engine workbook: [engine_table.md](../engine/engine_table.md) (M2, M5, M9, M10, M12 and M14), [noise_sieve_tower.md](../engine/noise_sieve_tower.md) (§14 and §15, and its lines on the program's node policies, links, random numbers, edge rows and floor) and [tessera_scheduler.md](../engine/tessera_scheduler.md) (the driver's jobs). Each part names where it was, and its words are as they was there. Statuses follow [README.md](README.md).
+**Scope:** text from the engine workbook: [engine_table.md](../engine/engine_table.md) (M2, M5, M9, M10, M12 and M14), [noise_sieve_tower.md](../engine/noise_sieve_tower.md) (§14 and §15, and its lines on the program's node policies, links, random numbers, edge rows and floor) and [tessera_scheduler.md](https://github.com/dstroy0/tessera/blob/main/theory/workbooks/tessera/tessera_scheduler.md) (the driver's jobs). Each part names where it was, and its words are as they was there. Statuses follow [README.md](README.md).
 
 ## From the engine table
 
@@ -51,7 +51,7 @@ Measured on 44b6_0113de3b, in a scratch state directory:
 
 The history then contained two records and the seal (128 bytes), and the daemon ended once idle. A second run on the real state gave the same declarations and ingest peak, with the two prove peaks in the other order.
 
-The two findings these runs gave are the scheduler's, in [tessera_scheduler.md](../engine/tessera_scheduler.md).
+The two findings these runs gave are the scheduler's, in [tessera_scheduler.md](https://github.com/dstroy0/tessera/blob/main/theory/workbooks/tessera/tessera_scheduler.md).
 
 ## From the noise sieve tower
 

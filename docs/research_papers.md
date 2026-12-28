@@ -29,7 +29,7 @@ _The engine in math and in the machine._ Every claim, what supports it, and what
 
 _The query protocol step by step._ Every claim, what supports it, and what it still needs.
 
-### [Compression](https://github.com/dstroy0/orior/tree/main/theory/workbooks/compression)
+### [Compression](https://github.com/dstroy0/arto/tree/main/theory/workbooks/compression)
 
 _The floor the coder answers to._ Every claim, what supports it, and what it still needs.
 
@@ -81,7 +81,7 @@ _Precision Measurement._ Two results limit what the search part can do. To lose 
 
 _How a view moves, how what it watches moves, and how to tell them apart._ When you track an object through a series of images, in any number of dimensions, the view you see it through can move too.
 
-### [The Luminance Ceiling](https://github.com/dstroy0/orior/tree/main/theory/theory/luminance_ceiling)
+### [The Luminance Ceiling](https://github.com/dstroy0/tabvla/tree/main/theory/theory/luminance_ceiling)
 
 _A contrast spread from one base color, with a bound and an inverse proved in Lean 4._ The user selects one ground color and a preset, and the transform makes every token color. Lean 4 proves that no color passes the ceiling, and that the light scheme is the inverse of the dark scheme.
 
