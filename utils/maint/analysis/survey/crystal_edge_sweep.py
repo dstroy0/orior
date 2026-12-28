@@ -9,7 +9,7 @@
 #
 # WHAT IT MEASURES
 #
-# examples/crystallography/6_oracle/proof_positive_control.py asks sixty four mineral names of the
+# examples/crystallography/6_oracle/proof_positive_control.c asks sixty three mineral names of the
 # archive, retains at max three entries per name, and checks each axis's recovered period against the
 # published cell edge by integer equality. Its measurement, `measure_entry`, reads one structure at
 # a time. Its selection is the name list. This retains the measurement and replaces the

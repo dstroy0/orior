@@ -101,7 +101,7 @@ int exact_rational_order(const ExactRational *left, const ExactRational *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
-static unsigned int rational_bits(const OriorExactInteger *value)
+unsigned int exact_integer_bits(const OriorExactInteger *value)
 {
     unsigned int limb = (unsigned int)ORIOR_EXACT_LIMBS;
     while ((limb > 0u) && (value->limb[limb - 1u] == 0u))
@@ -128,7 +128,8 @@ double exact_ratio_value(const OriorExactInteger *part, const OriorExactInteger 
     }
     // A shift of one of the two gives a quotient of 63 bits or 64. A rest then sets the lowest bit, as it says which
     // way the value rounds
-    const int shift = (int)(RATIONAL_QUOTIENT_BITS - 1u) + (int)rational_bits(whole) - (int)rational_bits(part);
+    const int shift =
+        (int)(RATIONAL_QUOTIENT_BITS - 1u) + (int)exact_integer_bits(whole) - (int)exact_integer_bits(part);
     const int ok = rational_ok((shift >= 0) ? orior_exact_shift_left(&above, (embed_u32)shift)
                                             : orior_exact_shift_left(&below, (embed_u32)-shift)) &&
                    rational_ok(orior_exact_divide(&above, &below, &quotient, &rest));

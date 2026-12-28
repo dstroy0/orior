@@ -38,6 +38,14 @@ extern "C"
     void twister_seed(ZetaTwister *twister, embed_u32 seed);
 
     /**
+     * @brief The next 32-bit word of the generator, with the temper of MT19937.
+     *
+     * @param[in,out] twister The generator [BORROWS].
+     * @return                The word.
+     */
+    embed_u32 twister_word(ZetaTwister *twister);
+
+    /**
      * @brief A draw below a bound, as CPython draws it: getrandbits of the bit length of the bound, until it is below.
      *
      * @param[in,out] twister The generator [BORROWS].

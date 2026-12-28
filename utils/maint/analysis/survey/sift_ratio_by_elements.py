@@ -8,7 +8,7 @@
 #
 # WHY THE SPLIT IS THE RESULT AND NOT A REFINEMENT OF IT
 #
-# examples/crystallography/5_sift/lattice_breaks_the_product_rule.py closes with one median over
+# examples/crystallography/5_sift/lattice_breaks_the_product_rule.c closes with one median over
 # every needle it drew, and at its default limit of 12 that median is near 4.5. The line under it
 # says the product rule is out by that factor. Run the same file over the whole cache and the corpus
 # stops being twelve multi-element minerals: the 9013xxx block of the archive is elemental phases,

@@ -9,7 +9,7 @@
 #
 # WHY A SECOND NAME LIST
 #
-# The list in examples/crystallography/6_oracle/proof_positive_control.py was chosen for cells
+# The list in examples/crystallography/cod_minerals.txt was chosen for cells
 # likely to be published with right angles, because that oracle could not read anything else. It is
 # a list of simple, mostly stoichiometric compounds, and a stoichiometric compound is by definition
 # the case with no doping in it. Measured on the 650 entries that list produced, 54 carried a mixed
@@ -415,13 +415,9 @@ def fetched(url, out):
             # handler that looked complete. The failure mode is worth naming: every ordinary network
             # error was retried and the one that ends a four hour sweep was the one not caught.
             #
-            # ValueError was in this list and has been taken out. It was here to catch a decode
-            # failure, and it also catches a programming error: a bad format string or a bad int()
-            # inside this block would be retried three times and then reported as the archive
-            # erroring. That is the same fault as catching bare Exception, one notch smaller, and
-            # the sibling client in examples/crystallography/6_oracle/proof_positive_control.py:109
-            # has the full sized version of it. A network retry should not be able to swallow a bug
-            # in the code doing the retrying.
+            # ValueError is not in this list. It would also catch a bad format string or a bad int()
+            # inside this block. The call would then make three attempts and report a fault of the
+            # code as one of the archive.
             if attempt == (TRIES - 1):
                 out.write(
                     "      gave up on %s: %s\n" % (url.rsplit("/", 1)[-1], reason)

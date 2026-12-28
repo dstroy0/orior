@@ -33,6 +33,9 @@ int exact_rational_order(const ExactRational *left, const ExactRational *right);
 double exact_ratio_value(const OriorExactInteger *part, const OriorExactInteger *whole);
 double exact_rational_value(const ExactRational *value);
 
+// the bits of the size of an exact integer, 0 for 0
+unsigned int exact_integer_bits(const OriorExactInteger *value);
+
 // an exact integer in decimal
 void exact_integer_put(VerbaLinea *line, const OriorExactInteger *value);
 // "part/whole", or the part alone where the whole is 1

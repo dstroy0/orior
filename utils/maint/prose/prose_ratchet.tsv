@@ -466,7 +466,7 @@ utils/maint/data/fetch/fetch_authors.py	7
 utils/maint/data/fetch/fetch_by_language.py	3
 utils/maint/data/fetch/fetch_chinese_pairs.py	7
 utils/maint/data/fetch/fetch_cod_bulk.py	25
-utils/maint/data/fetch/fetch_cod_doped.py	50
+utils/maint/data/fetch/fetch_cod_doped.py	42
 utils/maint/data/fetch/fetch_ctc.py	18
 utils/maint/data/fetch/fetch_dravidian.py	13
 utils/maint/data/fetch/fetch_dta.py	15

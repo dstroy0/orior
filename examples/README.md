@@ -70,8 +70,8 @@ Two scripts import a sibling from the same directory. `cluster_branch.py` uses `
 ## Running one
 
 ```
-python examples/any_corpus/4_measure/collision_entropy.py
-python examples/crystallography/6_oracle/proof_positive_control.py
+examples/any_corpus/build_any_corpus.sh collision_entropy README.md
+examples/crystallography/build_crystallography.sh proof_positive_control
 ```
 
 The majority need corpora under `build/`, which comes to about 1.9 GB and is not in git. `utils/maint/data/fetch/` fetches them.

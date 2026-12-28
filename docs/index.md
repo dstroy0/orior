@@ -75,7 +75,7 @@ From a fresh clone, at the repository root:
 ```sh
 utils/maint/engine/build_engine.sh                                  # the C engine: configure, build, run the graders
 examples/any_corpus/build_any_corpus.sh collision_entropy README.md  # a reading that knows nothing about its corpus
-python examples/crystallography/6_oracle/proof_positive_control.py  # the positive control, against published cells
+examples/crystallography/build_crystallography.sh proof_positive_control  # the positive control, against published cells
 sh utils/maint/texbuild/build_theory.sh                             # the research papers
 ```
 

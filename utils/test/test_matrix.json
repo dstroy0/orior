@@ -164,6 +164,14 @@
         "examples/particle_physics"
       ]
     },
+    "crystallography": {
+      "desc": "The crystallography programs, built.",
+      "script": "examples/crystallography/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/crystallography"
+      ]
+    },
     "language": {
       "desc": "The language programs, built.",
       "script": "examples/language/test/run.sh",
@@ -724,6 +732,18 @@
       ],
       "tests": [
         "includes/compute/instrument/element_ledger"
+      ]
+    },
+    "crystal": {
+      "desc": "The readers of a published crystal on the host: exact decimals, the period of exact points, the sites and operations of a deposit, and the voxel grid.",
+      "script": "utils/test/includes/compute/instrument/crystal/crystal_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/crystal_*/*>",
+        "+<../includes/compute/instrument/exact_decimal/*>",
+        "+<../includes/compute/instrument/exact_period/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/crystal"
       ]
     },
     "climb_machine_paths": {

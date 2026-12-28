@@ -5,15 +5,15 @@
 
 | stage         | script                                  | what it answers                                             |
 | ------------- | --------------------------------------- | ----------------------------------------------------------- |
-| `1_represent` | `a_cell_as_exact_points.py`             | what the reader keeps and what it threw away                |
-| `2_partition` | `what_a_grid_costs.py`                  | what the voxel cost and what the scale recovered            |
-| `3_reference` | `what_a_grid_invents.py`                | how much of a reading a shuffle also reaches                |
-| `4_measure`   | `period_from_the_difference_set.py`     | what the instrument returns, with no answer key             |
-| `4_measure`   | `doping_from_shared_sites.py`           | which sites hold two elements, read by incidence alone      |
-| `4_measure`   | `doping_after_symmetry_expansion.py`    | the same count over the whole cell, by mineral family       |
-| `5_sift`      | `lattice_breaks_the_product_rule.py`    | how far the histogram bound is out on a lattice             |
-| `6_oracle`    | `proof_positive_control.py`             | whether it matches what somebody else published             |
-| `6_oracle`    | `doping_against_deposited_occupancy.py` | whether the doping found agrees with a column it never read |
+| `1_represent` | `a_cell_as_exact_points.c`              | what the reader keeps and what it threw away                |
+| `2_partition` | `what_a_grid_costs.c`                   | what the voxel cost and what the scale recovered            |
+| `3_reference` | `what_a_grid_invents.c`                 | how much of a reading a shuffle also reaches                |
+| `4_measure`   | `period_from_the_difference_set.c`      | what the instrument returns, with no answer key             |
+| `4_measure`   | `doping_from_shared_sites.c`            | which sites hold two elements, read by incidence alone      |
+| `4_measure`   | `doping_after_symmetry_expansion.c`     | the same count over the whole cell, by mineral family       |
+| `5_sift`      | `lattice_breaks_the_product_rule.c`     | how far the histogram bound is out on a lattice             |
+| `6_oracle`    | `proof_positive_control.c`              | whether it matches what somebody else published             |
+| `6_oracle`    | `doping_against_deposited_occupancy.c`  | whether the doping found agrees with a column it never read |
 
 The subject had the name `crystals`, and was one stage deep, with only the oracle. The record gave a reason for the absence of the other five. A CIF parse and the tile of a right angled cell are domain knowledge, and not a demonstration. They belonged in the engine.
 
@@ -53,7 +53,7 @@ The crystal case is also the only one where the cascade needs no tolerance. A pr
 
 A substitutional dopant is two elements written at one crystallographic position. That is a
 statement about incidence. The instrument that reads it is the same one that reads all else
-here. `representation.exact.contested` returns the positions with more than one value, and it is
+here. It takes the positions with more than one value, and it is
 domain blind. In a text that is one index with two symbols. In a structure it is a doped
 site.
 
@@ -159,7 +159,7 @@ Na on another, and neither half works alone. Nobody told the measure that, and i
 ### Symmetry expansion counts more places and finds no more doping
 
 A CIF publishes the asymmetric unit and the operations that generate the rest of the cell.
-`doping_after_symmetry_expansion.py` applies them and counts again.
+`doping_after_symmetry_expansion.c` applies them and counts again.
 
 At the same snapshot, 6668 readable entries, the shared positions go from 6667 to 50188, **7.53 times
 as many**. Nearly all of that rise is arithmetic: a symmetry copy of a site that the asymmetric
@@ -219,14 +219,14 @@ number of places, because 10^n factors into twos and fives and three divides nei
 operation is full of thirds and the corpus is full of R-3. Carry those through the decimal scale, and each copy they generate moves. A symmetry copy would
 land beside the atom that it should land on, and the doping at that place would vanish silently.
 
-Thus coordinates in `representation/structure/symmetry.py` are integers in units of
-1/(24 · 10^1024). An operation whose denominator does not divide 24 raises instead of a round. Across
-the corpus nothing raised: 24 satisfied each operation that the deposits published, eighths included.
+Thus coordinates in `includes/compute/instrument/crystal_symmetry` are integers in units of
+1/24 of the last decimal place of the deposit. An operation whose denominator does not divide 24 is a refusal. Across
+the corpus there was no refusal: 24 satisfied each operation that the deposits published, eighths included.
 
 ### What that cost to learn
 
-The first version of the doping measure went through `crystal.exact_points`, and inherited a
-dependency that it had no use for. `exact_points` errors on any cell that is not right angled, and the
+The first version of the doping measure went through the points in angstroms, and inherited a
+dependency that it had no use for. That reading refuses any cell that is not right angled, and the
 minerals that carry doping are overwhelmingly monoclinic and triclinic. 498 of 697 entries came
 back unreadable. The measure looked like a failure on three quarters of the corpus. In fact it got
 three quarters less corpus. The fix was the smallest reading that answers the question, and the
@@ -234,10 +234,10 @@ same run then read each entry.
 
 ### Stages four and six took the lesson, and stage five did not
 
-Stages four and six read `crystal.exact_sites`, which works in fractional space and consults no cell
-and no angle. Stage five still reads `crystal.exact_points`, at
-`examples/crystallography/5_sift/lattice_breaks_the_product_rule.py:142`. It still pays the cost
-the section above describes. An errored entry returns `(None, None)`, and the loop does `continue`. The
+Stages four and six read `crystal_sites`, which works in fractional space and consults no cell
+and no angle. Stage five still reads `crystal_points`, in
+`examples/crystallography/5_sift/lattice_breaks_the_product_rule.c`. It still pays the cost
+the section above describes. The loop goes past an entry that `crystal_points` refuses. The
 closing line then reports a median over what survived, and nothing on the page names the
 denominator.
 
@@ -302,7 +302,7 @@ Whether to lift the gate is a separate question. This section measures what the 
 
 ### The product rule fails in both directions, and the default limit only ever showed one
 
-`examples/crystallography/5_sift/lattice_breaks_the_product_rule.py` stops at 12 structures unless
+`examples/crystallography/5_sift/lattice_breaks_the_product_rule.c` stops at 12 structures unless
 the caller passes a count. **Over the whole cache on 2026-09-16, it reads 3639 structures and draws
 145560 needles, and its closing median is 0.97.** At 12 structures that median is 4.33 and at 40 it is 4.53.
 
@@ -372,23 +372,23 @@ A closing median over the mixture describes neither population, and moves with w
 gathered. The two rows are the result. The combined row is an artifact of the composition of this
 cache. Do not quote it at all.
 
-## The first attempt at this was built wrong twice
+## Where the reading lives
 
-The first exact reading was a separate file under `data/`. It implemented again the CIF parse and the tile that `representation/structure/crystal.py` already did. That is a second copy of the reader. A second copy is one edit away from a disagreement with the first about what a deposit says.
+There is one reader of a deposit, in `includes/compute/instrument/crystal_deposit`. A second copy is one edit away from a disagreement with the first about what a deposit says.
 
-It was then a scratch script instead of an engine change. That fixed one measurement, and left each other domain to read through the bound that caused it. The bound sat in the base primitive, and so it was the bound of each domain.
+The reader knows what a CIF is. Under it, `exact_decimal` holds a number as the deposit has it, and `exact_period` finds the period of any exact points. Neither knows a crystal. The voxel reading is in `crystal_grid`, for the two stages that compare it with the exact one.
 
-Both are now correct. `representation/exact.py` is the ingestion primitive, domain blind, and `crystal.py` is a front end over it that knows what a CIF is.
+A coordinate is a whole number at the scale of its own deposit, in 63 bits. A number that passes them is a refusal with a line in the report.
 
 ## Running one
 
 ```
-python examples/crystallography/6_oracle/proof_positive_control.py
-python examples/crystallography/4_measure/period_from_the_difference_set.py 25
+python utils/test/harness.py corpora place FOLDER
+python utils/test/harness.py corpora fetch cod_minerals
+examples/crystallography/build_crystallography.sh proof_positive_control
+examples/crystallography/build_crystallography.sh period_from_the_difference_set 25
 ```
 
-The oracle fills `build/cod` from the archive and everything else reads that cache. The archive is a public service run by people; a second run costs it nothing and the pause between requests is not negotiable.
-
-Stage three is the slow one. Its grid arm compares a full 320 cubed volume at every lag, three times per entry. The exact arm does not have that cost.
+The fetcher fills `build/cod` from the archive, for the names of `cod_minerals.txt`, and every program reads that cache. The archive is a public service run by people. A second run costs it nothing, and the pause between requests is not negotiable.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>

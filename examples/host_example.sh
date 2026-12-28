@@ -22,7 +22,8 @@ source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 
 # The instruments of the examples, each a folder of includes/compute/instrument with one source of its name
-HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate dimension_count dispersion element_ledger exact_rational
+HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate crystal_deposit crystal_grid crystal_symmetry
+    dimension_count dispersion element_ledger exact_decimal exact_period exact_rational
     fourier indic_text interlinear_gloss language_family match_rate pcg64 shaped_field space_curve spectral_exponent
     symbol_entropy symbol_web symmetric_eigen text_archive text_corpus text_marks treebank unicode_class unicode_form
     word_length word_profile)
@@ -58,6 +59,7 @@ host_example()
     for one in "${HOST_EXAMPLE_INSTRUMENTS[@]}"; do
         sources+=("$TOP/includes/compute/instrument/$one/$one.c")
     done
+    sources+=("$TOP/includes/compute/instrument/crystal_deposit/crystal_text.c")
     sources+=("$TOP"/deps/base/includes/codecs/zip/zip_{archive,index}.c
         "$TOP/deps/export/includes/codecs/zip/zip_crc.c" "$TOP"/deps/export/includes/codecs/inflate/inflate*.c
         "$TOP/deps/export/includes/base/arith/arith.c" "$TOP/deps/export/includes/text/utf8/utf8.c"

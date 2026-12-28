@@ -68,13 +68,7 @@ void twister_seed(ZetaTwister *twister, embed_u32 seed)
     twister->index = ZETA_TWISTER_WORDS;
 }
 
-/**
- * @brief The next 32-bit word of the generator, with the temper of MT19937.
- *
- * @param[in,out] twister The generator [BORROWS].
- * @return                The word.
- */
-static embed_u32 twister_next(ZetaTwister *twister)
+embed_u32 twister_word(ZetaTwister *twister)
 {
     static const embed_u32 matrix[2] = {0u, 0x9908B0DFu};
     if (twister->index >= ZETA_TWISTER_WORDS)
@@ -98,8 +92,8 @@ static embed_u32 twister_next(ZetaTwister *twister)
 
 double twister_random(ZetaTwister *twister)
 {
-    const embed_u32 high = twister_next(twister) >> 5u;
-    const embed_u32 low = twister_next(twister) >> 6u;
+    const embed_u32 high = twister_word(twister) >> 5u;
+    const embed_u32 low = twister_word(twister) >> 6u;
     return (((double)high * 67108864.0) + (double)low) * (1.0 / 9007199254740992.0);
 }
 
@@ -122,7 +116,7 @@ embed_u32 twister_below(ZetaTwister *twister, embed_u32 bound)
     }
     for (;;)
     {
-        const embed_u32 draw = twister_next(twister) >> (32u - bits);
+        const embed_u32 draw = twister_word(twister) >> (32u - bits);
         if (draw < bound)
         {
             return draw;
