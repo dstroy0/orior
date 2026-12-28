@@ -234,6 +234,24 @@
       "src": [],
       "tests": []
     },
+    "proof_constants_two_routes": {
+      "desc": "The proof that five constants agree by two routes to 2000 places, built and run.",
+      "script": "evidence/proofs/posits/proof_constants_two_routes/proof_constants_two_routes.sh",
+      "src": [],
+      "tests": []
+    },
+    "proof_invariance_survives_null": {
+      "desc": "The proof that an exact invariant stays after a drawn null, built and run.",
+      "script": "evidence/proofs/posits/proof_invariance_survives_null/proof_invariance_survives_null.sh",
+      "src": [],
+      "tests": []
+    },
+    "proof_twiddle_group_in_field": {
+      "desc": "The proof that the roots of unity are one group in the field, built and run, with its picture.",
+      "script": "evidence/proofs/posits/proof_twiddle_group_in_field/proof_twiddle_group_in_field.sh",
+      "src": [],
+      "tests": []
+    },
     "casmi": {
       "desc": "The casmi lane check and driver, built.",
       "script": "examples/chemistry/casmi/test/run.sh",

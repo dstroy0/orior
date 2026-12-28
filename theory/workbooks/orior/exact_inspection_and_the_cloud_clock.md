@@ -1,7 +1,7 @@
 # Exact inspection and the cloud as clock
 
 **Purpose:** State the model the engine's primitive now carries. A reader then takes the bit idiom, the atom, the valence and the cloud clock as one picture and knows which parts a proof already holds.
-**Scope:** `reference/bitfield.py`, `measure/invariance.py`, `examples/particle_physics/4_measure/atom_valence_by_presence.c`, and the posits `evidence/proofs/posits/proof_invariance_survives_null.py` and `evidence/proofs/posits/proof_pi_clears_the_term.py`.
+**Scope:** `reference/bitfield.py`, `measure/invariance.py`, `examples/particle_physics/4_measure/atom_valence_by_presence.c`, and the posits `evidence/proofs/posits/proof_invariance_survives_null/proof_invariance_survives_null.c` and `evidence/proofs/posits/proof_pi_clears_the_term.py`.
 
 The primitive is not a line of bits and it is not a rational. It is a field of exact presences over an atom, inspected at an instant, and the reading is a cardinality of the invariances that survive a drawn null.
 
@@ -17,7 +17,7 @@ The engine's atoms are quanta, which are exact bits. A continuum, a mean or a di
 
 The moment of inspection is exact. It takes exact bits at an instant and rounds nothing. The object it reads remains a probabilistic continuum. So the engine never asks whether an object is exactly full or exactly periodic, because a distribution is neither. It asks which exact invariances this one inspection holds. Structure is the set of exact invariances the object holds that a drawn null never reproduces. The natural quantum of that reading is one partition cell that comes back exactly invariant, one bit for one cell, and the whole reading is the presence pattern and its population count, a cardinality of quanta and never a magnitude. No threshold enters, no band, no ratio, no energy, no mean.
 
-`measure/invariance.py` computes exactly that, and `proof_invariance_survives_null.py` (PRF-x-012) holds it. An exact invariant of the field survives the drawn union null, and a coincidental one does not. The null is drawn as the union of many shuffles. Any invariance that chance can reach is absorbed into the union, and the residue is the invariance chance cannot reach. The proof's positive control is a uniform shell that survives the draws, and its drawn null names the fault it excludes, a size one core that looks invariant by coincidence and is removed by the union.
+`measure/invariance.py` computes exactly that, and `proof_invariance_survives_null/proof_invariance_survives_null.c` (PRF-x-012) holds it. An exact invariant of the field survives the drawn union null, and a coincidental one does not. The null is drawn as the union of many shuffles. Any invariance that chance can reach is absorbed into the union, and the residue is the invariance chance cannot reach. The proof's positive control is a uniform shell that survives the draws, and its drawn null names the fault it excludes, a size one core that looks invariant by coincidence and is removed by the union.
 
 ## The atom
 
@@ -31,7 +31,7 @@ With integer exponents the tower `n^(n^n)` is countable. Every state is a discre
 
 ## The engine is out of phase with the object, and a cloud closes the gap
 
-One machine is not in step with the object's evolution. It samples at moments that drift from how the object moves and holds one rational slice. Hardware timed to the object would phase lock the inspection to its evolution and read a perfect exact oracle of it. Short of that, a cloud of exact observers, each exact but staggered in phase, unions its inspections and covers the phase that any single drifting machine misses. More observers pin the perturbation tighter, and the limit of the cloud is the perfectly timed oracle. Correct hardware is therefore enough commodity exact observers to cover the phase instead of one exotic timed machine. The cloud is the clock, because the clock carries the exponent from rational toward irrational. The union of shuffles in `proof_invariance_survives_null.py` is this same union in software, where a union over draws is for a union over observers and phases.
+One machine is not in step with the object's evolution. It samples at moments that drift from how the object moves and holds one rational slice. Hardware timed to the object would phase lock the inspection to its evolution and read a perfect exact oracle of it. Short of that, a cloud of exact observers, each exact but staggered in phase, unions its inspections and covers the phase that any single drifting machine misses. More observers pin the perturbation tighter, and the limit of the cloud is the perfectly timed oracle. Correct hardware is therefore enough commodity exact observers to cover the phase instead of one exotic timed machine. The cloud is the clock, because the clock carries the exponent from rational toward irrational. The union of shuffles in `proof_invariance_survives_null/proof_invariance_survives_null.c` is this same union in software, where a union over draws is for a union over observers and phases.
 
 ## The boundary is one term, read without touching the interior
 
