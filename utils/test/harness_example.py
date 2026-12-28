@@ -6,8 +6,8 @@
 
         The Python example runs on the Python engine, both read from their commits into build/example_compare. The C
         example runs through the build script of its folder, examples/<folder>/build_<folder>.sh. Both read one corpus
-        folder. It holds the texts of FOLDER of at least --least bytes, in the order of their names. Their new names are
-        the ones of --as. Without --texts, the folder is build/corpora.
+        folder. The .txt files of FOLDER fill it in the order of their names, each text joined from the next files up
+        to --least bytes. The texts take the names of --as. Without --texts, the folder is build/corpora.
 
         The command prints each line that differs, and it fails where one does. The arguments after `--` go to both."""
 
@@ -56,14 +56,24 @@ def corpora_ready(texts, names, least):
     os.makedirs(corpora)
     if texts is None:
         texts = os.path.join(ROOT, "build", "corpora")
-        chosen = [(one, one) for one in sorted(os.listdir(texts))] if os.path.isdir(texts) else []
-    else:
-        long = [one for one in sorted(os.listdir(texts))
-                if one.endswith(".txt") and os.path.getsize(os.path.join(texts, one)) >= least]
-        chosen = [(one, name + ".txt") for one, name in zip(long, names)]
-    for one, name in chosen:
-        shutil.copyfile(os.path.join(texts, one), os.path.join(corpora, name))
-    return len(chosen)
+        held = sorted(os.listdir(texts)) if os.path.isdir(texts) else []
+        for one in held:
+            shutil.copyfile(os.path.join(texts, one), os.path.join(corpora, one))
+        return len(held)
+    files = iter([one for one in sorted(os.listdir(texts)) if one.endswith(".txt")])
+    made = 0
+    for name in names:
+        size = 0
+        path = os.path.join(corpora, name + ".txt")
+        with io.open(path, "wb") as handle:
+            while size < least and (one := next(files, None)) is not None:
+                with io.open(os.path.join(texts, one), "rb") as source:
+                    size += handle.write(source.read())
+        if size < least:
+            os.remove(path)
+            break
+        made += 1
+    return made
 
 
 def lines_of(command, cwd):

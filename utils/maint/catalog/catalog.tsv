@@ -128,7 +128,7 @@ LNG-4-011	live	examples/language/4_measure/cross_corpus.py
 LNG-4-012	live	examples/language/4_measure/deeper_web.py
 LNG-4-013	live	examples/language/4_measure/descriptor_bakeoff.py
 LNG-4-014	live	examples/language/4_measure/drav_inventory.py
-LNG-4-015	live	examples/language/4_measure/dravidian_structure.py
+LNG-4-015	live	examples/language/4_measure/dravidian_structure.c
 LNG-4-016	live	examples/language/4_measure/evidential_pressure.py
 LNG-4-017	live	examples/language/4_measure/german_centuries.py
 LNG-4-018	live	examples/language/4_measure/german_variation.py
