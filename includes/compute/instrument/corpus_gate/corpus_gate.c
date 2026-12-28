@@ -5,7 +5,6 @@
 #include "../text_corpus/text_corpus.h"
 #include "../unicode_class/unicode_class.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "memoria_operor/memoria_operor.h"
 
 #define LATIN UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_LATIN)
 #define CYRILLIC UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_CYRILLIC)

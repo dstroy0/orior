@@ -135,7 +135,7 @@ LNG-4-018	live	examples/language/4_measure/german_variation.py
 LNG-4-019	live	examples/language/4_measure/head_tail_parts.py
 LNG-4-020	live	examples/language/4_measure/identity.c
 LNG-4-021	live	examples/language/4_measure/indic_common.c
-LNG-4-022	live	examples/language/4_measure/japanese_variation.py
+LNG-4-022	live	examples/language/4_measure/japanese_variation.c
 LNG-4-023	live	examples/language/4_measure/language_constant.py
 LNG-4-024	live	examples/language/4_measure/language_convergence.py
 LNG-4-025	live	examples/language/4_measure/language_identity.py
