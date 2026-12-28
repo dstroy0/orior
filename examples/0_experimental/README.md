@@ -23,11 +23,11 @@ None reads a corpus, and none sits at a subject stage.
 
 | file | field | what it shows |
 |---|---|---|
-| `bloom_is_the_sift_theorem.py` | databases | a Bloom filter is the anchor cascade's theorem, with the same one-directional error |
-| `hamming_corrects_by_selecting.py` | coding theory | a parity syndrome corrects by selecting the codeword its necessary conditions leave located |
+| `necessary_conditions/5_sift/bloom_is_the_sift_theorem.c` | databases | a Bloom filter is the anchor cascade's theorem, with the same one-directional error |
+| `necessary_conditions/5_sift/hamming_corrects_by_selecting.c` | coding theory | a parity syndrome corrects by selecting the codeword its necessary conditions leave located |
 | `collaborative_filter.py` | recommender systems | a missing entry predicted from the neighborhood that shares its known values |
 | `morphology_opening_and_closing.py` | image morphology | erosion and dilation rejecting a speckle by rank, with no threshold |
-| `invariant_consensus_rejects_outliers.py` | robust estimation | the inliers are mutually compatible and form a clique, and rejecting outliers is finding it |
+| `necessary_conditions/5_sift/invariant_consensus_rejects_outliers.c` | robust estimation | the inliers are mutually compatible and form a clique, and rejecting outliers is finding it |
 | `theil_sen_robust_trend.py` | robust statistics | a median over pairwise slopes recovers the trend exactly where least squares is dragged off it |
 | `ntt_twiddle_certificate.py` | computer arithmetic | the transform's precision constants re-derived from the factorization of p-1, and a composite, a false root and a root of half the order each errored |
 | `exact_translation_by_ntt.py` | image registration | a translation recovered exactly by an integer transform, its correlation agreeing to the digit with the direct O(N^2) count, the single-prime floor drawn on weighted views |
@@ -64,7 +64,7 @@ None reads a corpus, and none sits at a subject stage.
 | `exact_descent_rank.py` | number theory | a descent by 2-isogeny on y^2=x^3-n^2x giving a sound rank upper bound in exact integers, with local solvability as a refute-only probe whose Hensel level is derived from the form and never picked; it reproduces the known ranks over rank 0 and rank 1, pins the rank where an explicit point's lower bound meets the bound, and at n=17 reaches the first part of the Tate-Shafarevich group, exhibiting the classes 2, 17, 34 as nontrivial Sha elements that are locally soluble everywhere yet come from no rational point (rank 0 unconditional by Tunnell); claims only a rank upper bound and the exact Sha it exhibits |
 | `magnitude_vector_transfer.py` | data transfer | a payload carried machine to machine as a vector of exact integer magnitudes read like a Turing-machine tape, where one small tape is for an output too large to hold and any byte of it is reached without building it, dense where the payload repeats and at source size where it does not |
 
-The robust-estimation pair, `invariant_consensus_rejects_outliers.py` and `theil_sen_robust_trend.py`,
+The robust-estimation pair, `necessary_conditions/5_sift/invariant_consensus_rejects_outliers.c` and `theil_sen_robust_trend.py`,
 share a floor and it is the same floor. A necessary condition cannot error on a large enough accident.
 Outliers that conspire into a consistent set bigger than the truth take the clique. A conspiracy whose
 pairs outnumber the clean ones takes the median.

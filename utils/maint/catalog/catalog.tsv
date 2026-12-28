@@ -52,11 +52,11 @@ CRY-4-003	live	examples/crystallography/4_measure/doping_after_symmetry_expansio
 CRY-5-001	live	examples/crystallography/5_sift/lattice_breaks_the_product_rule.c
 CRY-6-001	live	examples/crystallography/6_oracle/proof_positive_control.c
 CRY-6-002	live	examples/crystallography/6_oracle/doping_against_deposited_occupancy.c
-EXP-x-001	live	examples/0_experimental/bloom_is_the_sift_theorem.py
+EXP-x-001	live	examples/0_experimental/necessary_conditions/5_sift/bloom_is_the_sift_theorem.c
 EXP-x-002	live	examples/0_experimental/collaborative_filter.py
-EXP-x-003	live	examples/0_experimental/hamming_corrects_by_selecting.py
+EXP-x-003	live	examples/0_experimental/necessary_conditions/5_sift/hamming_corrects_by_selecting.c
 EXP-x-004	live	examples/0_experimental/morphology_opening_and_closing.py
-EXP-x-005	live	examples/0_experimental/invariant_consensus_rejects_outliers.py
+EXP-x-005	live	examples/0_experimental/necessary_conditions/5_sift/invariant_consensus_rejects_outliers.c
 EXP-x-006	live	examples/0_experimental/theil_sen_robust_trend.py
 EXP-x-007	live	examples/0_experimental/ntt_twiddle_certificate.py
 EXP-x-008	live	examples/0_experimental/exact_translation_by_ntt.py

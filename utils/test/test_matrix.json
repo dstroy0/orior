@@ -148,6 +148,14 @@
         "examples/0_experimental/exact_zeta"
       ]
     },
+    "necessary_conditions": {
+      "desc": "The filters of other fields, built.",
+      "script": "examples/0_experimental/necessary_conditions/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/0_experimental/necessary_conditions"
+      ]
+    },
     "game_theory": {
       "desc": "The game theory programs, built.",
       "script": "examples/game_theory/test/run.sh",
