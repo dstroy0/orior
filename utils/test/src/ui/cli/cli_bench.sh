@@ -25,6 +25,9 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/deps/embedded_types/inclu
     -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
     -DMMGR_CARCER_OWNERS=1024u -include "$TOP/ui/cli/src/cli_owners.h"
     -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
+for folder in "$TOP/includes" "$TOP"/deps/*/includes; do
+    MMGR_WORDS+=(-I "$folder")
+done
 
 bash "$TOP/ui/cli/build.sh" library "$HOST" || { echo "bench exit 1"; exit 1; }
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"

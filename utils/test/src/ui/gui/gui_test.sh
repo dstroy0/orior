@@ -27,21 +27,16 @@ CC="${CC:-clang}"
 
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
 case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/deps/window/includes/platform/windows/windows_window.c"
-                          BODY_PADS="$TOP/deps/window/includes/platform/windows/windows_pad.c"
+    MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe";
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
-    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/deps/window/includes/platform/posix/macos/macos_window.c"
-            BODY_PADS="$TOP/deps/window/includes/platform/posix/macos/macos_pad.c"
+    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX="";
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
                        -framework CoreServices -framework Security -framework IOKit) ;;
     # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
     # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
     # entry, and the check defines program_main
-    *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/deps/window/includes/platform/posix/linux/x11_window.c"
-       BODY_CLIENT="$TOP/deps/window/includes/platform/posix/linux/x11_wire.c"
-       BODY_REQUESTS="$TOP/deps/window/includes/platform/posix/linux/x11_wire_requests.c"
-       BODY_PADS="$TOP/deps/window/includes/platform/posix/linux/linux_pad.c"
+    *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX="";
        LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
@@ -105,11 +100,9 @@ fi
 
 # The modules a check can call, compiled here with the check's clock. They are every source of the view and the
 # window, without the program's own. They also take the body of this system from the folders of the platform
-MODULES=()
-[ -n "$BODY" ] && MODULES+=("$BODY")
-[ -n "${BODY_CLIENT:-}" ] && MODULES+=("$BODY_CLIENT")
-[ -n "${BODY_REQUESTS:-}" ] && MODULES+=("$BODY_REQUESTS")
-[ -n "${BODY_PADS:-}" ] && MODULES+=("$BODY_PADS")
+source "$TOP/deps/window/includes/window/window_sources.sh"
+window_body_of "$HOST"
+MODULES=("${WINDOW_BODY[@]}")
 while IFS= read -r source; do
     case "$source" in
         */main.c) ;;
@@ -199,6 +192,9 @@ OBJECT_FOLDER="$TOP/build/gui_objects$SANITIZE_SUFFIX"
 [ -z "$COVERAGE_SUFFIX" ] || OBJECT_FOLDER="$RUN/objects"
 SHARED=("${MODULES[@]}" "$CLI_CHECKS/cli_check.c" "$HERE/test_clock.c")
 COMPILE_WORDS+=(-I "$TOP/ui/cli/src" -I "$TOP/includes")
+for folder in "$TOP"/deps/*/includes; do
+    COMPILE_WORDS+=(-I "$folder")
+done
 JOBS="$PROCESSORS"
 
 # The sources of each optimization that a check takes: those that every check links, those of the programs, and the
