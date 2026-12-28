@@ -19,6 +19,11 @@
 #define PCG64_BY_HIGH 0x2360ED051FC65DA4ULL
 #define PCG64_BY_LOW 0x4385DF649FCCF645ULL
 
+// the highest mean of a binomial by inversion, how far from it the inversion goes, and the areas of the other method
+#define PCG64_INVERTED_MEAN 30.0
+#define PCG64_INVERTED_DEVIATIONS 10.0
+#define PCG64_BTPE_AREAS 4u
+
 // numpy shuffles a whole population above the first bound where the size is above a fiftieth of it. Else it draws by
 // the method of Floyd (1987)
 #define PCG64_POPULATION_LEAST 10000u
@@ -258,4 +263,195 @@ unsigned int *pcg64_chosen(Pcg64 *draw, unsigned int population, unsigned int si
         pcg64_exchanged(places, at - 1u, pcg64_to(draw, at - 1u));
     }
     return &places[kept];
+}
+
+// the count of trials by inversion, for a chance up to a half and a low mean
+static unsigned int pcg64_inverted(Pcg64 *draw, unsigned int count, double chance)
+{
+    const double rest = 1.0 - chance;
+    const double none = arith_exp((double)count * arith_log1p(-chance));
+    const double mean = (double)count * chance;
+    const double wide = mean + (PCG64_INVERTED_DEVIATIONS * arith_root((mean * rest) + 1.0));
+    // Explicit cast of a bound no higher than the count
+    const unsigned int bound = (wide < (double)count) ? (unsigned int)wide : count;
+    unsigned int found = 0u;
+    double part = none;
+    double left = pcg64_unit(draw);
+    while (left > part)
+    {
+        found += 1u;
+        if (found > bound)
+        {
+            found = 0u;
+            part = none;
+            left = pcg64_unit(draw);
+        }
+        else
+        {
+            left -= part;
+            part = ((double)(count - found + 1u) * chance * part) / ((double)found * rest);
+        }
+    }
+    return found;
+}
+
+// The parts of the curve over a binomial of a high mean: a triangle, two slopes beside it, and two tails
+typedef struct
+{
+    double count;
+    double chance;
+    double rest;
+    double spread;
+    double middle;
+    double left;
+    double right;
+    double center;
+    double slope;
+    double left_tail;
+    double right_tail;
+    double areas[PCG64_BTPE_AREAS];
+} Pcg64Btpe;
+
+static Pcg64Btpe pcg64_btpe_made(unsigned int count, double chance)
+{
+    Pcg64Btpe made = {.count = (double)count, .chance = chance, .rest = 1.0 - chance};
+    const double top = (made.count * chance) + chance;
+    made.spread = made.count * chance * made.rest;
+    made.middle = arith_floor(top);
+    made.areas[0] = arith_floor((2.195 * arith_root(made.spread)) - (4.6 * made.rest)) + 0.5;
+    made.center = made.middle + 0.5;
+    made.left = made.center - made.areas[0];
+    made.right = made.center + made.areas[0];
+    made.slope = 0.134 + (20.5 / (15.3 + made.middle));
+    const double before = (top - made.left) / (top - (made.left * chance));
+    const double after = (made.right - top) / (made.right * made.rest);
+    made.left_tail = before * (1.0 + (before / 2.0));
+    made.right_tail = after * (1.0 + (after / 2.0));
+    made.areas[1] = made.areas[0] * (1.0 + (2.0 * made.slope));
+    made.areas[2] = made.areas[1] + (made.slope / made.left_tail);
+    made.areas[3] = made.areas[2] + (made.slope / made.right_tail);
+    return made;
+}
+
+// one term of the correction to the formula of Stirling
+static double pcg64_stirling(double value)
+{
+    const double square = value * value;
+    return (13680.0 - ((462.0 - ((132.0 - ((99.0 - (140.0 / square)) / square)) / square)) / square)) / value /
+           166320.0;
+}
+
+// 1 where a draw of height `height` at `place` is below the binomial. The heights near the middle come from the product
+// of the ratios. Those far from it come from two bounds, and from the formula of Stirling between them
+static int pcg64_btpe_below(const Pcg64Btpe *made, double place, double height)
+{
+    const double apart = arith_abs(place - made->middle);
+    if ((apart <= 20.0) || (apart >= ((made->spread / 2.0) - 1.0)))
+    {
+        const double odds = made->chance / made->rest;
+        const double scale = odds * (made->count + 1.0);
+        double ratio = 1.0;
+        for (double at = made->middle + 1.0; at <= place; at += 1.0)
+        {
+            ratio *= (scale / at) - odds;
+        }
+        for (double at = place + 1.0; at <= made->middle; at += 1.0)
+        {
+            ratio /= (scale / at) - odds;
+        }
+        return height <= ratio;
+    }
+    const double slack =
+        (apart / made->spread) * ((((apart * ((apart / 3.0) + 0.625)) + 0.16666666666666666) / made->spread) + 0.5);
+    const double curve = (-apart * apart) / (2.0 * made->spread);
+    const double level = arith_log(height);
+    if (level < (curve - slack))
+    {
+        return 1;
+    }
+    if (level > (curve + slack))
+    {
+        return 0;
+    }
+    const double x = place + 1.0;
+    const double f = made->middle + 1.0;
+    const double z = made->count + 1.0 - made->middle;
+    const double w = made->count - place + 1.0;
+    return level <= ((made->center * arith_log(f / x)) + ((made->count - made->middle + 0.5) * arith_log(z / w)) +
+                     ((place - made->middle) * arith_log((w * made->chance) / (x * made->rest))) + pcg64_stirling(f) +
+                     pcg64_stirling(z) + pcg64_stirling(x) + pcg64_stirling(w));
+}
+
+// the count of trials for a chance up to a half and a high mean
+static unsigned int pcg64_btpe(Pcg64 *draw, unsigned int count, double chance)
+{
+    const Pcg64Btpe made = pcg64_btpe_made(count, chance);
+    for (;;)
+    {
+        const double area = pcg64_unit(draw) * made.areas[3];
+        double height = pcg64_unit(draw);
+        double place = 0.0;
+        int inside = 1;
+        if (area <= made.areas[0])
+        {
+            // Explicit cast of a count of trials
+            return (unsigned int)arith_floor(made.center - (made.areas[0] * height) + area);
+        }
+        if (area <= made.areas[1])
+        {
+            const double along = made.left + ((area - made.areas[0]) / made.slope);
+            height = (height * made.slope) + 1.0 - (arith_abs(made.middle - along + 0.5) / made.areas[0]);
+            inside = height <= 1.0;
+            place = arith_floor(along);
+        }
+        else if (area <= made.areas[2])
+        {
+            inside = height != 0.0;
+            place = inside ? arith_floor(made.left + (arith_log(height) / made.left_tail)) : -1.0;
+            inside = place >= 0.0;
+            height *= (area - made.areas[1]) * made.left_tail;
+        }
+        else
+        {
+            inside = height != 0.0;
+            place = inside ? arith_floor(made.right - (arith_log(height) / made.right_tail)) : 0.0;
+            inside = inside && (place <= made.count);
+            height *= (area - made.areas[2]) * made.right_tail;
+        }
+        if (inside && pcg64_btpe_below(&made, place, height))
+        {
+            // Explicit cast of a count of trials
+            return (unsigned int)place;
+        }
+    }
+}
+
+unsigned int pcg64_binomial(Pcg64 *draw, unsigned int count, double chance)
+{
+    if ((count == 0u) || (chance == 0.0))
+    {
+        return 0u;
+    }
+    const int over = chance > 0.5;
+    const double least = over ? (1.0 - chance) : chance;
+    const unsigned int found = ((least * (double)count) <= PCG64_INVERTED_MEAN) ? pcg64_inverted(draw, count, least)
+                                                                                : pcg64_btpe(draw, count, least);
+    return over ? (count - found) : found;
+}
+
+void pcg64_multinomial(Pcg64 *draw, unsigned int count, const double *chances, unsigned int width, unsigned int *counts)
+{
+    unsigned int left = count;
+    double rest = 1.0;
+    for (unsigned int at = 0u; at < width; at += 1u)
+    {
+        counts[at] = 0u;
+    }
+    for (unsigned int at = 0u; ((at + 1u) < width) && (left != 0u); at += 1u)
+    {
+        counts[at] = pcg64_binomial(draw, left, chances[at] / rest);
+        left -= counts[at];
+        rest -= chances[at];
+    }
+    counts[width - 1u] += left;
 }

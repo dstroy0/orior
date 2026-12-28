@@ -15,6 +15,7 @@ INSTRUMENT="$TOP/includes/compute/instrument"
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/fourier_test" "$HERE/fourier_test.c" \
     "$INSTRUMENT/fourier/fourier.c" "$INSTRUMENT/space_curve/space_curve.c" "$INSTRUMENT/pcg64/pcg64.c" \
     "$INSTRUMENT/spectral_exponent/spectral_exponent.c" "$INSTRUMENT/shaped_field/shaped_field.c" \
+    "$INSTRUMENT/value_levels/value_levels.c" \
     "$INSTRUMENT/dimension_count/dimension_count.c" "$INSTRUMENT/symbol_entropy/symbol_entropy.c" \
     "$TOP/deps/export/includes/base/arith/arith.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 "$OUT/fourier_test"

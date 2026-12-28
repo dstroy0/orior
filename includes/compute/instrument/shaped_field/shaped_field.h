@@ -10,10 +10,8 @@
 
 EMBED_BEGIN_DECLS
 
-// The most dimensions, the levels to one deviation, and the level of the mean
+// the most dimensions
 #define SHAPED_FIELD_DIMS_MOST 4u
-#define SHAPED_FIELD_LEVELS 42.0
-#define SHAPED_FIELD_MIDDLE 128.0
 
 // A field of `dims` equal sides of `side` values whose power falls by the exponent `slope`. With 1 in `stretched`, axis
 // `at` has a correlation 1 + 2 `at` times as long, and then each axis has a roughness of its own. A count of dimensions

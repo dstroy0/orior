@@ -172,6 +172,14 @@
         "examples/crystallography"
       ]
     },
+    "proteins": {
+      "desc": "The protein programs, built.",
+      "script": "examples/proteins/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/proteins"
+      ]
+    },
     "language": {
       "desc": "The language programs, built.",
       "script": "examples/language/test/run.sh",
@@ -744,6 +752,18 @@
       ],
       "tests": [
         "includes/compute/instrument/crystal"
+      ]
+    },
+    "protein": {
+      "desc": "The readers of a protein on the host: the runs and the torsions of a model, its shape and the way back, the levels of a line and its period.",
+      "script": "utils/test/includes/compute/instrument/protein/protein_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/protein_*/*>",
+        "+<../includes/compute/instrument/value_levels/*>",
+        "+<../includes/compute/instrument/sequence_period/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/protein"
       ]
     },
     "climb_machine_paths": {

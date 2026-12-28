@@ -178,6 +178,66 @@ static void test_dispersion(void)
                "even gaps, and too few uses");
 }
 
+// binomials on both sides of the bound of the inversion, and with a chance above a half
+static void test_binomials(void)
+{
+    static const unsigned int counts[4] = {300u, 400u, 5000u, 100000u};
+    static const double chances[4] = {0.04, 0.3, 0.83, 0.5};
+    static const unsigned int wanted[4][8] = {{15u, 7u, 9u, 12u, 14u, 14u, 18u, 15u},
+                                              {114u, 108u, 138u, 126u, 126u, 122u, 133u, 109u},
+                                              {4147u, 4167u, 4166u, 4173u, 4185u, 4160u, 4098u, 4145u},
+                                              {50060u, 50048u, 50011u, 49888u, 49892u, 49958u, 50210u, 50345u}};
+    static const double parts[5] = {0.5, 0.25, 0.125, 0.0625, 0.0625};
+    static const unsigned int wanted_parts[5] = {434u, 232u, 105u, 56u, 73u};
+    unsigned int found[8];
+    int same = 1;
+    Pcg64 draw;
+    pcg64_seeded(&draw, TEST_SEED);
+    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+    {
+        for (unsigned int at = 0u; at < 8u; at += 1u)
+        {
+            found[at] = pcg64_binomial(&draw, counts[kind], chances[kind]);
+        }
+        same = same && test_same(found, wanted[kind], 8u);
+    }
+    test_check(same, "binomials by both methods");
+    pcg64_multinomial(&draw, 900u, parts, 5u, found);
+    test_check(test_same(found, wanted_parts, 5u) && (pcg64_unit(&draw) == 0.3514765080383001),
+               "a multinomial, and the draw after it");
+}
+
+// each vector has a length of 1, and the matrix only stretches it
+static void test_vectors(void)
+{
+    static const double wanted[16] = {4.0, 1.0, 0.0, 0.5, 1.0, 3.0, 0.25, 0.0, 0.0, 0.25, 2.0, 1.5, 0.5, 0.0, 1.5, 1.0};
+    double matrix[16];
+    double values[4];
+    double spare[4];
+    double worst = 0.0;
+    for (unsigned int at = 0u; at < 16u; at += 1u)
+    {
+        matrix[at] = wanted[at];
+    }
+    const int settled = symmetric_eigen_vectors(matrix, 4u, values, spare);
+    for (unsigned int row = 0u; row < 4u; row += 1u)
+    {
+        double length = 0.0;
+        for (unsigned int at = 0u; at < 4u; at += 1u)
+        {
+            double sum = -values[row] * matrix[(row * 4u) + at];
+            for (unsigned int from = 0u; from < 4u; from += 1u)
+            {
+                sum += wanted[(at * 4u) + from] * matrix[(row * 4u) + from];
+            }
+            worst = (sum > worst) ? sum : ((-sum > worst) ? -sum : worst);
+            length += matrix[(row * 4u) + at] * matrix[(row * 4u) + at];
+        }
+        worst = test_near(length, 1.0, 1e-14) ? worst : 1.0;
+    }
+    test_check(settled && (worst < 1e-14), "the vectors of a symmetric matrix");
+}
+
 // the drawn places of the bits of 6,000 symbols, and a copy of the symbols
 unsigned long long program_pool_bytes(int count, char **words)
 {
@@ -191,7 +251,9 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     test_draws();
+    test_binomials();
     test_eigen();
+    test_vectors();
     test_volume();
     test_match();
     test_dispersion();

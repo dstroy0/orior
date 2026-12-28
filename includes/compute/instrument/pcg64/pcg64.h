@@ -40,6 +40,15 @@ double pcg64_unit(Pcg64 *draw);
 // a number of the normal distribution with mean 0 and deviation 1, as Generator.standard_normal draws it
 double pcg64_normal(Pcg64 *draw);
 
+// How many of `count` trials succeed with a chance of `chance` each, as Generator.binomial draws it. A mean up to 30
+// goes by inversion. A higher one goes by the method BTPE of Kachitvichyanukul and Schmeiser (1988)
+unsigned int pcg64_binomial(Pcg64 *draw, unsigned int count, double chance);
+
+// `count` trials over `width` places with a chance each, as Generator.multinomial draws them. The chances have a sum
+// of 1
+void pcg64_multinomial(Pcg64 *draw, unsigned int count, const double *chances, unsigned int width,
+                       unsigned int *counts);
+
 // the values in a drawn order, as Generator.shuffle and Generator.permutation draw it
 void pcg64_shuffled(Pcg64 *draw, unsigned int *values, unsigned int count);
 

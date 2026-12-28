@@ -3,10 +3,9 @@
 // shaped_field.c: the noise, its transform, the shape, the transform back, and the levels
 #include "shaped_field.h"
 #include "../fourier/fourier.h"
+#include "../value_levels/value_levels.h"
 #include "base/arith/arith.h"
 #include "platform/platform.h"
-
-#define SHAPED_FIELD_LEVEL_MOST 255.0
 
 // the distance of a frequency from the center, with each axis over its own length
 static double shaped_field_radius(const ShapedFieldCfg *args, unsigned int at)
@@ -23,29 +22,6 @@ static double shaped_field_radius(const ShapedFieldCfg *args, unsigned int at)
         at /= args->side;
     }
     return arith_root(squares);
-}
-
-// each value as a level of a byte, with the mean at the middle. 1, or 0 where the field does not change
-static int shaped_field_levels(const FourierValue *field, unsigned int count, double *levels)
-{
-    double sum = 0.0;
-    double squares = 0.0;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        sum += field[at].real;
-    }
-    const double mean = sum / (double)count;
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        squares += (field[at].real - mean) * (field[at].real - mean);
-    }
-    const double deviation = arith_root(squares / (double)count);
-    for (unsigned int at = 0u; (deviation > 0.0) && (at < count); at += 1u)
-    {
-        const double level = (((field[at].real - mean) / deviation) * SHAPED_FIELD_LEVELS) + SHAPED_FIELD_MIDDLE;
-        levels[at] = arith_clamp(arith_round_even(level), 0.0, SHAPED_FIELD_LEVEL_MOST);
-    }
-    return deviation > 0.0;
 }
 
 int shaped_field_made(const ShapedFieldCfg *args)
@@ -80,7 +56,11 @@ int shaped_field_made(const ShapedFieldCfg *args)
             field[at].imaginary *= shape;
         }
         fourier_set(&plan, field, args->dims, 1);
-        ok = shaped_field_levels(field, count, args->levels);
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            args->levels[at] = field[at].real;
+        }
+        ok = value_levels(args->levels, count);
     }
     fourier_released(&plan);
     platform_cell_released(field, args->place);
