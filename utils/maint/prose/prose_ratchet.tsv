@@ -403,7 +403,6 @@ src/sims/cu/engine/analysis/noise_root/noise_root.cu	1
 theory/theory/Salishan/generate.sh	3
 utils/bench/bench_cycles.sh	2
 utils/bench/bench_entropy.sh	1
-utils/bench/bench_pbkdf2.sh	1
 utils/bench/bench_sift.c	1
 utils/bench/bench_sift.sh	1
 utils/maint/analysis/sound/binary_sound.py	27
@@ -699,7 +698,6 @@ utils/maint/tree/reorganize_src.ps1	2
 utils/maint/tree/reorganize_tools.ps1	7
 utils/maint/tree/write_survey.py	17
 utils/maint/who/who_table.py	4
-utils/test/deps/embedded_types/atomic_device_test.cu	10
 utils/test/examples/c/cell_tracking/check_test.c	47
 utils/test/examples/c/cell_tracking/check_test.sh	3
 utils/test/examples/cu/cell_tracking/faces_test.cu	23
@@ -711,12 +709,6 @@ utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
 utils/test/harness_window_test.py	5
 utils/test/harness_wsl.py	4
-utils/test/includes/codecs/ed25519/ed25519_check.c	3
-utils/test/includes/codecs/ed25519/ed25519_check.sh	1
-utils/test/includes/codecs/obsignatio/obsignatio_job_test.sh	2
-utils/test/includes/codecs/obsignatio/obsignatio_test_properties.cu	2
-utils/test/includes/codecs/obsignatio/obsignatio_test_streams.cu	2
-utils/test/includes/codecs/pbkdf2/pbkdf2_check.sh	1
 utils/test/includes/codecs/sha256/sha256_check.c	2
 utils/test/includes/codecs/sha256/sha256_check.sh	1
 utils/test/includes/compute/instrument/noise_detector/noise_detector_paths_test.cu	2
@@ -732,13 +724,7 @@ utils/test/includes/compute/instrument/orior/test_steer_internal.h	7
 utils/test/includes/compute/instrument/orior/test_steer_projection.c	37
 utils/test/includes/compute/period/period_probe.cu	5
 utils/test/includes/compute/period/period_test_main.cu	3
-utils/test/includes/compute/tessera/tessera_burn.c	1
-utils/test/includes/compute/tessera/tessera_crossing_test.sh	1
-utils/test/includes/compute/tessera/tessera_run_test.sh	2
-utils/test/includes/compute/tessera/tessera_socket_probe.c	2
 utils/test/includes/compute/tessera/tessera_test.sh	1
-utils/test/includes/file_defs/ksg/ksg_check.c	2
-utils/test/includes/file_defs/ksg/ksg_check.sh	2
 utils/test/maint/test_strip_comments.py	5
 utils/test/motion_read.py	26
 utils/test/motion_report.py	5
@@ -797,8 +783,6 @@ utils/test/src/cu/transpiler/rmc/web_check.c	13
 utils/test/src/cu/transpiler/rmc/web_check.sh	3
 utils/test/src/cu/types/integerfloats/double_fields/double_fields_test.cu	6
 utils/test/src/cu/types/integerfloats/edouble/edouble_record_test.cu	7
-utils/test/src/cu/types/integers/exact_divide_test.cu	2
-utils/test/src/cu/types/integers/exact_transform_test.cu	8
 utils/test/src/cu/types/integers/test_arm_agreement.c	16
 utils/test/src/cu/unit/engine/nbody/division/test_division/test_division.cu	1
 utils/test/test_motion_read.py	2

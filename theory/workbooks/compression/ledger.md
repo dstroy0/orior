@@ -748,7 +748,7 @@ The nine tile-compressed files of the corpus, astropy's test data, each come bac
 
 The m13 image in Rice tiles costs 64,400 bytes against 56,050 for the plain image. The tower codes the same pixels, and the construction set adds the table and headers. The gzip file costs more than itself, since its tiles stay whole in the set and the lattice holds the pixels a second time.
 
-The corpus has few tile files. `utils/test/includes/formats/fits/fits_tiled_made.py` writes 26 more with astropy 7.0.1, which carries cfitsio's own tile code. They cover Rice at every BYTEPIX and at BLOCKSIZE 16, tiles across rows and over a cube, GZIP_1 and GZIP_2, and lossless gzip of floats. They cover PLIO masks, H-compress lossless and quantized with and without smoothing, quantized and dithered floats with and without NaN, and NOCOMPRESS. All 26 come back byte for byte. The construction set against the file less its heap says which tiles the bridge codes again.
+The corpus has few tile files. `deps/base/utils/test/includes/formats/fits/fits_tiled_made.py` writes 26 more with astropy 7.0.1, which carries cfitsio's own tile code. They cover Rice at every BYTEPIX and at BLOCKSIZE 16, tiles across rows and over a cube, GZIP_1 and GZIP_2, and lossless gzip of floats. They cover PLIO masks, H-compress lossless and quantized with and without smoothing, quantized and dithered floats with and without NaN, and NOCOMPRESS. All 26 come back byte for byte. The construction set against the file less its heap says which tiles the bridge codes again.
 
 | file | bytes | heap | set | crystal | tiles |
 |---|---|---|---|---|---|
@@ -1636,7 +1636,7 @@ Status: measured on Linux. The check holds the Windows bridge's names to the map
 
 ## The bytes of the device through the crossing (R3)
 
-The device arto and the floors job move each byte between the host and the device through the crossing of the platform, the model of `theory/crossing`. A crossing into the device copies its bytes into the staging region, and a grid then copies them on. Each block adds 1 to the arrival word, and the last block stores the epoch into the done word. The host waits for that word.
+The device arto and the floors job move each byte between the host and the device through the crossing of the platform, the model of `deps/base/theory/crossing`. A crossing into the device copies its bytes into the staging region, and a grid then copies them on. Each block adds 1 to the arrival word, and the last block stores the epoch into the done word. The host waits for that word.
 
 A crossing out runs the other way. Its done word holds the epoch only after each launch before it ended (`crossing_read`). Thus the job needs no mark of the driver to wait for its kernel.
 
@@ -2301,7 +2301,7 @@ A run of record_vhdl_test.sh on the Pi then started four runs of Yosys at once. 
 
 ## The catalog of noise categories in Lean (R6)
 
-The function that strips the noise treats the noise of a set as one set N* of categories. For each category it asks whether its term can come out of the frames, and whether the bytes then fall. The catalog is that set, with each category in one row. A Lean project, theory/noise_catalog, now states it. The kernel checks each theorem, with no native step.
+The function that strips the noise treats the noise of a set as one set N* of categories. For each category it asks whether its term can come out of the frames, and whether the bytes then fall. The catalog is that set, with each category in one row. A Lean project, deps/arto/theory/noise_catalog, now states it. The kernel checks each theorem, with no native step.
 
 Each row names the law of a draw, its support and its memory. It also names the sums that read it, its strip and the shape of its term. Rows 1 to 30 are the rows of the noise vector integration table.
 
@@ -2665,7 +2665,7 @@ The term is a depth along its axis. It takes the shift of `noise_term_lowest`, a
 
 The coder kcr prices each part, head and all. The offer is the profile as a crystal, the two bytes of p, the two bytes of the shift, and the rest as a crystal. Each offer stands alone, with no term before it. The null takes 19 draws, the Monte Carlo test at 5 percent of Hope (1968). The reader has no other constant.
 
-The sets are the 14 stacks of frames_apart and the 17 of more_stacks, copied from the Raspberry Pi 5. The bench utils/bench/noise_periodic links the parts of device arto, and it ran on the RTX 3070. A budget of 6 GiB holds each whole field.
+The sets are the 14 stacks of frames_apart and the 17 of more_stacks, copied from the Raspberry Pi 5. The bench deps/arto/utils/bench/noise_periodic links the parts of device arto, and it ran on the RTX 3070. A budget of 6 GiB holds each whole field.
 
 | set | axis | p | term | rest | offer | kcr | offer less kcr |
 |---|---|---|---|---|---|---|---|
@@ -2859,7 +2859,7 @@ The largest peak of the working set is 1,929,932 kB, on ccd_flat, in 515.8 s. Ea
 
 ## Where the crystal grows past its source, and three other forms of the same samples (host)
 
-The crystals of adv_noise16 and adv_tile pass their samples, by 193,379 and 64,659 bytes. The bench utils/bench/kcr_growth codes each of the 31 stacks in three forms, with the parts of host arto on the 5960X:
+The crystals of adv_noise16 and adv_tile pass their samples, by 193,379 and 64,659 bytes. The bench deps/arto/utils/bench/kcr_growth codes each of the 31 stacks in three forms, with the parts of host arto on the 5960X:
 
 - the crystal: the 5/3 tower lifts the samples, and kcr codes the coefficients;
 - the flat form: kcr codes the samples with no floor lifted;
@@ -3293,7 +3293,7 @@ and `decode` the words keep the tower's code. The other three forms code there o
 
 The byte coder cuts the samples' bytes into blocks of 2 MiB. Each block has a matcher and a model of its own, and the
 workers of kcr's ring code the blocks side by side. The lengths of the blocks but the last go first. The size of a
-block is part of the form. The bench utils/bench/kcr_growth gives the bytes and the ms of the byte form at each size:
+block is part of the form. The bench deps/arto/utils/bench/kcr_growth gives the bytes and the ms of the byte form at each size:
 
 | set | one block | 4 MiB | 2 MiB | 1 MiB |
 |---|---|---|---|---|
@@ -4341,7 +4341,7 @@ Status: measured. The sieve over the EM movie runs within the pool.
 ## The rank form of a wide element in Lean (host)
 
 A crystal of a 32-bit or a 64-bit element can hold each sample as its rank beside a table of the distinct values.
-The file theory/noise_catalog/NoiseCatalog/RankForm.lean now models that form as entry_listing.c writes and reads it. The width
+The file deps/arto/theory/noise_catalog/NoiseCatalog/RankForm.lean now models that form as entry_listing.c writes and reads it. The width
 is a variable, and each theorem holds at both widths.
 
 | part of the C | theorem | what it proves |
@@ -4374,7 +4374,7 @@ propext, Quot.sound and Classical.choice at most.
 ## The head of a crystal in Lean (host)
 
 A crystal opens with 15 words. A mask names the words that differ from a base, and each number takes 7 bits a byte.
-The file theory/noise_catalog/NoiseCatalog/Head.lean now models that head as krep_io.c writes, reads and checks it.
+The file deps/arto/theory/noise_catalog/NoiseCatalog/Head.lean now models that head as krep_io.c writes, reads and checks it.
 
 | part of the C | theorem | what it proves |
 |---|---|---|
@@ -4493,7 +4493,7 @@ Status: adopted on the host. No device ran it. The batch's read back and the bat
 ## The byte form of kcr in Lean (host)
 
 kcr codes a run of bytes as tokens: a literal, a repeat of one of four distances, or a new distance. The file
-theory/noise_catalog/NoiseCatalog/Bytes.lean models the decoder of kcr_bytes.c. The decoder asks for one decision at a
+deps/arto/theory/noise_catalog/NoiseCatalog/Bytes.lean models the decoder of kcr_bytes.c. The decoder asks for one decision at a
 time, and the range coder of Range.lean answers. Program.lean holds that join. It also covers many streams that share
 one model, as the strips of a floor do. The entry after this one uses it.
 
@@ -4542,7 +4542,7 @@ Status: proved in Lean and checked on the host. The coder did not change.
 ## The values of a floor and the order of its strips in Lean (host)
 
 A large floor codes in strips of 64 columns. Each strip has a range of its own, and one model learns from all of them.
-A strip can thus read a chance that another strip moved. The file theory/noise_catalog/NoiseCatalog/Values.lean proves
+A strip can thus read a chance that another strip moved. The file deps/arto/theory/noise_catalog/NoiseCatalog/Values.lean proves
 that the floor still comes back.
 
 | theorem | what it proves |
@@ -4589,7 +4589,7 @@ Status: proved in Lean and checked on the host. The coder did not change.
 ## The bands of a plane, and the plane whole in Lean (host)
 
 The entry before this one left two parts open: the parent of a value, and the order of the head. The file
-theory/noise_catalog/NoiseCatalog/Layout.lean closes both. It models the bands as tower_subband and kcr_context.c cut
+deps/arto/theory/noise_catalog/NoiseCatalog/Layout.lean closes both. It models the bands as tower_subband and kcr_context.c cut
 them.
 
 | theorem | what it proves |
@@ -4626,7 +4626,7 @@ Status: proved in Lean and checked on the host. The coder did not change.
 
 ## The range decoder over any bytes in Lean (host)
 
-The file theory/noise_catalog/NoiseCatalog/Damage.lean takes the range decoder over bytes that no encoder wrote. It
+The file deps/arto/theory/noise_catalog/NoiseCatalog/Damage.lean takes the range decoder over bytes that no encoder wrote. It
 takes damaged, short and random ones.
 
 | theorem | what it proves |
@@ -4669,11 +4669,11 @@ Status: proved in Lean and checked on the host. The coder did not change.
 ## The workers of the coder in Lean, on the model of embedded_types (host)
 
 The entries before this one take the strips of a round one after another. On the host, workers run them side by side.
-The file theory/noise_catalog/NoiseCatalog/Workers.lean proves that this changes no value and no byte.
+The file deps/arto/theory/noise_catalog/NoiseCatalog/Workers.lean proves that this changes no value and no byte.
 
 It stands on the Lean of embedded_types. `EmbeddedTypes.Integrated` gives the ring its steps, and each ticket has one
 grant there. `EmbeddedTypes.RC11` decides the memory order. The catalog now requires that package in its lakefile, as
-theory/crossing does.
+deps/base/theory/crossing does.
 
 | theorem | what it proves |
 |---|---|
@@ -4721,7 +4721,7 @@ failed 3 checks, and the test of the reads passed. That test now fails there.
 The proof leaves these out.
 
 - The ring's progress: the theorems hold where a run ends, and they do not prove that it ends.
-- The device: its grid runs the strips in another order, which needs the barrier of theory/crossing.
+- The device: its grid runs the strips in another order, which needs the barrier of deps/base/theory/crossing.
 - The step from the C to the model: the check tests it, and no proof does.
 
 Status: proved in Lean and checked on the host. The coder did not change.
@@ -4729,7 +4729,7 @@ Status: proved in Lean and checked on the host. The coder did not change.
 ## The index of a shard in Lean (host)
 
 A shard holds the crystals of a parent's images and then its construction set. Each part has a tag before it, with its
-kind and its count of bytes. An end tag stops the shard. The file theory/noise_catalog/NoiseCatalog/Shard.lean models
+kind and its count of bytes. An end tag stops the shard. The file deps/arto/theory/noise_catalog/NoiseCatalog/Shard.lean models
 the writer and the reader of krep_io.c, with the window of 20 bytes that the reader takes at each tag.
 
 | theorem | what it proves |
@@ -4778,14 +4778,14 @@ The proof leaves these out.
 
 - The disk: a read that fails gives an error in the C, and the model has no such read.
 - The bytes inside a part: the crystal has its own proofs, and the construction set has none yet.
-- The checks of a crystal's head: theory/noise_catalog/NoiseCatalog/Head.lean has them.
+- The checks of a crystal's head: deps/arto/theory/noise_catalog/NoiseCatalog/Head.lean has them.
 
 Status: proved in Lean and checked on the host. The format and the reader did not change.
 
 ## The construction set in Lean, and a fault of its reader (host)
 
 A construction set holds what writes a parent's file around its samples: six tables, the members' names and their side
-bytes. The file theory/noise_catalog/NoiseCatalog/Construction.lean models its writer and its reader in krep_io.c. It
+bytes. The file deps/arto/theory/noise_catalog/NoiseCatalog/Construction.lean models its writer and its reader in krep_io.c. It
 joins them to the proof of the byte coder in Bytes.lean.
 
 | theorem | what it proves |

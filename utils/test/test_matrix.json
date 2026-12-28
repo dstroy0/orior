@@ -11,99 +11,6 @@
         "deps/base/includes/codecs/sha256"
       ]
     },
-    "ed25519": {
-      "desc": "SHA-512 against FIPS 180-4's examples and Ed25519 against RFC 8032's test vectors.",
-      "script": "utils/test/includes/codecs/ed25519/ed25519_check.sh",
-      "src": [
-        "+<../deps/base/includes/codecs/ed25519/*>"
-      ],
-      "tests": [
-        "deps/base/includes/codecs/ed25519"
-      ]
-    },
-    "pbkdf2": {
-      "desc": "HMAC-SHA-512 and PBKDF2 against RFC 4231, Wycheproof and the BIP-39 vectors of trezor/python-mnemonic, fetched by hash.",
-      "script": "utils/test/includes/codecs/pbkdf2/pbkdf2_check.sh",
-      "src": [
-        "+<../deps/base/includes/codecs/pbkdf2/*>"
-      ],
-      "tests": [
-        "deps/base/includes/codecs/pbkdf2"
-      ]
-    },
-    "dicom_write": {
-      "desc": "The bridge from a crystal to its DICOM parent: each series read with its side bytes and every member written again byte for byte.",
-      "script": "utils/test/includes/formats/dicom/dicom_write_check.sh",
-      "src": [
-        "+<../deps/base/includes/formats/dicom/*>",
-        "+<../deps/base/includes/codecs/ljpeg/*>"
-      ],
-      "tests": [
-        "deps/base/includes/formats/dicom"
-      ]
-    },
-    "ksg": {
-      "desc": "A file's seal against what ksg.h specifies.",
-      "script": "utils/test/includes/file_defs/ksg/ksg_check.sh",
-      "src": [
-        "+<../deps/base/includes/file_defs/ksg/*>"
-      ],
-      "tests": [
-        "deps/base/includes/file_defs/ksg"
-      ]
-    },
-    "tessera_crossing": {
-      "desc": "One job through the job interface of tessera: the values and an empty answer cross in, one cooperative launch takes its cells on the device, squares the values, syncs the grid and sums and counts them, decides on the device whether it takes a second cell, and the answer crosses out the host's.",
-      "script": "utils/test/includes/compute/tessera/tessera_crossing_test.sh",
-      "src": [
-        "+<../deps/tessera/includes/compute/tessera/tessera_job.*>",
-        "+<../deps/base/includes/platform/platform_device.*>"
-      ],
-      "tests": [
-        "deps/tessera/includes/compute/tessera"
-      ]
-    },
-    "daemon": {
-      "desc": "The tessera daemon: ledger, frame, measure, job and tessera_run tests.",
-      "script": "utils/test/includes/compute/tessera/run.sh",
-      "src": [
-        "+<../deps/base/includes/codecs/obsignatio/*>",
-        "+<../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<../deps/tessera/includes/compute/tessera/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "deps/tessera/includes/compute/tessera"
-      ]
-    },
-    "atomic_device": {
-      "desc": "embedded_types' atomics on the GPU: a grid adding to counters in global memory, each block adding to a counter in shared memory, and the grid claiming slots by compare-and-swap, every add counted and every slot taken once; and the host arm compiled as C++ beside the device arm.",
-      "script": "utils/test/deps/embedded_types/atomic_device_test.sh",
-      "src": [
-        "+<../deps/embedded_types/include/*>"
-      ],
-      "tests": [
-        "deps/embedded_types"
-      ]
-    },
-    "platform_device": {
-      "desc": "The pool of the device on the GPU: one thread places it and takes a temporary cell, a grid writes each byte of the cell through its address and one thread reads each byte back and gives it back, a movable cell is written and read through its handle, a persistent take and give leave the pool as it was, and a take past the pool is refused.",
-      "script": "utils/test/src/platform/platform_device_test.sh",
-      "src": [
-        "+<../deps/base/includes/platform/platform_device.*>"
-      ],
-      "tests": [
-        "src/platform"
-      ]
-    },
-    "crossing_theory": {
-      "desc": "The proofs of theory/crossing, built by lake with the theory of MMgr and embedded_types: the carry of the copy engines, the span grid of a movable cell over the movable option of MMgr, and a witness for the hypotheses of each theorem, with no proof left open.",
-      "script": "utils/test/src/platform/crossing_theory_test.sh",
-      "src": [],
-      "tests": [
-        "src/platform"
-      ]
-    },
     "double_fields": {
       "desc": "double_fields' ribosome, its four functions as one record program swept on the device and run on the host, held 1:1 against double_fields.c on the edges of a double and 4096 drawn words.",
       "script": "utils/test/src/cu/types/integerfloats/double_fields/double_fields_test.sh",
@@ -153,18 +60,6 @@
         "src/cu/engine/analysis"
       ]
     },
-    "exact_divide": {
-      "desc": "Exact division on the device.",
-      "script": "utils/test/src/cu/types/integers/exact_divide_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/*>",
-        "+<../deps/base/includes/base/exact_types/*>"
-      ],
-      "tests": [
-        "deps/export/includes/base/exact_types/integers",
-        "deps/base/includes/base/exact_types/integers"
-      ]
-    },
     "exact_record": {
       "desc": "",
       "script": "utils/test/src/cu/types/integers/exact_record_test.sh",
@@ -184,30 +79,6 @@
         "deps/base/includes/base/exact_types/integers"
       ]
     },
-    "exact_transform": {
-      "desc": "The exact transform product.",
-      "script": "utils/test/src/cu/types/integers/exact_transform_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/*>",
-        "+<../deps/base/includes/base/exact_types/*>"
-      ],
-      "tests": [
-        "deps/export/includes/base/exact_types/integers",
-        "deps/base/includes/base/exact_types/integers"
-      ]
-    },
-    "exact_arms": {
-      "desc": "",
-      "script": "utils/test/src/cu/types/integers/exact_arms_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/*>",
-        "+<../deps/base/includes/base/exact_types/*>"
-      ],
-      "tests": [
-        "deps/export/includes/base/exact_types/integers",
-        "deps/base/includes/base/exact_types/integers"
-      ]
-    },
     "max_tree": {
       "desc": "The max tree.",
       "script": "utils/test/src/cu/engine/nbody/max_tree/run.sh",
@@ -218,18 +89,6 @@
       ],
       "tests": [
         "src/cu/engine/nbody/max_tree"
-      ]
-    },
-    "obsignatio": {
-      "desc": "obsignatio, host and device.",
-      "script": "utils/test/includes/codecs/obsignatio/run.sh",
-      "src": [
-        "+<../deps/base/includes/codecs/obsignatio/*>",
-        "+<../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "deps/base/includes/codecs/obsignatio"
       ]
     },
     "period": {
@@ -835,49 +694,6 @@
       ],
       "tests": [
         "src/cu/engine"
-      ]
-    },
-    "tiff_shard": {
-      "desc": "Builds tiff_shard_check and holds a TIFF's grid of tiles to the file written back byte for byte (tiff_shard_check.c).",
-      "script": "utils/test/includes/formats/tiff/tiff_shard_check.sh",
-      "src": [
-        "+<../deps/base/includes/formats/tiff/*>"
-      ],
-      "tests": [
-        "deps/base/includes/formats/tiff"
-      ]
-    },
-    "tiff_subfile": {
-      "desc": "Builds tiff_subfile_check and holds the TIFF reader to its subfile rules (tiff_subfile_check.c).",
-      "script": "utils/test/includes/formats/tiff/tiff_subfile_check.sh",
-      "src": [
-        "+<../deps/base/includes/formats/tiff/*>"
-      ],
-      "tests": [
-        "deps/base/includes/formats/tiff"
-      ]
-    },
-    "parquet_read": {
-      "desc": "Builds parquet_read_check and holds the parquet reader to a file of known dictionary values (parquet_read_check.c).",
-      "script": "utils/test/includes/formats/parquet/parquet_read_check.sh",
-      "src": [
-        "+<../deps/base/includes/formats/parquet/*>"
-      ],
-      "tests": [
-        "deps/base/includes/formats/parquet"
-      ]
-    },
-    "obsignatio_job": {
-      "desc": "The seals of the lanes and of a stream of bits as jobs of the device, their bytes crossed in through tessera and their signa crossed out. The lanes job agrees with obsignatio_lanes node for node, with rows below one chunk and across three chunks. The bits job agrees with obsignatio_bits signum for signum, and an offset past the stream errors both ways.",
-      "script": "utils/test/includes/codecs/obsignatio/obsignatio_job_test.sh",
-      "src": [
-        "+<../deps/base/includes/codecs/obsignatio/*>",
-        "+<../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu>",
-        "+<../deps/tessera/includes/compute/tessera/tessera_job.*>",
-        "+<../deps/base/includes/platform/platform_device.*>"
-      ],
-      "tests": [
-        "deps/base/includes/codecs/obsignatio"
       ]
     },
     "tower_job": {
@@ -1626,20 +1442,6 @@
         "CYCLE_RECORD_REPORT": "1",
         "CYCLE_RECORD_HOST_C": "1"
       }
-    },
-    "arto": {
-      "desc": "Builds arto into build/arto/arto with cc alone.",
-      "script": "deps/arto/ui/arto/build_arto.sh",
-      "src": [
-        "+<../deps/arto/ui/arto/*>",
-        "+<../deps/arto/includes/compute/entry/*>",
-        "+<../deps/export/includes/formats/*>",
-        "+<../deps/base/includes/formats/*>",
-        "+<../deps/export/includes/codecs/*>",
-        "+<../deps/base/includes/codecs/*>",
-        "+<../deps/base/includes/file_defs/krep/*>"
-      ],
-      "tests": []
     }
   }
 }

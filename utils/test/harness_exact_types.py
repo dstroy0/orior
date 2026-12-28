@@ -8,6 +8,7 @@ The theory models a limb as its 32 bits and each accumulator of the C as its 64 
 Lean definition of the same steps, and each theorem holds the definition to the integer that it computes."""
 
 import glob
+import glob
 import os
 import re
 import subprocess
@@ -18,7 +19,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from utils.tools import findroot  # noqa: E402
 
 ROOT = findroot.root()
-THEORY = os.path.join(ROOT, "theory", "exact_types")
+# the repository that has the theory: this one, or the dep that has it
+OWNER = next((top for top in [ROOT, *sorted(glob.glob(os.path.join(ROOT, "deps", "*")))]
+              if os.path.isdir(os.path.join(top, "theory", "exact_types"))), ROOT)
+THEORY = os.path.join(OWNER, "theory", "exact_types")
 # a proof that one of these closes is open, and an axiom of the theory's own is an assumption the C does not meet
 OPEN_WORDS = re.compile(r"\b(sorry|admit|axiom|native_decide)\b")
 

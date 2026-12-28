@@ -221,6 +221,13 @@ def splice_after(text, anchor, name, entry):
     return text[: close + 1] + ",\n" + reindent(block, pad) + text[close + 1 :]
 
 
+def splice_first(text, name, entry):
+    """Insert entry as text into a matrix that has no env."""
+    at = text.index('"envs": {') + len('"envs": {')
+    block = json.dumps({name: entry}, indent=2)[1:-1].strip("\n").rstrip()
+    return text[:at] + "\n" + reindent(block, "    ") + "\n  " + text[at:].lstrip()
+
+
 def splice_replace(text, name, entry):
     """Replace an env's whole `"name": {...}` in place, rendered at the indent it already sits at.
 
@@ -326,7 +333,7 @@ def cmd_env_add(a):
         if a.name in envs:
             print("env already present:", a.name)
             return 1
-        if a.after not in envs:
+        if envs and a.after not in envs:
             print("anchor env not found:", a.after)
             return 1
         if not os.path.isfile(os.path.join(ROOT, *a.script.split("/"))):
@@ -341,7 +348,7 @@ def cmd_env_add(a):
             entry["env"] = values
         if a.wsl:
             entry["wsl"] = True
-        text = splice_after(text, a.after, a.name, entry)
+        text = splice_after(text, a.after, a.name, entry) if envs else splice_first(text, a.name, entry)
         rc = write_verified(TABLE, text, before, {a.name}, {a.name: entry})
         if rc == 0:
             print("added %s" % a.name)
@@ -895,7 +902,7 @@ def build_parser():
 
     p = env.add_parser("add", help="splice a new env into the matrix")
     p.add_argument("name")
-    p.add_argument("--after", required=True, help="env to insert after")
+    p.add_argument("--after", help="env to insert after, which only a matrix with no env goes without")
     p.add_argument("--script", required=True, help="the suite's script, repository-relative")
     p.add_argument("--desc", default="")
     p.add_argument("--src", action="extend", nargs="+", default=[], help="sources it builds, under src/")

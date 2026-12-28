@@ -1,6 +1,6 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py arith: the Lean theory of deps/export/includes/base/arith, built, and its model compared with the C bit for bit.
+"""harness.py arith: the Lean theory of includes/base/arith, built, and its model compared with the C bit for bit.
 
     harness.py arith fetch      the packages of theory/arith fetched, and Mathlib's built files with them.
 
@@ -14,6 +14,7 @@ utils/test/includes/base/arith/prove/match_values.c with arith.c at each level o
 Each program writes the bits of each answer on a fixed set of inputs. The Lean program ArithMatch writes the bits of
 the model on the same inputs. The arm fails on the first line where the two differ."""
 
+import glob
 import glob
 import os
 import re
@@ -29,9 +30,12 @@ import harness_cli  # noqa: E402
 import harness_unity  # noqa: E402
 
 ROOT = findroot.root()
-THEORY = os.path.join(ROOT, "theory", "arith")
-MATCH_SOURCE = os.path.join(ROOT, "utils", "test", "includes", "base", "arith", "prove", "match_values.c")
-ARITH_SOURCE = os.path.join(ROOT, "deps", "export", "includes", "base", "arith", "arith.c")
+# the repository that has the theory: this one, or the dep that has it
+OWNER = next((top for top in [ROOT, *sorted(glob.glob(os.path.join(ROOT, "deps", "*")))]
+              if os.path.isdir(os.path.join(top, "theory", "arith"))), ROOT)
+THEORY = os.path.join(OWNER, "theory", "arith")
+MATCH_SOURCE = os.path.join(OWNER, "utils", "test", "includes", "base", "arith", "prove", "match_values.c")
+ARITH_SOURCE = os.path.join(OWNER, "includes", "base", "arith", "arith.c")
 OUT = os.path.join(ROOT, "build", "arith")
 # the words of ui/cli/build.sh that change what a double operation gives: the levels of optimization and the vector
 # unit. Each row compiles once
@@ -154,7 +158,7 @@ def cmd_match(a):
 
 def register(sub):
     """The arith group's commands added to harness.py's subparsers."""
-    group = sub.add_parser("arith", help="the Lean theory of deps/export/includes/base/arith, built and held to the C")
+    group = sub.add_parser("arith", help="the Lean theory of includes/base/arith, built and held to the C")
     arith = group.add_subparsers(dest="command", required=True)
     p = arith.add_parser("fetch", help="the packages of theory/arith fetched, and Mathlib's built files with them")
     p.set_defaults(fn=cmd_fetch)
