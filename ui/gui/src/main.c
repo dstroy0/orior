@@ -425,7 +425,8 @@ int program_main(int word_count, char **words)
     unsigned int display_width = 0u;
     unsigned int display_height = 0u;
     EMBED_CALL(system_width.display_max, SystemWidthCfg, .width = &display_width, .height = &display_height);
-    const CliViewBeginCfg begin = {main_woken_elsewhere, EMBED_NULL, display_width, display_height, &why};
+    int decorated = 0;
+    const CliViewBeginCfg begin = {main_woken_elsewhere, EMBED_NULL, display_width, display_height, &why, &decorated};
     if (!cli_view_begin(&begin))
     {
         EMBED_CALL(main_err, MainCtx, .err_msg = &why);
@@ -448,8 +449,11 @@ int program_main(int word_count, char **words)
     }
     static const SystemEvents s_events = {main_sized, main_input,     main_woken, main_closing,
                                           main_hit,   main_displayed, main_motion};
-    s_system = EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = "orior",
-                          .events = &s_events, .context = (void *)&s_main_surface, .err_msg = &why);
+    // The window opens with the system's decorations where View's System Title Bar asks. The window manager then
+    // places the window with its frame
+    s_system =
+        EMBED_CALL(system_position_title.open, SystemPositionTitleCfg, .place = &place, .title = "orior",
+                   .events = &s_events, .context = (void *)&s_main_surface, .err_msg = &why, .decorated = decorated);
     if (s_system == EMBED_NULL)
     {
         EMBED_CALL(main_err, MainCtx, .err_msg = &why);

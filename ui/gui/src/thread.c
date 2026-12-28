@@ -1418,6 +1418,10 @@ int cli_view_begin(const CliViewBeginCfg *args)
     }
     command_line_tree_begin(view_woken);
     EMBED_CALL(gui_window_table.start, GuiWindowCfg, .window = &s_view.window, .woken = view_woken);
+    // The start read the settings. Their System Title Bar goes to the system's open, before the view's thread runs.
+    // The thread orders the decorations again only where the setting changes
+    s_view.title_ordered = gui_chrome_record.state()->system_title;
+    *args->decorated_out = s_view.title_ordered;
     s_view.thread.run = view_run;
     s_view.thread.context = EMBED_NULL;
     s_view.thread.priority = PLATFORM_PRIORITY_WORK;

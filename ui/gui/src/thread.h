@@ -101,6 +101,8 @@ typedef struct
     unsigned int display_width;
     unsigned int display_height;
     VerbaLinea *err_msg;
+    // where the begin puts View's System Title Bar of the settings: 1 where the window opens with the system's frame
+    int *decorated_out;
 } CliViewBeginCfg;
 
 // the view's window and the tree begun, the window started on the tree, and the view's thread started. 1, or 0 with the

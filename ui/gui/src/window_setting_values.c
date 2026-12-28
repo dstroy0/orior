@@ -125,7 +125,7 @@ void window_setting_apply(const GuiWindowCtx *args)
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_SYSTEM_TITLE_KEY))
     {
-        // the view's thread orders the system's decorations before the first frame shows
+        // the system's open takes the decorations, and the view's thread orders each change after
         EMBED_CALL(gui_chrome_set.system_title, GuiChromeCfg,
                    .on = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value));
         EMBED_CALL(window_own_controls, GuiWindowCtx, .on = !gui_chrome_record.state()->system_title);
