@@ -67,5 +67,13 @@ UnicodeClass unicode_class(unsigned int point);
 // 1 where the code point is a space, a line end or a separator of Unicode
 int unicode_space(unsigned int point);
 
+// The lower case of a code point into `lower`, and the count of its code points. It is one for each but U+0130, whose
+// lower case is an i and a dot above. The capital sigma gives the small one, as its form at the end of a word needs
+// the word
+unsigned int unicode_lower(unsigned int point, unsigned int lower[2]);
+
+// a code point as UTF-8 into `bytes`, and the count of the bytes
+unsigned int unicode_encoded(unsigned int point, char bytes[4]);
+
 EMBED_END_DECLS
 #endif

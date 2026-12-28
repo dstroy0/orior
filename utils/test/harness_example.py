@@ -94,7 +94,8 @@ def lines_of(command, cwd):
 def cmd_compare(a):
     engine_ready()
     script = "examples/%s.py" % a.name
-    archived(a.script, script)
+    # a script can import another one of its folder
+    archived(a.script, os.path.dirname(script))
     count = corpora_ready(a.texts, a.names.split(",") if a.names else [], a.least)
     corpora = os.path.join(OUT, "build", "corpora")
     folder, name = a.name.split("/")[0], a.name.split("/")[-1]

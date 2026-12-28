@@ -4,11 +4,13 @@
 // The first are the line ends, the cut at the cap and the bytes that are no character. Then comes the order of two
 // symbols of one count, and a pair that a dropped symbol breaks. A row alone in its label comes next. The last are the
 // classes of Unicode and the gate of a corpus
+#include "../../../../../../includes/compute/instrument/clustering/clustering.h"
 #include "../../../../../../includes/compute/instrument/corpus_gate/corpus_gate.h"
 #include "../../../../../../includes/compute/instrument/indic_text/indic_text.h"
 #include "../../../../../../includes/compute/instrument/language_family/language_family.h"
 #include "../../../../../../includes/compute/instrument/symbol_web/symbol_web.h"
 #include "../../../../../../includes/compute/instrument/text_corpus/text_corpus.h"
+#include "../../../../../../includes/compute/instrument/treebank/treebank.h"
 #include "../../../../../../includes/compute/instrument/unicode_class/unicode_class.h"
 #include "../../../../../../includes/compute/instrument/word_length/word_length.h"
 #include "../../../../../../includes/compute/instrument/word_profile/word_profile.h"
@@ -359,6 +361,63 @@ static void test_profiles(void)
                "the shares of one shared vocabulary");
 }
 
+static void test_lower(void)
+{
+    unsigned int lower[2] = {0u, 0u};
+    char bytes[4];
+    test_check((unicode_lower('Q', lower) == 1u) && (lower[0] == 'q') && (unicode_lower(0x0416u, lower) == 1u) &&
+                   (lower[0] == 0x0436u) && (unicode_lower(0x0101u, lower) == 1u) && (lower[0] == 0x0101u),
+               "the lower case of one code point");
+    test_check((unicode_lower(0x0130u, lower) == 2u) && (lower[0] == 'i') && (lower[1] == 0x0307u),
+               "the dotted capital has two");
+    test_check((unicode_encoded(0x1F600u, bytes) == 4u) && (bytes[0] == '\xF0') && (bytes[1] == '\x9F') &&
+                   (bytes[2] == '\x98') && (bytes[3] == '\x80') && (unicode_encoded(0xE9u, bytes) == 2u) &&
+                   (bytes[0] == '\xC3') && (bytes[1] == '\xA9'),
+               "a code point as UTF-8");
+}
+
+static void test_tree(void)
+{
+    // items at 0, 1, 10 and 12: the first two join at 1, the last two at 2, and the groups at 10.5
+    static const double at[] = {0.0, 1.0, 10.0, 12.0};
+    double apart[16];
+    ClusteringJoin joins[3];
+    for (unsigned int cell = 0u; cell < 16u; cell += 1u)
+    {
+        const double gap = at[cell / 4u] - at[cell % 4u];
+        apart[cell] = (gap < 0.0) ? -gap : gap;
+    }
+    const int made = clustering_joined(apart, 4u, joins);
+    test_check(made && (joins[0].height == 1.0) && (joins[1].height == 2.0) && (joins[2].height == 10.5),
+               "the heights of three joins");
+    test_check(made && (joins[2].left == 0u) && (joins[2].right == 1u) && (joins[2].left_count == 2u) &&
+                   (joins[2].members[2] == 2u) && (joins[0].left == CLUSTERING_ITEM),
+               "the last join holds the two before it");
+    const double followed = clustering_cophenetic(apart, 4u, joins);
+    // the products of the two come to 108.5, and the squares to 113.5 and 108.5: the root of 108.5 over 113.5
+    const double wanted = 0.97772555;
+    test_check((followed > (wanted - 1e-7)) && (followed < (wanted + 1e-7)), "how well the tree follows the distances");
+    double values[] = {1.0, 5.0, 3.0, 5.0};
+    clustering_standardized(values, 2u, 2u);
+    test_check((values[0] == -1.0) && (values[2] == 1.0) && (values[1] == 0.0) && (values[3] == 0.0),
+               "a column with no deviation is zero");
+}
+
+static void test_distinct(void)
+{
+    static const unsigned int keys[] = {2u, 0u, 2u, 2u, 0u};
+    static const unsigned int values[] = {7u, 7u, 9u, 7u, 7u};
+    unsigned int distinct[3];
+    test_check(treebank_distinct(&(TreebankDistinctCfg){.keys = keys,
+                                                        .values = values,
+                                                        .count = 5u,
+                                                        .key_count = 3u,
+                                                        .distinct = distinct,
+                                                        .place = TEST_PLACE}) &&
+                   (distinct[0] == 1u) && (distinct[1] == 0u) && (distinct[2] == 2u),
+               "the distinct values of each key");
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -376,6 +435,9 @@ int program_main(int argc, char **argv)
     test_words();
     test_bytes();
     test_profiles();
+    test_lower();
+    test_tree();
+    test_distinct();
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  symbol web: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

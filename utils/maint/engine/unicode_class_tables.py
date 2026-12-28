@@ -20,10 +20,23 @@ VERSION = "16.0.0"
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 OUT = os.path.join(TOP, "includes", "compute", "instrument", "unicode_class", "unicode_class_tables.h")
 POINTS = 0x110000
+# the one capital whose lower case is two code points, which unicode_class.c holds itself
+DOTTED_CAPITAL = 0x0130
 # the order of the scripts in unicode_class.h, past the 0 of no script
 SCRIPTS = ("ARABIC", "ARMENIAN", "BENGALI", "CJK", "CYRILLIC", "DEVANAGARI", "ETHIOPIC", "GEORGIAN", "GREEK",
            "GUJARATI", "GURMUKHI", "HANGUL", "HEBREW", "HIRAGANA", "KANNADA", "KATAKANA", "KHMER", "LAO", "LATIN",
            "MALAYALAM", "MYANMAR", "ORIYA", "SINHALA", "TAMIL", "TELUGU", "THAANA", "THAI")
+LOWER_TYPE = [
+    "// a run of code points, each `step`th from `first` to `last`, whose lower case is `delta` away",
+    "typedef struct",
+    "{",
+    "    unsigned int first;",
+    "    unsigned int last;",
+    "    unsigned int step;",
+    "    int delta;",
+    "} UnicodeLowerRun;",
+    "",
+]
 
 
 def class_of(point):
@@ -36,6 +49,30 @@ def class_of(point):
     if (sort == 1) != symbol.isalpha():
         sys.exit("stopped: U+%04X is a letter by one rule alone" % point)
     return script, sort
+
+
+def lower_runs():
+    """The runs of the code points whose lower case is one other code point: (first, last, step, delta) for each."""
+    runs = []
+    for point in range(POINTS):
+        lower = chr(point).lower()
+        if len(lower) != 1:
+            if point != DOTTED_CAPITAL:
+                sys.exit("stopped: the lower case of U+%04X is %d code points" % (point, len(lower)))
+            continue
+        delta = ord(lower) - point
+        if delta == 0:
+            continue
+        run = runs[-1] if runs else None
+        gap = point - run[1] if run else 0
+        if run and run[3] == delta and gap in (1, 2) and (run[0] == run[1] or run[2] == gap):
+            run[1], run[2] = point, gap
+        else:
+            runs.append([point, point, 1, delta])
+    held = {point: delta for first, last, step, delta in runs for point in range(first, last + 1, step)}
+    if any(held.get(point, 0) != ord(chr(point).lower()) - point for point in range(POINTS) if point != DOTTED_CAPITAL):
+        sys.exit("stopped: the runs do not hold the lower case")
+    return runs
 
 
 def main():
@@ -73,6 +110,11 @@ def main():
         "static const UnicodeClassRun s_unicode_class_runs[UNICODE_CLASS_RUNS] = {",
     ]
     lines += ["    {0x%06Xu, %du, %du}," % run for run in runs]
+    lower = lower_runs()
+    lines += ["};", ""] + LOWER_TYPE
+    lines += ["#define UNICODE_LOWER_RUNS %du" % len(lower),
+              "static const UnicodeLowerRun s_unicode_lower_runs[UNICODE_LOWER_RUNS] = {"]
+    lines += ["    {0x%06Xu, 0x%06Xu, %du, %d}," % tuple(run) for run in lower]
     lines += ["};", "", "#endif", ""]
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as handle:

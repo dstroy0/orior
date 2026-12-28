@@ -4,6 +4,7 @@
 #include "language_report.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "compute/instrument/symbol_web/symbol_web.h"
+#include "compute/instrument/unicode_class/unicode_class.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the columns of a name at the start of a line, and of one distance
@@ -120,16 +121,8 @@ void language_report_distances(VerbaLinea *line, const LanguageFamilyCfg *family
 
 void language_report_symbol(VerbaLinea *line, unsigned int symbol)
 {
-    // the marker of a first byte by the count of the bytes after it, which hold six bits each
-    static const unsigned int markers[4] = {0x00u, 0xC0u, 0xE0u, 0xF0u};
-    const unsigned int follows =
-        (symbol < 0x80u) ? 0u : ((symbol < 0x800u) ? 1u : ((symbol < 0x10000u) ? 2u : 3u));
-    // Explicit casts keep the low byte of each value, and no value has a bit past it
-    mmgr_line_ch(line, (char)(unsigned char)(markers[follows] | (symbol >> (6u * follows))));
-    for (unsigned int left = follows; left > 0u; left -= 1u)
-    {
-        mmgr_line_ch(line, (char)(unsigned char)(0x80u | ((symbol >> (6u * (left - 1u))) & 0x3Fu)));
-    }
+    char bytes[4];
+    (void)mmgr_line_put_n(line, bytes, unicode_encoded(symbol, bytes));
 }
 
 // a label and a distance after it

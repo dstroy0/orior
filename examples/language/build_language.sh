@@ -33,22 +33,22 @@ if [ -z "$PROGRAM" ]; then
     exit 2
 fi
 
-"${CC:-cc}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/$NAME" "$PROGRAM" \
-    "$HERE/german_texts.c" "$HERE/language_sources.c" "$HERE/language_report.c" \
-    "$TOP/examples/0_experimental/exact_zeta/zeta_shuffle.c" \
-    "$TOP/includes/compute/instrument/text_archive/text_archive.c" \
-    "$TOP"/deps/base/includes/codecs/zip/zip_{archive,index}.c "$TOP/deps/export/includes/codecs/zip/zip_crc.c" \
-    "$TOP"/deps/export/includes/codecs/inflate/inflate*.c \
-    "$TOP/includes/compute/instrument/language_family/language_family.c" \
-    "$TOP/includes/compute/instrument/corpus_gate/corpus_gate.c" \
-    "$TOP/includes/compute/instrument/indic_text/indic_text.c" \
-    "$TOP/includes/compute/instrument/unicode_class/unicode_class.c" \
-    "$TOP/includes/compute/instrument/word_length/word_length.c" \
-    "$TOP/includes/compute/instrument/word_profile/word_profile.c" \
-    "$TOP/includes/compute/instrument/symbol_web/symbol_web.c" \
-    "$TOP/includes/compute/instrument/text_corpus/text_corpus.c" \
-    "$TOP/deps/export/includes/base/arith/arith.c" "$TOP/deps/export/includes/text/utf8/utf8.c" \
-    "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+# The sources that the examples share compile one time for these words, and each example links their objects
+# (shared_objects.sh)
+INSTRUMENT="$TOP/includes/compute/instrument"
+SHARED_SOURCES=("$HERE"/*.c "$TOP/examples/0_experimental/exact_zeta/zeta_shuffle.c")
+for module in clustering corpus_gate indic_text language_family symbol_web text_archive text_corpus treebank \
+    unicode_class word_length word_profile; do
+    SHARED_SOURCES+=("$INSTRUMENT/$module/$module.c")
+done
+SHARED_SOURCES+=("$TOP"/deps/base/includes/codecs/zip/zip_{archive,index}.c
+    "$TOP/deps/export/includes/codecs/zip/zip_crc.c" "$TOP"/deps/export/includes/codecs/inflate/inflate*.c
+    "$TOP/deps/export/includes/base/arith/arith.c" "$TOP/deps/export/includes/text/utf8/utf8.c"
+    "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}")
+WORDS=("${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Wno-missing-field-initializers
+    "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+shared_objects_built WORDS "${SHARED_SOURCES[@]}" || exit 1
+"${WORDS[@]}" -o "$OUT/$NAME" "$PROGRAM" "${SHARED_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 if [ "${BUILD_ONLY:-0}" = "1" ]; then
     echo "  built $OUT/$NAME"
     exit 0

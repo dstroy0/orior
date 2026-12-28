@@ -117,13 +117,13 @@ LNG-3-002	live	examples/language/3_reference/signature_control.c
 LNG-4-001	live	examples/language/4_measure/author_test.c
 LNG-4-002	live	examples/language/4_measure/byte_signature.py
 LNG-4-003	live	examples/language/4_measure/case_cue.py
-LNG-4-004	live	examples/language/4_measure/case_or_splitting.py
-LNG-4-005	live	examples/language/4_measure/category_or_inflection.py
+LNG-4-004	live	examples/language/4_measure/case_or_splitting.c
+LNG-4-005	live	examples/language/4_measure/category_or_inflection.c
 LNG-4-006	live	examples/language/4_measure/chicago_bibliography.py
 LNG-4-007	live	examples/language/4_measure/clean_dravidian.c
 LNG-4-008	live	examples/language/4_measure/click_letters.c
-LNG-4-009	live	examples/language/4_measure/cluster_branch.py
-LNG-4-010	live	examples/language/4_measure/cluster_profiles.py
+LNG-4-009	live	examples/language/4_measure/cluster_branch.c
+LNG-4-010	live	examples/language/4_measure/cluster_profiles.c
 LNG-4-011	live	examples/language/4_measure/cross_corpus.c
 LNG-4-012	live	examples/language/4_measure/deeper_web.c
 LNG-4-013	live	examples/language/4_measure/descriptor_bakeoff.py
