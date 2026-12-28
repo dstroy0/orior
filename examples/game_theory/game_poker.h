@@ -12,8 +12,7 @@
 #define GAME_POKER_H
 #include "game_rules.h"
 
-// A player who keeps every card draws one more, and a hand then has a card above its size
-#define POKER_HAND_MOST 6u
+#define POKER_HAND_MOST 5u
 
 // the ranks and the suits of a deck, and the cards of a hand
 typedef struct
@@ -40,8 +39,8 @@ typedef enum
     POKER_STRAIGHT_FLUSH
 } PokerCategory;
 
-// The strength of a hand: its category, and then the ranks that break a tie, in their order. Each is one more than its
-// rank, and 0 is a place with none. Of two hands with the same ranks the one with more of them is then the stronger
+// The strength of a hand: its category, and then the ranks that break a tie, in their order. Both hands of a
+// game have one size, and thus two hands of one category have as many ranks
 typedef struct
 {
     PokerCategory category;

@@ -338,10 +338,12 @@ int game_sampled(const GameSampleCfg *args, GameDistribution *distribution)
     {
         GameState state = *args->state;
         GameOutcome outcome = GAME_UNRESOLVED;
-        for (unsigned int ply = 0u; ply < args->plies; ply += 1u)
+        // the last ply can end a game too, and the walk asks for the verdict once more after it
+        for (unsigned int ply = 0u; ply <= args->plies; ply += 1u)
         {
             const GameOutcome verdict = game->verdict(game, &state);
-            const unsigned int count = (verdict == GAME_RUNNING) ? game->moves(game, &state, moves) : 0u;
+            const int goes_on = (verdict == GAME_RUNNING) && (ply < args->plies);
+            const unsigned int count = goes_on ? game->moves(game, &state, moves) : 0u;
             if (count == 0u)
             {
                 outcome = (verdict != GAME_RUNNING) ? verdict : GAME_UNRESOLVED;

@@ -46,7 +46,7 @@ static void poker_card_added(GameState *state, unsigned int player, unsigned cha
 {
     unsigned char *const hand = poker_hand(state, player);
     unsigned int at = state->bytes[POKER_COUNTS + player];
-    // six cards at most, and each goes before the larger ones
+    // five cards at most, and each goes before the larger ones
     while ((at > 0u) && (hand[at - 1u] > card))
     {
         hand[at] = hand[at - 1u];
@@ -161,12 +161,13 @@ static GameState poker_applied(const Game *game, const GameState *state, const G
         out.bytes[POKER_COUNTS + player] = (unsigned char)kept;
         out.bytes[POKER_DRAWS] = move->count;
         *next = (player == 0u) ? POKER_DRAW_ONE : POKER_DRAW_TWO;
+        // a player who keeps every card draws none, and the turn goes on
+        *next = (move->count != 0u) ? *next : (unsigned char)((player == 0u) ? POKER_DISCARD_TWO : POKER_SHOWDOWN);
         return out;
     }
     out.bytes[poker_place(game, move->bytes[0])] = 0u;
     poker_card_added(&out, player, move->bytes[0]);
-    // a player who put no card down draws one all the same, as the turn of the draw has one card at the least
-    out.bytes[POKER_DRAWS] = (state->bytes[POKER_DRAWS] > 1u) ? (unsigned char)(state->bytes[POKER_DRAWS] - 1u) : 0u;
+    out.bytes[POKER_DRAWS] -= 1u;
     if (out.bytes[POKER_DRAWS] == 0u)
     {
         *next = (player == 0u) ? POKER_DISCARD_TWO : POKER_SHOWDOWN;
@@ -228,7 +229,7 @@ PokerStrength poker_strength(const unsigned char *hand, unsigned int count)
     if (run || wheel)
     {
         out.category = flush ? POKER_STRAIGHT_FLUSH : POKER_STRAIGHT;
-        out.ranks[0] = (run ? ranks[0] : ranks[1]) + 1u;
+        out.ranks[0] = run ? ranks[0] : ranks[1];
         return out;
     }
     if (sizes[0] == 4u)
@@ -255,7 +256,7 @@ PokerStrength poker_strength(const unsigned char *hand, unsigned int count)
     const int whole = (out.category == POKER_FLUSH) || (out.category == POKER_HIGH_CARD);
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        out.ranks[at] = (whole || (at < group_count)) ? ((whole ? ranks[at] : groups[at]) + 1u) : 0u;
+        out.ranks[at] = whole ? ranks[at] : groups[at];
     }
     return out;
 }

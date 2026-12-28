@@ -62,11 +62,11 @@ things, and the second does not estimate the first. A report of the second under
 is the way that this work would be quietly wrong.
 
 **In poker the pruning changes the recommendation as well as the probability.** Take a pair of sevens
-over a twelve card deck. The survivorship reading wins 0.833333, and the adversary reading 0.361111, a
-gap of 0.472222. They do not agree on what to do.
+over a twelve card deck. The survivorship reading wins 0.833333, and the adversary reading 0.333333, a
+gap of 0.500000. They do not agree on what to do.
 
 Unpruned, the best move is to discard `2s 7s`.
-Pruned, it is to keep the hand. A wrong probability can carry a caveat. Somebody acts on a wrong
+Pruned, it is to keep the hand or to discard `2s` alone. A wrong probability can carry a caveat. Somebody acts on a wrong
 recommendation.
 
 **Blackjack is the control that makes those two numbers evidence and not a curiosity.** Its

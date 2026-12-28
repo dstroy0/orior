@@ -16,9 +16,6 @@
 //
 // The sample comes near to the sum and never equals it. That gap is the error of a sample, and it goes down with the
 // count of the games. A gap that stays would say that one of the two routes is wrong.
-//
-// The sample asks for the end of a game before each move and not after the last one. A game that ends on its last ply
-// is thus open there and closed in the sum. The checkers table has that gap at every count
 #include "platform/platform.h"
 
 #include "../game_blackjack.h"
