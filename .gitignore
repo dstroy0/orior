@@ -56,6 +56,3 @@ theory/*/*/*/main.pdf
 .idea/
 .DS_Store
 Thumbs.db
-
-# A host's own sweep of timings for the run's buffer, written by `imp protocol sweep` for that host alone.
-includes/platform/platform_host.h
