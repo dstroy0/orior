@@ -44,7 +44,9 @@ OUT = os.path.join(ROOT, "build", "compile_commands.json")
 # as C. Every entry takes the folders and settings that file_defs.sh gives a program that links MMgr
 # (FILE_DEFS_MMGR_FLAGS)
 LIBRARIES = tuple(os.path.join(ROOT, "deps", name) for name in ("mmgr", "embedded_types"))
-FILE_DEFS = os.path.join(ROOT, "deps", "base", "includes", "file_defs", "file_defs.sh")
+# The script is in base: this repository, or a dep of it
+FILE_DEFS = next((path for path in (os.path.join(ROOT, *folder, "includes", "file_defs", "file_defs.sh") for folder in ((), ("deps", "base")))
+                  if os.path.isfile(path)), None)
 ASSIGNED = re.compile(r'^([A-Z_]+)="([^"]*)"$', re.MULTILINE)
 MMGR_FLAGS = re.compile(r"^FILE_DEFS_MMGR_FLAGS=\(([^)]*)\)", re.MULTILINE)
 
@@ -68,12 +70,21 @@ def in_library(path):
     return any(slashed(path).startswith(slashed(library) + "/") for library in LIBRARIES)
 
 
-# FILE_DEFS_MMGR_FLAGS as file_defs.sh writes it, each variable it names given as that file assigns it, its own
-# folder located for FILE_DEFS_SOURCE
+# The include folders that a program gives file_defs.sh: its own includes, then those of each dep
+def own_folders():
+    deps = os.path.join(ROOT, "deps")
+    tops = [ROOT] + [os.path.join(deps, name) for name in (sorted(os.listdir(deps)) if os.path.isdir(deps) else [])]
+    return [os.path.join(top, "includes") for top in tops if os.path.isdir(os.path.join(top, "includes"))]
+
+
+# FILE_DEFS_MMGR_FLAGS as file_defs.sh writes it, with each variable as that file assigns it. FILE_DEFS_SOURCE is the
+# folder of the script, and PLATFORM_DEPS is the folder of the deps
 def library_flags():
+    if FILE_DEFS is None:
+        return []
     with open(FILE_DEFS, encoding="utf-8") as script:
         text = script.read()
-    known = {"FILE_DEFS_SOURCE": os.path.dirname(FILE_DEFS)}
+    known = {"FILE_DEFS_SOURCE": os.path.dirname(FILE_DEFS), "PLATFORM_DEPS": os.path.join(ROOT, "deps")}
     for name, value in ASSIGNED.findall(text):
         known.setdefault(name, value)
     words = MMGR_FLAGS.search(text)
@@ -81,6 +92,9 @@ def library_flags():
         return []
     flags = []
     for word in shlex.split(words.group(1)):
+        if "FILE_DEFS_OWN_FOLDERS" in word:
+            flags += [part for folder in own_folders() for part in ("-I", slashed(folder))]
+            continue
         for _ in range(len(known)):
             word = re.sub(r"\$\{?([A-Z_]+)\}?", lambda used: known.get(used.group(1), used.group(0)), word)
         flags.append(slashed(word) if os.sep in word or "/" in word else word)
