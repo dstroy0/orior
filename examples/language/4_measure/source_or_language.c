@@ -141,7 +141,11 @@ int program_main(int argc, char **argv)
     const char *const folder = (argc > 1) ? argv[1] : "build/corpora";
     VerbaLinea *const line = platform_line_out();
     LanguageSources sources;
-    if (!language_sources_read(folder, SOURCE_PLACE, &sources))
+    if (!language_sources_read(&(LanguageSourcesCfg){.folder = folder,
+                                                     .cap = LANGUAGE_SOURCES_CAP,
+                                                     .least = LANGUAGE_SOURCES_LEAST,
+                                                     .place = SOURCE_PLACE,
+                                                     .sources = &sources}))
     {
         mmgr_line_put(line, "  the corpora did not read\n");
         return 1;

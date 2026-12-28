@@ -7,11 +7,14 @@
 #include "../../../../../../includes/compute/instrument/clustering/clustering.h"
 #include "../../../../../../includes/compute/instrument/corpus_gate/corpus_gate.h"
 #include "../../../../../../includes/compute/instrument/indic_text/indic_text.h"
+#include "../../../../../../includes/compute/instrument/interlinear_gloss/interlinear_gloss.h"
 #include "../../../../../../includes/compute/instrument/language_family/language_family.h"
 #include "../../../../../../includes/compute/instrument/symbol_web/symbol_web.h"
 #include "../../../../../../includes/compute/instrument/text_corpus/text_corpus.h"
+#include "../../../../../../includes/compute/instrument/text_marks/text_marks.h"
 #include "../../../../../../includes/compute/instrument/treebank/treebank.h"
 #include "../../../../../../includes/compute/instrument/unicode_class/unicode_class.h"
+#include "../../../../../../includes/compute/instrument/unicode_form/unicode_form.h"
 #include "../../../../../../includes/compute/instrument/word_length/word_length.h"
 #include "../../../../../../includes/compute/instrument/word_profile/word_profile.h"
 #include "platform/platform.h"
@@ -111,9 +114,8 @@ static void test_leave_one_out(void)
     static const double near_zero[] = {0.0, 0.0};
     static const double beside_zero[] = {0.0, 1.0};
     static const double far[] = {9.0, 9.0};
-    const SymbolWebRow rows[] = {{.values = near_zero, .label = 0u},
-                                 {.values = beside_zero, .label = 0u},
-                                 {.values = far, .label = 1u}};
+    const SymbolWebRow rows[] = {
+        {.values = near_zero, .label = 0u}, {.values = beside_zero, .label = 0u}, {.values = far, .label = 1u}};
     unsigned int found[3];
     const int left = symbol_web_leave_one_out(&(SymbolWebLeaveCfg){
         .rows = rows, .row_count = 3u, .label_count = 2u, .width = 2u, .found = found, .place = TEST_PLACE});
@@ -124,9 +126,8 @@ static void test_leave_one_out(void)
     test_check(single && (found[0] == SYMBOL_WEB_UNPLACED), "a row with no other row has no place");
     // both means are 1 away
     const double middle[] = {0.0, 0.5};
-    const SymbolWebRow tied[] = {{.values = middle, .label = 0u},
-                                 {.values = near_zero, .label = 1u},
-                                 {.values = beside_zero, .label = 0u}};
+    const SymbolWebRow tied[] = {
+        {.values = middle, .label = 0u}, {.values = near_zero, .label = 1u}, {.values = beside_zero, .label = 0u}};
     const int even = symbol_web_leave_one_out(&(SymbolWebLeaveCfg){
         .rows = tied, .row_count = 3u, .label_count = 2u, .width = 2u, .found = found, .place = TEST_PLACE});
     test_check(even && (found[0] == 0u), "the lower label takes a row that is as near to two");
@@ -145,7 +146,8 @@ static void test_classes(void)
                "a vowel sign of Tamil is a mark that takes a place");
     test_check((acute.script == UNICODE_SCRIPT_NONE) && (acute.type == UNICODE_TYPE_NONSPACING_MARK),
                "an accent is a mark of no script");
-    test_check((digit.script == UNICODE_SCRIPT_NONE) && (digit.type == UNICODE_TYPE_OTHER), "a digit has no script");
+    test_check((digit.script == UNICODE_SCRIPT_NONE) && (digit.type == UNICODE_TYPE_NUMBER),
+               "a digit is a number with no script");
     test_check((syllable.script == UNICODE_SCRIPT_HANGUL) && (syllable.type == UNICODE_TYPE_LETTER),
                "a syllable of Hangul");
     test_check((last.script == UNICODE_SCRIPT_NONE) && (last.type == UNICODE_TYPE_OTHER),
@@ -160,8 +162,7 @@ static void test_gate(void)
     test_check(corpus_gate_scripts("a/para_malayalam.txt") == UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_MALAYALAM),
                "the longest language of a name is its language");
     test_check(corpus_gate_scripts("a\\para2_malay.txt") == latin, "a shorter language of the same start");
-    test_check(corpus_gate_scripts("lang_serbian_12.txt") ==
-                   (latin | UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_CYRILLIC)),
+    test_check(corpus_gate_scripts("lang_serbian_12.txt") == (latin | UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_CYRILLIC)),
                "a language of two scripts");
     test_check(corpus_gate_scripts("greek_iliad.txt") == UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_GREEK),
                "a collection of one language");
@@ -306,10 +307,10 @@ static void test_families(void)
     test_check((score.scored == 4u) && (score.right == 1u) && (score.miss_count == 3u) && (misses[0] == 2u) &&
                    (misses[1] == 3u) && (misses[2] == 4u),
                "a language alone in its family has no score");
-    test_check((language_family_of("tamil", LANGUAGE_FAMILY_BOOKS) == EMBED_NULL) &&
-                   (language_family_of("tamil", LANGUAGE_FAMILY_EVERY) ==
-                    language_family_of("telugu", LANGUAGE_FAMILY_EVERY)),
-               "the translated works add their languages");
+    test_check(
+        (language_family_of("tamil", LANGUAGE_FAMILY_BOOKS) == EMBED_NULL) &&
+            (language_family_of("tamil", LANGUAGE_FAMILY_EVERY) == language_family_of("telugu", LANGUAGE_FAMILY_EVERY)),
+        "the translated works add their languages");
 }
 
 static void test_words(void)
@@ -322,11 +323,11 @@ static void test_words(void)
         text[at] = turn[at % 6u];
     }
     WordLength lengths;
-    const int read = word_length_read(text, 15000u, &lengths);
+    const int read = word_length_read(text, 15000u, WORD_LENGTH_WORDS_LEAST, &lengths);
     test_check(read && (lengths.shares[0] == 0.0) && (lengths.shares[1] == 0.5) && (lengths.shares[2] == 0.5) &&
                    (lengths.mean_and_deviation[0] == 1.5) && (lengths.mean_and_deviation[1] == 0.5),
                "the lengths of 5,000 words, and their mean and deviation");
-    test_check(!word_length_read(text, 14998u, &lengths), "4,999 words are too few");
+    test_check(!word_length_read(text, 14998u, WORD_LENGTH_WORDS_LEAST, &lengths), "4,999 words are too few");
     test_check(word_length_marked("zulu") && !word_length_marked("thai"), "a script that marks no end of a word");
 }
 
@@ -348,12 +349,8 @@ static void test_profiles(void)
     const WordProfileText texts[] = {{.symbols = one, .count = 13u}, {.symbols = two, .count = 12u}};
     double profiles[6];
     unsigned int words[2];
-    const int made = word_profile_made(&(WordProfileCfg){.texts = texts,
-                                                         .text_count = 2u,
-                                                         .vocabulary = 3u,
-                                                         .profiles = profiles,
-                                                         .words = words,
-                                                         .place = TEST_PLACE});
+    const int made = word_profile_made(&(WordProfileCfg){
+        .texts = texts, .text_count = 2u, .vocabulary = 3u, .profiles = profiles, .words = words, .place = TEST_PLACE});
     test_check(made && (words[0] == 3u) && (words[1] == 5u), "the words of each text");
     // "the" leads with three, then "cat's" and "a" with one each, in the order of the texts
     test_check(made && (profiles[0] == (2.0 / 3.0)) && (profiles[1] == (1.0 / 3.0)) && (profiles[2] == 0.0) &&
@@ -408,20 +405,116 @@ static void test_distinct(void)
     static const unsigned int keys[] = {2u, 0u, 2u, 2u, 0u};
     static const unsigned int values[] = {7u, 7u, 9u, 7u, 7u};
     unsigned int distinct[3];
-    test_check(treebank_distinct(&(TreebankDistinctCfg){.keys = keys,
-                                                        .values = values,
-                                                        .count = 5u,
-                                                        .key_count = 3u,
-                                                        .distinct = distinct,
-                                                        .place = TEST_PLACE}) &&
-                   (distinct[0] == 1u) && (distinct[1] == 0u) && (distinct[2] == 2u),
-               "the distinct values of each key");
+    test_check(
+        treebank_distinct(&(TreebankDistinctCfg){
+            .keys = keys, .values = values, .count = 5u, .key_count = 3u, .distinct = distinct, .place = TEST_PLACE}) &&
+            (distinct[0] == 1u) && (distinct[1] == 0u) && (distinct[2] == 2u),
+        "the distinct values of each key");
+}
+
+static void test_forms(void)
+{
+    unsigned int form[TEST_SYMBOLS];
+    // an acute that comes before a dot below, a syllable of Hangul, and a letter that no composition gives back
+    static const unsigned int text[] = {'a', 0x0301u, 0x0323u, 0xAC01u, 0x0958u, 0x212Bu, 0x1EBFu};
+    static const unsigned int apart[] = {'a',     0x0323u, 0x0301u, 0x1100u, 0x1161u, 0x11A8u, 0x0915u,
+                                         0x093Cu, 'A',     0x030Au, 'e',     0x0302u, 0x0301u};
+    static const unsigned int whole[] = {0x1EA1u, 0x0301u, 0xAC01u, 0x0915u, 0x093Cu, 0x00C5u, 0x1EBFu};
+    const unsigned int count = unicode_form_decomposed(text, 7u, form);
+    int same = (count == 13u) && (unicode_form_decomposed(text, 7u, EMBED_NULL) == 13u);
+    for (unsigned int at = 0u; same && (at < 13u); at += 1u)
+    {
+        same = form[at] == apart[at];
+    }
+    test_check(same, "each mark apart from its letter, in the order of the classes");
+    same = same && (unicode_form_composed(form, count) == 7u);
+    for (unsigned int at = 0u; same && (at < 7u); at += 1u)
+    {
+        same = form[at] == whole[at];
+    }
+    test_check(same, "one code point for a letter with its marks");
+}
+
+static void test_marks(void)
+{
+    // a Vietnamese e with the mark of its vowel and an acute, which is a tone
+    static const unsigned int text[] = {0x1EBFu, 'a', 0x0300u};
+    unsigned int *form = EMBED_NULL;
+    unsigned int count = 0u;
+    unsigned int carried = 0u;
+    TextMarksCfg cfg = {.symbols = text,
+                        .count = 3u,
+                        .marks = text_marks_tones,
+                        .mark_count = TEXT_MARKS_TONES,
+                        .place = TEST_PLACE,
+                        .form = &form,
+                        .form_count = &count,
+                        .carried = &carried};
+    const int toned = text_marks_off(&cfg);
+    test_check(toned && (carried == 2u) && (count == 3u) && (unicode_form_composed(form, count) == 2u) &&
+                   (form[0] == 0xEAu) && (form[1] == 'a'),
+               "the tones come off and the vowel stays");
+    platform_cell_released(form, TEST_PLACE);
+    cfg.marks = EMBED_NULL;
+    const int bare = text_marks_off(&cfg);
+    test_check(bare && (carried == 3u) && (count == 2u) && (form[0] == 'e'), "every mark comes off");
+    platform_cell_released(form, TEST_PLACE);
+    // an accent drops, a letter outside the twenty-six drops too, and a run of spaces is one
+    static const unsigned int words[] = {' ', 0xC9u, 'a', ' ', 0x3000u, 'N', 0x0142u, '9', 0x0130u, ' '};
+    static const unsigned int wanted[] = {'e', 'a', ' ', 'n', 'i'};
+    unsigned int letters[TEST_SYMBOLS];
+    const unsigned int held = text_marks_bare(words, 10u, letters);
+    int same = held == 5u;
+    for (unsigned int at = 0u; same && (at < held); at += 1u)
+    {
+        same = letters[at] == wanted[at];
+    }
+    test_check(same, "a text in the twenty-six letters");
+    static const unsigned int mixed[] = {0xC9u, 0x0416u, '9', ' '};
+    test_check(text_marks_latin_share(mixed, 4u) == 0.5, "the share of Latin letters");
+}
+
+static void test_gloss(const char *folder)
+{
+    // the first page has an example with a contraction in it and one with no English. The second has a key to the
+    // abbreviations, which is no example, and an example after a form feed
+    static const char text[] = "1SG=see-TR ACC\n'no page has this line'\n===== page 7 =====\nform\n"
+                               "1SG=see-TR.3 the ACC\nform\n\xE2\x80\x98I don't see it\xE2\x80\x99 (Smith)\n"
+                               "SG PL\nno quotes\n===== page 12 =====\nSG: one; PL: two; SG PL\n'a key line'\n"
+                               "\f PL.NOM go \n\"they go\"\n";
+    char path[TEXT_CORPUS_PATH];
+    InterlinearVolume volume;
+    InterlinearExample examples[4];
+    VerbaLinea line = mmgr_line_over(path, TEXT_CORPUS_PATH);
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, "/volume.txt");
+    (void)mmgr_line_finish(&line);
+    const int read = platform_file_written(path, text, EMBED_SIZEOF(text) - 1u) &&
+                     interlinear_volume_read(path, TEST_PLACE, &volume);
+    test_check(read && (volume.page_count == 2u), "the pages of a volume");
+    if (!read)
+    {
+        return;
+    }
+    const unsigned int count = interlinear_examples(&volume, EMBED_NULL);
+    test_check(count == 2u, "a line with no English and a key are no examples");
+    if (count == 2u)
+    {
+        (void)interlinear_examples(&volume, examples);
+        const InterlinearExample *const one = &examples[0];
+        const InterlinearExample *const other = &examples[1];
+        test_check((one->page == 7u) && (one->english.count == 14u) &&
+                       (interlinear_words(&volume.symbols[one->english.first], one->english.count) == 4u) &&
+                       (interlinear_morphemes(&volume.symbols[one->gloss.first], one->gloss.count) == 6u),
+                   "the English to its last quote, and the morphemes by every sign");
+        test_check((other->page == 12u) && (volume.symbols[other->gloss.first] == 'P') && (other->gloss.count == 9u),
+                   "a form feed ends a line, and a line has no space at its ends");
+    }
+    interlinear_volume_released(&volume);
 }
 
 int program_main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
     test_symbols();
     test_ranking();
     test_leave_one_out();
@@ -438,6 +531,9 @@ int program_main(int argc, char **argv)
     test_lower();
     test_tree();
     test_distinct();
+    test_forms();
+    test_marks();
+    test_gloss((argc > 1) ? argv[1] : "build");
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  symbol web: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

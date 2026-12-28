@@ -661,6 +661,20 @@
         "includes/compute/instrument/symbol_web"
       ]
     },
+    "pcg64": {
+      "desc": "The draws of numpy on the host, against the numbers that numpy gives for one seed, and the measurements that draw their places: the match rate, the bit volume, its eigenvalues and the dispersion.",
+      "script": "utils/test/includes/compute/instrument/pcg64/pcg64_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/pcg64/*>",
+        "+<../includes/compute/instrument/match_rate/*>",
+        "+<../includes/compute/instrument/bit_volume/*>",
+        "+<../includes/compute/instrument/symmetric_eigen/*>",
+        "+<../includes/compute/instrument/dispersion/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/pcg64"
+      ]
+    },
     "climb_machine_paths": {
       "desc": "The paths of the climb machine, with the engine linked into the program. Seeded frames of blobs drift between frames. The machine stores three frames, climbs three pairs, then boxes, cores and measures them, and does the same over two more frames. It runs once with the land at the peak and once with the land by mass. Most climbers land on the leaf of their own blob, the extents equal the bounds on the host, and the answers of each path equal the signum of its case.",
       "script": "utils/test/src/cu/engine/nbody/climb_machine/climb_machine_paths_test.sh",

@@ -21,7 +21,10 @@ mkdir -p "$OUT"
     "$TOP/includes/compute/instrument/word_profile/word_profile.c" \
     "$TOP/includes/compute/instrument/indic_text/indic_text.c" \
     "$TOP/includes/compute/instrument/unicode_class/unicode_class.c" \
+    "$TOP/includes/compute/instrument/unicode_form/unicode_form.c" \
+    "$TOP/includes/compute/instrument/text_marks/text_marks.c" \
+    "$TOP/includes/compute/instrument/interlinear_gloss/interlinear_gloss.c" \
     "$TOP/includes/compute/instrument/text_corpus/text_corpus.c" \
     "$TOP/deps/export/includes/base/arith/arith.c" "$TOP/deps/export/includes/text/utf8/utf8.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
-"$OUT/symbol_web_test"
+"$OUT/symbol_web_test" "$OUT"

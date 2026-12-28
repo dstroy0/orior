@@ -91,7 +91,11 @@ int program_main(int argc, char **argv)
     const char *const folder = (argc > 1) ? argv[1] : "build/corpora";
     VerbaLinea *const line = platform_line_out();
     LanguageSources sources;
-    if (!language_sources_read(folder, DEEPER_PLACE, &sources))
+    if (!language_sources_read(&(LanguageSourcesCfg){.folder = folder,
+                                                     .cap = LANGUAGE_SOURCES_CAP,
+                                                     .least = LANGUAGE_SOURCES_LEAST,
+                                                     .place = DEEPER_PLACE,
+                                                     .sources = &sources}))
     {
         mmgr_line_put(line, "  the corpora did not read\n");
         return 1;
@@ -111,8 +115,7 @@ int program_main(int argc, char **argv)
                                                                         DEEPER_PLACE, PLATFORM_TIER_PERSISTENT);
     int ok = (values != EMBED_NULL) && (nearest != EMBED_NULL);
     double *const room = ok ? &values[groups * widest] : EMBED_NULL;
-    ok = ok &&
-         language_sources_measured(&sources, deeper_pairs, EMBED_NULL, DEEPER_RANKS * DEEPER_RANKS, values, room);
+    ok = ok && language_sources_measured(&sources, deeper_pairs, EMBED_NULL, DEEPER_RANKS * DEEPER_RANKS, values, room);
     if (ok)
     {
         const LanguageSourcesJudged judged =

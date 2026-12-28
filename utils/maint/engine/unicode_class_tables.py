@@ -8,7 +8,7 @@ The data is version 16.0.0, and the script stops at any other version. Thus each
 
 A run is a first code point with a script and a type, and it lasts to the first code point of the next run. The script
 of a code point is the word that its Unicode name starts with. The type is a letter, a mark of category Mn, another
-mark, or none of these.
+mark, a number, or none of these.
 
 The script stops before it writes anything where the runs do not expand back to the classes."""
 
@@ -46,6 +46,7 @@ def class_of(point):
     script = next((at + 1 for at, one in enumerate(SCRIPTS) if name.startswith(one)), 0)
     category = unicodedata.category(symbol)
     sort = 1 if category[0] == "L" else (2 if category == "Mn" else (3 if category[0] == "M" else 0))
+    sort = 4 if sort == 0 and symbol.isalnum() else sort
     if (sort == 1) != symbol.isalpha():
         sys.exit("stopped: U+%04X is a letter by one rule alone" % point)
     return script, sort

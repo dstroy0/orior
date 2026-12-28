@@ -109,11 +109,8 @@ int program_main(int argc, char **argv)
     const char *const folder = (argc > 1) ? argv[1] : "build/corpora";
     VerbaLinea *const line = platform_line_out();
     TextCorpus corpus;
-    if (!text_corpus_read(&(TextCorpusCfg){.folder = folder,
-                                           .prefix = "para_",
-                                           .cap = LENGTHS_TEXT * 2u,
-                                           .place = LENGTHS_PLACE,
-                                           .corpus = &corpus}))
+    if (!text_corpus_read(&(TextCorpusCfg){
+            .folder = folder, .prefix = "para_", .cap = LENGTHS_TEXT * 2u, .place = LENGTHS_PLACE, .corpus = &corpus}))
     {
         mmgr_line_put(line, "  the corpora did not read\n");
         return 1;
@@ -143,7 +140,7 @@ int program_main(int argc, char **argv)
             continue;
         }
         if (!corpus_gate_checked(&gated, text->label, 1) || (gated.count < LENGTHS_TEXT) ||
-            !word_length_read(gated.symbols, LENGTHS_TEXT, &lengths[kept]))
+            !word_length_read(gated.symbols, LENGTHS_TEXT, WORD_LENGTH_WORDS_LEAST, &lengths[kept]))
         {
             continue;
         }

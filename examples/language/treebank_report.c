@@ -84,24 +84,24 @@ static void treebank_matrix_put(const TreebankTreeCfg *args, const double *apart
     }
 }
 
-// The tree from the join `join` down, as brackets in brackets. The depth is that of the tree, below CLUSTERING_MOST
-static void treebank_brackets_put(const TreebankTreeCfg *args, const ClusteringJoin *joins, unsigned int join)
+// The depth is that of the tree, below CLUSTERING_MOST
+void treebank_brackets_put(VerbaLinea *line, const char *const *names, const ClusteringJoin *joins, unsigned int join)
 {
     const ClusteringJoin *const one = &joins[join];
     const unsigned int sides[2] = {one->left, one->right};
     const unsigned int items[2] = {one->members[0], one->members[one->left_count]};
-    mmgr_line_ch(args->line, '(');
+    mmgr_line_ch(line, '(');
     for (unsigned int side = 0u; side < 2u; side += 1u)
     {
         if (sides[side] == CLUSTERING_ITEM)
         {
-            mmgr_line_put(args->line, args->names[items[side]]);
+            mmgr_line_put(line, names[items[side]]);
         }
         else
         {
-            treebank_brackets_put(args, joins, sides[side]);
+            treebank_brackets_put(line, names, joins, sides[side]);
         }
-        mmgr_line_put(args->line, (side == 0u) ? ", " : ")");
+        mmgr_line_put(line, (side == 0u) ? ", " : ")");
     }
 }
 
@@ -124,7 +124,7 @@ static void treebank_joins_put(const TreebankTreeCfg *args, const double *apart,
         mmgr_line_put(line, ")\n");
     }
     mmgr_line_put(line, "\n  ");
-    treebank_brackets_put(args, joins, args->count - 2u);
+    treebank_brackets_put(line, args->names, joins, args->count - 2u);
     mmgr_line_put(line, "\n\n  cophenetic correlation ");
     mmgr_line_fixed(line, clustering_cophenetic(apart, args->count, joins), 4u, 0u, EMBED_FALSE);
     mmgr_line_put(line, ", over ");

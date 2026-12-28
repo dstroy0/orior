@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// unicode_class.h: the script of a code point, and whether it is a letter, a mark or a space.
+// unicode_class.h: the script of a code point, and whether it is a letter, a mark, a number or a space.
 //
 // The script is the word that the Unicode name of the code point starts with. A character that several scripts share,
 // such as a digit of ASCII, has none. The tables hold Unicode 16.0.0
@@ -52,7 +52,8 @@ typedef enum
     UNICODE_TYPE_OTHER = 0,
     UNICODE_TYPE_LETTER,
     UNICODE_TYPE_NONSPACING_MARK,
-    UNICODE_TYPE_OTHER_MARK
+    UNICODE_TYPE_OTHER_MARK,
+    UNICODE_TYPE_NUMBER
 } UnicodeType;
 
 typedef struct

@@ -68,9 +68,9 @@ static int german_ordered(TextArchive *archive, int drawn)
         }
         return 1;
     }
-    void *const spare = platform_cell_taken(((unsigned long long)archive->member_count + 1ULL) *
-                                                EMBED_SIZEOF(TextArchiveMember),
-                                            archive->place, PLATFORM_TIER_TEMPORARY);
+    void *const spare =
+        platform_cell_taken(((unsigned long long)archive->member_count + 1ULL) * EMBED_SIZEOF(TextArchiveMember),
+                            archive->place, PLATFORM_TIER_TEMPORARY);
     if (spare != EMBED_NULL)
     {
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = archive->members, .bytes = EMBED_SIZEOF(TextArchiveMember),
@@ -100,9 +100,9 @@ int german_texts_read(const GermanTextsCfg *args)
     {
         return -1;
     }
-    unsigned int *const symbols = (unsigned int *)platform_cell_taken(GERMAN_LENGTH * EMBED_SIZEOF(unsigned int),
-                                                                      args->place, PLATFORM_TIER_TEMPORARY);
-    int ok = (symbols != EMBED_NULL) && german_ordered(&archive, args->drawn);
+    unsigned int *const room = (unsigned int *)platform_cell_taken(GERMAN_LENGTH * EMBED_SIZEOF(unsigned int),
+                                                                   args->place, PLATFORM_TIER_TEMPORARY);
+    int ok = (room != EMBED_NULL) && german_ordered(&archive, args->drawn);
     int kept = 0;
     for (unsigned int at = 0u; ok && (at < archive.member_count) && ((unsigned int)kept < args->most); at += 1u)
     {
@@ -112,14 +112,18 @@ int german_texts_read(const GermanTextsCfg *args)
         {
             continue;
         }
+        unsigned int *const symbols =
+            (args->symbols != EMBED_NULL) ? &args->symbols[(unsigned long long)kept * GERMAN_LENGTH] : room;
         const unsigned int count = text_archive_read(&archive, at, symbols, GERMAN_LENGTH);
         ok = count != TEXT_ARCHIVE_UNREAD;
         if (!ok || (count < GERMAN_LENGTH))
         {
             continue;
         }
-        double *const web = &args->webs[(unsigned long long)kept * GERMAN_WIDTH];
-        ok = language_report_web(symbols, count, GERMAN_RANKS, args->place, web) == LANGUAGE_WEB_MADE;
+        double *const web =
+            (args->webs != EMBED_NULL) ? &args->webs[(unsigned long long)kept * GERMAN_WIDTH] : EMBED_NULL;
+        ok = (web == EMBED_NULL) ||
+             (language_report_web(symbols, count, GERMAN_RANKS, args->place, web) == LANGUAGE_WEB_MADE);
         GermanText *const text = &args->texts[kept];
         *text = (GermanText){.year = year, .century = args->century, .web = web};
         // the year follows a "_", and so every name has one
@@ -128,7 +132,7 @@ int german_texts_read(const GermanTextsCfg *args)
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text->author.name, .src = name, .bytes = (embed_word)(cut - name));
         kept += 1;
     }
-    platform_cell_released(symbols, args->place);
+    platform_cell_released(room, args->place);
     text_archive_closed(&archive);
     return ok ? kept : -1;
 }

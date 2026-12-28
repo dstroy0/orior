@@ -16,14 +16,13 @@ int word_length_marked(const char *language)
     int marked = 1;
     for (unsigned int at = 0u; at < WORD_LENGTH_UNMARKED; at += 1u)
     {
-        marked = marked &&
-                 !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = language, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                             .other = s_unmarked[at], .other_cap = PLATFORM_TEXT_TO_TERMINATOR);
+        marked = marked && !EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = language, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                       .other = s_unmarked[at], .other_cap = PLATFORM_TEXT_TO_TERMINATOR);
     }
     return marked;
 }
 
-int word_length_read(const unsigned int *symbols, unsigned int count, WordLength *lengths)
+int word_length_read(const unsigned int *symbols, unsigned int count, unsigned int least, WordLength *lengths)
 {
     unsigned int found[WORD_LENGTH_SHARES] = {0u};
     unsigned int words = 0u;
@@ -40,7 +39,7 @@ int word_length_read(const unsigned int *symbols, unsigned int count, WordLength
         words += (length != 0u) ? 1u : 0u;
         length = 0u;
     }
-    if (words < WORD_LENGTH_WORDS_LEAST)
+    if ((words == 0u) || (words < least))
     {
         return 0;
     }

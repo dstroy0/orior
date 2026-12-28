@@ -39,8 +39,9 @@ fi
 # (shared_objects.sh)
 INSTRUMENT="$TOP/includes/compute/instrument"
 SHARED_SOURCES=("$HERE"/*.c "$TOP/examples/0_experimental/exact_zeta/zeta_shuffle.c")
-for module in clustering corpus_gate indic_text language_family symbol_web text_archive text_corpus treebank \
-    unicode_class word_length word_profile; do
+for module in bit_volume clustering corpus_gate dispersion indic_text interlinear_gloss language_family match_rate \
+    pcg64 symbol_web symmetric_eigen text_archive text_corpus text_marks treebank unicode_class unicode_form \
+    word_length word_profile; do
     SHARED_SOURCES+=("$INSTRUMENT/$module/$module.c")
 done
 SHARED_SOURCES+=("$TOP"/deps/base/includes/codecs/zip/zip_{archive,index}.c

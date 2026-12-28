@@ -4,6 +4,7 @@
 // distances with its tree
 #ifndef TREEBANK_REPORT_H
 #define TREEBANK_REPORT_H
+#include "compute/instrument/clustering/clustering.h"
 #include "compute/instrument/treebank/treebank.h"
 #include "platform/platform.h"
 
@@ -42,5 +43,8 @@ typedef struct
 } TreebankTreeCfg;
 
 int treebank_tree_put(const TreebankTreeCfg *args);
+
+// The tree from the join `join` down, as brackets in brackets, with a name for each item
+void treebank_brackets_put(VerbaLinea *line, const char *const *names, const ClusteringJoin *joins, unsigned int join);
 
 #endif

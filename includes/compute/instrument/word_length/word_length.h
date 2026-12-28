@@ -13,7 +13,7 @@ EMBED_BEGIN_DECLS
 #define WORD_LENGTH_LONGEST 20u
 // the shares of the lengths from 0 to the longest
 #define WORD_LENGTH_SHARES (WORD_LENGTH_LONGEST + 1u)
-// the fewest words that the lengths come from
+// The fewest words that the lengths come from, where a caller has no reason for another count
 #define WORD_LENGTH_WORDS_LEAST 5000u
 
 // the mean length and its deviation, and the share of the words of each length
@@ -23,8 +23,8 @@ typedef struct
     double shares[WORD_LENGTH_SHARES];
 } WordLength;
 
-// The lengths of the words of a text. 1, or 0 where it has too few
-int word_length_read(const unsigned int *symbols, unsigned int count, WordLength *lengths);
+// The lengths of the words of a text. 1, or 0 where it has fewer than `least` words
+int word_length_read(const unsigned int *symbols, unsigned int count, unsigned int least, WordLength *lengths);
 
 // 1 where the script of a language marks the ends of its words
 int word_length_marked(const char *language);

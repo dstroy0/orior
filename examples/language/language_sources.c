@@ -3,10 +3,7 @@
 // language_sources.c: the texts of the four places, their mean measurements and the two distances
 #include "language_sources.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "compute/instrument/text_corpus/text_corpus.h"
 #include "memoria_operor/memoria_operor.h"
-
-#define LANGUAGE_SOURCES_LEAST 70000u
 
 // a place, the prefix of its files, and 1 where their names carry a number
 typedef struct
@@ -49,10 +46,8 @@ static int language_sources_taken(const TextCorpus *corpus, unsigned int source,
         }
         if ((at == 0u) || (corpus->texts[at - 1u].language != text->language))
         {
-            sources->groups[sources->group_count] =
-                (LanguageSourceGroup){.language = corpus->languages[text->language].name,
-                                      .source = source,
-                                      .first = sources->ranking_count};
+            sources->groups[sources->group_count] = (LanguageSourceGroup){
+                .language = corpus->languages[text->language].name, .source = source, .first = sources->ranking_count};
             sources->group_count += 1u;
         }
         sources->groups[sources->group_count - 1u].count += 1u;
@@ -76,18 +71,20 @@ static void language_sources_counted(LanguageSources *sources)
     }
 }
 
-int language_sources_read(const char *folder, unsigned int place, LanguageSources *sources)
+int language_sources_read(const LanguageSourcesCfg *args)
 {
+    LanguageSources *const sources = args->sources;
+    const unsigned int place = args->place;
     TextCorpus corpora[LANGUAGE_SOURCES];
     unsigned int texts = 0u;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = sources, .bytes = EMBED_SIZEOF(*sources), .val = 0u);
     for (unsigned int source = 0u; source < LANGUAGE_SOURCES; source += 1u)
     {
-        if (!text_corpus_read(&(TextCorpusCfg){.folder = folder,
+        if (!text_corpus_read(&(TextCorpusCfg){.folder = args->folder,
                                                .prefix = s_sources[source].prefix,
                                                .numbered = s_sources[source].numbered,
-                                               .cap = TEXT_CORPUS_CAP,
-                                               .least = LANGUAGE_SOURCES_LEAST,
+                                               .cap = args->cap,
+                                               .least = args->least,
                                                .skip = TEXT_CORPUS_SKIP,
                                                .place = place,
                                                .corpus = &corpora[source]}))
@@ -101,8 +98,8 @@ int language_sources_read(const char *folder, unsigned int place, LanguageSource
         return 1;
     }
     // Both cells last to the end of the program and grow with the corpora: the persistent tier
-    sources->rankings = (SymbolRanking *)platform_cell_cleared(texts, EMBED_SIZEOF(SymbolRanking), place,
-                                                               PLATFORM_TIER_PERSISTENT);
+    sources->rankings =
+        (SymbolRanking *)platform_cell_cleared(texts, EMBED_SIZEOF(SymbolRanking), place, PLATFORM_TIER_PERSISTENT);
     sources->groups = (LanguageSourceGroup *)platform_cell_cleared(texts, EMBED_SIZEOF(LanguageSourceGroup), place,
                                                                    PLATFORM_TIER_PERSISTENT);
     int ok = (sources->rankings != EMBED_NULL) && (sources->groups != EMBED_NULL);

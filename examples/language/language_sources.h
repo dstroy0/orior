@@ -8,6 +8,7 @@
 #ifndef LANGUAGE_SOURCES_H
 #define LANGUAGE_SOURCES_H
 #include "compute/instrument/symbol_web/symbol_web.h"
+#include "compute/instrument/text_corpus/text_corpus.h"
 #include "platform/platform.h"
 
 #define LANGUAGE_SOURCES 4u
@@ -34,9 +35,22 @@ typedef struct
     unsigned int languages;
 } LanguageSources;
 
-// The texts of the four places in `folder`, ranked. Each cell stays to the end of the program for the owner at `place`.
-// 1, or 0 where the folder does not read or the pool cannot meet a cell
-int language_sources_read(const char *folder, unsigned int place, LanguageSources *sources);
+// The most symbols to read from a text and the least of a text that counts, where the example has no other ones
+#define LANGUAGE_SOURCES_CAP TEXT_CORPUS_CAP
+#define LANGUAGE_SOURCES_LEAST 70000u
+
+typedef struct
+{
+    const char *folder;
+    unsigned int cap;
+    unsigned int least;
+    unsigned int place;
+    LanguageSources *sources;
+} LanguageSourcesCfg;
+
+// The texts of the four places in the folder, ranked. Each cell stays to the end of the program for the owner at
+// `place`. 1, or 0 where the folder does not read or the pool cannot meet a cell
+int language_sources_read(const LanguageSourcesCfg *args);
 
 // the name of a place
 const char *language_sources_name(unsigned int source);

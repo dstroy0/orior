@@ -24,7 +24,8 @@ typedef struct
 
 // The folder of the corpora, the century, and the most texts to take from it. With 1 in `drawn` the texts come in the
 // order that random.Random(0x51F7).shuffle of Python gives them, and else in the order of their names. `webs` has room
-// for a square for each text
+// for a square for each text, and `symbols` for GERMAN_LENGTH symbols of each. Either is EMBED_NULL where the caller
+// does not ask for it
 typedef struct
 {
     const char *folder;
@@ -34,6 +35,7 @@ typedef struct
     unsigned int place;
     GermanText *texts;
     double *webs;
+    unsigned int *symbols;
 } GermanTextsCfg;
 
 // the name of a century, as "1600-1699"

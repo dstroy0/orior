@@ -9,6 +9,8 @@
         folder. The .txt files of FOLDER fill it in the order of their names, each text joined from the next files up
         to --least bytes. The texts take the names of --as. Without --texts, the folder is build/corpora.
 
+        A script that reads another folder of build/, such as build/papers, takes its name in --folder.
+
         The command prints each line that differs, and it fails where one does. The arguments after `--` go to both."""
 
 import difflib
@@ -49,17 +51,17 @@ def engine_ready():
     os.makedirs(os.path.join(OUT, "src", "cu", "engine"), exist_ok=True)
 
 
-def corpora_ready(texts, names, least):
+def corpora_ready(folder, texts, names, least):
     """The corpus folder of the comparison, filled with the texts under their names. Without `texts` it is a link to
-    build/corpora. The count of its files."""
-    corpora = os.path.join(OUT, "build", "corpora")
+    the folder of that name in build/. The count of its files."""
+    corpora = os.path.join(OUT, "build", folder)
     if os.path.islink(corpora) or (hasattr(os.path, "isjunction") and os.path.isjunction(corpora)):
         os.unlink(corpora)
     elif os.path.isdir(corpora):
         shutil.rmtree(corpora)
     os.makedirs(os.path.dirname(corpora), exist_ok=True)
     if texts is None:
-        held = os.path.realpath(os.path.join(ROOT, "build", "corpora"))
+        held = os.path.realpath(os.path.join(ROOT, "build", folder))
         os.makedirs(held, exist_ok=True)
         if os.name == "nt":
             import _winapi
@@ -96,8 +98,8 @@ def cmd_compare(a):
     script = "examples/%s.py" % a.name
     # a script can import another one of its folder
     archived(a.script, os.path.dirname(script))
-    count = corpora_ready(a.texts, a.names.split(",") if a.names else [], a.least)
-    corpora = os.path.join(OUT, "build", "corpora")
+    count = corpora_ready(a.folder, a.texts, a.names.split(",") if a.names else [], a.least)
+    corpora = os.path.join(OUT, "build", a.folder)
     folder, name = a.name.split("/")[0], a.name.split("/")[-1]
     python_code, python_lines = lines_of([sys.executable, os.path.join(OUT, script), *a.arguments], OUT)
     build = "examples/%s/build_%s.sh" % (folder, folder)
@@ -120,6 +122,7 @@ def register(sub):
     p = group.add_parser("compare", help="both examples run on one corpus folder, and their lines compared")
     p.add_argument("name", metavar="FOLDER/STAGE/NAME")
     p.add_argument("--texts", metavar="FOLDER", help="a folder of .txt files to read as the corpora")
+    p.add_argument("--folder", default="corpora", metavar="NAME", help="the folder of build/ to read (corpora)")
     p.add_argument("--as", dest="names", metavar="NAME,...",
                    help="the corpus name of each text, .txt where it has no suffix")
     p.add_argument("--script", default=SCRIPTS, metavar="COMMIT",
