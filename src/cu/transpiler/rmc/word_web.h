@@ -4,7 +4,7 @@
 #ifndef WORD_WEB_H
 #define WORD_WEB_H
 
-#include "../../../../includes/compute/transpiler/transpiler_word_web/transpiler_word_web_calls.h"
+#include "compute/transpiler/transpiler_word_web/transpiler_word_web_calls.h"
 #include "precepts.h"
 
 #include "embed_types.h"

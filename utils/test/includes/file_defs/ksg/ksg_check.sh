@@ -35,7 +35,7 @@ esac
 TRIAL="$OUT/trial"
 rm -rf "$TRIAL"
 mkdir -p "$TRIAL"
-cp "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.gsm" "$TRIAL/sample.gsm"
+cp "$TOP/deps/base/includes/file_defs/table/sm_86.gsm" "$TRIAL/sample.gsm"
 failed=0
 "$OUT/ksg" seal "$TRIAL/sample.gsm" > "$TRIAL/said.txt" || failed=1
 "$OUT/ksg" check "$TRIAL/sample.gsm" > "$TRIAL/said.txt" || failed=1

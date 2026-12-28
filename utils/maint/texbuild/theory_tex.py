@@ -428,6 +428,7 @@ def research_papers():
     return [
         research_paper_dir.relative_to(THEORY).as_posix()
         for shelf in SHELVES
+        if (THEORY / shelf).is_dir()
         for research_paper_dir in sorted((THEORY / shelf).iterdir())
         if (research_paper_dir / "README.md").is_file()
     ]

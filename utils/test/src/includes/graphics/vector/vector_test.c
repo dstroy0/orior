@@ -8,7 +8,7 @@
 // each point, and the round pen draws a disc
 #include "base/arith/arith.h"
 #include "graphics/vector/vector.h"
-#include "../../../ui/cli/cli_check.h"
+#include "utils/test/src/ui/cli/cli_check.h"
 
 // the room of the outlines of the check, and the side of its covers
 #define CHECK_POINTS 4096u

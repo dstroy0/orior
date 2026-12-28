@@ -67,9 +67,9 @@ MODULES=(engine/formats/stack ../deps/base/includes/formats/stack ../deps/base/i
          cu/engine/analysis/tower
          engine/analysis/entropy_history ../includes/compute/instrument/entropy_history engine/analysis/noise_detector
          ../includes/compute/instrument/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
-         engine/compiler/keymath cu/engine/analysis/keymath engine/compiler/key_schedule
-         cu/engine/analysis/key_schedule engine/compiler/cycle cu/engine/analysis/cycle
-         engine/compiler/codegen cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
+         engine/compiler/keymath ../src/cu/engine/analysis/keymath engine/compiler/key_schedule
+         ../src/cu/engine/analysis/key_schedule engine/compiler/cycle ../src/cu/engine/analysis/cycle
+         engine/compiler/codegen ../src/cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../deps/base/includes/file_defs/krs/ruleset_flat engine/runtime/radix_keys
          engine/analysis/unit_sweep cu/engine/analysis/unit_sweep engine/runtime/obsignatio
          ../deps/base/includes/codecs/obsignatio ../deps/arto/includes/compute/entry engine/analysis/residual
          cu/engine/analysis/residual
@@ -139,7 +139,7 @@ COMPILED=$SHARED_OBJECTS_COMPILED
 # platform. A folder with no C file leaves the pattern unexpanded, and it names no file to build.
 C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/compute/instrument/noise_detector \
+                cu/engine/nbody/max_tree ../src/cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/compute/instrument/noise_detector \
                 ../deps/base/includes/codecs/tower ../deps/base/includes/file_defs/kcr \
                 ../deps/base/includes/codecs/kcr ../deps/base/includes/file_defs/krep ../deps/base/includes/formats/stack \
                 ../deps/base/includes/base/exact_types/integerfloats/double_fields ../deps/base/includes/base/exact_types/integerfloats/decimal_double \

@@ -12,7 +12,7 @@
 // ruleset. Last, the bootstrap's fixed point: the assembly printer's own lane, written by the device with the assembly
 // printer, must be the code generator's. The test is one job on the device's tessera daemon, submitted before its first
 // device work.
-#include "../../../../../../includes/file_defs/krs/ruleset_reader.h"
+#include "file_defs/krs/ruleset_reader.h"
 #include "platform/platform.h"
 #include "../../engine/analysis/cycle/record_image.h"
 #include "cellularum_laboro/cellularum_laboro.h"

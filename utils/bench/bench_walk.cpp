@@ -19,7 +19,7 @@
 
 #include "base/arith/arith.h"
 #include "platform/platform.h"
-#include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
+#include "text/table_draw.h"
 #include "bench_bound.h"
 #include "bench_hex.h"
 #include "memoria_operor/memoria_operor.h"

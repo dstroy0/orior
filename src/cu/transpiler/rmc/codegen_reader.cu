@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen_reader.cu: a ruleset's .krs file read, and its scratch arranged, on the device, and checked against the
 // host's
-#include "../../../../includes/file_defs/krs/ruleset_flat.h"
+#include "file_defs/krs/ruleset_flat.h"
 #include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "codegen_device.h"

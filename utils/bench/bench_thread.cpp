@@ -24,7 +24,7 @@
 
 #include "base/arith/arith.h"
 #include "platform/platform.h"
-#include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
+#include "text/table_draw.h"
 #include "bench_tally.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"

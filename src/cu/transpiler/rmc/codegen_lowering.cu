@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen_lowering.cu: device memory, and the lowering of a program's steps to machine instructions on the
 // device
-#include "../../../../includes/file_defs/krs/ruleset_reader.h"
+#include "file_defs/krs/ruleset_reader.h"
 #include "platform/platform_device.h"
 #include "codegen_device_internal.h"
 

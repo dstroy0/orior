@@ -35,15 +35,15 @@ TOWER_CU="$TOP/cu/engine/analysis/tower"
 TOWER_HOST="$TOP/../deps/base/includes/codecs/tower"
 COMPRESSION="$TOP/../deps/base/includes/codecs/kcr"
 DEFLATE="$TOP/../deps/export/includes/codecs/deflate"
-CYCLE="$TOP/cu/engine/analysis/cycle"
-CYCLE_CU="$TOP/cu/engine/analysis/cycle"
-CODEGEN="$TOP/cu/transpiler/rmc"
-CODEGEN_CU="$TOP/cu/transpiler/rmc"
+CYCLE="$TOP/../src/cu/engine/analysis/cycle"
+CYCLE_CU="$TOP/../src/cu/engine/analysis/cycle"
+CODEGEN="$TOP/../src/cu/transpiler/rmc"
+CODEGEN_CU="$TOP/../src/cu/transpiler/rmc"
 CODEGEN_CU_2="$TOP/../deps/base/includes/text/parsers"
-KEYMATH="$TOP/cu/engine/analysis/keymath"
-KEYMATH_CU="$TOP/cu/engine/analysis/keymath"
-KEY_SCHEDULE="$TOP/cu/engine/analysis/key_schedule"
-KEY_SCHEDULE_CU="$TOP/cu/engine/analysis/key_schedule"
+KEYMATH="$TOP/../src/cu/engine/analysis/keymath"
+KEYMATH_CU="$TOP/../src/cu/engine/analysis/keymath"
+KEY_SCHEDULE="$TOP/../src/cu/engine/analysis/key_schedule"
+KEY_SCHEDULE_CU="$TOP/../src/cu/engine/analysis/key_schedule"
 ENTROPY_HISTORY="$TOP/../includes/compute/instrument/entropy_history"
 ENTROPY_HISTORY_CU="$TOP/../includes/compute/instrument/entropy_history"
 NOISE_DETECTOR="$TOP/../includes/compute/instrument/noise_detector"
@@ -97,7 +97,7 @@ if [ "$SIM" = "knf_identity" ]; then
     HOST_SOURCES+=("$ENTROPY_HISTORY/entropy_history.c")
 fi
 if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
-    MODULE_SOURCES+=("$CYCLE_CU/cycle_compile_cache.cu" "$CYCLE_CU/cycle_compile.cu" "$CYCLE_CU/cycle_compile_route.cu" "$CYCLE_CU/cycle_compile_toolchain.cu" "$CYCLE_CU/cycle_launch.cu" "$CYCLE_CU/cycle_prelude.cu" "$CYCLE_CU/cycle_record.cu" "$CYCLE_CU/cycle_record_launch.cu" "$CYCLE_CU/cycle_sweep.cu" "$CODEGEN_CU/asm_printer_layout.cu" "$CODEGEN_CU/asm_printer_program.cu" "$CODEGEN_CU/code_generator.cu" "$CODEGEN_CU/code_generator_entries.cu" "$CODEGEN_CU/codegen.cu" "$CODEGEN_CU/codegen_lowering.cu" "$CODEGEN_CU/codegen_output.cu" "$CODEGEN_CU/codegen_reader.cu" "$CODEGEN_CU/codegen_rules.cu" "$TOP/../includes/file_defs/krs/ruleset_flat"/*.cu "$CODEGEN_CU/target_parse.cu" "$CODEGEN_CU/target_rulesets.cu" "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu")
+    MODULE_SOURCES+=("$CYCLE_CU/cycle_compile_cache.cu" "$CYCLE_CU/cycle_compile.cu" "$CYCLE_CU/cycle_compile_route.cu" "$CYCLE_CU/cycle_compile_toolchain.cu" "$CYCLE_CU/cycle_launch.cu" "$CYCLE_CU/cycle_prelude.cu" "$CYCLE_CU/cycle_record.cu" "$CYCLE_CU/cycle_record_launch.cu" "$CYCLE_CU/cycle_sweep.cu" "$CODEGEN_CU/asm_printer_layout.cu" "$CODEGEN_CU/asm_printer_program.cu" "$CODEGEN_CU/code_generator.cu" "$CODEGEN_CU/code_generator_entries.cu" "$CODEGEN_CU/codegen.cu" "$CODEGEN_CU/codegen_lowering.cu" "$CODEGEN_CU/codegen_output.cu" "$CODEGEN_CU/codegen_reader.cu" "$CODEGEN_CU/codegen_rules.cu" "$TOP/../deps/base/includes/file_defs/krs/ruleset_flat"/*.cu "$CODEGEN_CU/target_parse.cu" "$CODEGEN_CU/target_rulesets.cu" "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu")
     HOST_SOURCES+=("$CYCLE/cycle.c")
 fi
 # The tower's plan of its floors is C (tower_host.c), and so are the crystal's code and its coder. The host compiles

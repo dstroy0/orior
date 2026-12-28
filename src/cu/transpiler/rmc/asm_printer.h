@@ -17,7 +17,7 @@
 // functions below arrange the records of the forms from the items. The device runs them (codegen_device.h), and the
 // host oracle runs them (asm_printer_host), thus the two arrange them from one source
 
-#include "../../../../includes/file_defs/krs/ruleset_core_words.h"
+#include "file_defs/krs/ruleset_core_words.h"
 #include "codegen_core.h"
 #include "target.h"
 

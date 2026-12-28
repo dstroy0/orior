@@ -74,7 +74,7 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST"/period_record_test.cu "$TOP/src/sims/cu/sim_job.cu" \
     "$PERIOD"/period_device.cu "$MODULE"/period_record.cu "$CYCLE"/cycle*.cu "$CODEGEN"/*.cu \
-    "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH/keymath.cu" "$KEY_SCHEDULE/key_schedule.cu" \
+    "$TOP/deps/base/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH/keymath.cu" "$KEY_SCHEDULE/key_schedule.cu" \
     "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" \
     "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }

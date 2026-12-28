@@ -13,12 +13,14 @@ on:
   push:
     branches: [main]
     paths:
-      - "ui/**"
+      - "docs/**"
+      - "examples/**"
       - ".github/codeql/**"
       - ".github/workflows/**"
   pull_request:
     paths:
-      - "ui/**"
+      - "docs/**"
+      - "examples/**"
       - ".github/codeql/**"
       - ".github/workflows/**"
   schedule:
@@ -46,7 +48,7 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-          config-file: ./.github/codeql/ui.yml
+          config-file: ./.github/codeql/orior.yml
 
       - uses: github/codeql-action/analyze@v3
         with:

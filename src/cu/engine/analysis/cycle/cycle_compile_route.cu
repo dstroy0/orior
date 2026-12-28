@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_compile_route.cu: caching programs, the route and the device's code generator
 #include "base/error_frame/error_note.h"
-#include "../../../../../includes/file_defs/krs/ruleset_reader.h"
+#include "file_defs/krs/ruleset_reader.h"
 #include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"

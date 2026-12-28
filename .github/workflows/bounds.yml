@@ -14,8 +14,8 @@ on:
   push:
     branches: [main]
     paths:
-      - "ui/**/*.c"
-      - "ui/**/*.h"
+      - "src/**/*.c"
+      - "src/**/*.h"
       - "includes/**/*.c"
       - "includes/**/*.h"
       - "utils/maint/source/bounds_check.py"
@@ -25,8 +25,8 @@ on:
       - ".github/workflows/bounds.yml"
   pull_request:
     paths:
-      - "ui/**/*.c"
-      - "ui/**/*.h"
+      - "src/**/*.c"
+      - "src/**/*.h"
       - "includes/**/*.c"
       - "includes/**/*.h"
       - "utils/maint/source/bounds_check.py"

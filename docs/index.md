@@ -20,7 +20,7 @@ Orior finds the pattern in anything, from a crystal to a language to a file. It 
 [Setup](setup.md){ .md-button .md-button--primary }
 [The algorithm](method.md){ .md-button }
 [The engine](engine.md){ .md-button }
-[The transpiler](gnascor.md#the-transpiler){ .md-button }
+[The transpiler](https://github.com/dstroy0/verto/blob/main/docs/gnascor.md#the-transpiler){ .md-button }
 [Kolmogorov Complexity filetypes](engine.md#the-files){ .md-button }
 [Areas of research](research.md){ .md-button }
 
@@ -36,7 +36,7 @@ Orior finds the pattern in anything, from a crystal to a language to a file. It 
 
     Setting up the engine to solve your problem
 
--   :material-code-braces:{ .lg .middle } __[The engine/transpiler's language:<br>gnascor](gnascor.md){ .orior-stacked }__
+-   :material-code-braces:{ .lg .middle } __[The engine/transpiler's language:<br>gnascor](https://github.com/dstroy0/verto/blob/main/docs/gnascor.md){ .orior-stacked }__
 
     ---
 

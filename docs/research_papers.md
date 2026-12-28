@@ -41,11 +41,11 @@ _The cell program._ Every claim, what supports it, and what it still needs.
 
 ## Theory
 
-### [Atlas](https://github.com/dstroy0/orior/tree/main/theory/theory/atlas)
+### [Atlas](https://github.com/dstroy0/verto/tree/main/theory/theory/atlas)
 
 _Formally Verified Any-to-Any Machine Transpilation via Multi-Cardinality Matrix Projection._ The transpiler moves an operation from one language to another through one intermediate form. Lean 4 proves each part of that transform. Each language joins the atlas as a chart: a table and a Lean file of its own. Lean accepts no chart without a proof that each symbol has the relation of its anchor. A Lean theorem then proves that two symbols of two sound charts with one anchor agree, at every width and sign.
 
-### [Gnascor](https://github.com/dstroy0/orior/tree/main/theory/theory/gnascor)
+### [Gnascor](https://github.com/dstroy0/verto/tree/main/theory/theory/gnascor)
 
 ### [Salishan](https://github.com/dstroy0/orior/tree/main/theory/theory/Salishan)
 

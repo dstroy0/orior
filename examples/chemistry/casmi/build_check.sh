@@ -13,11 +13,11 @@ source "$TOP/utils/maint/engine/tessera_build.sh"
 build_stamp casmi_check
 
 SOURCE="$TOP/src/cu"
-CYCLE="$SOURCE/engine/analysis/cycle"
-CODEGEN="$SOURCE/transpiler/rmc"
+CYCLE="$SOURCE/../../src/cu/engine/analysis/cycle"
+CODEGEN="$SOURCE/../../src/cu/transpiler/rmc"
 PARSER="$TOP/deps/base/includes/text/parsers"
-KEYMATH="$SOURCE/engine/analysis/keymath"
-KEY_SCHEDULE="$SOURCE/engine/analysis/key_schedule"
+KEYMATH="$SOURCE/../../src/cu/engine/analysis/keymath"
+KEY_SCHEDULE="$SOURCE/../../src/cu/engine/analysis/key_schedule"
 TOWER="$SOURCE/engine/analysis/tower"
 COMPRESSION="$TOP/deps/base/includes/codecs/kcr"
 source "$TOP/utils/tools/toolchain_where.sh"
@@ -79,7 +79,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$ROOT/src/check/lane_check.cu" "$TOP/src/sims/cu/sim_job.cu" "$CYCLE"/cycle*.cu "$CODEGEN"/*.cu "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH/keymath.cu" "$KEY_SCHEDULE/key_schedule.cu" "$TOWER"/tower*.cu "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
+exact_types_split_link "$BINARY" "$ROOT/src/check/lane_check.cu" "$TOP/src/sims/cu/sim_job.cu" "$CYCLE"/cycle*.cu "$CODEGEN"/*.cu "$TOP/deps/base/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH/keymath.cu" "$KEY_SCHEDULE/key_schedule.cu" "$TOWER"/tower*.cu "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build lane_check"; exit 1; }
 echo "  built $BINARY"
 case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) DAEMON="$OUT/tessera_daemon.exe" ;; *) DAEMON="$OUT/tessera_daemon" ;; esac

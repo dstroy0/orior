@@ -105,7 +105,7 @@ nav:
       - The algorithm: method.md
   - Engine:
       - The engine: engine.md
-      - "The language: gnascor": gnascor.md
+      - "The language: gnascor": https://github.com/dstroy0/verto/blob/main/docs/gnascor.md
       - The sift: sift.md
       - arto: arto.md
   - Proofs:

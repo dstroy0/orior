@@ -4,8 +4,8 @@
 #ifndef ASM_PRINTER_INTERNAL_H
 #define ASM_PRINTER_INTERNAL_H
 
-#include "../../../../includes/file_defs/krs/ruleset_flat.h"
-#include "../../../../includes/file_defs/krs/ruleset_reader.h"
+#include "file_defs/krs/ruleset_flat.h"
+#include "file_defs/krs/ruleset_reader.h"
 #include "../../engine/analysis/cycle/cycle.h"
 #include "../../engine/analysis/key_schedule/key_schedule.h"
 #include "../../engine/analysis/keymath/keymath.h"

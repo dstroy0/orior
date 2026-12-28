@@ -21,7 +21,7 @@
  */
 
 #include "platform/platform.h"
-#include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
+#include "text/table_draw.h"
 #include "bench_hex.h"
 #include "bench_seed.h"
 #include "sha256_core.h"

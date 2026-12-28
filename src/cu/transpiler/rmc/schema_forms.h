@@ -6,7 +6,7 @@
 #ifndef SCHEMA_FORMS_H
 #define SCHEMA_FORMS_H
 
-#include "../../../../includes/compute/transpiler/transpiler_schema_forms/transpiler_schema_forms_calls.h"
+#include "compute/transpiler/transpiler_schema_forms/transpiler_schema_forms_calls.h"
 
 // clang-format on
 

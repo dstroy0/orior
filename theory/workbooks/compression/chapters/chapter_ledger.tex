@@ -1167,7 +1167,7 @@ One XIAOYI YI 4K file, a DNG 1.0 of lossless JPEG tiles, gives a crystal of 8,09
 
 \section{\texorpdfstring{The parent's container moved out of the crystal into its construction set (R8)}{The parent's container moved out of the crystal into its construction set (R8)}}
 
-Until this step the crystal kept the parent's side bytes and the members' tables, after a deflate pass over the side bytes. The side bytes are the file less its samples. The deflate pass came in with the first import, and the TIFF bridge put its container data there too. That placement was wrong. A crystal holds information at its complexity. What rebuilds the parent around it is its construction set, \texttt{.\allowbreak{}kcs} (gnascor.md).
+Until this step the crystal kept the parent's side bytes and the members' tables, after a deflate pass over the side bytes. The side bytes are the file less its samples. The deflate pass came in with the first import, and the TIFF bridge put its container data there too. That placement was wrong. A crystal holds information at its complexity. What rebuilds the parent around it is its construction set, \texttt{.\allowbreak{}kcs} (\href{https://github.com/dstroy0/verto/blob/main/src/cu/transpiler/gnascor.md}{gnascor.md}).
 
 The deflate pass was the wrong tool as well. The embedded previews are JPEG files and do not shrink. The recipes of lossless JPEG chunks shrink because they are redundant. That asks for a coder of their structure and not for a generic LZ pass.
 

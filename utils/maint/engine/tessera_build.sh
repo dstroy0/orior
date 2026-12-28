@@ -15,7 +15,7 @@
 #
 # The seal reaches the tables of MMgr in each pass of nvcc. It compiles with -rdc=true, and the daemon and tessera_run
 # link with the device link.
-TESSERA_INCLUDES=(-I "$ENGINE/../../sims/cu" -I "$ENGINE/../../../deps/tessera/includes/compute/tessera"
+TESSERA_INCLUDES=(-I "$ENGINE/../../../src/sims/cu" -I "$ENGINE/../../../deps/tessera/includes/compute/tessera"
                   -I "$ENGINE/../../../deps/base/includes/codecs/obsignatio")
 # the daemon and tessera_run are programs of the platform, as every program is. They link its process stage, its pool
 # and system calls, and the carcer of the pool. TESSERA_PLATFORM holds the stage, the pool and the system calls, which

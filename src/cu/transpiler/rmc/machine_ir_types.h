@@ -8,7 +8,7 @@
 // Then the forms that it writes into the sink of a lane, and what it reads of the step table of the program
 // (codegen_core.h)
 
-#include "../../../../includes/compute/transpiler/transpiler_machine_ir_types/transpiler_machine_ir_types_calls.h"
+#include "compute/transpiler/transpiler_machine_ir_types/transpiler_machine_ir_types_calls.h"
 #include "platform/platform.h"
 #include "target.h"
 

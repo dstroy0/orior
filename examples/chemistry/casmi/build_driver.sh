@@ -60,8 +60,8 @@ EXACT_FLAGS=(-I "$EXACT_ROOT_EXPORT" -I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${FIT
 MODULES=(../deps/export/includes/formats/cfg_json ../deps/base/includes/formats/stack ../deps/base/includes/file_defs/krep
          ../deps/base/includes/codecs/kcr cu/engine/analysis/tower
          ../includes/compute/instrument/entropy_history ../includes/compute/instrument/noise_detector cu/engine/runtime/schedule
-         cu/engine/analysis/keymath cu/engine/analysis/key_schedule cu/engine/analysis/cycle
-         cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
+         ../src/cu/engine/analysis/keymath ../src/cu/engine/analysis/key_schedule ../src/cu/engine/analysis/cycle
+         ../src/cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../deps/base/includes/file_defs/krs/ruleset_flat
          cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
          ../deps/base/includes/codecs/obsignatio ../deps/arto/includes/compute/entry
          cu/engine/analysis/residual cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
@@ -101,7 +101,7 @@ INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 
 PORTABLE=()
 for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../deps/export/includes/formats/cfg_json \
-              cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
+              cu/engine/nbody/max_tree ../src/cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
               ../includes/compute/instrument/noise_detector ../deps/base/includes/codecs/tower ../deps/base/includes/file_defs/kcr \
               ../deps/base/includes/codecs/kcr ../deps/base/includes/file_defs/krep ../deps/base/includes/formats/stack \
               ../deps/base/includes/base/exact_types/integerfloats/double_fields ../deps/base/includes/base/exact_types/integerfloats/decimal_double ../deps/base/includes/base/exact_types/integerfloats/edouble \

@@ -27,7 +27,7 @@ the definition that produced the relation.
 All three may be partly known. A known entry is information and is never thrown away; derivation fills the rest,
 and the agreement of the three is the coherence picture.
 
-**the query protocol** is the form of each ask, and it belongs to the transpiler. The query protocol table holds it, each step of it and its open work: [theory/workbooks/Lstar_protocol/query_protocol_table.md](../theory/workbooks/Lstar_protocol/query_protocol_table.md).
+**the query protocol** is the form of each ask, and it belongs to the transpiler. The query protocol table holds it, each step of it and its open work: [theory/workbooks/Lstar_protocol/query_protocol_table.md](https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/query_protocol_table.md).
 
 Finished work lives in the engine table, `theory/workbooks/engine/engine_table.md`. What this page holds is open.
 

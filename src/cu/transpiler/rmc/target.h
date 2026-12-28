@@ -3,8 +3,8 @@
 #ifndef TARGET_H
 #define TARGET_H
 
-// The code generator: the lane of a record program, written as text for its target, in the ruleset of that target
-// (lstar/protocol/table). It decides what each step does, and the ruleset writes it. It reads no device and loads no
+// The code generator writes the lane of a record program as text for its target, in the ruleset of that target
+// (file_defs/table). It decides what each step does, and the ruleset writes it. It reads no device and loads no
 // library. The record machine (cycle/cycle_{sweep,launch}.cu) picks the language. It compiles, links, caches and
 // launches what the code generator writes. This header is the base that every language inherits, and each language is
 // the file of its ruleset (code_generator.h)

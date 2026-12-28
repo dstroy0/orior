@@ -8,7 +8,7 @@
 #include "target_internal.h"
 
 // The rulesets of the lanes, one a language. A process reads each once from its .krs file in
-// src/cu/transpiler/lstar/protocol/table, or in the folder that $CYCLE_RULESETS names. The format is the comment that
+// deps/base/includes/file_defs/table, or in the folder that $CYCLE_RULESETS names. The format is the comment that
 // the files of the rulesets open with.
 //
 // The code generator of each language names each bank of registers that it takes from. It names each register that it
@@ -20,7 +20,7 @@
 //
 // The code stores a form cut at its parameters. A write of one appends its pieces with each argument between them
 
-// the folder of the rulesets. It is $CYCLE_RULESETS where set. Otherwise it is src/cu/transpiler/lstar/protocol/table
+// the folder of the rulesets. It is $CYCLE_RULESETS where set. Otherwise it is deps/base/includes/file_defs/table
 // two folders above the folder of this file, in the tree of its build
 int ruleset_folder(char *folder, embed_word bytes)
 {
@@ -31,7 +31,7 @@ int ruleset_folder(char *folder, embed_word bytes)
         return (length < bytes) &&
                (EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = named, .cap = bytes, .dst = folder) == length);
     }
-    return tree_folder_from(__FILE__, 4u, "src/cu/transpiler/lstar/protocol/table", folder, bytes);
+    return tree_folder_from(__FILE__, 4u, "deps/base/includes/file_defs/table", folder, bytes);
 }
 
 unsigned int ruleset_find(const RulesetName *names, unsigned int count, const char *word)

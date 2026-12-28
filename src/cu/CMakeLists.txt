@@ -18,7 +18,7 @@ if(NOT DEFINED ORIOR_ROOT)
 endif()
 
 # MMgr, built as orior builds it. Its suites run in its own runs, and embedded_types comes from the checkout of the tree.
-# Its link time optimization takes the flags that ui/cli/build.sh passes it, which the whole link of the program reads.
+# Its link time optimization takes the flags that deps/tabvla/ui/cli/build.sh passes it, which the whole link of the program reads.
 # The owner queue has room for every owner that orior registers, the same room in MMgr's objects and
 # orior's
 set(MMGR_BUILD_TESTS OFF)
@@ -28,7 +28,7 @@ set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${ORIOR_ROOT}/deps/embedded_types")
 add_subdirectory("${ORIOR_ROOT}/deps/mmgr" deps/mmgr)
 
 # An include names a header of orior or of a dep by its path under the folder includes
-include_directories(${ORIOR_ROOT}/includes ${ORIOR_ROOT}/deps/export/includes ${ORIOR_ROOT}/deps/base/includes ${ORIOR_ROOT}/deps/window/includes
+include_directories(${ORIOR_ROOT}/includes ${ORIOR_ROOT}/deps/export/includes ${ORIOR_ROOT}/deps/base/includes ${ORIOR_ROOT}/src/cu
     ${ORIOR_ROOT}/deps/arto/includes ${ORIOR_ROOT}/deps/tessera/includes)
 
 # The platform of a program (deps/base/includes/platform) holds the pool, the owners and the calls into the system. The exact

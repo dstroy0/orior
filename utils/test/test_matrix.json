@@ -1,32 +1,6 @@
 {
   "_note": "Single source of truth for orior's test suites: one env per suite, run as a tessera job by utils/test/harness.py run. NEVER rewrite this file with json.dump: mutate it with harness.py env add/update/remove, or from a script through harness.splice_replace + harness.write_verified.",
   "envs": {
-    "interface": {
-      "desc": "The interface, a probe runner.",
-      "script": "utils/test/src/cu/transpiler/lstar/interface/interface_test.sh",
-      "src": [
-        "+<cu/transpiler/lstar/interface/*>"
-      ],
-      "tests": [
-        "src/cu/transpiler/lstar/interface"
-      ]
-    },
-    "chain": {
-      "desc": "The ladder's relations and the query protocol off the device: the gate, the order, the overseer, the scheduler, the file formats and the vendor's tables.",
-      "script": "utils/maint/engine/chain_check.sh",
-      "src": [
-        "+<cu/transpiler/lstar/protocol/*>",
-        "+<cu/transpiler/lstar/parser/*>",
-        "+<cu/transpiler/vendor_bin_layouts/nvidia/*>",
-        "+<../includes/file_defs/*>"
-      ],
-      "tests": [
-        "src/cu/transpiler/lstar/protocol",
-        "src/cu/transpiler/lstar/parser",
-        "src/cu/transpiler/vendor_bin_layouts/nvidia",
-        "src/cu/types/file_defs"
-      ]
-    },
     "sha256": {
       "desc": "sha256 against NIST's published SHA-256 vectors.",
       "script": "utils/test/includes/codecs/sha256/sha256_check.sh",
@@ -78,109 +52,6 @@
         "deps/base/includes/file_defs/ksg"
       ]
     },
-    "cli": {
-      "desc": "orior's C side: the command line, the window's calls and every module under them.",
-      "harness": ["cli", "test"],
-      "src": [
-        "+<../ui/cli/*>",
-        "+<../ui/query/*>"
-      ],
-      "tests": [
-        "ui/cli"
-      ]
-    },
-    "interface_ptx": {
-      "desc": "The interface's probe runner as PTX.",
-      "script": "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_ptx_test.sh",
-      "src": [
-        "+<cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/*>",
-        "+<cu/transpiler/lstar/interface/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>"
-      ],
-      "tests": [
-        "src/cu/transpiler/lstar/interface"
-      ]
-    },
-    "interface_sass": {
-      "desc": "The device's machine code probed and written back: each ptx.krs form's SASS operations, each operation's bit fields, the shapes and their fields as a machine file, every instruction assembled from its text alone, each kernel written again into a cubin of its own and run, and questions asked in code no toolchain wrote.",
-      "script": "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_test.sh",
-      "src": [
-        "+<cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/*>",
-        "+<cu/transpiler/lstar/interface/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>"
-      ],
-      "tests": [
-        "src/cu/transpiler/lstar/interface"
-      ]
-    },
-    "cubin_safe": {
-      "desc": "The gate every cubin our assembler wrote passes before the part runs it, held to one case a rule against the machine file, on the host.",
-      "script": "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check.sh",
-      "src": [
-        "+<cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>"
-      ],
-      "tests": [
-      ]
-    },
-    "codegen_device": {
-      "desc": "The compiler on the device held to the compiler on the host: layout, each language's instructions as the lane runs and scheduled into states, and the text, byte for byte; then the bootstrap in PTX, C and VHDL.",
-      "script": "utils/test/src/cu/transpiler/rmc/codegen_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/codecs/crc/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<cu/transpiler/rmc/*>"
-      ],
-      "tests": [
-        "src/cu/transpiler/rmc"
-      ]
-    },
-    "web_check": {
-      "desc": "The alphabet web and the word web read once each and held to what a tree is: a node reaches only nodes below it, a node's children are as many as its precept takes, and a leaf is an operand the word reads.",
-      "script": "utils/test/src/cu/transpiler/rmc/web_check.sh",
-      "src": [
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/transpiler/rmc/*>"
-      ],
-      "tests": [
-        "src/cu/transpiler/rmc"
-      ]
-    },
-    "ruleset_read": {
-      "desc": "Every ruleset read against its code generator's schema, and sass.krs's forms held to the machine code the cell's probes read back.",
-      "script": "utils/test/src/cu/transpiler/rmc/ruleset_read_test.sh",
-      "src": [
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/transpiler/rmc/*>"
-      ],
-      "tests": [
-        "src/cu/transpiler/rmc"
-      ]
-    },
-    "concept_product": {
-      "desc": "The product of a pair and the record of the queries, which grow through a run, against plain tables.",
-      "script": "utils/test/src/cu/transpiler/lstar/protocol/table/concept_product_test.sh",
-      "src": [
-        "+<cu/transpiler/lstar/protocol/table/concept_product.h>",
-        "+<cu/transpiler/lstar/protocol/table/identity/identity_internal.h>"
-      ],
-      "tests": [
-        "src/cu/transpiler/lstar/protocol/table"
-      ]
-    },
     "tessera_crossing": {
       "desc": "One job through the job interface of tessera: the values and an empty answer cross in, one cooperative launch takes its cells on the device, squares the values, syncs the grid and sums and counts them, decides on the device whether it takes a second cell, and the answer crosses out the host's.",
       "script": "utils/test/includes/compute/tessera/tessera_crossing_test.sh",
@@ -202,7 +73,6 @@
         "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "deps/tessera/includes/compute/tessera",
         "deps/tessera/includes/compute/tessera"
       ]
     },
@@ -303,8 +173,8 @@
         "+<../deps/base/includes/base/exact_types/*>"
       ],
       "tests": [
-        "deps/export/includes/base/exact_types/integers", "deps/base/includes/base/exact_types/integers",
-        "deps/export/includes/base/exact_types/integers", "deps/base/includes/base/exact_types/integers"
+        "deps/export/includes/base/exact_types/integers",
+        "deps/base/includes/base/exact_types/integers"
       ]
     },
     "exact_record": {
@@ -322,7 +192,8 @@
         "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "deps/export/includes/base/exact_types/integers", "deps/base/includes/base/exact_types/integers"
+        "deps/export/includes/base/exact_types/integers",
+        "deps/base/includes/base/exact_types/integers"
       ]
     },
     "exact_transform": {
@@ -333,8 +204,8 @@
         "+<../deps/base/includes/base/exact_types/*>"
       ],
       "tests": [
-        "deps/export/includes/base/exact_types/integers", "deps/base/includes/base/exact_types/integers",
-        "deps/export/includes/base/exact_types/integers", "deps/base/includes/base/exact_types/integers"
+        "deps/export/includes/base/exact_types/integers",
+        "deps/base/includes/base/exact_types/integers"
       ]
     },
     "exact_arms": {
@@ -345,7 +216,8 @@
         "+<../deps/base/includes/base/exact_types/*>"
       ],
       "tests": [
-        "deps/export/includes/base/exact_types/integers", "deps/base/includes/base/exact_types/integers"
+        "deps/export/includes/base/exact_types/integers",
+        "deps/base/includes/base/exact_types/integers"
       ]
     },
     "max_tree": {
@@ -369,7 +241,6 @@
         "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "deps/base/includes/codecs/obsignatio",
         "deps/base/includes/codecs/obsignatio"
       ]
     },
@@ -406,8 +277,6 @@
         "src/cu/engine/analysis/period"
       ]
     },
-    
-    
     "qasm": {
       "desc": "The QASM reader, exact field and runs.",
       "script": "examples/qasm/test/run.sh",
@@ -725,703 +594,6 @@
         "SIM_NAME": "classify_reject_recover"
       }
     },
-    "record_bitwise": {
-      "desc": "The record bitwise test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_bitwise_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_bitwise_c": {
-      "desc": "The record bitwise test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_bitwise_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_boundary": {
-      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: written, read_off, top, counted_forward.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "written,read_off,top,counted_forward",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_boundary_floors": {
-      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: floors.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "floors",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_boundary_inverse": {
-      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: counted_inverse.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "counted_inverse",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_boundary_redundant": {
-      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: redundant.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "redundant",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_boundary_c": {
-      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: written, read_off, top, counted_forward.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "written,read_off,top,counted_forward",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_boundary_c_floors": {
-      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: floors.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "floors",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_boundary_c_inverse": {
-      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: counted_inverse.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "counted_inverse",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_boundary_c_redundant": {
-      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: redundant.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "RECORD_BOUNDARY_PART": "redundant",
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_c": {
-      "desc": "Each record program's lane as C source, compiled by the host compiler and held to the host oracle. Runs under WSL: Strawberry MinGW cannot link it.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_c_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/codecs/crc/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "wsl": true
-    },
-    "record_coherence": {
-      "desc": "The record coherence test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_coherence_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_coherence_c": {
-      "desc": "The record coherence test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_coherence_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_divide": {
-      "desc": "The record divide test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_divide_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_divide_c": {
-      "desc": "The record divide test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_divide_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_gaussian": {
-      "desc": "The record gaussian test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_gaussian_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_gaussian_c": {
-      "desc": "The record gaussian test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_gaussian_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_guide": {
-      "desc": "The record guide test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_guide_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_guide_c": {
-      "desc": "The record guide test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_guide_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_host": {
-      "desc": "The record machine's host oracle.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ]
-    },
-    "record_lane": {
-      "desc": "The record lane test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_lane_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_lane_c": {
-      "desc": "The record lane test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_lane_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_sum": {
-      "desc": "The record sum test: a field summed exactly across lanes on the device, word for word against the host's serial sum and against closed forms; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_sum_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_sort": {
-      "desc": "",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_sort_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle"
-      ]
-    },
-    "record_order": {
-      "desc": "The record order test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_order_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_order_c": {
-      "desc": "The record order test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_order_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_speed": {
-      "desc": "The record speed test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_speed_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_speed_c": {
-      "desc": "The record speed test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_speed_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
-    "record_table": {
-      "desc": "The record table test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_table_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1"
-      }
-    },
-    "record_table_c": {
-      "desc": "The record table test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
-      "script": "utils/test/src/cu/engine/analysis/cycle/record_table_test.sh",
-      "src": [
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "env": {
-        "CYCLE_RECORD_CHECK": "1",
-        "CYCLE_RECORD_REPORT": "1",
-        "CYCLE_RECORD_HOST_C": "1"
-      }
-    },
     "record_tower": {
       "desc": "The record tower test, its lanes compiled as PTX and retained as PTX (rule (i) off); every compiled launch held to the interpreter.",
       "script": "utils/test/src/cu/engine/analysis/cycle/record_tower_test.sh",
@@ -1439,7 +611,6 @@
         "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "src/cu/engine/analysis/cycle",
         "src/cu/engine/analysis/cycle"
       ],
       "env": {
@@ -1465,7 +636,6 @@
         "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "src/cu/engine/analysis/cycle",
         "src/cu/engine/analysis/cycle"
       ],
       "env": {
@@ -1473,29 +643,6 @@
         "CYCLE_RECORD_REPORT": "1",
         "CYCLE_RECORD_HOST_C": "1"
       }
-    },
-    "record_vhdl": {
-      "desc": "Each record program's lane as VHDL under GHDL, held to the host oracle; not run where GHDL is not on the path.",
-      "script": "src/cu/transpiler/scaffolding/record_vhdl_test.sh",
-      "src": [
-        "+<cu/transpiler/scaffolding/*>",
-        "+<../deps/export/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/base/exact_types/integers/*>",
-        "+<../deps/base/includes/codecs/crc/*>",
-        "+<cu/transpiler/codegen/*>",
-        "+<../deps/export/includes/text/parsers/*>",
-        "+<../deps/base/includes/text/parsers/*>",
-        "+<cu/engine/analysis/cycle/*>",
-        "+<cu/engine/analysis/key_schedule/*>",
-        "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/base/includes/file_defs/krep/*>",
-        "+<../deps/mmgr/src/verba_scribo/*>"
-      ],
-      "tests": [
-        "src/cu/engine/analysis/cycle",
-        "src/cu/engine/analysis/cycle"
-      ],
-      "wsl": true
     },
     "residual_odd": {
       "desc": "Odd residuals.",
@@ -1549,7 +696,6 @@
         "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "deps/tessera/includes/compute/tessera",
         "deps/tessera/includes/compute/tessera"
       ]
     },
@@ -1703,20 +849,6 @@
         "src/cu/engine"
       ]
     },
-    "arto": {
-      "desc": "Builds arto into build/arto/arto with cc alone.",
-      "script": "deps/arto/ui/arto/build_arto.sh",
-      "src": [
-        "+<../deps/arto/ui/arto/*>",
-        "+<../deps/arto/includes/compute/entry/*>",
-        "+<../deps/export/includes/formats/*>",
-        "+<../deps/base/includes/formats/*>",
-        "+<../deps/export/includes/codecs/*>",
-        "+<../deps/base/includes/codecs/*>",
-        "+<../deps/base/includes/file_defs/krep/*>"
-      ],
-      "tests": []
-    },
     "tiff_shard": {
       "desc": "Builds tiff_shard_check and holds a TIFF's grid of tiles to the file written back byte for byte (tiff_shard_check.c).",
       "script": "utils/test/includes/formats/tiff/tiff_shard_check.sh",
@@ -1745,26 +877,6 @@
       ],
       "tests": [
         "deps/base/includes/formats/parquet"
-      ]
-    },
-    "lng_check": {
-      "desc": "Builds lng_check and checks the three language tables against the tree and against each other (lng_check.c).",
-      "script": "src/lng/lng_check.sh",
-      "src": [
-        "+<lng/*>"
-      ],
-      "tests": [
-        "src/lng"
-      ]
-    },
-    "lng_check_test": {
-      "desc": "Builds lng_check_test against the Lean lift and grades lng.c and lng_lift.c on tables whose defects and findings it states by hand.",
-      "script": "utils/test/src/lng/lng_check_test.sh",
-      "src": [
-        "+<lng/*>"
-      ],
-      "tests": [
-        "utils/test/src/lng"
       ]
     },
     "obsignatio_job": {
@@ -1817,11 +929,285 @@
         "src/cu/engine/analysis/unit_sweep"
       ]
     },
-    "vhdl_construction_set": {
-      "desc": "The VHDL construction set measured.",
-      "script": "src/cu/transpiler/scaffolding/vhdl_construction_set.sh",
+    "codegen_device": {
+      "desc": "The compiler on the device held to the compiler on the host: layout, each language's instructions as the lane runs and scheduled into states, and the text, byte for byte; then the bootstrap in PTX, C and VHDL.",
+      "script": "utils/test/src/cu/transpiler/rmc/codegen_test.sh",
       "src": [
-        "+<cu/transpiler/scaffolding/*>",
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/codecs/crc/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<cu/transpiler/rmc/*>"
+      ],
+      "tests": [
+        "src/cu/transpiler/rmc"
+      ]
+    },
+    "web_check": {
+      "desc": "The alphabet web and the word web read once each and held to what a tree is: a node reaches only nodes below it, a node's children are as many as its precept takes, and a leaf is an operand the word reads.",
+      "script": "utils/test/src/cu/transpiler/rmc/web_check.sh",
+      "src": [
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/transpiler/rmc/*>"
+      ],
+      "tests": [
+        "src/cu/transpiler/rmc"
+      ]
+    },
+    "ruleset_read": {
+      "desc": "Every ruleset read against its code generator's schema, and sass.krs's forms held to the machine code the cell's probes read back.",
+      "script": "utils/test/src/cu/transpiler/rmc/ruleset_read_test.sh",
+      "src": [
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/transpiler/rmc/*>"
+      ],
+      "tests": [
+        "src/cu/transpiler/rmc"
+      ]
+    },
+    "record_bitwise": {
+      "desc": "The record bitwise test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_bitwise_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_bitwise_c": {
+      "desc": "The record bitwise test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_bitwise_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_boundary": {
+      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: written, read_off, top, counted_forward.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "written,read_off,top,counted_forward",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_boundary_floors": {
+      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: floors.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "floors",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_boundary_inverse": {
+      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: counted_inverse.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "counted_inverse",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_boundary_redundant": {
+      "desc": "The record boundary test, its lanes compiled as PTX; every compiled launch held to the interpreter. Parts: redundant.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "redundant",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_boundary_c": {
+      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: written, read_off, top, counted_forward.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "written,read_off,top,counted_forward",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_boundary_c_floors": {
+      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: floors.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "floors",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_boundary_c_inverse": {
+      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: counted_inverse.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "counted_inverse",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_boundary_c_redundant": {
+      "desc": "The record boundary test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter. Parts: redundant.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_boundary_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "RECORD_BOUNDARY_PART": "redundant",
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_c": {
+      "desc": "Each record program's lane as C source, compiled by the host compiler and held to the host oracle. Runs under WSL: Strawberry MinGW cannot link it.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_c_test.sh",
+      "src": [
         "+<../deps/export/includes/base/exact_types/integers/*>",
         "+<../deps/base/includes/base/exact_types/integers/*>",
         "+<../deps/base/includes/codecs/crc/*>",
@@ -1831,14 +1217,441 @@
         "+<cu/engine/analysis/cycle/*>",
         "+<cu/engine/analysis/key_schedule/*>",
         "+<cu/engine/analysis/keymath/*>",
-        "+<../deps/base/includes/file_defs/krep/*>",
         "+<../deps/mmgr/src/verba_scribo/*>"
       ],
       "tests": [
-        "src/cu/transpiler/codegen",
-        "src/cu/transpiler/codegen"
+        "src/cu/engine/analysis/cycle"
       ],
       "wsl": true
+    },
+    "record_coherence": {
+      "desc": "The record coherence test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_coherence_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_coherence_c": {
+      "desc": "The record coherence test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_coherence_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_divide": {
+      "desc": "The record divide test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_divide_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_divide_c": {
+      "desc": "The record divide test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_divide_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_gaussian": {
+      "desc": "The record gaussian test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_gaussian_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_gaussian_c": {
+      "desc": "The record gaussian test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_gaussian_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_guide": {
+      "desc": "The record guide test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_guide_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_guide_c": {
+      "desc": "The record guide test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_guide_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_host": {
+      "desc": "The record machine's host oracle.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ]
+    },
+    "record_lane": {
+      "desc": "The record lane test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_lane_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_lane_c": {
+      "desc": "The record lane test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_lane_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_sum": {
+      "desc": "The record sum test: a field summed exactly across lanes on the device, word for word against the host's serial sum and against closed forms; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_sum_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_sort": {
+      "desc": "",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_sort_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ]
+    },
+    "record_order": {
+      "desc": "The record order test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_order_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_order_c": {
+      "desc": "The record order test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_order_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_speed": {
+      "desc": "The record speed test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_speed_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_speed_c": {
+      "desc": "The record speed test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_speed_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "record_table": {
+      "desc": "The record table test, its lanes compiled as PTX; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_table_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1"
+      }
+    },
+    "record_table_c": {
+      "desc": "The record table test, its lanes compiled as C source by the host's compiler and run on the host; every compiled launch held to the interpreter.",
+      "script": "utils/test/src/cu/engine/analysis/cycle/record_table_test.sh",
+      "src": [
+        "+<../deps/export/includes/base/exact_types/integers/*>",
+        "+<../deps/base/includes/base/exact_types/integers/*>",
+        "+<cu/transpiler/codegen/*>",
+        "+<../deps/export/includes/text/parsers/*>",
+        "+<../deps/base/includes/text/parsers/*>",
+        "+<cu/engine/analysis/cycle/*>",
+        "+<cu/engine/analysis/key_schedule/*>",
+        "+<cu/engine/analysis/keymath/*>",
+        "+<../deps/mmgr/src/verba_scribo/*>"
+      ],
+      "tests": [
+        "src/cu/engine/analysis/cycle"
+      ],
+      "env": {
+        "CYCLE_RECORD_CHECK": "1",
+        "CYCLE_RECORD_REPORT": "1",
+        "CYCLE_RECORD_HOST_C": "1"
+      }
+    },
+    "arto": {
+      "desc": "Builds arto into build/arto/arto with cc alone.",
+      "script": "deps/arto/ui/arto/build_arto.sh",
+      "src": [
+        "+<../deps/arto/ui/arto/*>",
+        "+<../deps/arto/includes/compute/entry/*>",
+        "+<../deps/export/includes/formats/*>",
+        "+<../deps/base/includes/formats/*>",
+        "+<../deps/export/includes/codecs/*>",
+        "+<../deps/base/includes/codecs/*>",
+        "+<../deps/base/includes/file_defs/krep/*>"
+      ],
+      "tests": []
     }
   }
 }

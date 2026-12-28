@@ -21,7 +21,7 @@ MODULES=(run_cfg/navier_stokes_run_cfg record/navier_stokes_record series_rule/s
 source "$TOP/../utils/maint/engine/build_stamp.sh"
 build_stamp navier_stokes
 
-SIMS_CU="$SRC/sims/cu"
+SIMS_CU="$SRC/../src/sims/cu"
 source "$SRC/../utils/tools/toolchain_where.sh"
 source "$SRC/../includes/build_sources.sh"
 NO_ROUNDING_EXPORT="$SRC/../deps/export/includes/base/exact_types/integers"

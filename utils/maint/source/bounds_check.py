@@ -35,7 +35,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
     ROOT = os.path.dirname(ROOT)
 
-TREES = ("ui", "includes")
+TREES = ("includes", "src")
 READ = os.path.join(ROOT, "utils", "maint", "source", "bounds_read.tsv")
 DATABASE = os.path.join(ROOT, "build", "bounds", "compile_commands.json")
 START = re.compile(r"memor\.cpy\(\s*&\(MemoriaCfg\)\s*\{")
