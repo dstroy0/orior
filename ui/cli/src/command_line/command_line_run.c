@@ -6,6 +6,7 @@
 // window is open and the terminal can do it, it runs here, else the window opens to run it.
 //
 // A word that names a file of the tree opens in the window
+#include "at_terminal.h"
 #include "base/system_calls/command_line_base.h"
 #include "program/command_line/command_line_internal.h"
 #include "program/command_line/commands.h"
@@ -13,7 +14,6 @@
 #include "program/machine/report.h"
 #include "text/messages/messages.h"
 #include "text/text.h"
-#include "at_terminal.h"
 
 // the bytes that the call writes what a command run at the terminal writes and the help in
 #define CLI_RUN_OUT_CAPACITY (64ULL << 20u)
@@ -123,7 +123,7 @@ typedef struct
 
 // The command sent to a window open on the tree `found_text`, none where `found` is 0, and its answer written with its
 // exit. 1 where a window answered or the send failed, and 0 where no window is open there. `own` is 1 for a command of
-// the menus of this program. Then the answer is 0 too where each window there is of another program, as that of r2d
+// the menus of this program. Then the answer is 0 too where each window there is of another program, as that of reddo
 static int run_reached(const CommandLineRunCtx *args, CliRunWindowCell *cell, int found, const char *found_text,
                        int own)
 {
@@ -245,7 +245,7 @@ static void run_window(const CommandLineRunCtx *args)
 }
 
 // A command of a menu that the catalog does not hold, sent to the windows open on the tree. A program of its own, as
-// r2d, opens a window with menus of its own, and the window that holds the menu runs the command. 1 where a window
+// reddo, opens a window with menus of its own, and the window that holds the menu runs the command. 1 where a window
 // answered or the send failed, and 0 where no window is open there
 static int run_other_window(const CommandLineRunCtx *args)
 {

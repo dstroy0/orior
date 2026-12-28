@@ -5,7 +5,7 @@
 // ui/cli/src/command_line/notebook_commands.c
 //
 // The start of a program, the kernels and the menu of a cell are stand-ins that keep what they get. Thus no case starts
-// r2d or a kernel
+// reddo or a kernel
 #include "base/system_calls/command_line_base.h"
 #include "base/system_calls/system_calls.h"
 #include "includes/develop/editor/view.h"
@@ -312,14 +312,42 @@ void test_open_as_refuses_what_it_cannot_open(void)
     shows("b.txt", 1);
 }
 
-void test_a_skeleton_opens_in_r2d_and_its_tab_stays_text(void)
+// the folder `named` of the build alone on the PATH, with the program reddo in it where `there` is 1
+static void path_of_reddo(const char *named, int there)
 {
+    char folder[PATH_MAX_LEN];
+    char program[NAME_MAX_LEN];
+    VerbaLinea line = mmgr_line_over(program, EMBED_SIZEOF(program));
+    mmgr_line_put(&line, "reddo");
+    mmgr_line_put(&line, system_facts()->program_end);
+    (void)mmgr_line_finish(&line);
+    cli_unity_folder(named, folder);
+    if (there)
+    {
+        cli_unity_file(folder, program, "reddo");
+    }
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH", .value = folder);
+}
+
+void test_a_skeleton_with_no_reddo_on_the_machine_gives_the_notice(void)
+{
+    path_of_reddo("build/notebook_no_reddo", 0);
+    TEST_ASSERT_EQUAL_INT(0, ran("tab-open-as", "b.txt", "skeleton"));
+    TEST_ASSERT_EQUAL_STRING("", s_program);
+    TEST_ASSERT_EQUAL_STRING(command_line_message("window-notice.cannot-open-file"), s_notice);
+}
+
+void test_a_skeleton_opens_in_reddo_and_its_tab_stays_text(void)
+{
+    path_of_reddo("build/notebook_reddo", 1);
     cli_notebook_commands_width(1280u);
     TEST_ASSERT_EQUAL_INT(1, ran("tab-open-as", "b.txt", "skeleton"));
     TEST_ASSERT_EQUAL_STRING("b.txt", s_file);
     TEST_ASSERT_EQUAL_STRING("1280", s_wide);
-    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){
-        .src = s_program, .cap = EMBED_SIZEOF(s_program), .other = "r2d", .other_cap = EMBED_SIZEOF("r2d")}));
+    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){.src = s_program,
+                                                   .cap = EMBED_SIZEOF(s_program),
+                                                   .other = "notebook_reddo/reddo",
+                                                   .other_cap = EMBED_SIZEOF("notebook_reddo/reddo")}));
     shows("b.txt", 0);
     // with no window there is no width
     cli_notebook_commands_width(0u);

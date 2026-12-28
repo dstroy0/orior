@@ -7,26 +7,26 @@
 //
 // Also the tree's jobs listed, shown and run, and its tests and its bridge listed. Then the words of `imp protocol`,
 // sent to a window open on the tree, or run here. Last, a word that names a file of the tree
-#include "base/callback_cfg/callback_cfg.h"
-#include "base/system_calls/command_line_base.h"
-#include "compute/tessera_service/tessera_service.h"
 #include "../../../../includes/develop/deploy/devcontainer.h"
 #include "../../../../includes/develop/executables/executables.h"
 #include "../../../../includes/develop/install/install.h"
 #include "../../../../includes/develop/runner/runner.h"
-#include "program/command_line/command_line_internal.h"
-#include "program/machine/reach.h"
-#include "program/machine/report.h"
-#include "text/json_tree/json_tree.h"
-#include "text/messages/messages.h"
-#include "text/text.h"
 #include "../comms/sessions.h"
 #include "../editor/files.h"
 #include "../programs/disasm_verify.h"
 #include "../remote/remote.h"
 #include "../runs/protocol.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
+#include "compute/tessera_service/tessera_service.h"
 #include "embed_types.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/machine/reach.h"
+#include "program/machine/report.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // What one call works in: its scratch texts, a cell of the temporary tier that each entry takes and gives back. Also
 // whether the command got to no part of the console
@@ -252,7 +252,7 @@ EMBED_INLINE int console_protocol_with(const CommandLineConsoleCtx *args, CliCon
             EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
             return WRONG;
         }
-        // the window of another program, as that of r2d, has no protocol, and then the command runs here
+        // the window of another program, as that of reddo, has no protocol, and then the command runs here
         if ((requested > 0) && !cell->answer.other)
         {
             const int answered = cell->answer.text[0] != '\0';
@@ -329,12 +329,10 @@ static int console_install_asked(void *context, const char *question)
     return (read != QRY_MEMBER_UNREAD) && ((answer[0] == 'y') || (answer[0] == 'Y'));
 }
 
-// The programs that the install places. The install needs imp, and it goes on without the window or r2d. The window
-// starts r2d from its own folder, and thus r2d has no name on the PATH
+// The programs that the install places. The install needs imp, and it goes on without the window
 static const InstallProgram s_install_programs[] = {
     {.name = "imp", .required = 1, .on_path = 1},
     {.name = "tab", .absent = "install.window-program-absent", .on_path = 1},
-    {.name = "r2d"},
 };
 #define CONSOLE_INSTALL_PROGRAMS                                                                                       \
     ((unsigned int)(EMBED_SIZEOF(s_install_programs) / EMBED_SIZEOF(s_install_programs[0])))
@@ -701,7 +699,7 @@ static int cli_console_setting_in_cell(const CommandLineWordsCountCtx *args, Cli
         EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
         return WRONG;
     }
-    // the window of another program, as that of r2d, reads the setting at its next start
+    // the window of another program, as that of reddo, reads the setting at its next start
     if ((requested > 0) && !cell->answer.done && !cell->answer.other)
     {
         EMBED_CALL(command_line_internal.err, CommandLineCommandLineCtx, .text = cell->answer.text);

@@ -13,10 +13,12 @@
 #include "../notebooks/notebook_edit.h"
 #include "../notebooks/notebook_kernel.h"
 
+#include "../../../../includes/develop/editor/view.h"
+#include "../../../../includes/develop/toolchains/toolchains.h"
 #include "base/system_calls/command_line_base.h"
 #include "base/system_calls/system_calls.h"
-#include "../../../../includes/develop/editor/view.h"
 #include "program/command_line/command_line.h"
+#include "program/program_names.h"
 #include "text/document/document.h"
 #include "text/messages/messages.h"
 #include "text/text.h"
@@ -75,26 +77,37 @@ static void notebook_displayed(char key[NAME_MAX_LEN])
     }
 }
 
-// ---- r2d ----
+// ---- reddo ----
 
-// the program r2d, which is in the folder of this program, into `path`. 1, or 0 where the path is too long
-static int r2d_program(char path[PATH_MAX_LEN])
+// the program reddo into `path`: the one in the folder of this program, or else the first on the PATH. 1, or 0 where
+// the machine has none
+static int reddo_program(char path[PATH_MAX_LEN])
 {
-    if (!EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = path,
-                    .capacity_bytes = PATH_MAX_LEN))
+    static const char *const s_names[1u] = {"reddo"};
+    char own[PATH_MAX_LEN];
+    char beside[PATH_MAX_LEN];
+    if (EMBED_CALL(path_capacity_internal.program_own, PathCapacityCtx, .path_out = own,
+                   .capacity_bytes = EMBED_SIZEOF(own)) &&
+        EMBED_CALL(path_out_type_internal.path_parent, PathOutTypeCtx, .path = own, .out = beside) &&
+        EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = beside, .names = s_names, .count = 1u,
+                   .path = path))
     {
-        return 0;
+        return 1;
     }
-    VerbaLinea line = mmgr_line_over(path, PATH_MAX_LEN);
-    line.at = EMBED_CALL(text_at_size_classes.back_any, TextAtSizeClassesCfg, .text = path,
-                         .at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = PATH_MAX_LEN}), .set = "/\\");
-    mmgr_line_put(&line, "r2d");
-    mmgr_line_put(&line, system_facts()->program_end);
-    return mmgr_line_finish(&line) != 0ULL;
+    unsigned int count = 0u;
+    char (*const folders)[PATH_MAX_LEN] = toolchains_path_allocated(&count, g_notebook_open_owner);
+    int found = 0;
+    for (unsigned int at = 0u; !found && (at < count); at += 1u)
+    {
+        found = EMBED_CALL(toolchains_dir.program_in, ToolchainsDirCfg, .dir = folders[at], .names = s_names,
+                           .count = 1u, .path = path);
+    }
+    g_platform_guard->buf_release(folders, g_notebook_open_owner);
+    return found;
 }
 
-// r2d started on the file `path` of the tree, at the width of the window of tab. 1, or 0 with a notice
-static int r2d_started(const char *path)
+// reddo started on the file `path` of the tree, at the width of the window of tab. 1, or 0 with a notice
+static int reddo_started(const char *path)
 {
     const char *const root = command_line_root();
     char program[PATH_MAX_LEN];
@@ -102,11 +115,12 @@ static int r2d_started(const char *path)
     VerbaLinea wide = mmgr_line_over(pixels, EMBED_SIZEOF(pixels));
     mmgr_line_decimal(&wide, s_width, 1u);
     (void)mmgr_line_finish(&wide);
-    const PlatformSetting settings[2u] = {{"ORIOR_ROOT", root}, {"ORIOR_R2D_WIDTH", pixels}};
+    const PlatformSetting settings[2u] = {{PROGRAM_SHARED_SETTING "_ROOT", root},
+                                          {PROGRAM_SHARED_SETTING "_REDDO_WIDTH", pixels}};
     const char *const words[3u] = {program, path, EMBED_NULL};
     unsigned int id = 0u;
-    // r2d starts outside the job of tab, which ends each process in it. Thus r2d runs on after tab lets it go
-    const int started = (root != EMBED_NULL) && r2d_program(program) &&
+    // reddo starts outside the job of tab, which ends each process in it. Thus reddo runs on after tab lets it go
+    const int started = (root != EMBED_NULL) && reddo_program(program) &&
                         EMBED_CALL(words_id_internal.started_outside, WordsIdCtx, .words = words, .id = &id,
                                    .settings = settings, .count = (s_width != 0u) ? 2u : 1u);
     return started || notebook_not_opened();
@@ -197,7 +211,7 @@ static int notebook_open_as(const CliViewCommandsCfg *args)
     {
         return notebook_not_opened();
     }
-    // the tab is a notebook or text, one of the two at a time. A skeleton or a game also opens in r2d
+    // the tab is a notebook or text, one of the two at a time. A skeleton or a game also opens in reddo
     const int modeled = notebook_modeled(key);
     const int notebook = (kind[0] != '\0') ? notebook_is(kind, "notebook") : !modeled;
     int done = 1;
@@ -205,7 +219,7 @@ static int notebook_open_as(const CliViewCommandsCfg *args)
     {
         done = notebook ? notebook_opened(key, path) : notebook_closed(key);
     }
-    done = done && (!skeleton || r2d_started(path));
+    done = done && (!skeleton || reddo_started(path));
     // the tabs are fewer than an int counts
     if ((int)at != editor_view_displayed())
     {

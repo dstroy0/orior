@@ -228,7 +228,7 @@ static void *temporary_refused(embed_word size, const CellOwner *owner)
 static const InstallProgram s_programs[] = {
     {.name = "imp", .required = 1, .on_path = 1},
     {.name = "tab", .absent = "install.window-program-absent", .on_path = 1},
-    {.name = "r2d"},
+    {.name = "other"},
 };
 #define PROGRAMS .programs = s_programs, .program_count = 3u
 
@@ -733,11 +733,11 @@ void test_a_program_off_the_path_is_copied_and_has_no_word(void)
     s_options.accepted = 1;
     TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_own, program_named("tab", ""))}));
     TEST_ASSERT_TRUE(installed());
-    TEST_ASSERT_FALSE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("r2d", ""))}));
-    cli_unity_file(s_own, program_named("r2d", ""), "r2d");
+    TEST_ASSERT_FALSE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("other", ""))}));
+    cli_unity_file(s_own, program_named("other", ""), "other");
     TEST_ASSERT_TRUE(installed());
-    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("r2d", ""))}));
-    const char *const words[] = {"--no-r2d"};
+    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("other", ""))}));
+    const char *const words[] = {"--no-other"};
     TEST_ASSERT_FALSE(options_read(words, 1u));
 }
 
