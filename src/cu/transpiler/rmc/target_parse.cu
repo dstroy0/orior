@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // target_parse.cu: the folder that holds the rulesets. The reader of ruleset_core.h then reads their lines
 #include "platform/platform.h"
-#include "text/parsers/tree_folder.h"
+#include "file_defs/krs/ruleset_flat.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "target_internal.h"
 
 // The rulesets of the lanes, one a language. A process reads each once from its .krs file in
-// deps/base/includes/file_defs/table, or in the folder that $CYCLE_RULESETS names. The format is the comment that
+// includes/file_defs/table of base, or in the folder that $CYCLE_RULESETS names. The format is the comment that
 // the files of the rulesets open with.
 //
 // The code generator of each language names each bank of registers that it takes from. It names each register that it
@@ -20,8 +20,7 @@
 //
 // The code stores a form cut at its parameters. A write of one appends its pieces with each argument between them
 
-// the folder of the rulesets. It is $CYCLE_RULESETS where set. Otherwise it is deps/base/includes/file_defs/table
-// two folders above the folder of this file, in the tree of its build
+// the folder of the rulesets. It is $CYCLE_RULESETS where set. Otherwise it is the folder that base gives
 int ruleset_folder(char *folder, embed_word bytes)
 {
     char named[PLATFORM_ENVIRONMENT_BYTES];
@@ -31,7 +30,7 @@ int ruleset_folder(char *folder, embed_word bytes)
         return (length < bytes) &&
                (EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = named, .cap = bytes, .dst = folder) == length);
     }
-    return tree_folder_from(__FILE__, 4u, "deps/base/includes/file_defs/table", folder, bytes);
+    return ruleset_part_folder(folder, bytes);
 }
 
 unsigned int ruleset_find(const RulesetName *names, unsigned int count, const char *word)
