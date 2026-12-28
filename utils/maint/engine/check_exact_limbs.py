@@ -137,8 +137,8 @@ REPEATED_VALUES = (1, 2, 3, 4, 1, 2, 3, 4, 1, 2, 3, 4)
 WILL_NOT_FIT = 1
 NOT_DECIMAL = 2
 
-# The decimal grammar exact_integer.h documents, written as a regular expression. The C and
-# representation.exact each walk the text byte by byte. A regex shares no step with either. The
+# The decimal grammar exact_integer.h documents, written as a regular expression. The C walks the
+# text byte by byte. A regex shares no step with it. The
 # classes are ASCII by construction: [0-9] and the four padding bytes, with no \d or \s, which also
 # match Unicode digits and whitespace.
 GRAMMAR = re.compile(
@@ -149,8 +149,7 @@ GRAMMAR = re.compile(
 def constant(path, pattern):
     """One constant read out of a source file as text, with no import and no compile.
 
-    The read as text is by design. An import of the python module would make this file the same
-    implementation as its subject. A compile of the header would need a compiler, where a regular
+    The read as text is by design. A compile of the header would need a compiler, where a regular
     expression does the job.
     """
     with io.open(
@@ -161,35 +160,21 @@ def constant(path, pattern):
     return int(found.group(1)) if found else None
 
 
-def version_lock(out):
-    """Whether the two arms rest on the same contract.
+def contract_holds(out):
+    """Whether the limb count that the header declares holds the digit floor that it declares.
 
-    The C carries a limb count and a declared digit floor; the python side carries the scale of its
-    input. They are separate declarations of one number, and nothing in either file refers to the
-    other. They can drift apart silently. A drift makes the two arms disagree about values where
-    neither of them is wrong on its own. That is the hardest type of disagreement to read.
+    They are separate declarations, and nothing in the header computes one from the other.
 
-    Returns 1 where they agree, 0 where they do not.
+    Returns 1 where the width holds the floor, 0 where it does not.
     """
-    limbs = constant(
-        "deps/export/includes/base/exact_types/integers/exact_integer.h",
-        r"#define\s+ORIOR_EXACT_LIMBS\s+(\d+)",
-    )
-    floor = constant(
-        "deps/export/includes/base/exact_types/integers/exact_integer.h",
-        r"#define\s+ORIOR_EXACT_DIGITS\s+(\d+)",
-    )
-    scale = constant(
-        "archive/src/python/types/integers/exact.py", r"^SCALE_DIGITS\s*=\s*(\d+)"
-    )
+    header = "deps/export/includes/base/exact_types/integers/exact_integer_widths.h"
+    limbs = constant(header, r"#define\s+ORIOR_EXACT_LIMBS\s+(\d+)")
+    floor = constant(header, r"#define\s+ORIOR_EXACT_DIGITS\s+(\d+)")
 
-    if (limbs is None) or (floor is None) or (scale is None):
-        out.write("  could not read the contract constants from both sides\n")
+    if (limbs is None) or (floor is None):
+        out.write("  could not read the contract constants from the header\n")
         return 0
 
-    # The width has to hold the floor, and the python scale has to be the same floor. A python scale
-    # above the C floor would ingest values the C errors; below it, the two would disagree about
-    # what fits.
     held = 32 * limbs
     room = ((floor * 3322) // 1000) + 1
     if room > held:
@@ -198,16 +183,8 @@ def version_lock(out):
             % (floor, limbs, held, room)
         )
         return 0
-    if scale != floor:
-        out.write(
-            "  CONTRACT: python ingests at %d digits, C declares %d\n" % (scale, floor)
-        )
-        return 0
 
-    out.write(
-        "  contract: %d limbs, %d bits, %d digits declared on both sides\n"
-        % (limbs, held, floor)
-    )
+    out.write("  contract: %d limbs, %d bits, %d digits declared\n" % (limbs, held, floor))
     return 1
 
 
@@ -495,7 +472,7 @@ def main():
 
     # Checked after the rows. The report then puts a contract drift beside the disagreement that it
     # caused, and not in its place. Both are failures, and neither stands in for the other.
-    locked = version_lock(out)
+    held = contract_holds(out)
 
     if wrong:
         out.write("\n  DISAGREEMENTS (%d)\n" % len(wrong))
@@ -511,7 +488,7 @@ def main():
 
     out.write("  every row agrees with python integer arithmetic\n\n")
     out.flush()
-    return 0 if locked else 1
+    return 0 if held else 1
 
 
 if __name__ == "__main__":

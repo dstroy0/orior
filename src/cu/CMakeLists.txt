@@ -31,34 +31,53 @@ add_subdirectory("${ORIOR_ROOT}/deps/mmgr" deps/mmgr)
 include_directories(${ORIOR_ROOT}/includes ${ORIOR_ROOT}/deps/export/includes ${ORIOR_ROOT}/deps/base/includes ${ORIOR_ROOT}/src/cu
     ${ORIOR_ROOT}/deps/arto/includes ${ORIOR_ROOT}/deps/tessera/includes)
 
-# The platform of a program (deps/base/includes/platform) holds the pool, the owners and the calls into the system. The exact
-# types and the engine take their cells from that pool. The target orior_platform_library is that platform with no main,
-# for a library. The target orior_platform adds main and the process stage. Every executable links it and defines
-# program_main
-set(ORIOR_PLATFORM_TOP ${ORIOR_ROOT}/deps/export/includes/platform ${ORIOR_ROOT}/deps/base/includes/platform)
-set(ORIOR_PLATFORM_LIBRARY_SOURCES ${ORIOR_PLATFORM_TOP}/platform_pool.c ${ORIOR_PLATFORM_TOP}/platform_file.c
-    ${ORIOR_PLATFORM_TOP}/windows/platform_windows.c ${ORIOR_PLATFORM_TOP}/posix/platform_posix.c
-    ${ORIOR_PLATFORM_TOP}/posix/linux/platform_linux.c ${ORIOR_PLATFORM_TOP}/posix/macos/platform_macos.c
-    ${ORIOR_PLATFORM_TOP}/platform_shared.c)
+# The platform of a program holds the pool, the owners and the calls into the system. The exact types and the engine
+# take their cells from that pool. The lists here are the lists of deps/base/includes/platform/platform.sh. The target
+# orior_platform_library is that platform with no main, for a library. The target orior_platform adds main and the process
+# stage. Every executable links it and defines program_main
+set(ORIOR_PLATFORM_EXPORT ${ORIOR_ROOT}/deps/export/includes/platform)
+set(ORIOR_PLATFORM_BASE ${ORIOR_ROOT}/deps/base/includes/platform)
+set(ORIOR_PLATFORM_LIBRARY_SOURCES ${ORIOR_PLATFORM_EXPORT}/platform_pool.c ${ORIOR_PLATFORM_EXPORT}/platform_file.c
+    ${ORIOR_PLATFORM_EXPORT}/windows/platform_windows.c ${ORIOR_PLATFORM_EXPORT}/posix/platform_posix.c
+    ${ORIOR_PLATFORM_EXPORT}/posix/linux/platform_linux.c ${ORIOR_PLATFORM_EXPORT}/posix/macos/platform_macos.c
+    ${ORIOR_PLATFORM_EXPORT}/platform_shared.c
+    ${ORIOR_PLATFORM_EXPORT}/posix/linux/linux_calls.c ${ORIOR_PLATFORM_EXPORT}/posix/linux/linux_process_calls.c
+    ${ORIOR_PLATFORM_EXPORT}/posix/linux/linux_socket_calls.c ${ORIOR_PLATFORM_EXPORT}/posix/linux/linux_terminal_calls.c
+    ${ORIOR_PLATFORM_EXPORT}/posix/macos/macos_calls.c
+    ${ORIOR_PLATFORM_EXPORT}/posix/posix_kernel_shared.c ${ORIOR_PLATFORM_EXPORT}/posix/posix_zone.c
+    ${ORIOR_PLATFORM_EXPORT}/posix/posix_resolver.c)
+# The process stage is a set of objects, and the linker thus takes each of them. On Linux it adds the start of a program
+# with no C library, and the four calls of memory that a compiler emits
+set(ORIOR_PLATFORM_SOURCES ${ORIOR_PLATFORM_EXPORT}/platform_process.c)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND ORIOR_PLATFORM_SOURCES ${ORIOR_PLATFORM_EXPORT}/posix/linux/linux_runtime.c
+        ${ORIOR_ROOT}/deps/mmgr/src/config/mmgr_string_shim.c)
+    add_compile_options(-fno-math-errno -fno-stack-protector)
+    if(CMAKE_SYSTEM_PROCESSOR STREQUAL "aarch64")
+        add_compile_options(-mno-outline-atomics)
+    endif()
+endif()
 add_library(orior_platform_library STATIC ${ORIOR_PLATFORM_LIBRARY_SOURCES})
-target_include_directories(orior_platform_library PUBLIC ${ORIOR_PLATFORM_TOP})
+target_include_directories(orior_platform_library PUBLIC ${ORIOR_PLATFORM_EXPORT} ${ORIOR_PLATFORM_BASE})
 target_link_libraries(orior_platform_library PUBLIC mmgr_locus_carcerum_host mmgr_memoria_operor_host
     mmgr_cellularum_laboro_host mmgr_verba_scribo_host)
+add_library(orior_platform OBJECT ${ORIOR_PLATFORM_SOURCES})
+target_link_libraries(orior_platform PUBLIC orior_platform_library)
 if(WIN32)
     target_link_libraries(orior_platform_library PUBLIC synchronization)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_options(orior_platform INTERFACE -nostdlib -static)
 else()
     find_package(Threads REQUIRED)
     target_link_libraries(orior_platform_library PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 endif()
-add_library(orior_platform STATIC ${ORIOR_PLATFORM_TOP}/platform_process.c)
-target_link_libraries(orior_platform PUBLIC orior_platform_library)
 
 # The member of a run (deps/base/includes/file_defs/qry/writer/qry_member.h). A target compiles it where it writes a file through
 # the run's writer. It holds the calls, the run's shared memory and file for each system, and the reader of a query
 # file
 set(ORIOR_QRY_MEMBER_SOURCES ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/writer/qry_member.c ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/writer/qry_member_latest.c ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/writer/qry_member_files.c
     ${ORIOR_ROOT}/deps/base/includes/file_defs/ksg/ksg_seal.c ${ORIOR_ROOT}/deps/export/includes/base/whole_file/whole_file.c
-    ${ORIOR_PLATFORM_TOP}/windows/windows_qry_run.c ${ORIOR_PLATFORM_TOP}/posix/posix_qry_run.c
+    ${ORIOR_PLATFORM_BASE}/windows/windows_qry_run.c ${ORIOR_PLATFORM_BASE}/posix/posix_qry_run.c
     ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/qry_read.c)
 
 set(ORIOR_EXACT_PORTABLE_SOURCES ${ORIOR_ROOT}/deps/export/includes/base/exact_types/integers/exact_integer_add.c
@@ -296,11 +315,11 @@ else()
     target_link_libraries(orior_exact_arms INTERFACE orior_exact_portable)
 endif()
 
-add_executable(bench_exact_arms ${ORIOR_ROOT}/utils/bench/bench_exact_arms.c)
+add_executable(bench_exact_arms ${ORIOR_ROOT}/deps/base/utils/bench/bench_exact_arms.c)
 target_link_libraries(bench_exact_arms PRIVATE orior_exact_arms orior_exact_portable)
 target_compile_options(bench_exact_arms PRIVATE ${SIFT_WARNINGS})
 
-add_executable(bench_exact ${ORIOR_ROOT}/utils/bench/bench_exact.c)
+add_executable(bench_exact ${ORIOR_ROOT}/deps/base/utils/bench/bench_exact.c)
 target_link_libraries(bench_exact PRIVATE orior_exact_portable)
 target_compile_options(bench_exact PRIVATE ${SIFT_WARNINGS})
 

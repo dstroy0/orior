@@ -13,10 +13,8 @@ A directory with no membership rule collects whatever nobody had a better place 
 | ------------ | --------------------------------------------------------------------------------------------------------------- |
 | `catalog/`   | the example registry: issuing numbers, holding them, and finding an example whose description and code disagree |
 | `citations/` | what this work rests on and whether it is named: the mathematics registry and the corpus crossref               |
-| `corpus/`    | the private corpus's inventory, permission and signature                                                        |
 | `source/`    | tools that read source text as text, without running it                                                         |
 | `engine/`    | checks of one engine implementation against another                                                             |
-| `deps/`      | material brought in from outside this repository                                                                |
 | `tree/`      | what this repository itself contains and writes                                                                 |
 | `prose/`     | the writing in this tree, measured against human writing                                                        |
 | `texbuild/`  | building the theory research papers                                                                             |
@@ -40,14 +38,14 @@ A directory with no membership rule collects whatever nobody had a better place 
 
 ## Paths are walked to, never counted
 
-Each script here finds the repository with a walk up until it sees `archive/src/python`, and a guard stops it at the filesystem root:
+Each script here finds the repository with a walk up until it sees `src/cu/engine`, and a guard stops it at the filesystem root:
 
 ```python
 ROOT = os.path.dirname(os.path.abspath(__file__))
-while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "engine")):
+while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
     ROOT = os.path.dirname(ROOT)
 ```
 
-Thirty nine scripts counted parent directories, and a count fixes the distance of a script from the root. The move of `utils/maint/` into these categories moved each one of them, and would have broken all thirty nine at once. `docs_check` had the same defect twice over. It counted its own depth, and it listed prose roots that moved. It then read 188 files of 317, and still exited 0. A root that no longer exists now raises an error, and does not read as zero findings.
+A count of parent directories fixes the distance of a script from the root, and a move of the script breaks it. A root that does not exist raises an error, and does not read as zero findings.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>

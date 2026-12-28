@@ -9,7 +9,7 @@
 #
 #   `--from N` narrowest limb count to grade (default 2).
 #   `--to N`   widest limb count to grade (default 32768).
-#   `--gpu`    also build and grade the CUDA arm at each width, through build_gpu_arm.sh.
+#   `--gpu`    also build and grade the CUDA arm at each width, through build_gpu_arm.sh of base.
 #
 # Needs cmake, a C11 compiler and python on PATH. --gpu also needs what build_gpu_arm.sh needs:
 # nvcc and an MSVC host compiler on Windows. No network and no submodule.
@@ -132,9 +132,8 @@ while [ "$limbs" -le "$to" ]; do
         bin="$tree"
         [ -d "$tree/Release" ] && bin="$tree/Release"
 
-        # The checker reads the width from the rows' first line. Its contract check compares the
-        # header's defaults against python, and a build setting its own width leaves those defaults
-        # unchanged. The check holds at every width and still fails if either side's default drifts.
+        # The checker reads the width from the rows' first line. Its contract check reads the
+        # header's defaults, and a build that sets its own width leaves those defaults unchanged.
         if "$bin/bench_exact" > "$rows_file" 2>> "$log" \
            && python "$ROOT/utils/maint/engine/check_exact_limbs.py" "$rows_file" >> "$log" 2>&1; then
             rows="ok"
@@ -153,7 +152,7 @@ while [ "$limbs" -le "$to" ]; do
 
     if [ "$gpu" -eq 1 ]; then
         device="fail"
-        if bash "$ROOT/utils/maint/engine/build_gpu_arm.sh" --limbs "$limbs" --digits "$digits" \
+        if SHARED_OBJECTS_TOP="$ROOT" bash "$ROOT/deps/base/utils/maint/engine/build_gpu_arm.sh" --limbs "$limbs" --digits "$digits" \
                --positions "$positions" > "$tree.gpu.log" 2>&1; then
             device="ok"
         fi

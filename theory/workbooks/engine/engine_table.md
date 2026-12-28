@@ -956,10 +956,10 @@ The module is the exact qubit states in C at `examples/qasm/`. The qasm tests, `
 
 The algebra of each step and the run behind it are P1 to P8 of [query_protocol_table.md](https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/query_protocol_table.md). The code:
 
-- `query_put` and `query_interface_walk` are in `src/cu/transpiler/lstar/protocol/query/`
-- `hadamard_order` and `hadamard_links_read` are in `src/cu/transpiler/lstar/protocol/order/`
-- `gate_descent.c` is in `utils/test/src/cu/transpiler/lstar/protocol/`
-- `interface_sass_probe` is in `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/`
+- `query_put` and `query_interface_walk` are in `src/cu/transpiler/lstar/protocol/query/` of LStar
+- `hadamard_order` and `hadamard_links_read` are in `src/cu/transpiler/lstar/protocol/order/` of LStar
+- `gate_descent.c` is in `utils/test/src/cu/transpiler/lstar/protocol/` of LStar
+- `interface_sass_probe` is in `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/` of LStar
 
 What we know for certain:
 
@@ -1449,7 +1449,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - The first two files are `ptx.krs` and `c.krs`.
           - Ruled out: JSON, YAML, TOML and S-expressions, and `.reg`, the extension of the Windows registry.
         - **Stage 2a, the ruleset as data** (built and proved). There are n rulesets, each a `.krs` file whose first line is `krs 1`.
-          - A process reads them once, from `src/cu/transpiler/lstar/protocol/table/` or from the folder that `CYCLE_RULESETS` names (`src/cu/transpiler/rmc/target_parse.cu`).
+          - A process reads them once, from `includes/file_defs/table/` of base or from the folder that `CYCLE_RULESETS` names (`src/cu/transpiler/rmc/target_parse.cu`).
           - `CYCLE_RULESETS` names a folder, as `CYCLE_CACHE` does.
           - The six switches stay `CYCLE_RECORD_CHECK`, `CYCLE_RECORD_INTERPRET`, `CYCLE_RECORD_LTO`, `CYCLE_RECORD_NVRTC`, `CYCLE_RECORD_REPORT` and `CYCLE_RECORD_TTL`.
           - The entry types:
@@ -1496,7 +1496,7 @@ From the build plan ([build_plan.md](build_plan.md)):
           - `container_layout.{h,c}` holds the layout of a container as rows in a file: the offsets, widths, tags and names that a format uses. The emitter carries none of them.
           - `container_write.{h,c}` is one emitter for every container. It reads a layout file and writes what that layout describes. It carries over, as it is, what it does not understand.
           - `nvidia/elf64_nvidia.tsv` is one such layout, beside the cubin writer that reads it.
-          - The code generation is `src/cu/transpiler/rmc/`, and the rulesets are in `src/cu/transpiler/lstar/protocol/table/`. The emitter reads no device and loads no library.
+          - The code generation is `src/cu/transpiler/rmc/`, and the rulesets are in `includes/file_defs/table/` of base. The emitter reads no device and loads no library.
           - The `cycle/` runtime names the target through a `CycleTarget` from `cycle_target`: the hash of the operator block, the compute capability of the device, the version of NVRTC and the prelude.
           - It compiles, links, caches and launches what the emitter writes.
           - Every build of the engine compiles the emitter with it: `build_engine.sh`, `build_driver.sh`, `examples/qasm/build.sh`, `src/sims/run.sh` and the scripts of the twelve record and residual tests.

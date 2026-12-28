@@ -5310,3 +5310,5 @@ number	source
 0x14c0	deps/base/utils/test/src/cu/types/file_defs/qry/qry_rows_check.c
 0x14c1	deps/base/utils/test/src/cu/types/file_defs/qry/qry_settled_check.c
 0x14c2	deps/base/utils/test/src/cu/types/file_defs/who/who_check.c
+0x14c3	deps/base/utils/bench/bench_exact.c
+0x14c4	deps/base/utils/bench/bench_exact_arms.c

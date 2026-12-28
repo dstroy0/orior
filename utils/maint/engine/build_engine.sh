@@ -165,23 +165,12 @@ else
 fi
 
 # NAMED TARGETS AND NOT THE DEFAULT ALL. One bench in this directory does not compile with MSVC, and
-# thus a bare `cmake --build` fails on Windows while the engine itself builds fine. Measured
-# 2026-09-16 against MSVC 14.44:
+# thus a bare `cmake --build` fails on Windows while the engine itself builds fine:
 #
-#     bench_lattice   utils/bench/bench_lattice.c:500 onward needs C99 _Complex arithmetic. MSVC supplies
+#     bench_lattice   utils/bench/bench_lattice.c needs C99 _Complex arithmetic. MSVC supplies
 #                     the types without the operators, and rejects the declarations.
 #
-# It is older than this script, and is not on the path of the engine. The name here saves a new
-# search for it. A reader on Linux also learns that it should work there, and that this script
-# simply does not build it.
-#
-# bench_dispatch WAS ONCE ON THIS LIST for the same reason, and no longer belongs to it. It reached
-# CLOCK_MONOTONIC because its cycle counter gate tested __x86_64__ alone. GCC and Clang define it and
-# MSVC never does, and thus each MSVC build went to a POSIX substitute. The gate now carries the MSVC
-# definition, and the driver builds and runs here.
-#
-# orior_steer and orior_steer_arms WERE ONCE ON THIS LIST, and no longer exist. Both folded into
-# orior_kernel, the whole engine in one translation unit.
+# It is not on the path of the engine, and this script does not build it.
 echo "[*] building"
 for target in orior_kernel orior_kernel_counted orior_raster orior_render \
               orior_exact_portable orior_host shift_agreement_host \

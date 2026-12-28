@@ -599,16 +599,13 @@ utils/maint/engine/build_gpu_raster.ps1	12
 utils/maint/engine/check_arm_families.py	9
 utils/maint/engine/digest_exact_emit.py	11
 utils/maint/engine/emission_headers/sys/auxv.h	8
-utils/maint/engine/emit_crc_key.py	1
-utils/maint/engine/krs_nop_err.sh	5
 utils/maint/engine/measure_check.py	1
 utils/maint/engine/order_check.py	15
 utils/maint/engine/prose_fix_plan.sh	2
 utils/maint/engine/prose_mine.sh	1
 utils/maint/engine/prose_swap.py	3
 utils/maint/engine/tree_layout_check.py	6
-utils/maint/engine/verify_arm_asm.sh	14
-utils/maint/engine/verify_gpu_arch.sh	7
+utils/maint/engine/verify_arm_asm.sh	11
 utils/maint/hardware/batch_invariant.py	23
 utils/maint/hardware/compressor_test.py	19
 utils/maint/prose/ban_evidence.py	14
