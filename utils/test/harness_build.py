@@ -57,6 +57,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from utils.tools import findroot  # noqa: E402
 from utils.tools import toolchain_where  # noqa: E402
 
+import harness_change  # noqa: E402
 import harness_includes  # noqa: E402
 import harness_reaches  # noqa: E402
 import harness_move  # noqa: E402
@@ -1115,5 +1116,6 @@ def register(sub):
     p.set_defaults(fn=cmd_source_tidy)
     harness_rename.register(source)
     harness_move.register(source)
+    harness_change.register_source(source)
     harness_includes.register(source)
     harness_reaches.register(source)

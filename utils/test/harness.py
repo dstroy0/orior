@@ -50,7 +50,6 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     `harness.py lng prove`                the ladder cases and the matrix rows into theory/lng, and its Lean proofs built (harness_lng.py).
 
     `harness.py source ...`               the C sources read by the compiler and the linker's tools (harness_build.py).
-    `harness.py package [--check]`        the install bundle: imp, tab and the license texts archived, installed and removed (harness_package.py).
     `harness.py push`                     main rebased onto origin/main, the source table joined, and pushed (harness_push.py).
     `harness.py services up | status | down`  the servers that the CLI's suites sign in to, as containers of this
                                           machine's Docker: PostgreSQL, MySQL, MariaDB and an ssh hop (harness_services.py).
@@ -128,7 +127,6 @@ import harness_exact_types  # noqa: E402
 import harness_lng  # noqa: E402
 import harness_mirror  # noqa: E402
 import harness_wsl  # noqa: E402
-import harness_package  # noqa: E402
 import harness_push  # noqa: E402
 import harness_seal  # noqa: E402
 import harness_services  # noqa: E402
@@ -953,7 +951,7 @@ def build_parser():
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_arith, harness_build, harness_cli, harness_container, harness_corpora, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_example, harness_exact_types, harness_lng, harness_mirror, harness_package, harness_push, harness_seal, harness_services, harness_sonarqube, harness_window, harness_wsl):
+    for module in (harness_arith, harness_build, harness_cli, harness_container, harness_corpora, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_example, harness_exact_types, harness_lng, harness_mirror, harness_push, harness_seal, harness_services, harness_sonarqube, harness_window, harness_wsl):
         module.register(sub)
     return ap
 
