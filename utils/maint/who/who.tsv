@@ -5313,3 +5313,14 @@ number	source
 0x14c3	deps/base/utils/bench/bench_exact.c
 0x14c4	deps/base/utils/bench/bench_exact_arms.c
 0x14c5	deps/export/includes/platform/posix/linux/linux_clipboard_window.c
+0x14c6	examples/language/4_measure/dravidian_structure.c
+0x14c7	examples/language/4_measure/identity.c
+0x14c8	examples/language/language_report.c
+0x14c9	examples/language/language_report.h
+0x14ca	includes/compute/instrument/language_family/language_family.c
+0x14cb	includes/compute/instrument/language_family/language_family.h
+0x14cc	includes/compute/instrument/symbol_web/symbol_web.c
+0x14cd	includes/compute/instrument/symbol_web/symbol_web.h
+0x14ce	includes/compute/instrument/text_corpus/text_corpus.c
+0x14cf	includes/compute/instrument/text_corpus/text_corpus.h
+0x14d0	utils/test/includes/compute/instrument/symbol_web/symbol_web_test.c
