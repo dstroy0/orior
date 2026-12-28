@@ -133,7 +133,7 @@ LNG-4-016	live	examples/language/4_measure/evidential_pressure.py
 LNG-4-017	live	examples/language/4_measure/german_centuries.py
 LNG-4-018	live	examples/language/4_measure/german_variation.py
 LNG-4-019	live	examples/language/4_measure/head_tail_parts.py
-LNG-4-020	live	examples/language/4_measure/identity.py
+LNG-4-020	live	examples/language/4_measure/identity.c
 LNG-4-021	live	examples/language/4_measure/indic_common.py
 LNG-4-022	live	examples/language/4_measure/japanese_variation.py
 LNG-4-023	live	examples/language/4_measure/language_constant.py

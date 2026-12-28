@@ -1,0 +1,106 @@
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+"""harness.py example: an example in C compared with the same example in Python, line by line.
+
+    harness.py example compare language/4_measure/identity --texts FOLDER --as lang_french_1,lang_french_2,...
+
+        The Python example runs on the Python engine, both read from their commits into build/example_compare. The C
+        example runs through the build script of its folder, examples/<folder>/build_<folder>.sh. Both read one corpus
+        folder. It holds the texts of FOLDER of at least --least bytes, in the order of their names. Their new names are
+        the ones of --as. Without --texts, the folder is build/corpora.
+
+        The command prints each line that differs, and it fails where one does. The arguments after `--` go to both."""
+
+import difflib
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from utils.tools import findroot  # noqa: E402
+
+import harness_cli  # noqa: E402
+
+ROOT = findroot.root()
+# the commit that holds the Python engine, and the one that holds every Python example that imports it
+ENGINE = "c5f39d1f495146ba09c19b0707bbb272e6ab0513"
+SCRIPTS = "7de2f1a48"
+OUT = os.path.join(ROOT, "build", "example_compare")
+# the most lines of a difference that the command prints
+SHOWN = 40
+
+
+def archived(commit, path):
+    """`path` as `commit` holds it, written under the comparison folder."""
+    held = subprocess.run(["git", "-C", ROOT, "archive", "--format=tar", commit, path],
+                          capture_output=True, check=True, stdin=subprocess.DEVNULL)
+    with tarfile.open(fileobj=io.BytesIO(held.stdout)) as archive:
+        archive.extractall(OUT, filter="data")
+
+
+def engine_ready():
+    """The Python engine in the comparison folder, with the folder by which each example knows its root."""
+    if not os.path.isfile(os.path.join(OUT, "src", "python", "manifest.py")):
+        archived(ENGINE, "src/python")
+    os.makedirs(os.path.join(OUT, "src", "cu", "engine"), exist_ok=True)
+
+
+def corpora_ready(texts, names, least):
+    """The corpus folder of the comparison, filled with the texts under their names. The count of the texts."""
+    corpora = os.path.join(OUT, "build", "corpora")
+    shutil.rmtree(corpora, ignore_errors=True)
+    os.makedirs(corpora)
+    if texts is None:
+        texts = os.path.join(ROOT, "build", "corpora")
+        chosen = [(one, one) for one in sorted(os.listdir(texts))] if os.path.isdir(texts) else []
+    else:
+        long = [one for one in sorted(os.listdir(texts))
+                if one.endswith(".txt") and os.path.getsize(os.path.join(texts, one)) >= least]
+        chosen = [(one, name + ".txt") for one, name in zip(long, names)]
+    for one, name in chosen:
+        shutil.copyfile(os.path.join(texts, one), os.path.join(corpora, name))
+    return len(chosen)
+
+
+def lines_of(command, cwd):
+    """The exit code of a command and the lines of its output, with its errors on this command's own stream."""
+    done = subprocess.run(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+    return done.returncode, done.stdout.decode("utf-8", "replace").replace("\r\n", "\n").splitlines()
+
+
+def cmd_compare(a):
+    engine_ready()
+    script = "examples/%s.py" % a.name
+    archived(SCRIPTS, script)
+    count = corpora_ready(a.texts, a.names.split(",") if a.names else [], a.least)
+    corpora = os.path.join(OUT, "build", "corpora")
+    folder, name = a.name.split("/")[0], a.name.split("/")[-1]
+    python_code, python_lines = lines_of([sys.executable, os.path.join(OUT, script), *a.arguments], OUT)
+    build = "examples/%s/build_%s.sh" % (folder, folder)
+    c_code, c_lines = lines_of([harness_cli.bash(), build, name, corpora.replace("\\", "/"), *a.arguments], ROOT)
+    for side, lines in (("python", python_lines), ("c", c_lines)):
+        with io.open(os.path.join(OUT, "%s.%s.txt" % (name, side)), "w", encoding="utf-8", newline="\n") as handle:
+            handle.write("\n".join(lines) + "\n")
+    apart = list(difflib.unified_diff(python_lines, c_lines, "python", "c", lineterm="", n=0))
+    for line in apart[:SHOWN]:
+        print(line)
+    same = not apart and python_code == c_code
+    print("  example %s: %d texts, %d lines of Python, %d of C, exit %d and %d: %s"
+          % (a.name, count, len(python_lines), len(c_lines), python_code, c_code, "equal" if same else "DIFFERENT"))
+    return 0 if same else 1
+
+
+def register(sub):
+    group = sub.add_parser("example", help="an example in C compared with the same example in Python",
+                           description=__doc__).add_subparsers(dest="example_command", required=True)
+    p = group.add_parser("compare", help="both examples run on one corpus folder, and their lines compared")
+    p.add_argument("name", metavar="FOLDER/STAGE/NAME")
+    p.add_argument("--texts", metavar="FOLDER", help="a folder of .txt files to read as the corpora")
+    p.add_argument("--as", dest="names", metavar="NAME,...", help="the corpus name of each text, with no suffix")
+    p.add_argument("--least", type=int, default=90000, metavar="BYTES", help="the least size of a text (90000)")
+    p.add_argument("arguments", nargs="*", metavar="ARGUMENT", help="words that both examples take, after --")
+    p.set_defaults(fn=cmd_compare)

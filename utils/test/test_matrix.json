@@ -156,6 +156,14 @@
         "examples/game_theory"
       ]
     },
+    "language": {
+      "desc": "The language programs, built.",
+      "script": "examples/language/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/language"
+      ]
+    },
     "navier_stokes": {
       "desc": "The Navier-Stokes drivers, built.",
       "script": "examples/navier_stokes/test/run.sh",
@@ -640,6 +648,17 @@
       ],
       "tests": [
         "includes/compute/instrument/noise_detector"
+      ]
+    },
+    "symbol_web": {
+      "desc": "The symbol web and the text corpus on the host: the line ends, the cap, the bytes that are no character, equal counts, broken pairs, and a row left out.",
+      "script": "utils/test/includes/compute/instrument/symbol_web/symbol_web_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/symbol_web/*>",
+        "+<../includes/compute/instrument/text_corpus/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/symbol_web"
       ]
     },
     "climb_machine_paths": {

@@ -1,0 +1,80 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// symbol_web.h: which symbol follows which, as a square over the ranks of frequency.
+//
+// A rank is the place of a symbol in the order of its count, the most common first. Two symbols of one count keep the
+// order that the text gives them. A rank names the same thing in every language. Thus a Greek square and a Japanese
+// one compare with no translation.
+//
+// The ranks of a text serve every measurement here. Each one counts over the ranks, and reads no symbol again.
+//
+// The word web (word_web_corpus.h) is a different thing. It joins the forms of a corpus, and this counts the symbols
+// of a text
+#ifndef SYMBOL_WEB_H
+#define SYMBOL_WEB_H
+#include "embed_compiler_directives.h"
+
+EMBED_BEGIN_DECLS
+
+// The ranks of a text: the rank of the symbol at each place, and the count of each rank. The two arrays are cells of
+// the owner at `place`, which symbol_ranking_released gives back
+typedef struct
+{
+    unsigned int *ranks;
+    unsigned int count;
+    unsigned int *counts;
+    unsigned int distinct;
+    unsigned int place;
+} SymbolRanking;
+
+typedef struct
+{
+    const unsigned int *symbols;
+    unsigned int count;
+    unsigned int place;
+    SymbolRanking *ranking;
+} SymbolRankingCfg;
+
+// The ranks of `count` code points. 1, or 0 where a symbol is no code point or the pool cannot meet a cell. At 0 the
+// result holds no cell
+int symbol_ranking_made(const SymbolRankingCfg *args);
+void symbol_ranking_released(SymbolRanking *ranking);
+
+// The shares of the pairs into the `ranks` x `ranks` values of `web`. A row holds one rank of the first symbol, and a
+// column one rank of the second. A symbol of a rank past them has no place, and no pair crosses it. The
+// shares are of the whole square, which keeps a longer text at one scale. 1, or 0 where the text has no pair
+int symbol_web(const SymbolRanking *ranking, unsigned int ranks, double *web);
+
+// The share of each rank below `ranks` in the count of those ranks, into the `ranks` values of `shares`. A rank that
+// the text does not reach is 0. 1, or 0 where the text has no symbol
+int symbol_web_marginal(const SymbolRanking *ranking, unsigned int ranks, double *shares);
+
+// A measurement of one text, with the label that it must find
+typedef struct
+{
+    const double *values;
+    unsigned int label;
+} SymbolWebRow;
+
+// a row with no other row of any label, which finds no label
+#define SYMBOL_WEB_UNPLACED 0xFFFFFFFFu
+
+typedef struct
+{
+    const SymbolWebRow *rows;
+    unsigned int row_count;
+    unsigned int label_count;
+    unsigned int width;
+    unsigned int *found;
+    unsigned int place;
+} SymbolWebLeaveCfg;
+
+// Each row against the mean of the other rows of each label. The label of the nearest mean goes into `found`, and the
+// lower label where two are as near. A row never counts in its own mean. 1, or 0 where the pool cannot meet the mean
+int symbol_web_leave_one_out(const SymbolWebLeaveCfg *args);
+
+// the distance between two measurements of `width` values: the root of the sum of the squares of their differences
+double symbol_web_distance(const double *left, const double *right, unsigned int width);
+
+EMBED_END_DECLS
+#endif
