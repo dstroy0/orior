@@ -2,22 +2,22 @@
 
 **Purpose:** Measure how much of a game's result is still open after the choice of a move. Use four
 games that carry their own answer key. Show what a prune of the opponent's replies does to that number.
-**Scope:** `examples/game_theory/`, over [`src/python/includes/formats/representation/game/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/game),
-[`src/python/engine/analysis/measure/outcome_entropy.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure/outcome_entropy.py) and [`src/python/engine/analysis/measure/periodicity.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure/periodicity.py)
+**Scope:** `examples/game_theory/`. The rules of each game are in `game_chess.c`, `game_checkers.c`, `game_blackjack.c`
+and `game_poker.c`, the search is in `game_search.c`, and the exact shares are in `game_distribution.c`
 
 | stage         | script                                     | what it answers                                                            |
 | ------------- | ------------------------------------------ | -------------------------------------------------------------------------- |
-| `1_represent` | `four_games_one_protocol.py`               | what a position retains, and what six calls a game has to answer             |
-| `1_represent` | `reversi_positions.py`                     | a played board and the same pieces drawn, side by side                     |
-| `2_partition` | `what_the_branching_costs.py`              | how fast a position subdivides, and where enumeration stops being possible |
+| `1_represent` | `four_games_one_protocol.c`                | what a position retains, and what six calls a game has to answer             |
+| `1_represent` | `reversi_positions.c`                      | a played board and the same pieces drawn, side by side                     |
+| `2_partition` | `what_the_branching_costs.c`               | how fast a position subdivides, and where enumeration stops being possible |
 | `2_partition` | `board_width.cu`                           | Reversi returns 8; a grid with two axes of structure returns one of them   |
-| `3_reference` | `what_random_play_reaches.py`              | what the same position returns when nobody is trying                       |
-| `3_reference` | `position_null.py`                         | the departure is the flip rule, not the board                              |
-| `4_measure`   | `entropy_of_the_outcome_given_the_move.py` | H(Y\|X), and how many bits the choice of move is worth                     |
+| `3_reference` | `what_random_play_reaches.c`               | what the same position returns when nobody is trying                       |
+| `3_reference` | `position_null.c`                          | the departure is the flip rule, not the board                              |
+| `4_measure`   | `entropy_of_the_outcome_given_the_move.c`  | H(Y\|X), and how many bits the choice of move is worth                     |
 | `4_measure`   | `grundy_period.cu`                         | 383 of 383 readable subtraction games return their exact Grundy period     |
-| `4_measure`   | `rules_and_play.py`                        | the departure reads the rules and does not order the players               |
-| `5_sift`      | `survivorship_changes_the_question.py`     | what pruning the opponent's branches does to the quantity being reported   |
-| `6_oracle`    | `against_published_values.py`              | whether any of it matches what somebody else published                     |
+| `4_measure`   | `rules_and_play.c`                         | the departure reads the rules and does not order the players               |
+| `5_sift`      | `survivorship_changes_the_question.c`      | what pruning the opponent's branches does to the quantity being reported   |
+| `6_oracle`    | `against_published_values.c`               | whether any of it matches what somebody else published                     |
 | `6_oracle`    | `bouton_and_wythoff.cu`                    | Bouton 1901 and Wythoff 1907, off grids built without either               |
 | `6_oracle`    | `sturmian_convergents.cu`                  | what the period detector returns on a sequence with no period              |
 
@@ -113,8 +113,8 @@ where the dealer busts, and that single number checks the whole dealer rule.
 
 ## Played boards and impartial games
 
-Seven of the scripts read two more types of object, through `representation/game/board.py` and
-`representation/game/combinatorial.py`, and they are not the same type of evidence as each other.
+Seven of the programs read two more types of object, a played board (`board_play.c`) and an impartial game (the
+`.cu` programs). They are not the same type of evidence as each other.
 
 A **played board** is a position: a square is a point and the piece on it is its value. The null is
 the same pieces on the same squares in a drawn order. A board is the only corpus in this work where
@@ -165,7 +165,7 @@ resolved. A report of only `H_all` lets a bigger budget look like a more certain
 
 ## Where the one float is
 
-All upstream of the logarithm is exact. Outcome distributions are `fractions.Fraction`, built from
+All upstream of the logarithm is exact. Outcome distributions are fractions of exact integers, built from
 exact integer weights over deck counts and uniform move priors. The comparison of two distributions
 from different routes uses `==`, and not a tolerance. `log2` of a rational is irrational
 except at powers of two. The entropy is a float and carries sixteen digits.
@@ -174,8 +174,7 @@ That boundary comes as late as possible. Each probability printed beside an entr
 rational, and not a rounded copy. A reader who distrusts the entropy can recompute it.
 The quantity compared between conditionings is the distribution; the entropy is a summary of it.
 
-This subject uses no banned library anywhere: no numpy, scipy, sympy, mpmath, pandas, torch, jax,
-cupy, numba or sklearn. Python's own integers and `fractions.Fraction` carry all of it.
+This subject uses no library from outside the tree. The exact integers of `exact_types` carry all of it.
 
 ## Two routes or it does not ship
 
@@ -193,11 +192,11 @@ result. A sampled number that nobody can reproduce is not a measurement.
 ## Running one
 
 ```
-python examples/game_theory/6_oracle/against_published_values.py
-python examples/game_theory/5_sift/survivorship_changes_the_question.py
-python examples/game_theory/2_partition/what_the_branching_costs.py 5
-python examples/game_theory/3_reference/what_random_play_reaches.py 20000
-bash examples/game_theory/build_game_theory.sh grundy_period 10 4
+examples/game_theory/build_game_theory.sh against_published_values
+examples/game_theory/build_game_theory.sh survivorship_changes_the_question
+examples/game_theory/build_game_theory.sh what_the_branching_costs 5
+examples/game_theory/build_game_theory.sh what_random_play_reaches 20000
+examples/game_theory/build_game_theory.sh grundy_period 10 4
 ```
 
 Run stage six first. It is the positive control and takes a few seconds. If it fails, no other

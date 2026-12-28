@@ -2,7 +2,7 @@
 
 **Purpose:** Hold the settled parts of the first-move-advantage work apart from the open ones. Work picked
 up later then re-derives neither. **Scope:**
-`examples/game_theory/6_oracle/first_move_advantage.py`, over the game backend in
+`examples/game_theory/6_oracle/first_move_advantage.c`, over the game backend in
 [`src/python/includes/formats/representation/game/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/game) and the sift in [`src/python/engine/nbody/orior/sift/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/nbody/orior/sift).
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
@@ -10,11 +10,8 @@ up later then re-derives neither. **Scope:**
 Numbers here are exact rationals from the game backend enumeration, reproduced by the example named
 above. Where a figure is sampled it carries its trial count and seed.
 
-**Note.** The game backend (`representation/game/chess.py`, `rules.py`) and the sift
-(`sift/anchors.py`) cited below are byte-identical to the files every figure in this log was read
-from, and nothing in this log is rerun against them. `examples/game_theory/6_oracle/first_move_advantage.py`
-still imports `from representation.game import chess, rules`, and `kpk_value_of_move.py` and
-`krk_both_sides.py` beside it also import from that tree.
+**Note.** The figures of this log come from the game backend and the sift at the commit linked above. The three
+programs in `examples/game_theory/6_oracle/` give the same figures from the rules in `game_chess.c`.
 
 ## The question
 
@@ -61,7 +58,7 @@ forced to move loses. So first-move advantage is a property measured per positio
 
 ## Established results
 
-Reproduced by `examples/game_theory/6_oracle/first_move_advantage.py`:
+Reproduced by `examples/game_theory/6_oracle/first_move_advantage.c`:
 
 - **Bare kings**: exact draw by insufficient material, both windicators 0, signed difference 0. The
   control that the instrument can report no advantage.
@@ -77,8 +74,8 @@ Reproduced by `examples/game_theory/6_oracle/first_move_advantage.py`:
 
 ## The value of the move, proved exactly for K+P vs K
 
-Reproduced by `examples/game_theory/6_oracle/kpk_value_of_move.py`, which solves all 331352 legal
-K+P vs K positions by the win/draw/loss retrograde fixed point (about two to three minutes) and
+Reproduced by `examples/game_theory/6_oracle/kpk_value_of_move.c`, which solves all 331352 legal
+K+P vs K positions by the win/draw/loss retrograde fixed point (some seconds) and
 checks five positions against published endgame theory. All five match, and together they settle the
 theorem for this class:
 
@@ -95,7 +92,7 @@ a constant. The retrograde solve and the agreement with published theory are the
 
 ## The exact predictor plays both sides, K+R vs K
 
-Reproduced by `examples/game_theory/6_oracle/krk_both_sides.py` (about half a minute; the position
+Reproduced by `examples/game_theory/6_oracle/krk_both_sides.c` (some seconds; the position
 graph is folded by the eight board symmetries, valid because no pawn breaks them). The tablebase is
 extended with distance to mate and a move rule -- the winning side takes the move of least distance to
 mate, the losing side the max -- and the exact predictor then plays a whole game as both sides. K+R

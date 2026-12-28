@@ -2,9 +2,9 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Builds one game theory program of this folder for the device. It links the record machine of the engine, its
-# compiler and the tessera client. It then runs the program with the arguments after its name. The daemon goes beside
-# it.
+# Builds one game theory program of this folder and runs it with the arguments after its name. A program in C runs on
+# the host (host_example.sh). A .cu file runs on the device. It links the record machine of the engine, its compiler
+# and the tessera client, and the daemon goes beside it.
 #
 #   Usage:  bash examples/game_theory/build_game_theory.sh <program> [arguments]
 set -u
@@ -12,10 +12,15 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 PROGRAM="${1:-}"
+if [ -n "$PROGRAM" ] && ls "$HERE"/*/"$PROGRAM.c" > /dev/null 2>&1; then
+    source "$HERE/../host_example.sh"
+    host_example "$(cd "$HERE" && pwd -P)" "$@"
+    exit $?
+fi
 shift || true
 SOURCE="$(find "$HERE" -name "$PROGRAM.cu" | head -1)"
 if [ -z "$PROGRAM" ] || [ -z "$SOURCE" ]; then
-    echo "  usage: build_game_theory.sh <program> [arguments], a program being a .cu file of this folder"
+    echo "  usage: build_game_theory.sh <program> [arguments], a program being a .c or a .cu file of this folder"
     exit 2
 fi
 ENGINE="$TOP/src/cu/engine"

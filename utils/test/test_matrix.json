@@ -698,6 +698,16 @@
         "includes/compute/instrument/fourier"
       ]
     },
+    "exact_rational": {
+      "desc": "The exact fractions on the host: the four operations in lowest terms, the order, the digits, the nearest double, and an operation past the width.",
+      "script": "utils/test/includes/compute/instrument/exact_rational/exact_rational_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/exact_rational/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/exact_rational"
+      ]
+    },
     "climb_machine_paths": {
       "desc": "The paths of the climb machine, with the engine linked into the program. Seeded frames of blobs drift between frames. The machine stores three frames, climbs three pairs, then boxes, cores and measures them, and does the same over two more frames. It runs once with the land at the peak and once with the land by mass. Most climbers land on the leaf of their own blob, the extents equal the bounds on the host, and the answers of each path equal the signum of its case.",
       "script": "utils/test/src/cu/engine/nbody/climb_machine/climb_machine_paths_test.sh",

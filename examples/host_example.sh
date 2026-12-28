@@ -22,9 +22,9 @@ source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 
 # The instruments of the examples, each a folder of includes/compute/instrument with one source of its name
-HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate dimension_count dispersion fourier indic_text
-    interlinear_gloss language_family match_rate pcg64 shaped_field space_curve spectral_exponent symbol_entropy
-    symbol_web symmetric_eigen text_archive text_corpus text_marks treebank unicode_class unicode_form word_length
+HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate dimension_count dispersion exact_rational fourier
+    indic_text interlinear_gloss language_family match_rate pcg64 shaped_field space_curve spectral_exponent
+    symbol_entropy symbol_web symmetric_eigen text_archive text_corpus text_marks treebank unicode_class unicode_form word_length
     word_profile)
 
 # The example $2 of the folder $1, built and run with the arguments after its name. The sources that the examples share
@@ -61,7 +61,7 @@ host_example()
     sources+=("$TOP"/deps/base/includes/codecs/zip/zip_{archive,index}.c
         "$TOP/deps/export/includes/codecs/zip/zip_crc.c" "$TOP"/deps/export/includes/codecs/inflate/inflate*.c
         "$TOP/deps/export/includes/base/arith/arith.c" "$TOP/deps/export/includes/text/utf8/utf8.c"
-        "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}")
+        "${EXACT_TYPES_INTEGERS[@]}" "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}")
     HOST_EXAMPLE_WORDS=("${CC:-cc}" -std=c11 -O2 -Wall -Wextra -Wno-missing-field-initializers
         "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
     shared_objects_built HOST_EXAMPLE_WORDS "${sources[@]}" || return 1

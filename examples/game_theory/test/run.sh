@@ -8,8 +8,8 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 HERE="$(cd "$TEST/.." && pwd)"
 CHECKS=0
 FAILED=0
-for source in "$HERE"/*/*.cu; do
-    name="$(basename "$source" .cu)"
+for source in "$HERE"/*/*.c "$HERE"/*/*.cu; do
+    name="$(basename "${source%.*}")"
     CHECKS=$((CHECKS + 1))
     if BUILD_ONLY=1 bash "$HERE/build_game_theory.sh" "$name"; then
         echo "  ok   $name builds"
