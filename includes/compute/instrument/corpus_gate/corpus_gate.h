@@ -1,0 +1,73 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// corpus_gate.h: a text read with a check of its script.
+//
+// A measurement cannot say that its input is wrong. English inside a file of Telugu is a part of what Telugu looks like
+// to it. Between 1.8 and 30.0 percent of English in seven Indic texts put the two nearest languages the widest apart.
+// The answer must come from outside the measurement, and it comes from the names of Unicode.
+//
+// The name of the file gives the language, and a table gives its scripts. A text with no language in the table passes
+// with no check, and the result says so. A pass says that a text is in the script that it claims. It does not say that
+// the text is what it claims to be
+#ifndef CORPUS_GATE_H
+#define CORPUS_GATE_H
+#include "platform/platform.h"
+
+EMBED_BEGIN_DECLS
+
+// The least share of its own script that a text must have. A text below it is not the language that it claims
+#define CORPUS_GATE_FLOOR 0.55
+// the share from which a text is whole, and no call cuts it
+#define CORPUS_GATE_WHOLE 0.98
+// the least letters that a check needs
+#define CORPUS_GATE_LETTERS 500u
+
+typedef enum
+{
+    CORPUS_GATE_UNREAD = 0, // the system does not read the file, or the pool cannot meet a cell
+    CORPUS_GATE_UNKNOWN,    // the table has no language for the name
+    CORPUS_GATE_SHORT,      // too few letters for a check
+    CORPUS_GATE_PURE,       // at the whole share or above
+    CORPUS_GATE_REFUSED,    // below the floor, and the caller asked for no cut. There is no text
+    CORPUS_GATE_CUT_LOW,    // below the floor, and cut to its own script
+    CORPUS_GATE_CUT,        // above the floor, and cut to its own script
+    CORPUS_GATE_LEFT        // above the floor, and left as it is
+} CorpusGateAnswer;
+
+// The text that the gate gives, `count` code points at `symbols`, with the share of its own script before a cut. The
+// symbols are a cell of the owner at `place`, which corpus_gate_released gives back
+typedef struct
+{
+    CorpusGateAnswer answer;
+    unsigned int *symbols;
+    unsigned int count;
+    double share;
+    unsigned int place;
+} CorpusGateText;
+
+// The file, the most symbols to read from it or 0 for all, and 1 in `clean` where the gate can cut out what is foreign
+typedef struct
+{
+    const char *path;
+    unsigned int cap;
+    int clean;
+    unsigned int place;
+    CorpusGateText *text;
+} CorpusGateCfg;
+
+// The text of the file, checked. 1 where there is a text, or 0 where the file did not read or the gate refused it
+int corpus_gate_read(const CorpusGateCfg *args);
+void corpus_gate_released(CorpusGateText *text);
+
+// what the gate found in the file at `path`, in one line with no line end
+void corpus_gate_note_put(VerbaLinea *line, const char *path, const CorpusGateText *text);
+
+// The scripts of the language that the name of the file gives, a bit for each, or 0 where the table has none
+unsigned int corpus_gate_scripts(const char *path);
+
+// Every symbol outside `scripts` that is a letter, and every run of spaces, made one space, in place. No space stays at
+// either end. The count of the symbols that stay
+unsigned int corpus_gate_cut(unsigned int *symbols, unsigned int count, unsigned int scripts);
+
+EMBED_END_DECLS
+#endif

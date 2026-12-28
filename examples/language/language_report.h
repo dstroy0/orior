@@ -1,15 +1,40 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// language_report.h: the parts of a report that more than one language example writes
+// language_report.h: the parts of a report that more than one language example writes, and the square of one text
 #ifndef LANGUAGE_REPORT_H
 #define LANGUAGE_REPORT_H
 #include "compute/instrument/language_family/language_family.h"
 #include "platform/platform.h"
 
+// the answers of language_report_web
+#define LANGUAGE_WEB_NONE 0
+#define LANGUAGE_WEB_MADE 1
+#define LANGUAGE_WEB_NO_ROOM (-1)
+
+// The square of `ranks` ranks of a text into `web`: LANGUAGE_WEB_MADE, LANGUAGE_WEB_NONE where the text has no pair, or
+// LANGUAGE_WEB_NO_ROOM where the pool cannot meet the ranks
+int language_report_web(const unsigned int *symbols, unsigned int count, unsigned int ranks, unsigned int place,
+                        double *web);
+
+// The path of the file `prefix``name`.txt in `folder` into the `room` bytes of `path`. 1, or 0 where it does not fit
+int language_report_path(char *path, unsigned int room, const char *folder, const char *prefix, const char *name);
+
 // `value` to `decimals` digits, with spaces after it up to `columns`
 void language_report_number(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns);
 
+// `name` with spaces after it up to `columns`, and one space more
+void language_report_name(VerbaLinea *line, const char *name, unsigned int columns);
+
 // the distance of each language from each other one, a line for each language under a line of the names
 void language_report_distances(VerbaLinea *line, const LanguageFamilyCfg *family);
+
+// the distance between two rows of the languages
+double language_report_apart(const LanguageFamilyCfg *family, unsigned int one, unsigned int other);
+
+// the row of the language `name`, or the count of the rows where none has it
+unsigned int language_report_row(const LanguageFamilyCfg *family, const char *name);
+
+// The order of two rows by the bytes of their names, for a sort
+int language_report_row_order(const void *left, const void *right);
 
 #endif

@@ -50,16 +50,25 @@ def engine_ready():
 
 
 def corpora_ready(texts, names, least):
-    """The corpus folder of the comparison, filled with the texts under their names. The count of the texts."""
+    """The corpus folder of the comparison, filled with the texts under their names. Without `texts` it is a link to
+    build/corpora. The count of its files."""
     corpora = os.path.join(OUT, "build", "corpora")
-    shutil.rmtree(corpora, ignore_errors=True)
-    os.makedirs(corpora)
+    if os.path.islink(corpora) or (hasattr(os.path, "isjunction") and os.path.isjunction(corpora)):
+        os.unlink(corpora)
+    elif os.path.isdir(corpora):
+        shutil.rmtree(corpora)
+    os.makedirs(os.path.dirname(corpora), exist_ok=True)
     if texts is None:
-        texts = os.path.join(ROOT, "build", "corpora")
-        held = sorted(os.listdir(texts)) if os.path.isdir(texts) else []
-        for one in held:
-            shutil.copyfile(os.path.join(texts, one), os.path.join(corpora, one))
-        return len(held)
+        held = os.path.realpath(os.path.join(ROOT, "build", "corpora"))
+        os.makedirs(held, exist_ok=True)
+        if os.name == "nt":
+            import _winapi
+
+            _winapi.CreateJunction(held, corpora)
+        else:
+            os.symlink(held, corpora, target_is_directory=True)
+        return len(os.listdir(corpora))
+    os.makedirs(corpora)
     files = iter([one for one in sorted(os.listdir(texts)) if one.endswith(".txt")])
     made = 0
     for name in names:

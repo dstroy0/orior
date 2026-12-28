@@ -74,5 +74,19 @@ void text_corpus_released(TextCorpus *corpus);
 unsigned int text_corpus_symbols(const unsigned char *bytes, unsigned long long size, unsigned int *symbols,
                                  unsigned int cap);
 
+// One file, and the most symbols to read from it, or 0 for all
+typedef struct
+{
+    const char *path;
+    unsigned int cap;
+    unsigned int place;
+    unsigned int **symbols;
+    unsigned int *count;
+} TextCorpusFileCfg;
+
+// The symbols of one file into `symbols`, a cell of the owner at `place` that the caller gives back, and their count.
+// 1, or 0 where the system does not map the file or the pool cannot meet the cell. At 0 there is no cell
+int text_corpus_file(const TextCorpusFileCfg *args);
+
 EMBED_END_DECLS
 #endif

@@ -121,7 +121,7 @@ LNG-4-004	live	examples/language/4_measure/case_or_splitting.py
 LNG-4-005	live	examples/language/4_measure/category_or_inflection.py
 LNG-4-006	live	examples/language/4_measure/chicago_bibliography.py
 LNG-4-007	live	examples/language/4_measure/clean_dravidian.py
-LNG-4-008	live	examples/language/4_measure/click_characters.py
+LNG-4-008	live	examples/language/4_measure/click_letters.c
 LNG-4-009	live	examples/language/4_measure/cluster_branch.py
 LNG-4-010	live	examples/language/4_measure/cluster_profiles.py
 LNG-4-011	live	examples/language/4_measure/cross_corpus.py
@@ -139,9 +139,9 @@ LNG-4-022	live	examples/language/4_measure/japanese_variation.py
 LNG-4-023	live	examples/language/4_measure/language_constant.py
 LNG-4-024	live	examples/language/4_measure/language_convergence.py
 LNG-4-025	live	examples/language/4_measure/language_identity.py
-LNG-4-026	live	examples/language/4_measure/malagasy_test.py
+LNG-4-026	live	examples/language/4_measure/malagasy_test.c
 LNG-4-027	live	examples/language/4_measure/measure_drift.py
-LNG-4-028	live	examples/language/4_measure/nguni_test.py
+LNG-4-028	live	examples/language/4_measure/nguni_test.c
 LNG-4-029	live	examples/language/4_measure/onomatopoeia_overlap.py
 LNG-4-030	live	examples/language/4_measure/phoneme_lexer.py
 LNG-4-031	live	examples/language/4_measure/positional_ambiguity.py

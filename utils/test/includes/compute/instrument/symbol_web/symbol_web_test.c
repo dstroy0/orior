@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // symbol_web_test.c: the cases of the text corpus and of the symbol web that a corpus of real texts does not pin down.
 // The first are the line ends, the cut at the cap and the bytes that are no character. Then comes the order of two
-// symbols of one count, and a pair that a dropped symbol breaks. The last is a row alone in its label
+// symbols of one count, and a pair that a dropped symbol breaks. A row alone in its label comes next. The last are the
+// classes of Unicode and the gate of a corpus
+#include "../../../../../../includes/compute/instrument/corpus_gate/corpus_gate.h"
 #include "../../../../../../includes/compute/instrument/symbol_web/symbol_web.h"
 #include "../../../../../../includes/compute/instrument/text_corpus/text_corpus.h"
+#include "../../../../../../includes/compute/instrument/unicode_class/unicode_class.h"
 #include "platform/platform.h"
 
 #define TEST_PLACE platform_place_g_program_owner
@@ -123,6 +126,48 @@ static void test_leave_one_out(void)
     test_check(even && (found[0] == 0u), "the lower label takes a row that is as near to two");
 }
 
+static void test_classes(void)
+{
+    const UnicodeClass tamil = unicode_class(0x0B95u);
+    const UnicodeClass sign = unicode_class(0x0BBEu);
+    const UnicodeClass acute = unicode_class(0x0301u);
+    const UnicodeClass digit = unicode_class('7');
+    const UnicodeClass syllable = unicode_class(0xAC01u);
+    const UnicodeClass last = unicode_class(0x110000u);
+    test_check((tamil.script == UNICODE_SCRIPT_TAMIL) && (tamil.type == UNICODE_TYPE_LETTER), "a letter of Tamil");
+    test_check((sign.script == UNICODE_SCRIPT_TAMIL) && (sign.type == UNICODE_TYPE_OTHER_MARK),
+               "a vowel sign of Tamil is a mark that takes a place");
+    test_check((acute.script == UNICODE_SCRIPT_NONE) && (acute.type == UNICODE_TYPE_NONSPACING_MARK),
+               "an accent is a mark of no script");
+    test_check((digit.script == UNICODE_SCRIPT_NONE) && (digit.type == UNICODE_TYPE_OTHER), "a digit has no script");
+    test_check((syllable.script == UNICODE_SCRIPT_HANGUL) && (syllable.type == UNICODE_TYPE_LETTER),
+               "a syllable of Hangul");
+    test_check((last.script == UNICODE_SCRIPT_NONE) && (last.type == UNICODE_TYPE_OTHER),
+               "a value past the code points has no class");
+    test_check(unicode_space(0x3000u) && unicode_space(0x1Fu) && !unicode_space(0x200Bu), "the spaces of Unicode");
+}
+
+static void test_gate(void)
+{
+    const unsigned int latin = UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_LATIN);
+    const unsigned int tamil = UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_TAMIL);
+    test_check(corpus_gate_scripts("a/para_malayalam.txt") == UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_MALAYALAM),
+               "the longest language of a name is its language");
+    test_check(corpus_gate_scripts("a\\para2_malay.txt") == latin, "a shorter language of the same start");
+    test_check(corpus_gate_scripts("lang_serbian_12.txt") ==
+                   (latin | UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_CYRILLIC)),
+               "a language of two scripts");
+    test_check(corpus_gate_scripts("greek_iliad.txt") == UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_GREEK),
+               "a collection of one language");
+    test_check(corpus_gate_scripts("afr_zulu.txt") == 0u, "a prefix that the table does not have");
+    // two spaces, a Tamil letter, "ab", a Tamil letter with its vowel sign, a digit, "c", a space
+    unsigned int text[] = {' ', ' ', 0x0B95u, 'a', 'b', 0x0B95u, 0x0BBEu, '7', 'c', ' '};
+    const unsigned int kept = corpus_gate_cut(text, 10u, tamil);
+    test_check((kept == 5u) && (text[0] == 0x0B95u) && (text[1] == ' ') && (text[2] == 0x0B95u) &&
+                   (text[3] == 0x0BBEu) && (text[4] == '7'),
+               "a cut leaves one space for each foreign word and none at the ends");
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -130,6 +175,8 @@ int program_main(int argc, char **argv)
     test_symbols();
     test_ranking();
     test_leave_one_out();
+    test_classes();
+    test_gate();
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  symbol web: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

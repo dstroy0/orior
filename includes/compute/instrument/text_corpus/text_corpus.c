@@ -331,3 +331,31 @@ int text_corpus_read(const TextCorpusCfg *args)
     }
     return ok;
 }
+
+int text_corpus_file(const TextCorpusFileCfg *args)
+{
+    *args->symbols = EMBED_NULL;
+    *args->count = 0u;
+    unsigned long long size = 0ULL;
+    const unsigned char *const bytes = platform_file_mapped(args->path, &size);
+    if (bytes == EMBED_NULL)
+    {
+        return 0;
+    }
+    // a text holds no more symbols than bytes
+    const unsigned long long most = ((args->cap != 0u) && (args->cap < size)) ? args->cap : size;
+    const int fits = most <= 0xFFFFFFFFULL;
+    // The caller keeps the symbols past this call: the persistent tier
+    unsigned int *const symbols =
+        fits ? (unsigned int *)platform_cell_taken(most * EMBED_SIZEOF(unsigned int), args->place,
+                                                   PLATFORM_TIER_PERSISTENT)
+             : EMBED_NULL;
+    if (symbols != EMBED_NULL)
+    {
+        // Explicit cast to the width of a count, which `fits` holds the value to
+        *args->count = text_corpus_symbols(bytes, size, symbols, (unsigned int)most);
+        *args->symbols = symbols;
+    }
+    platform_file_unmapped(bytes, size);
+    return symbols != EMBED_NULL;
+}
