@@ -85,29 +85,49 @@ int language_report_row_order(const void *left, const void *right)
     return (differs == 0) ? 0 : ((differs < 0) ? -1 : 1);
 }
 
-void language_report_distances(VerbaLinea *line, const LanguageFamilyCfg *family)
+void language_report_table(VerbaLinea *line, const LanguageFamilyCfg *family, unsigned int name_columns,
+                           unsigned int cell_columns)
 {
     mmgr_line_put(line, "  ");
-    mmgr_line_put_columns(line, "", LANGUAGE_REPORT_NAME);
+    mmgr_line_put_columns(line, "", name_columns);
     for (unsigned int at = 0u; at < family->row_count; at += 1u)
     {
-        char name[LANGUAGE_REPORT_CELL + 1u];
-        VerbaLinea cut = mmgr_line_over(name, LANGUAGE_REPORT_CELL + 1u);
-        (void)mmgr_line_put_max(&cut, family->rows[at].name, LANGUAGE_REPORT_CELL);
+        char name[LANGUAGE_REPORT_NUMBER];
+        VerbaLinea cut = mmgr_line_over(name, LANGUAGE_REPORT_NUMBER);
+        (void)mmgr_line_put_max(&cut, family->rows[at].name, cell_columns);
         (void)mmgr_line_finish(&cut);
         mmgr_line_put(line, (at == 0u) ? " " : "  ");
-        mmgr_line_put_columns(line, name, LANGUAGE_REPORT_CELL);
+        mmgr_line_put_columns(line, name, cell_columns);
     }
     mmgr_line_ch(line, '\n');
     for (unsigned int one = 0u; one < family->row_count; one += 1u)
     {
         mmgr_line_put(line, "  ");
-        mmgr_line_put_columns(line, family->rows[one].name, LANGUAGE_REPORT_NAME);
+        mmgr_line_put_columns(line, family->rows[one].name, name_columns);
         for (unsigned int other = 0u; other < family->row_count; other += 1u)
         {
             mmgr_line_put(line, (other == 0u) ? " " : "  ");
-            language_report_number(line, language_report_apart(family, one, other), 4u, LANGUAGE_REPORT_CELL);
+            language_report_number(line, language_report_apart(family, one, other), 4u, cell_columns);
         }
         mmgr_line_ch(line, '\n');
+    }
+}
+
+void language_report_distances(VerbaLinea *line, const LanguageFamilyCfg *family)
+{
+    language_report_table(line, family, LANGUAGE_REPORT_NAME, LANGUAGE_REPORT_CELL);
+}
+
+void language_report_symbol(VerbaLinea *line, unsigned int symbol)
+{
+    // the marker of a first byte by the count of the bytes after it, which hold six bits each
+    static const unsigned int markers[4] = {0x00u, 0xC0u, 0xE0u, 0xF0u};
+    const unsigned int follows =
+        (symbol < 0x80u) ? 0u : ((symbol < 0x800u) ? 1u : ((symbol < 0x10000u) ? 2u : 3u));
+    // Explicit casts keep the low byte of each value, and no value has a bit past it
+    mmgr_line_ch(line, (char)(unsigned char)(markers[follows] | (symbol >> (6u * follows))));
+    for (unsigned int left = follows; left > 0u; left -= 1u)
+    {
+        mmgr_line_ch(line, (char)(unsigned char)(0x80u | ((symbol >> (6u * (left - 1u))) & 0x3Fu)));
     }
 }

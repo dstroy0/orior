@@ -168,6 +168,42 @@ static void test_gate(void)
                "a cut leaves one space for each foreign word and none at the ends");
 }
 
+// 2,004 symbols of "aab" over and over: of the pairs, aa, ab and ba each take a third
+static void test_deep(void)
+{
+    static const SymbolWebOrder orders[] = {{1u, 2u}, {2u, 2u}, {3u, 2u}};
+    static unsigned int text[2004];
+    static unsigned int ranks[2004];
+    static unsigned int counts[2] = {1336u, 668u};
+    for (unsigned int at = 0u; at < 2004u; at += 1u)
+    {
+        text[at] = ((at % 3u) == 2u) ? 1u : 0u;
+        ranks[at] = text[at];
+    }
+    SymbolRanking ranking = {.ranks = ranks, .count = 2004u, .counts = counts, .distinct = 2u};
+    double runs[14];
+    test_check(symbol_web_deep_width(orders, 3u) == 14ULL, "the width is the sum of the ranks to each order");
+    symbol_web_deep(&ranking, orders, 3u, runs);
+    test_check((runs[0] == (1336.0 / 2004.0)) && (runs[2] == (668.0 / 2003.0)) && (runs[3] == (668.0 / 2003.0)) &&
+                   (runs[4] == (667.0 / 2003.0)) && (runs[5] == 0.0),
+               "the shares of the symbols and of the pairs");
+    // aab is 001, aba is 010 and baa is 100
+    test_check((runs[6u + 1u] == (668.0 / 2002.0)) && (runs[6u + 2u] == (667.0 / 2002.0)) &&
+                   (runs[6u + 4u] == (667.0 / 2002.0)) && (runs[6u] == 0.0),
+               "a run of three is the number of its ranks");
+    ranking.count = 1000u;
+    symbol_web_deep(&ranking, orders, 2u, runs);
+    test_check((runs[0] != 0.0) && (runs[2] == 0.0) && (runs[3] == 0.0), "999 runs of an order have no share");
+    // four pairs, one of each, are what the frequencies give alone
+    static unsigned int even[] = {0u, 0u, 1u, 1u, 0u};
+    const SymbolRanking balanced = {.ranks = even, .count = 5u, .counts = counts, .distinct = 2u};
+    double web[4];
+    double sums[4];
+    symbol_web_structural(&balanced, 2u, 0.5, web, sums);
+    test_check((web[0] == 0.0) && (web[1] == 0.0) && (web[2] == 0.0) && (web[3] == 0.0),
+               "pairs that follow the frequencies are zero");
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -177,6 +213,7 @@ int program_main(int argc, char **argv)
     test_leave_one_out();
     test_classes();
     test_gate();
+    test_deep();
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  symbol web: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

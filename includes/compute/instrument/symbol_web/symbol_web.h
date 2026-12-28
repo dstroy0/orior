@@ -49,6 +49,29 @@ int symbol_web(const SymbolRanking *ranking, unsigned int ranks, double *web);
 // the text does not reach is 0. 1, or 0 where the text has no symbol
 int symbol_web_marginal(const SymbolRanking *ranking, unsigned int ranks, double *shares);
 
+// An order of a run and the ranks that it keeps
+typedef struct
+{
+    unsigned int order;
+    unsigned int ranks;
+} SymbolWebOrder;
+
+// the least runs of an order that have a share. An order with fewer is 0 everywhere
+#define SYMBOL_WEB_RUNS_LEAST 1000u
+
+// the values that the `count` orders take: the sum of the ranks raised to each order
+unsigned long long symbol_web_deep_width(const SymbolWebOrder *orders, unsigned int count);
+
+// The share of each run of symbols in the runs of its length, the orders one after another, into `runs`. The place of a
+// run is its ranks as the digits of a number in the base of the ranks. A run counts where every symbol of it has a rank
+// below the ranks
+void symbol_web_deep(const SymbolRanking *ranking, const SymbolWebOrder *orders, unsigned int count, double *runs);
+
+// How far each pair is from what its two frequencies give alone, as a logarithm of base 2, into the `ranks` x `ranks`
+// values of `web`. Every cell starts at `smooth`, which gives a pair that the text does not have a finite value.
+// `sums` is room for twice the ranks
+void symbol_web_structural(const SymbolRanking *ranking, unsigned int ranks, double smooth, double *web, double *sums);
+
 // A measurement of one text, with the label that it must find
 typedef struct
 {

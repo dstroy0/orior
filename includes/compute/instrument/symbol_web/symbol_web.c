@@ -241,3 +241,87 @@ int symbol_web_leave_one_out(const SymbolWebLeaveCfg *args)
     platform_cell_released(mean, args->place);
     return 1;
 }
+
+static unsigned long long symbol_web_order_width(const SymbolWebOrder *order)
+{
+    unsigned long long width = 1ULL;
+    for (unsigned int at = 0u; at < order->order; at += 1u)
+    {
+        width *= order->ranks;
+    }
+    return width;
+}
+
+unsigned long long symbol_web_deep_width(const SymbolWebOrder *orders, unsigned int count)
+{
+    unsigned long long width = 0ULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        width += symbol_web_order_width(&orders[at]);
+    }
+    return width;
+}
+
+void symbol_web_deep(const SymbolRanking *ranking, const SymbolWebOrder *orders, unsigned int count, double *runs)
+{
+    double *grid = runs;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        const unsigned long long width = symbol_web_order_width(&orders[at]);
+        const unsigned int ranks = orders[at].ranks;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = grid, .bytes = (embed_word)width * EMBED_SIZEOF(double), .val = 0u);
+        // the place of the run that ends here: a symbol moves each digit up one, and the remainder drops the oldest
+        unsigned long long run = 0ULL;
+        unsigned int length = 0u;
+        unsigned int total = 0u;
+        for (unsigned int place = 0u; place < ranking->count; place += 1u)
+        {
+            const unsigned int rank = ranking->ranks[place];
+            run = (rank < ranks) ? (((run * ranks) + rank) % width) : 0ULL;
+            length = (rank < ranks) ? (length + 1u) : 0u;
+            if (length >= orders[at].order)
+            {
+                grid[run] += 1.0;
+                total += 1u;
+            }
+        }
+        const double share = (total >= SYMBOL_WEB_RUNS_LEAST) ? (double)total : 0.0;
+        for (unsigned long long cell = 0ULL; cell < width; cell += 1ULL)
+        {
+            grid[cell] = (share != 0.0) ? (grid[cell] / share) : 0.0;
+        }
+        grid = &grid[width];
+    }
+}
+
+void symbol_web_structural(const SymbolRanking *ranking, unsigned int ranks, double smooth, double *web, double *sums)
+{
+    const unsigned long long cells = (unsigned long long)ranks * ranks;
+    double *const down = sums;
+    double *const across = &sums[ranks];
+    for (unsigned long long at = 0ULL; at < cells; at += 1ULL)
+    {
+        web[at] = smooth;
+    }
+    for (unsigned int at = 1u; at < ranking->count; at += 1u)
+    {
+        const unsigned int first = ranking->ranks[at - 1u];
+        const unsigned int second = ranking->ranks[at];
+        if ((first < ranks) && (second < ranks))
+        {
+            web[((unsigned long long)first * ranks) + second] += 1.0;
+        }
+    }
+    double total = 0.0;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sums, .bytes = (embed_word)ranks * 2u * EMBED_SIZEOF(double), .val = 0u);
+    for (unsigned long long at = 0ULL; at < cells; at += 1ULL)
+    {
+        down[at / ranks] += web[at];
+        across[at % ranks] += web[at];
+        total += web[at];
+    }
+    for (unsigned long long at = 0ULL; at < cells; at += 1ULL)
+    {
+        web[at] = arith_log2((web[at] * total) / (down[at / ranks] * across[at % ranks]));
+    }
+}

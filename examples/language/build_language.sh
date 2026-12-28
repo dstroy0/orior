@@ -34,7 +34,8 @@ if [ -z "$PROGRAM" ]; then
 fi
 
 "${CC:-cc}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/$NAME" "$PROGRAM" \
-    "$HERE/language_report.c" "$TOP/includes/compute/instrument/language_family/language_family.c" \
+    "$HERE/language_sources.c" "$HERE/language_report.c" \
+    "$TOP/includes/compute/instrument/language_family/language_family.c" \
     "$TOP/includes/compute/instrument/corpus_gate/corpus_gate.c" \
     "$TOP/includes/compute/instrument/unicode_class/unicode_class.c" \
     "$TOP/includes/compute/instrument/symbol_web/symbol_web.c" \

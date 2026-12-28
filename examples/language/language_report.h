@@ -28,6 +28,13 @@ void language_report_name(VerbaLinea *line, const char *name, unsigned int colum
 // the distance of each language from each other one, a line for each language under a line of the names
 void language_report_distances(VerbaLinea *line, const LanguageFamilyCfg *family);
 
+// The same table with `name_columns` for a name at the start of a line, and `cell_columns` for a distance
+void language_report_table(VerbaLinea *line, const LanguageFamilyCfg *family, unsigned int name_columns,
+                           unsigned int cell_columns);
+
+// a code point as UTF-8
+void language_report_symbol(VerbaLinea *line, unsigned int symbol);
+
 // the distance between two rows of the languages
 double language_report_apart(const LanguageFamilyCfg *family, unsigned int one, unsigned int other);
 

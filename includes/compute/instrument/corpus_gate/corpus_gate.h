@@ -59,6 +59,10 @@ typedef struct
 int corpus_gate_read(const CorpusGateCfg *args);
 void corpus_gate_released(CorpusGateText *text);
 
+// The check of a text that the caller read, by the name of its file at `path`. The caller sets the symbols and their
+// count, and a cut writes over them. 1, or 0 where the gate refuses the text
+int corpus_gate_checked(CorpusGateText *text, const char *path, int clean);
+
 // what the gate found in the file at `path`, in one line with no line end
 void corpus_gate_note_put(VerbaLinea *line, const char *path, const CorpusGateText *text);
 

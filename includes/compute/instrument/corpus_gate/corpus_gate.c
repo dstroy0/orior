@@ -232,19 +232,9 @@ static double corpus_gate_share(const CorpusGateText *text, unsigned int scripts
     return (held != 0u) ? ((double)own / (double)held) : 0.0;
 }
 
-int corpus_gate_read(const CorpusGateCfg *args)
+int corpus_gate_checked(CorpusGateText *text, const char *path, int clean)
 {
-    CorpusGateText *const text = args->text;
-    *text = (CorpusGateText){.answer = CORPUS_GATE_UNREAD, .place = args->place};
-    if (!text_corpus_file(&(TextCorpusFileCfg){.path = args->path,
-                                               .cap = args->cap,
-                                               .place = args->place,
-                                               .symbols = &text->symbols,
-                                               .count = &text->count}))
-    {
-        return 0;
-    }
-    const unsigned int scripts = corpus_gate_scripts(args->path);
+    const unsigned int scripts = corpus_gate_scripts(path);
     if (scripts == 0u)
     {
         text->answer = CORPUS_GATE_UNKNOWN;
@@ -258,18 +248,34 @@ int corpus_gate_read(const CorpusGateCfg *args)
         return 1;
     }
     const int low = text->share < CORPUS_GATE_FLOOR;
-    if (args->clean)
+    if (clean)
     {
         text->count = corpus_gate_cut(text->symbols, text->count, scripts);
         text->answer = low ? CORPUS_GATE_CUT_LOW : CORPUS_GATE_CUT;
         return 1;
     }
     text->answer = low ? CORPUS_GATE_REFUSED : CORPUS_GATE_LEFT;
-    if (low)
+    return !low;
+}
+
+int corpus_gate_read(const CorpusGateCfg *args)
+{
+    CorpusGateText *const text = args->text;
+    *text = (CorpusGateText){.answer = CORPUS_GATE_UNREAD, .place = args->place};
+    if (!text_corpus_file(&(TextCorpusFileCfg){.path = args->path,
+                                               .cap = args->cap,
+                                               .place = args->place,
+                                               .symbols = &text->symbols,
+                                               .count = &text->count}))
+    {
+        return 0;
+    }
+    const int passed = corpus_gate_checked(text, args->path, args->clean);
+    if (!passed)
     {
         corpus_gate_released(text);
     }
-    return !low;
+    return passed;
 }
 
 void corpus_gate_note_put(VerbaLinea *line, const char *path, const CorpusGateText *text)
