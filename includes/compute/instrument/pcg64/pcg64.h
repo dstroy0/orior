@@ -34,12 +34,18 @@ embed_u32 pcg64_half(Pcg64 *draw);
 // a whole number from 0 to `most`, each as likely, as Generator.integers draws it
 embed_u32 pcg64_to(Pcg64 *draw, embed_u32 most);
 
+// a number from 0 to below 1, as Generator.random draws it
+double pcg64_unit(Pcg64 *draw);
+
+// a number of the normal distribution with mean 0 and deviation 1, as Generator.standard_normal draws it
+double pcg64_normal(Pcg64 *draw);
+
 // the values in a drawn order, as Generator.shuffle and Generator.permutation draw it
 void pcg64_shuffled(Pcg64 *draw, unsigned int *values, unsigned int count);
 
 // `size` places of `population`, each one time at most, as Generator.choice(population, size, replace=False) gives
-// them. `places` has room for the population, and the answer is where the `size` places start in it. It is EMBED_NULL
-// where numpy uses its other method: a population of 10,000 or fewer, or a size of a fiftieth of it or less
+// them. `places` has room for the population and the size together. The answer is where the `size` places start in
+// it, or EMBED_NULL where the size is above the population
 unsigned int *pcg64_chosen(Pcg64 *draw, unsigned int population, unsigned int size, unsigned int *places);
 
 EMBED_END_DECLS

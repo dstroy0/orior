@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pcg64.c: the seed sequence, the step of the state and the draws below a bound
 #include "pcg64.h"
+#include "base/arith/arith.h"
+#include "pcg64_normal_tables.h"
 
 // the constants of SeedSequence
 #define SEED_POOL 4u
@@ -17,7 +19,8 @@
 #define PCG64_BY_HIGH 0x2360ED051FC65DA4ULL
 #define PCG64_BY_LOW 0x4385DF649FCCF645ULL
 
-// the bounds within which numpy draws a choice from a shuffled tail
+// numpy shuffles a whole population above the first bound where the size is above a fiftieth of it. Else it draws by
+// the method of Floyd (1987)
 #define PCG64_POPULATION_LEAST 10000u
 #define PCG64_POPULATION_PER_SIZE 50u
 
@@ -166,12 +169,84 @@ void pcg64_shuffled(Pcg64 *draw, unsigned int *values, unsigned int count)
     }
 }
 
+double pcg64_unit(Pcg64 *draw)
+{
+    // the upper 53 bits of a word over 2 to the 53
+    return (double)(pcg64_word(draw) >> 11u) * (1.0 / 9007199254740992.0);
+}
+
+// a place past the edge of the last layer, by the method of Marsaglia (1964)
+static double pcg64_normal_tail(Pcg64 *draw)
+{
+    double across = 0.0;
+    double down = 0.0;
+    do
+    {
+        across = -arith_log1p(-pcg64_unit(draw)) / PCG64_NORMAL_EDGE;
+        down = -arith_log1p(-pcg64_unit(draw));
+    } while ((down + down) <= (across * across));
+    return PCG64_NORMAL_EDGE + across;
+}
+
+double pcg64_normal(Pcg64 *draw)
+{
+    for (;;)
+    {
+        const embed_u64 word = pcg64_word(draw);
+        const unsigned int at = (unsigned int)(word & 0xFFULL);
+        const embed_u64 number = (word >> 9u) & 0x000FFFFFFFFFFFFFULL;
+        const Pcg64NormalLayer *const layer = &s_pcg64_normal_layers[at];
+        const double place = (double)number * layer->scale;
+        const double value = ((word & 0x100ULL) != 0ULL) ? -place : place;
+        if (number < layer->inside)
+        {
+            return value;
+        }
+        if (at == 0u)
+        {
+            const double past = pcg64_normal_tail(draw);
+            return (((number >> 8u) & 1ULL) != 0ULL) ? -past : past;
+        }
+        const double above = s_pcg64_normal_layers[at - 1u].height - layer->height;
+        if (((above * pcg64_unit(draw)) + layer->height) < arith_exp(-0.5 * value * value))
+        {
+            return value;
+        }
+    }
+}
+
+// The method of Floyd. `marks` has a 1 at each place that the walk took. A place that comes again gives the last one of
+// the walk in its stead
+static void pcg64_floyd(Pcg64 *draw, unsigned int population, unsigned int size, unsigned int *marks,
+                        unsigned int *drawn)
+{
+    for (unsigned int at = 0u; at < population; at += 1u)
+    {
+        marks[at] = 0u;
+    }
+    for (unsigned int at = 0u; at < size; at += 1u)
+    {
+        const unsigned int last = (population - size) + at;
+        const unsigned int place = pcg64_to(draw, last);
+        drawn[at] = (marks[place] != 0u) ? last : place;
+        marks[drawn[at]] = 1u;
+    }
+    for (unsigned int at = size; at > 1u; at -= 1u)
+    {
+        pcg64_exchanged(drawn, at - 1u, pcg64_to(draw, at - 1u));
+    }
+}
+
 unsigned int *pcg64_chosen(Pcg64 *draw, unsigned int population, unsigned int size, unsigned int *places)
 {
-    if ((size > population) || (population <= PCG64_POPULATION_LEAST) ||
-        (size <= (population / PCG64_POPULATION_PER_SIZE)))
+    if (size > population)
     {
         return EMBED_NULL;
+    }
+    if ((population <= PCG64_POPULATION_LEAST) || (size <= (population / PCG64_POPULATION_PER_SIZE)))
+    {
+        pcg64_floyd(draw, population, size, places, &places[population]);
+        return &places[population];
     }
     for (unsigned int at = 0u; at < population; at += 1u)
     {

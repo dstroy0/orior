@@ -2,13 +2,13 @@
 
 ## The shortest way to start
 
-Every example takes the path to your data and prints what it found. There is nothing to set up first and no model to train.
+Every example takes the path to your data and prints what it found. The script builds the example with your C compiler and then runs it. There is no model to train.
 
 ```sh
-python examples/any_corpus/4_measure/head_and_tail.py yours.sym
+examples/any_corpus/build_any_corpus.sh head_and_tail yours.sym
 ```
 
-A `.sym` file has one symbol per line. Any sequence works: characters, words, byte values, note numbers, residue names. The measure never learns what a symbol means, and it can't tell one subject from another.
+A `.sym` file has one symbol in each byte. Any sequence works: characters, words, byte values, note numbers, residue names. The measure never learns what a symbol means, and it can't tell one subject from another.
 
 If you run an example with no argument, it prints how to use it and stops.
 

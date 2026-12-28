@@ -118,8 +118,9 @@ BitVolumeAnswer bit_volume_gap(const BitVolumeCfg *args, double *gap)
         return bit_volume_measured(&counts, args->width, usable, gap);
     }
     // the cell goes back at the end of this call: the temporary tier
-    unsigned int *const places = (unsigned int *)platform_cell_taken(
-        (unsigned long long)usable * EMBED_SIZEOF(unsigned int), args->place, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const places = (unsigned int *)platform_cell_taken(((unsigned long long)usable + BIT_VOLUME_POINTS) *
+                                                                         EMBED_SIZEOF(unsigned int),
+                                                                     args->place, PLATFORM_TIER_TEMPORARY);
     if (places == EMBED_NULL)
     {
         return BIT_VOLUME_NO_ROOM;

@@ -26,7 +26,7 @@ typedef struct
 
 static Pcg64TestCtx s_test;
 static unsigned int s_symbols[TEST_SYMBOLS];
-static unsigned int s_places[TEST_POPULATION];
+static unsigned int s_places[TEST_POPULATION + TEST_CHOSEN];
 
 static void test_check(int holds, const char *what)
 {
@@ -86,9 +86,14 @@ static void test_draws(void)
     test_check((places != EMBED_NULL) && test_same(places, chosen, 4u) &&
                    test_same(&places[TEST_CHOSEN - 4u], chosen_last, 4u),
                "a choice with no place two times");
-    test_check((pcg64_chosen(&draw, 10000u, 1000u, s_places) == EMBED_NULL) &&
-                   (pcg64_chosen(&draw, TEST_POPULATION, 400u, s_places) == EMBED_NULL),
-               "a choice that numpy draws by its other method has no answer");
+    static const unsigned int few[] = {571u, 30u, 128u, 43u, 393u, 245u, 473u, 526u, 351u, 354u, 534u, 392u};
+    static const unsigned int thin[] = {13707u, 1251u, 16568u, 11366u, 10289u};
+    pcg64_seeded(&draw, TEST_SEED);
+    test_check(test_same(pcg64_chosen(&draw, 700u, 12u, s_places), few, 12u), "a choice from a small population");
+    pcg64_seeded(&draw, TEST_SEED);
+    test_check(test_same(pcg64_chosen(&draw, TEST_POPULATION, 5u, s_places), thin, 5u),
+               "a small choice from a large one");
+    test_check(pcg64_chosen(&draw, 5u, 6u, s_places) == EMBED_NULL, "no choice is larger than its population");
 }
 
 static void test_eigen(void)

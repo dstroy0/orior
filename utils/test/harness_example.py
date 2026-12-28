@@ -9,7 +9,11 @@
         folder. The .txt files of FOLDER fill it in the order of their names, each text joined from the next files up
         to --least bytes. The texts take the names of --as. Without --texts, the folder is build/corpora.
 
-        A script that reads another folder of build/, such as build/papers, takes its name in --folder.
+        A script that reads another folder of build/, such as build/papers, takes its name in --folder. One that reads
+        no folder has --alone, and the C example then gets the arguments alone.
+
+        An old example can call the engine in a form that its commit does not have. A pair of texts in --replace then
+        changes the first to the second in the Python example before it runs.
 
         The command prints each line that differs, and it fails where one does. The arguments after `--` go to both."""
 
@@ -98,12 +102,21 @@ def cmd_compare(a):
     script = "examples/%s.py" % a.name
     # a script can import another one of its folder
     archived(a.script, os.path.dirname(script))
+    for old, new in a.replace:
+        path = os.path.join(OUT, script)
+        with io.open(path, encoding="utf-8", newline="") as handle:
+            text = handle.read()
+        if old not in text:
+            sys.exit("stopped: %s has no %r" % (script, old))
+        with io.open(path, "w", encoding="utf-8", newline="") as handle:
+            handle.write(text.replace(old, new))
     count = corpora_ready(a.folder, a.texts, a.names.split(",") if a.names else [], a.least)
     corpora = os.path.join(OUT, "build", a.folder)
     folder, name = a.name.split("/")[0], a.name.split("/")[-1]
     python_code, python_lines = lines_of([sys.executable, os.path.join(OUT, script), *a.arguments], OUT)
     build = "examples/%s/build_%s.sh" % (folder, folder)
-    c_code, c_lines = lines_of([harness_cli.bash(), build, name, corpora.replace("\\", "/"), *a.arguments], ROOT)
+    read = [] if a.alone else [corpora.replace("\\", "/")]
+    c_code, c_lines = lines_of([harness_cli.bash(), build, name, *read, *a.arguments], ROOT)
     for side, lines in (("python", python_lines), ("c", c_lines)):
         with io.open(os.path.join(OUT, "%s.%s.txt" % (name, side)), "w", encoding="utf-8", newline="\n") as handle:
             handle.write("\n".join(lines) + "\n")
@@ -125,6 +138,9 @@ def register(sub):
     p.add_argument("--folder", default="corpora", metavar="NAME", help="the folder of build/ to read (corpora)")
     p.add_argument("--as", dest="names", metavar="NAME,...",
                    help="the corpus name of each text, .txt where it has no suffix")
+    p.add_argument("--alone", action="store_true", help="the C example takes no folder")
+    p.add_argument("--replace", nargs=2, action="append", default=[], metavar=("OLD", "NEW"),
+                   help="a text of the Python example to change before it runs")
     p.add_argument("--script", default=SCRIPTS, metavar="COMMIT",
                    help="the commit of the Python example (%s)" % SCRIPTS)
     p.add_argument("--least", type=int, default=90000, metavar="BYTES", help="the least size of a text (90000)")

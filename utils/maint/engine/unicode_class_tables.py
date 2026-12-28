@@ -76,6 +76,19 @@ def lower_runs():
     return runs
 
 
+def hidden_runs():
+    """(first, last) for each run of code points that show nothing. The first one starts at 0."""
+    runs = []
+    for point in range(POINTS):
+        if chr(point).isprintable():
+            continue
+        if runs and runs[-1][1] == point - 1:
+            runs[-1][1] = point
+        else:
+            runs.append([point, point])
+    return runs
+
+
 def main():
     out = OUT
     if len(sys.argv) == 3 and sys.argv[1] == "--out":
@@ -116,6 +129,12 @@ def main():
     lines += ["#define UNICODE_LOWER_RUNS %du" % len(lower),
               "static const UnicodeLowerRun s_unicode_lower_runs[UNICODE_LOWER_RUNS] = {"]
     lines += ["    {0x%06Xu, 0x%06Xu, %du, %d}," % tuple(run) for run in lower]
+    hidden = hidden_runs()
+    lines += ["};", "", "// the code points from `first` to `last`, which show nothing", "typedef struct", "{",
+              "    unsigned int first;", "    unsigned int last;", "} UnicodeHiddenRun;", "",
+              "#define UNICODE_HIDDEN_RUNS %du" % len(hidden),
+              "static const UnicodeHiddenRun s_unicode_hidden_runs[UNICODE_HIDDEN_RUNS] = {"]
+    lines += ["    {0x%06Xu, 0x%06Xu}," % tuple(run) for run in hidden]
     lines += ["};", "", "#endif", ""]
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as handle:

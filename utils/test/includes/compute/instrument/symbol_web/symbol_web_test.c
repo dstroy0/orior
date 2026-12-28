@@ -373,6 +373,17 @@ static void test_lower(void)
                "a code point as UTF-8");
 }
 
+static void test_printable(void)
+{
+    test_check(unicode_printable(' ') && unicode_printable(0xE9u) && unicode_printable(0x4E2Du) &&
+                   unicode_printable(0x1F600u),
+               "what a reader sees prints");
+    test_check(!unicode_printable(0u) && !unicode_printable('\n') && !unicode_printable(0xA0u) &&
+                   !unicode_printable(0xADu) && !unicode_printable(0x2028u) && !unicode_printable(0x10FFFFu) &&
+                   !unicode_printable(0x110000u),
+               "a control, a separator and a place with no character do not");
+}
+
 static void test_tree(void)
 {
     // items at 0, 1, 10 and 12: the first two join at 1, the last two at 2, and the groups at 10.5
@@ -529,6 +540,7 @@ int program_main(int argc, char **argv)
     test_bytes();
     test_profiles();
     test_lower();
+    test_printable();
     test_tree();
     test_distinct();
     test_forms();

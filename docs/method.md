@@ -35,7 +35,7 @@ The sift and the oracle sit on either side. The sift throws out candidates, and 
 | `sift`           | the sound filter, a necessary condition over any index set                                         |
 | `oracle`         | agreement with ground truth that somebody else published                                           |
 
-Each part is a name you can import. The file [`src/python/manifest.tsv`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/manifest.tsv) lists them, along with `instrument` and `render`. Each row gives the name a program imports and the path under `src/python/` that provides it. A program adds `src/python/` to its path and imports `manifest` first.
+The instruments are C modules in [`includes/compute/instrument/`](https://github.com/dstroy0/orior/tree/main/includes/compute/instrument), one folder for each. The header of a module says what it measures and what it cannot measure. A program includes that header, and the build script of its folder of examples links the module. [`examples/host_example.sh`](https://github.com/dstroy0/orior/blob/main/examples/host_example.sh) lists the modules that every example can call.
 
 Only `representation` knows what the object is. Everything after it sees just points and values, and one instrument reads every subject. Seven subjects have their own directories under `representation`: `atom`, `game`, `particle`, `picture`, `sound`, `structure` and `text`. `representation.constants` works out the natural constants, each one two different ways that have to agree.
 

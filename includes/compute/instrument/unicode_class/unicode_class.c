@@ -31,8 +31,22 @@ UnicodeClass unicode_class(unsigned int point)
 int unicode_space(unsigned int point)
 {
     return ((point >= 0x09u) && (point <= 0x0Du)) || ((point >= 0x1Cu) && (point <= 0x20u)) || (point == 0x85u) ||
-           (point == 0xA0u) || (point == 0x1680u) || ((point >= 0x2000u) && (point <= 0x200Au)) ||
-           (point == 0x2028u) || (point == 0x2029u) || (point == 0x202Fu) || (point == 0x205Fu) || (point == 0x3000u);
+           (point == 0xA0u) || (point == 0x1680u) || ((point >= 0x2000u) && (point <= 0x200Au)) || (point == 0x2028u) ||
+           (point == 0x2029u) || (point == 0x202Fu) || (point == 0x205Fu) || (point == 0x3000u);
+}
+
+int unicode_printable(unsigned int point)
+{
+    unsigned int low = 0u;
+    unsigned int high = UNICODE_HIDDEN_RUNS;
+    while ((low + 1u) < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const int past = s_unicode_hidden_runs[middle].first > point;
+        high = past ? middle : high;
+        low = past ? low : middle;
+    }
+    return (point <= 0x10FFFFu) && (point > s_unicode_hidden_runs[low].last);
 }
 
 unsigned int unicode_lower(unsigned int point, unsigned int lower[2])

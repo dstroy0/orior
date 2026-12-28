@@ -164,6 +164,14 @@
         "examples/language"
       ]
     },
+    "any_corpus": {
+      "desc": "The programs on any corpus, built.",
+      "script": "examples/any_corpus/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/any_corpus"
+      ]
+    },
     "navier_stokes": {
       "desc": "The Navier-Stokes drivers, built.",
       "script": "examples/navier_stokes/test/run.sh",
@@ -673,6 +681,21 @@
       ],
       "tests": [
         "includes/compute/instrument/pcg64"
+      ]
+    },
+    "fourier": {
+      "desc": "The Fourier transform on the host against the sum that defines it, and what stands on it: the curves through a set, the exponent of a field with a known one, the count of the dimensions, the entropy of blocks and the normal draws.",
+      "script": "utils/test/includes/compute/instrument/fourier/fourier_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/fourier/*>",
+        "+<../includes/compute/instrument/space_curve/*>",
+        "+<../includes/compute/instrument/spectral_exponent/*>",
+        "+<../includes/compute/instrument/shaped_field/*>",
+        "+<../includes/compute/instrument/dimension_count/*>",
+        "+<../includes/compute/instrument/symbol_entropy/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/fourier"
       ]
     },
     "climb_machine_paths": {
