@@ -47,7 +47,7 @@
 //               and the store refuses.
 //
 //     address_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/cubin_safe_internal.h"
 

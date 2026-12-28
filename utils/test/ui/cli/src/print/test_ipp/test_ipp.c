@@ -10,7 +10,7 @@
 // its printers, accepts a job and cancels one. The server tests run where ORIOR_CUPS names a server as host:port
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/print/ipp.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

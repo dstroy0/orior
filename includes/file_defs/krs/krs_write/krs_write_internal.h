@@ -10,7 +10,7 @@
 #include "../../../compute/transpiler/transpiler_word_web/transpiler_word_web_calls.h"
 #include "../../kernel_blob/forms_blob.h"
 #include "../../ksc/ksc.h"
-#include "../../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "../../vendor_writer_run.h"
 #include "frame_forms.h"
 

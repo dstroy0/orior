@@ -5,7 +5,7 @@
 // since the last call (gui_given.c)
 #ifndef GUI_GIVEN_H
 #define GUI_GIVEN_H
-#include "../../../includes/base/bounds/bounds.h"
+#include "base/bounds/bounds.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiGivenCfg GuiGivenCfg;

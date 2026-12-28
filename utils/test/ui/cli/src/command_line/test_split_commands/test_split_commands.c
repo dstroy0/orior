@@ -6,9 +6,9 @@
 //
 // The views are the tree's own, on the files of a tree of the case
 #include "includes/develop/editor/view.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
-#include "includes/window/frame.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
+#include "window/frame.h"
 #include "ui/cli/src/command_line/split_commands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

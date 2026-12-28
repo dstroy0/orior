@@ -9,7 +9,7 @@
 // (codegen_core.h)
 
 #include "../../../../includes/compute/transpiler/transpiler_machine_ir_types/transpiler_machine_ir_types_calls.h"
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "target.h"
 
 #include "schema_forms.h"

@@ -8,8 +8,8 @@
 //
 // Every mode that puts questions runs them through the airlock, and the decoder reads a pair run's log back into the
 // bridge. This file reads the words and gives the settings, and pairs_modes.c runs the modes
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "pairs_internal.h"
 

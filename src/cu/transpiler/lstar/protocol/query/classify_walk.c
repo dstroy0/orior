@@ -8,8 +8,8 @@
 //
 // The program reads every number as hexadecimal. It passes a line before it queries the next address. An address that
 // ends the process ends it with every line before it already passed. The interface reads where the walk stopped.
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "query_put.h"

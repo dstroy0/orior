@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_linux_watch.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/platform/posix/linux/linux_watch.c
+// deps/base/includes/platform/posix/linux/linux_watch.c
 //
 // The cases call the watch of the system through the library, as each system builds its own. Thus they hold on macOS
 // and Windows too, where the system's calls refuse a root that does not fit
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

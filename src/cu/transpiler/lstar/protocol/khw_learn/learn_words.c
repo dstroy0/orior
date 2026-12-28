@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // learn_words.c: the words of the command line of the learner (learn_words.h)
 #include "learn_words.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 int khw_learn_words_read(int count, char **word, KhwLearnWords *read)

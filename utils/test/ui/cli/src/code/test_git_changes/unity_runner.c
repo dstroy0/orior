@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
-#include "includes/text/document/document.h"
+#include "base/pool/pool.h"
+#include "text/document/document.h"
 #include "includes/develop/editor/view.h"
-#include "includes/program/command_line/commands.h"
-#include "includes/text/typed.h"
+#include "program/command_line/commands.h"
+#include "text/typed.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/editor/files.h"
 

@@ -5,7 +5,7 @@
 // the whole order. The calls hold no state (skeleton_slot_order.c)
 #ifndef R2D_SKELETON_SLOT_ORDER_H
 #define R2D_SKELETON_SLOT_ORDER_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 typedef struct R2dSkeletonSlotOrderCfg R2dSkeletonSlotOrderCfg;

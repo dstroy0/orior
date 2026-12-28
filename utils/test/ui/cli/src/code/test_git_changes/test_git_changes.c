@@ -9,11 +9,11 @@
 //
 // The source compiles here too, under a stand-in of the pool's guard that refuses the temporary or movable cell a case
 // names
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/editor/view.h"
-#include "includes/program/command_line/commands.h"
-#include "includes/text/document/document.h"
-#include "includes/text/typed.h"
+#include "program/command_line/commands.h"
+#include "text/document/document.h"
+#include "text/typed.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/editor/files.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

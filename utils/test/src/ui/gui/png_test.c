@@ -5,7 +5,7 @@
 // image fits the bound with its shape, and a pixel is the mean of its box by alpha. A bad signature, CRC, end, filter
 // or critical chunk refuses as no PNG. An image past the max side and a raster too small refuse as too large, and a
 // refusal leaves the raster as it was
-#include "../../../../../includes/formats/png/png.h"
+#include "formats/png/png.h"
 #include "../../../../../ui/cli/src/editor/archive.h"
 #include "../cli/cli_check.h"
 

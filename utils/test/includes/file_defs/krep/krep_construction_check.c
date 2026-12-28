@@ -6,7 +6,7 @@
 // krep_io.c whole.
 //
 //     utils/test/includes/file_defs/krep/krep_construction_check.sh
-#include "../../../../../includes/file_defs/krep/krep_io.c"
+#include "file_defs/krep/krep_io.c"
 
 #define CHECK_ROOM (1u << 18u)
 #define CHECK_LEAVES 40u

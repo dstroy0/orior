@@ -3,10 +3,10 @@
 // What the tower_*.cu pieces share: its includes, types and the functions one piece calls in another
 #ifndef TOWER_INTERNAL_H
 #define TOWER_INTERNAL_H
-#include "../../../../../includes/codecs/tower/tower_lifting.h"
-#include "../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
+#include "codecs/tower/tower_lifting.h"
+#include "compute/tessera/tessera_job.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../engine_config.h"
 #include "tower.h"
 

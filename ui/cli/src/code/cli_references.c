@@ -8,15 +8,15 @@
 //
 // A worker of the servers' jobs searches the tree into a table of its own, and the thread of the window goes on. The
 // table then lands, and the window's thread puts it in the place of the one before
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "references.h"

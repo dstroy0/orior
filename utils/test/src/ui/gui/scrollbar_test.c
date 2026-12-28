@@ -6,8 +6,8 @@
 //
 // A drag of the thumb to a place puts the line there in view. The scrollbar draws the thumb with round ends, and the
 // arrows with it. A layout at the same scale and direction retains the masks that it made
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/scrollbar.h"
+#include "window/block.h"
+#include "window/scrollbar.h"
 #include "../cli/cli_check.h"
 
 // the color that fills the raster before the scrollbar draws, which no part of the palette has

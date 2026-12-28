@@ -4,7 +4,7 @@
 // (skeleton_reach.c)
 #ifndef R2D_SKELETON_REACH_H
 #define R2D_SKELETON_REACH_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/bake.h"
 #include "skeleton_bone_fact.h"
 

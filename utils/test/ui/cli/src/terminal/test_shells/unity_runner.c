@@ -3,13 +3,13 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_types.h"
-#include "includes/base/pool/pool.h"
-#include "includes/text/document/document.h"
+#include "base/pool/pool.h"
+#include "text/document/document.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/terminal/shells.h"
 #include "includes/develop/terminal/terminal_tabs.h"
 #include "includes/develop/terminal/xterm.h"
-#include "includes/program/machine/state.h"
+#include "program/machine/state.h"
 #include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/terminal/keys.h"
 

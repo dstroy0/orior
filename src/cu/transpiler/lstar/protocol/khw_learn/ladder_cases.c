@@ -3,7 +3,7 @@
 // ladder_cases.c: the cases of the ladder and the relation that a question answers over them (ladder_cases.h)
 #include "ladder_cases.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 // The cases that the program reads a relation over, written once. They are every two-word case of every relation of
 // the ladder that is no measure, in both orders, each once. Then come the candidates: each such relation, with its

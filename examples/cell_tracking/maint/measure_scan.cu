@@ -1,5 +1,5 @@
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -34,7 +34,7 @@ A second run on the same FILE adds to the modules and to the header. Its plan ca
     short	r2d_game_picks_has
 
 A `job` is a function of FILE with no parameter that changes the state. It stays, and a module runs it through the job ring
-of the state machine (includes/base/job_ring). `entries` lets a call of the header leave where it has more lines than that,
+of the state machine (deps/base/includes/base/job_ring). `entries` lets a call of the header leave where it has more lines than that,
 and `short` lets one leave by its name. One that another function of FILE calls leaves too. FILE keeps such a call with one statement.
 
 A module never calls the header of FILE. The command writes each such call as one of the function that left, and it
@@ -427,7 +427,7 @@ class Part:
                     "    void (*%s)(void *context);\n" % member for member in self.jobs.values()) + "} %s;\n\n" % self.job_kind + head[place:]
             head = head.replace("} %s;" % self.kind, "    const %s *jobs;\n} %s;" % (self.job_kind, self.kind), 1)
             first = head.index('#include "../')
-            head = head[:first] + '#include "../../../includes/base/job_ring/job_ring.h"\n' + head[first:]
+            head = head[:first] + '#include "../../../deps/base/includes/base/job_ring/job_ring.h"\n' + head[first:]
         end = head.rindex("#endif")
         files[self.header] = head[:end].rstrip("\n") + "\n" + "".join(
             "\n" + self.comment_of(name) + texts[name][0] + ";" for name in self.functions

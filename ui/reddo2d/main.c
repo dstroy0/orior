@@ -6,10 +6,10 @@
 // it opens the window at the largest whole scale of the view that fits three quarters of that monitor, and runs it. A
 // save under the folder of the game gives back the cells of the play and takes them again. The frame and the window
 // stay. As the window closes, it writes the record and gives each cell back
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/base/pool/pool.h"
-#include "../../includes/base/system_calls/query_calls.h"
-#include "../../includes/base/system_calls/system_calls.h"
+#include "base/arith/arith.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/query_calls.h"
+#include "base/system_calls/system_calls.h"
 #include "../../includes/reddo/icon/reddo_icon.h"
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/game_internal.h"

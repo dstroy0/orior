@@ -3,10 +3,10 @@
 // test_symbols_complete.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/symbols_complete.c
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/code/symbols_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

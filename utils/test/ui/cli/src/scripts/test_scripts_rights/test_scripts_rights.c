@@ -20,9 +20,9 @@
 // host refuses a program that starts does not list.
 //
 // A host past its memory ends, and the next ask starts it again. A quiet stops the host
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/json_tree/json_tree.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
 #include "ui/cli/src/scripts/scripts.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -15,7 +15,7 @@
 
 #include "sim_camera.h"
 
-#include "../../../../../../includes/codecs/kcr/compression.h"
+#include "codecs/kcr/compression.h"
 #include "../../../../../cu/engine/analysis/tower/tower.h"
 
 #define ROOT_KEY 0x524F4F54ULL

@@ -7,10 +7,10 @@
 // job of the marks' ring then puts the cell in the table of the sets. The table is a static array at
 // CLI_SCRIPTS_MARKED. Only a job of the ring reads and writes it. The editor reads the marks of the lines in view once
 // for each frame
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/sort/sort.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "base/sort/sort.h"
+#include "text/messages/messages.h"
 #include "scripts_internal.h"
 
 // One set: the plugin's id, the file's path from the tree's top, the cell of its marks and their count

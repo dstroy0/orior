@@ -29,7 +29,7 @@
 //              leaves the machine. A new encoding of a stored shape leaves the stored form as it is.
 //
 //     round_related_check <the .khw of the part>
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -4,7 +4,7 @@
 // statements of its keys. The calls hold no state (skeleton_sheet_pick.c)
 #ifndef R2D_SKELETON_SHEET_PICK_H
 #define R2D_SKELETON_SHEET_PICK_H
-#include "../../../includes/platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/box_select.h"
 #include "skeleton_sheet_row.h"
 

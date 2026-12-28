@@ -8,7 +8,7 @@
 // before version 3.8 has no place, and the box of the setup pose closes it.
 //
 // A file that does not read keeps the folder of the images of its head, and a binary gives the byte of its refusal
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/spine.h"
 #include "../../../../../../includes/reddo/reddo2d/spine_binary_internal.h"
 #include "../../../ui/cli/cli_check.h"

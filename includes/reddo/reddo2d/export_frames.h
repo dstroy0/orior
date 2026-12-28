@@ -5,7 +5,7 @@
 // frame draws once, and its pixels stay in the pool as a deflate stream until the pack (export_frames.c)
 #ifndef REDDO2D_EXPORT_FRAMES_H
 #define REDDO2D_EXPORT_FRAMES_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "atlas_pack.h"
 
 typedef struct ExportFramesCfg ExportFramesCfg;

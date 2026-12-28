@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_window_hands.c: the cases of the sources named below.
 // Each function of the sources gets a case that shows what it does. The sources:
-// includes/window/pointer_words.c
-// includes/window/window_hands.c
+// deps/window/includes/window/pointer_words.c
+// deps/window/includes/window/window_hands.c
 //
 // The caller here has no window. It reads the words, drives the pointer, and reads the inputs on the queue
-#include "includes/base/system_calls/system_calls.h"
-#include "includes/window/window_hands.h"
+#include "base/system_calls/system_calls.h"
+#include "window/window_hands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define WORDS(...)                                                                                                     \

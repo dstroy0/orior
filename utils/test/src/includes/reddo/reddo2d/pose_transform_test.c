@@ -4,8 +4,8 @@
 // property of the target to a property of the bone, with an offset of each, a scale and a bound. The target and the
 // bone each go by their parent or by the world. The formulas of its runtimes give each number of
 // the check
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
 

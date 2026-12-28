@@ -34,7 +34,7 @@
 //   seeded      The seed of a wide parameter is that LDC, and a set without its class gives no seed.
 //
 //     tables_read_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/seed.h"
 

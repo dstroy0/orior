@@ -21,7 +21,7 @@
 // CLI_DEFINITIONS_ROWS, give one row of the refusal and its reason in place of the rows
 #ifndef CLI_DEFINITIONS_H
 #define CLI_DEFINITIONS_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliDefinitionsCfg CliDefinitionsCfg;

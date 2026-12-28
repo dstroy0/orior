@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/sift.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/sift.h"
 #include "unity.h"
 
 /*=======External Functions This Runner Calls=====*/

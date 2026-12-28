@@ -11,7 +11,7 @@
 //
 // The text of a form comes from the machine file (sass_text_placed), and no name of an operation is here. A form that
 // the part answers later goes to the part with no change here.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"

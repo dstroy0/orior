@@ -15,7 +15,7 @@
 // The contention read is a test on noisy costs and is measured and not proved: costs drawn in integers around an
 // overhead, pairs of links contending by an amount drawn per pair, and the rate the read finds contention at each
 // amount, the rate at none being its false alarms.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/order/hadamard_order.h"
 
 #include "memoria_operor/memoria_operor.h"

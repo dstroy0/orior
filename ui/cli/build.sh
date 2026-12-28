@@ -27,7 +27,9 @@ fi
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 
-source "$TOP/includes/program/build_parts/library.sh"
+source "$HERE/build_needs.sh"
+needs_submodules_met || exit 1
+source "$TOP/deps/base/includes/program/build_parts/library.sh"
 source "$TOP/ui/program_sources.sh"
 # the rulesets of reddo2d, which each program that links reddo bundles
 LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
@@ -41,8 +43,8 @@ OBJCOPY="${OBJCOPY:-$(command -v llvm-objcopy > /dev/null 2>&1 && echo llvm-objc
 # the compiles that run at once, one for each processor
 JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
 # every object bitcode and every program optimized whole at its link; the archive left is bitcode, for an LTO link
-source "$TOP/includes/program/build_parts/lto_words.sh"
-source "$TOP/includes/program/build_parts/compile_objects.sh"
+source "$TOP/deps/base/includes/program/build_parts/lto_words.sh"
+source "$TOP/deps/base/includes/program/build_parts/compile_objects.sh"
 # the folder a build's objects and programs go in, beside the target's name
 BUILD_SUFFIX=""
 # ORIOR_SANITIZE=address, thread, undefined, memory, leak or hwaddress builds every object and link under that
@@ -130,10 +132,8 @@ fi
 TARGET="${1:-$HOST}"
 GUI_NAME="$(bin_named gui)"
 
-# The check stops the build before the first compile when the machine does not have a program, a header or a
-# submodule. It tells the developer what to install. The window's archive links no icon, and so it needs no more than
-# the library
-source "$HERE/build_needs.sh"
+# The check stops the build before the first compile when the machine does not have a program or a header. It tells the
+# developer what to install. The window's archive links no icon, and so it needs no more than the library
 build_needs_met "$((WINDOW && !WINDOW_LIBRARY))" "$TARGET" || exit 1
 
 # the sources of includes, then those of impero and of its queries
@@ -205,7 +205,7 @@ gcov_built() {
     esac
     local counted=("${COVERAGE_WORDS[@]}")
     COVERAGE_WORDS=()
-    compiled "$target" "$TOP/build/cli/$target$BUILD_SUFFIX/gcov_objects" "$TOP/includes/platform/posix/linux/linux_gcov.c"
+    compiled "$target" "$TOP/build/cli/$target$BUILD_SUFFIX/gcov_objects" "$TOP/deps/base/includes/platform/posix/linux/linux_gcov.c"
     COVERAGE_WORDS=("${counted[@]}")
     GCOV_OBJECTS=("${OBJECTS[@]}")
 }
@@ -244,7 +244,7 @@ archived "$BUNDLE/library.a" "${HOST_OBJECTS[@]}" || { echo "  build failed: the
 # the bundler of what the code of includes reads, and the bundler of the plugins and of the host of their scripts
 LIBRARY_BUNDLER="$BUNDLE/$LIBRARY_BUNDLE_NAME$SUFFIX"
 BUNDLER="$BUNDLE/$BUNDLE_NAME$SUFFIX"
-bundler_linked "$LIBRARY_BUNDLER" "$BUNDLE/library.a" "$TOP/includes/program/bundle/library_bundle.c" &&
+bundler_linked "$LIBRARY_BUNDLER" "$BUNDLE/library.a" "$TOP/deps/base/includes/program/bundle/library_bundle.c" &&
     bundler_linked "$BUNDLER" "$BUNDLE/library.a" "$HERE/src/bundle/plugins_bundle.c" ||
     { echo "  build failed: a bundler did not link"; exit 1; }
 library_bundled "$LIBRARY_BUNDLER" "$OUT/library_bundled.c" "$HERE/commands.json" "$TOP/ui/release_notes.md" "$HERE/messages" ||
@@ -284,22 +284,16 @@ fi
 # of the windows subsystem that enters at main, which opens no console with it. The body holds the pads and the sound
 # device of the system, for the game of the preview
 if [[ "$WINDOW" = 1 ]]; then
+    window_body_of "$TARGET"
+    GUI_SOURCES=("${WINDOW_BODY[@]}")
+    GUI_LIBRARIES=(${WINDOW_LIBRARIES[@]+"${WINDOW_LIBRARIES[@]}"})
     case "$TARGET" in
-        *windows*) BODY=("windows/windows_window.c" "windows/windows_pad.c" "../reddo/audio/windows_audio.c")
-                   GUI_LIBRARIES=(-lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid -Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
-        # the window of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
-        *darwin*) BODY=("posix/macos/macos_window.c" "posix/macos/macos_pad.c" "../reddo/audio/macos_audio.c")
-                  GUI_LIBRARIES=(-lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
-                                 -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
-        # the window of Linux speaks the X protocol through its own client, and links no library of X
-        *) BODY=("posix/linux/x11_window.c" "posix/linux/x11_wire.c" "posix/linux/x11_wire_requests.c" "posix/linux/linux_pad.c"
-                 "../reddo/audio/linux_audio.c")
-           GUI_LIBRARIES=() ;;
+        *windows*) GUI_SOURCES+=("$TOP/includes/reddo/audio/windows_audio.c")
+                   GUI_LIBRARIES+=(-Wl,/SUBSYSTEM:WINDOWS,/ENTRY:mainCRTStartup) ;;
+        *darwin*) GUI_SOURCES+=("$TOP/includes/reddo/audio/macos_audio.c")
+                  GUI_LIBRARIES+=(-framework AudioToolbox -framework CoreAudio) ;;
+        *) GUI_SOURCES+=("$TOP/includes/reddo/audio/linux_audio.c") ;;
     esac
-    GUI_SOURCES=()
-    for part in "${BODY[@]}"; do
-        GUI_SOURCES+=("$TOP/includes/platform/$part")
-    done
     # the archive leaves out the window's entry, since a suite that links it has an entry of its own
     while IFS= read -r source; do
         case "$source" in

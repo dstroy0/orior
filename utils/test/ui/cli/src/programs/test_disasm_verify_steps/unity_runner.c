@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/runner/runner.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/program/command_line/command_line_internal.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/command_line_internal.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 
 /*=======External Functions This Runner Calls=====*/

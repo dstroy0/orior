@@ -4,10 +4,10 @@
 // a child under its parent, and the Inspector shows the values of its line, which are inside the parent. The Scene
 // shows each instance at its place in the room, and a tool writes the values inside the parent. An instance that is not
 // active has a dim row and no handle. While the game plays, the rows of the Inspector are inside the parent too
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/input_event.h"
-#include "../../../../../includes/window/tree_rows.h"
+#include "window/block.h"
+#include "window/icons.h"
+#include "window/input_event.h"
+#include "window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.h"

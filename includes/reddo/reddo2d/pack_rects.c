@@ -13,8 +13,8 @@
 // stands upright
 #include "pack_rects.h"
 
-#include "../../graphics/compositor/skyline.h"
-#include "../../platform/platform_pool.h"
+#include "graphics/compositor/skyline.h"
+#include "platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pack_ground.h"
 #include "png_write.h"

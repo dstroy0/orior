@@ -4,16 +4,15 @@
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODULE="$(cd "$TEST/../../../../../includes/compute/tessera" && pwd)"
-TOP="$(cd "$MODULE/../../src" && pwd)"
+MODULE="$(cd "$TEST/../../../../../deps/tessera/includes/compute/tessera" && pwd)"
+TOP="$(cd "$TEST/../../../../../src" && pwd)"
 # utils/maint/ and build/ are at the repository's root, one above src/
 REPOSITORY="$(cd "$TOP/.." && pwd)"
 source "$REPOSITORY/utils/maint/engine/build_stamp.sh"
 TOP="$REPOSITORY" build_stamp tessera_test
 
 source "$TOP/../ui/cli/toolchain_where.sh"
-source "$TOP/../includes/file_defs/file_defs.sh"
-source "$TOP/../includes/base/exact_types/exact_types.sh"
+source "$TOP/../includes/build_sources.sh"
 # where the run goes, --host or --device; a host run leaves out the two tests that measure the device
 platform_device_choice "$@"
 # The run's daemon answers at an endpoint of the run, which a header of the run names to the build, apart from the
@@ -73,8 +72,8 @@ daemon_started()
 # a program of Linux links no C library, and macOS keeps its loader and its threads
 SYSTEM_LIBRARIES=()
 [ "$(uname -s)" = Linux ] || SYSTEM_LIBRARIES=(-ldl -lpthread)
-OBSIGNATIO="$TOP/../includes/codecs/obsignatio"
-OBSIGNATIO_CU="$TOP/../includes/codecs/obsignatio"
+OBSIGNATIO="$TOP/../deps/base/includes/codecs/obsignatio"
+OBSIGNATIO_CU="$TOP/../deps/base/includes/codecs/obsignatio"
 INCLUDES=(-I "$TOP/cu/engine" -I "$MODULE" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU"
     -DTESSERA_TEST_ENDPOINT -I "$OUT")
 case "$(uname -s)" in
@@ -234,7 +233,7 @@ if [ "${TESSERA_DEVICE:-1}" = "1" ]; then
         OBJECTS+=("$object")
     done
     SEAL_OBJECTS=()
-    for seal in "$TOP/../includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/../includes/compute/tessera/obsignatio_seal.cu"; do
+    for seal in "$TOP/../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/../deps/tessera/includes/compute/tessera/obsignatio_seal.cu"; do
         name="$(basename "$seal" .cu)"
         object="$OUT/${name}_tessera.$OBJECT"
         rm -f "$object"

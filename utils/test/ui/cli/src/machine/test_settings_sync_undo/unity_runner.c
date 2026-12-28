@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
-#include "includes/base/sort/sort.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/sort/sort.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
 

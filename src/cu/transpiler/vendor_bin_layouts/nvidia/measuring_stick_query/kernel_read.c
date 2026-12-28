@@ -3,7 +3,7 @@
 // kernel_read.c: what the query reads of one kernel of the stick. Whether the vendor read an illegal instruction, and
 // each register that the lines of the kernel reach and write. Also the code of the container, and the distinct readings
 // of a run, each once.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"

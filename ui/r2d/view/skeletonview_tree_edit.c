@@ -19,7 +19,7 @@
 // Escape closes the pane
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the keys of the edits, and the one that shows the pane of Delete while Delete confirmation is off

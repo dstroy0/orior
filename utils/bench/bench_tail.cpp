@@ -25,8 +25,8 @@
  *       If neither beats none, the claim does not hold here.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_seed.h"
 #include "bench_tally.h"

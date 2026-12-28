@@ -7,7 +7,7 @@
 // The draw puts stripes in an open result and a tint on each side. A press on a head's button settles its conflict.
 // The reader writes the second conflict's result, and Backspace and Enter edit it. Mark Resolved writes the result
 // with no marks, git stages the file, and no file stays in conflict
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/merge_view.h"
 #include "../../../../../ui/cli/src/command_line/compare_commands.h"

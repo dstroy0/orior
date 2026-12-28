@@ -4,8 +4,8 @@
 // `_` give the index of a frame. A path that is no PNG, or a link that a chain cannot hold, is a refusal. The parts
 // sort by name and index, and a find gives the place of a part. A part twice is a refusal. A
 // PNG that the writer gives reads back to the same pixels
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/png_art.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"

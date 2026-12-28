@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_machine.c: the operands: the machine's listing, the same operation root, an operand dropped,
 // changed, twinned or gained, a form turned, and a form unprinted
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../sass_assemble.h"
 #include "../sass_machine.h"
 #include "interface_sass_probe.h"

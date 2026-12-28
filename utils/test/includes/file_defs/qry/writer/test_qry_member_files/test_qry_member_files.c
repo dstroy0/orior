@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_qry_member_files.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/file_defs/qry/writer/qry_member_files.c
+// deps/base/includes/file_defs/qry/writer/qry_member_files.c
 //
 // A .gsm written in pieces with no run has its bytes. The seal beside it has the root of those bytes
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

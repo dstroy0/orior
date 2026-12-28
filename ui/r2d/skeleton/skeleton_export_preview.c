@@ -9,10 +9,10 @@
 // over the frame on show
 #include "skeleton_export_preview.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/job_ring/job_ring.h"
-#include "../../../includes/base/job_ring/job_workers.h"
-#include "../../../includes/base/ticket_order/ticket_order.h"
+#include "base/arith/arith.h"
+#include "base/job_ring/job_ring.h"
+#include "base/job_ring/job_workers.h"
+#include "base/ticket_order/ticket_order.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

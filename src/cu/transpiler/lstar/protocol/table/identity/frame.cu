@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame.cu: the frame queried of the part. It is the container that the vendor's writer makes, loaded and returned
 // from. Also the least opening a kernel runs with (Open 6.3).
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "frame_walk.h"
 #include "identity_internal.h"

@@ -11,12 +11,12 @@
 // pages in a cell is measured and searched past its end, and a movable cell moves at a quiet time with its bytes. The
 // cases run in source order: the mover's is last, the pool not being made anew once the option is assigned
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/program/command_line/commands.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/text.h"
+#include "program/command_line/commands.h"
+#include "program/plugins/plugins.h"
+#include "text/text.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"

@@ -4,9 +4,9 @@
 // includes/ use. The module of the command line includes it too
 #ifndef JUPYTER_CALLS_H
 #define JUPYTER_CALLS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/system_calls.h"
-#include "../../text/json_tree/json_tree_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/system_calls.h"
+#include "text/json_tree/json_tree_calls.h"
 #include "../toolchains/toolchains_calls.h"
 #include "embed_dispatch_layout.h"
 

@@ -11,7 +11,7 @@
 //
 // The write gives a text that reads back to the same tables. A key before a page is a refusal at its line. So are a
 // wrong count of values, a name that is too long, and a name and index that come twice
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/atlas.h"
 #include "../../../ui/cli/cli_check.h"
 

@@ -6,7 +6,7 @@
 // krep_io.c and krep_sections.c whole, with the calls of the disk through this file.
 //
 //     utils/test/includes/file_defs/krep/krep_shard_check.sh
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 #define CHECK_ROOM (1u << 20u)
 #define CHECK_PARTS 24u
@@ -76,9 +76,9 @@ static int check_file_written(const char *path, const void *data, unsigned long 
 #define platform_file_read_at check_file_read_at
 #define platform_file_appended check_file_appended
 #define platform_file_written check_file_written
-#include "../../../../../includes/file_defs/krep/krep_io.c"
-#include "../../../../../includes/file_defs/krep/krep_sections.c"
-#include "../../../../../includes/file_defs/ksh/ksh.h"
+#include "file_defs/krep/krep_io.c"
+#include "file_defs/krep/krep_sections.c"
+#include "file_defs/ksh/ksh.h"
 #undef platform_file_size
 #undef platform_file_read_at
 #undef platform_file_appended

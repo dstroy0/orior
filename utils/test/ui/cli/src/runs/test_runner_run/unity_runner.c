@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/runner/runner.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

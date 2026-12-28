@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_typed.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/typed.c
+// deps/base/includes/text/typed.c
 //
 // Its cases come from the first suite test_typed.
 //
 // test_typed.c: the bytes typed into a box stop at a control character, wherever in the text it stands
-#include "includes/text/typed.h"
+#include "text/typed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

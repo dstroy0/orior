@@ -7,7 +7,7 @@
 //
 // The second walk gives the lines of each animation to skeleton_animation.c. Last, the read sorts the attachments
 // and the keys of each animation once. Each find is a binary search (chain.c)
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "draw_order.h"
 #include "memoria_operor/memoria_operor.h"

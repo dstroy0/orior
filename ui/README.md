@@ -96,7 +96,7 @@ The window and the command line are C, built by `ui/cli/build.sh` through the ha
 python utils/test/harness.py build gui
 ```
 
-Clone with `--recurse-submodules`, because MMgr comes from two submodules. Before the first compile, `ui/cli/build.sh` checks each program, header and submodule that the build needs. If the machine does not have one, the build stops. It shows each part that the machine does not have, and the command that installs it. It knows apt, dnf, pacman, apk, zypper, brew and winget. Install the parts, then run the build again.
+Clone with `--recurse-submodules`, because MMgr, base, window, arto and tessera are submodules. Before the first compile, `ui/cli/build.sh` checks each program, header and submodule that the build needs. If the machine does not have one, the build stops. It shows each part that the machine does not have, and the command that installs it. It knows apt, dnf, pacman, apk, zypper, brew and winget. Install the parts, then run the build again.
 
 | system | the build needs |
 | --- | --- |

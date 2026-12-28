@@ -4,8 +4,8 @@
 // tools. This is the other direction: it puts own instructions of the interface into a cubin that the part will load
 // and run. A cubin that the toolchain built serves as the pattern for everything that an ELF carries and no
 // instruction states
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../cubin_write.h"
 #include "../sass_assemble.h"
 #include "interface_sass_probe.h"

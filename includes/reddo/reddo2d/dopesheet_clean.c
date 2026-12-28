@@ -14,7 +14,7 @@
 // The animation keeps its time. Where each of its last keys goes, one of them stays.
 //
 // The records of the skeleton give the keys that go, and Delete of the tree takes their lines (edit_tree_delete.c)
-#include "../../base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
 #include "draw_order.h"

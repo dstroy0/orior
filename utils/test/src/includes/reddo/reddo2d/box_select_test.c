@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // box_select_test.c: the check of a box select. A drag in each direction gives one box. The box selects the places
 // inside it, and the polygons and paths that it touches or covers
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/box_select.h"
 #include "../../../ui/cli/cli_check.h"
 

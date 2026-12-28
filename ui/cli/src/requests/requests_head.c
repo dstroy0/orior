@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_head.c: the head of a request as it goes out, and the head of its answer, stored as the call reads it. Also
 // the answer's body, undone where it came packed, and whether that body is text
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/json_tree/json_tree.h"
 #include "../editor/archive.h"
 #include "requests_internal.h"
 

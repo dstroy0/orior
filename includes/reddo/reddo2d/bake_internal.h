@@ -10,9 +10,9 @@
 // clear, and each use clears only the box that it covered
 #ifndef REDDO2D_BAKE_INTERNAL_H
 #define REDDO2D_BAKE_INTERNAL_H
-#include "../../codecs/blake3/blake3.h"
-#include "../../graphics/compositor/compositor.h"
-#include "../../platform/platform.h"
+#include "codecs/blake3/blake3.h"
+#include "graphics/compositor/compositor.h"
+#include "platform/platform.h"
 #include "bake.h"
 #include "pose.h"
 #include "svg_file.h"

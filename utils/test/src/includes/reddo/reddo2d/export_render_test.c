@@ -3,9 +3,9 @@
 // export_render_test.c: the check of the export of images and of video. A red square of 10 by 10 moves 20 units across
 // in one second. The files have the names, the sizes and the frames that the settings ask for, and their pixels are
 // those of the square
-#include "../../../../../../includes/formats/png/png.h"
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "formats/png/png.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/export.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"

@@ -13,8 +13,8 @@
  * @note THIS MEASURES, AND DOES NOT RECOVER. It derives seeds from a fixed public mnemonic with one letter changed per
  *       trial. It uses no wordlist and no address, and makes no network access.
  */
-#include "../../includes/codecs/pbkdf2/pbkdf2.h"
-#include "../../includes/platform/platform.h"
+#include "codecs/pbkdf2/pbkdf2.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -5,8 +5,8 @@
 #include "includes/develop/install/install_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/program/machine/state.h"
-#include "includes/text/messages/messages.h"
+#include "program/machine/state.h"
+#include "text/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "includes/develop/servers/lsp.h"
 #include "includes/develop/servers/lsp_internal.h"
 #include "ui/cli/src/tests/test_runs.h"

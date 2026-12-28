@@ -16,7 +16,7 @@
 // The sim checks every match set against the scan of floor 2 by the host, for values on floor 2 and values not on it.
 // It counts the reads of every query against `n / 2`. It builds the index once: the lift reads the n samples of a, and
 // the planes read the m values of floor 2. Every query after reads only plane words.
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "sim_camera.h"
 
 #include "../../../../../cu/engine/analysis/tower/tower.h"

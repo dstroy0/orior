@@ -3,10 +3,10 @@
 // stages_test.c: the stages' check. Every stage of the claim's slide has its place in one cell. The first stage is at
 // the slide's start, and the last is at its rest. A moment reads to its stage, and the map of each stage is the base's
 // bands. The claim's slats go back to a stage
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
-#include "../../../../../includes/window/palette.h"
-#include "../../../../../includes/window/stages.h"
+#include "window/block.h"
+#include "window/frame.h"
+#include "window/palette.h"
+#include "window/stages.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 

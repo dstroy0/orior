@@ -9,10 +9,10 @@
 // test_builds.c: build files. The type goes by the file's name, and values complete after the typed text. Positions
 // count UTF-16 columns, and the near names come as offers. The update of the snapshots runs the build's program in its
 // folder
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
-#include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/builds/gradle_internal.h"
 #include "ui/cli/src/builds/maven.h"

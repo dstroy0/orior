@@ -7,11 +7,11 @@
 //
 // The roles that its grammar's tokens name give a name, a bracket, a region's bracket and a statement's end. The text
 // of the bracket that closes an open bracket in its branch closes it in the slice.
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "symbols_internal.h"
 
 // One name a slice follows: its text, among a branch's bytes in the walk's cells, and its length

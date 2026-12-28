@@ -7,11 +7,11 @@
 // Each case walks a folder of the case's tree, which is no git repository. Thus each file's mode comes from its own
 // bits. The patterns, the pools and the hashes are the deployment's own
 #if !defined(_WIN32)
-#include "includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/platform/platform.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "platform/platform.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -9,9 +9,9 @@
 // test_query_learn.c: the learn's passes and the stick. The learn passes files with forward slashes. It reads the
 // carrier's words and the steps' words. The part's files are beside the bridge. The paths that the learn gives to the
 // vendor are native on Windows and on Linux. The learn compiles the stick again only where its text changed
-#include "includes/base/system_calls/query_internal.h"
+#include "base/system_calls/query_internal.h"
 #include "includes/compute/learn/learn_internal.h"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void learn_set_up(void);

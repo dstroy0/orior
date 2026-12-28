@@ -11,16 +11,16 @@
 // as a compiler gives a fault (game_editor.c)
 #ifndef R2D_GAME_EDITOR_H
 #define R2D_GAME_EDITOR_H
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/graphics/compositor/compositor.h"
+#include "base/arith/arith.h"
+#include "base/system_calls/command_line_base.h"
+#include "graphics/compositor/compositor.h"
 #include "../../../includes/reddo/reddo2d/game.h"
 #include "../../../includes/reddo/reddo2d/play.h"
 #include "../../../includes/reddo/reddo2d/runner.h"
 #include "../../../includes/reddo/reddo2d/transform.h"
 #include "../../../includes/reddo/reddo2d/world.h"
-#include "../../../includes/window/image.h"
-#include "../../../includes/window/input_event.h"
+#include "window/image.h"
+#include "window/input_event.h"
 #include "../r2d_text.h"
 #include "embed_dispatch_layout.h"
 #include "embed_types.h"

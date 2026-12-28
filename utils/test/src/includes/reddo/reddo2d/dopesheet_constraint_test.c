@@ -3,7 +3,7 @@
 // dopesheet_constraint_test.c: the check of the keys of a constraint. An `ik`, a `transform` and a `path` have one key
 // for their mixes. A `path` has a key for its position and one for its spacing, and a `physics` one for each value. A
 // key takes the place and the curve of the key that its timeline has at the frame
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../ui/cli/cli_check.h"
 

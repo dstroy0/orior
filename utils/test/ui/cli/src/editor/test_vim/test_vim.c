@@ -14,7 +14,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/develop/editor/view.h"
-#include "includes/text/document/document.h"
+#include "text/document/document.h"
 #include "ui/cli/src/editor/vim.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

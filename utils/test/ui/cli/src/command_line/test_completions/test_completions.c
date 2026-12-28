@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_completions.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/completions.c
+// deps/base/includes/text/completions.c
 //
 // Its cases come from the first suite test_view_edits.
 //
@@ -12,8 +12,8 @@
 // after the last line as one step, and leaves a text with nothing to change as it is; a replace writes another text
 // over the lines that differ alone, to the text's end where the last lines differ, and nothing where the texts read
 // the same
-#include "includes/base/pool/pool.h"
-#include "includes/text/edits.h"
+#include "base/pool/pool.h"
+#include "text/edits.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

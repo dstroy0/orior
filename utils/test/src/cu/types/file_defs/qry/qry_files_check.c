@@ -17,10 +17,10 @@
 //
 //     qry_files_check <folder>            in a query run (qry_run.sh)
 //     qry_files_check <folder> placed     after that run ended
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/owners.h"
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../includes/text/file_paging/file_paging.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/owners.h"
+#include "platform/platform.h"
+#include "text/file_paging/file_paging.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

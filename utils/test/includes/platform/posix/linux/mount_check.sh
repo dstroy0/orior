@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds mount_check and holds the mount of a tree through FUSE to its rules (includes/platform/posix/linux/linux_mount.c,
+# Builds mount_check and holds the mount of a tree through FUSE to its rules (deps/base/includes/platform/posix/linux/linux_mount.c,
 # mount_check.c). The checks:
 #
 #   - `tree`      the folder lists the three files under their folders, at their sizes.
@@ -25,7 +25,7 @@ OUT="$TOP/build/mount_check"
 MOUNTED="$OUT/mounted"
 mkdir -p "$OUT/expect"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/mount_check" "$HERE/mount_check.c" "${PLATFORM_MOUNT[@]}" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||

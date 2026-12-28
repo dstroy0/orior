@@ -4,7 +4,7 @@
 // caller gives and holds no state (skeleton_pins.c)
 #ifndef R2D_SKELETON_PINS_H
 #define R2D_SKELETON_PINS_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "skeleton_tree_row.h"
 

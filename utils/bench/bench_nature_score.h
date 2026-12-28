@@ -17,8 +17,8 @@
 #ifndef BENCH_NATURE_SCORE_H
 #define BENCH_NATURE_SCORE_H
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"

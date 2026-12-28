@@ -312,7 +312,7 @@ static void(servers_emit_file)(const ServersSinkKeyCtx *args);
 #define wake_internal (*(s_tree_own ? &wake_internal : &s_test_wake))
 #define keyed_append (s_tree_own ? keyed_append : store_put_given)
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #define servers_cut_send cut_send_chosen
 #define servers_emit_file(args_) servers_emit_file_source(args_)
 #include "ui/cli/src/servers/servers_changed.c"

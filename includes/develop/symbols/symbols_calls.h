@@ -4,9 +4,9 @@
 // module of the command line includes it too
 #ifndef SYMBOLS_CALLS_H
 #define SYMBOLS_CALLS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/system_calls.h"
-#include "../../text/edits/edits_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/system_calls.h"
+#include "text/edits/edits_calls.h"
 #include "embed_dispatch_layout.h"
 
 // the most branches that the tree holds

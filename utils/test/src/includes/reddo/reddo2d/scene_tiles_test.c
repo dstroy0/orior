@@ -18,7 +18,7 @@
 // The scene finds the layer of each `tilemap`. It refuses one whose layer is not a layer of tiles of the map, and a
 // second one for a layer. The keys of a tilemap give the order of its tiles, their place in their cells, and the rate
 // of their animations. They also give the light that the tiles take, and the bounds past which a tile does not draw
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
 

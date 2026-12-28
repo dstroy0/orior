@@ -3,7 +3,7 @@
 // skeleton_reach.c: the bone and the tip of a bone that a place in the viewport reaches
 #include "skeleton_reach.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 
 // 1 where the set `bits` has the bone `at`, 0 where it is EMBED_NULL
 static int reach_held(const unsigned long long *bits, unsigned int at)

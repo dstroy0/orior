@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pose_constrained_test.c: the check of the local values of a bone after its constraints. A pose with those values and
 // with no constraint has each bone where the constraints put it. A bone with no constraint keeps its values
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
 

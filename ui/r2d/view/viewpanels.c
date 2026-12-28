@@ -5,7 +5,7 @@
 // copies the row of the tabs of tab (ui/gui/src/tabs.c). A tab stands on its own ground, with a line along its top
 #include "viewpanels.h"
 
-#include "../../../includes/window/pointer.h"
+#include "window/pointer.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 

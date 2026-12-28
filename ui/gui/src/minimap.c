@@ -5,7 +5,7 @@
 // edit that adds lines leaves the map where it was
 #include "minimap.h"
 
-#include "../../../includes/window/frame.h"
+#include "window/frame.h"
 
 // the share of a bar's color positioned over the ground, 80%
 #define MAP_BAR_ALPHA 0xccu

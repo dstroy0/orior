@@ -4,7 +4,7 @@
 // the path language of SVG, on a square of sixteen units or on a box of its own
 #ifndef GUI_ICONS_H
 #define GUI_ICONS_H
-#include "../../../includes/window/icons.h"
+#include "window/icons.h"
 
 // the longer side of the box of the eye, and the width of its line, in its own units
 #define LOGO_SIDE 255.2f

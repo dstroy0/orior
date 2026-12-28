@@ -4,7 +4,7 @@
 // and holds no state (skeleton_properties.c)
 #ifndef R2D_SKELETON_PROPERTIES_H
 #define R2D_SKELETON_PROPERTIES_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 
 // The properties under the tree, as the selection gives them: none, those of a path, those of the group Skins, and
 // those of a `slot`. Then come Add to Skin and Remove of a bone or a constraint, and Duplicate of a skin. Set

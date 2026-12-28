@@ -7,10 +7,10 @@
 // schema_complete.c, schema_offer.c)
 #ifndef SCHEMA_INTERNAL_H
 #define SCHEMA_INTERNAL_H
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
 #include "../builds/builds.h"
 #include "embed_dispatch_layout.h"
 #include "schema.h"

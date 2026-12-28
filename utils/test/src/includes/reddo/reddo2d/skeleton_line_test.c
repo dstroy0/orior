@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_line_test.c: the check of the finds of an edit in a skeleton. They find the record whose statement is at a
 // line, a line of the text, and the skins that name a record.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../ui/cli/cli_check.h"
 

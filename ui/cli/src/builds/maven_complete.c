@@ -5,12 +5,12 @@
 // may contain, each written with its closing tag where no `>` follows. In an element's text, it is the values that it
 // takes, the local repository's groups, artifacts and versions among them. The call offers no more folders of the
 // repository than CLI_MAVEN_FOLDERS
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/sort/sort.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/sort/sort.h"
 #include "maven_internal.h"
 
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the packagings of a POM
 static const char *const s_packagings[8] = {"jar", "war", "ear", "pom", "maven-plugin", "ejb", "rar", "bundle"};

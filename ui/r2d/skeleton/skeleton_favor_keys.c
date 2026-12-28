@@ -3,7 +3,7 @@
 // skeleton_favor_keys.c: the keys of the Favor slider of the Graph, and the values that the slider gives them
 #include "skeleton_favor_keys.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "skeleton_sorted.h"
 
 // the distance from its value within which a key still has the value that the slider gave it

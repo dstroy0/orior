@@ -7,9 +7,9 @@
 //
 // A folder's crumb lists its entries, and each opens its path. A declaration's crumb lists its neighbors, and each goes
 // to its line. With the setting off the bar places nothing
-#include "../../../../../includes/program/command_line/commands.h"
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
+#include "program/command_line/commands.h"
+#include "window/block.h"
+#include "window/frame.h"
 #include "../../../../../ui/gui/src/crumbs.h"
 #include "../cli/cli_check.h"
 

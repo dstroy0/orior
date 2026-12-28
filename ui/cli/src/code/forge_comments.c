@@ -9,12 +9,12 @@
 //
 // The shape is the Containers pane's (containers_pane.c)
 #include "forge_comments.h"
-#include "../../../../includes/base/sort/sort.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/sort/sort.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/commands.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the max time of a run of gh, and the places of the ring of the reports as a shift
 #define FORGE_COMMENTS_WAIT_MS 30000ULL

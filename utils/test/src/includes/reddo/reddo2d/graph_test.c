@@ -4,7 +4,7 @@
 // holds its value up to it. A bezier of its own goes through its handles for each value. The bezier of a time puts its
 // handles across the time and the value of the step. A table with too little room holds what fits, and says so. A key
 // names each of its curves
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/graph.h"
 #include "../../../ui/cli/cli_check.h"
 

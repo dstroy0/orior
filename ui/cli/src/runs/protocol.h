@@ -9,7 +9,7 @@
 // costs, .ksc. The query reads them the same way (query_jobs.c)
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliProtocolCfg CliProtocolCfg;

@@ -3,7 +3,7 @@
 // physics_math_test.c: the check of the wide product and of the unit of a line, against numbers worked out by hand. The
 // product keeps each bit past 64 bits and goes toward 0. The unit of a line has the same bits for a short line and for
 // a long line. The sine is farthest off near a quarter turn. A turn holds the ways inside it and not its own two ways
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_internal.h"
 #include "../../../ui/cli/cli_check.h"
 

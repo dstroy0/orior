@@ -4,21 +4,21 @@
 // Each change goes into the settings here, and the window then makes its palette again
 #include "theme_commands.h"
 
-#include "../../../../includes/program/command_line/saved_setting.h"
+#include "program/command_line/saved_setting.h"
 #include "save_commands.h"
 #include "theme_css.h"
 #include "view_opens.h"
 #include "view_switches.h"
 
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/base/system_calls/system_calls.h"
-#include "../../../../includes/formats/png/png.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/machine/settings.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/reply.h"
-#include "../../../../includes/text/text.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "base/system_calls/system_calls.h"
+#include "formats/png/png.h"
+#include "program/command_line/command_line.h"
+#include "program/machine/settings.h"
+#include "text/messages/messages.h"
+#include "text/reply.h"
+#include "text/text.h"
 
 // the setting of the themes, the bytes that they write to at most, and the bytes of one theme as text
 #define THEME_LIST_KEY "themes"

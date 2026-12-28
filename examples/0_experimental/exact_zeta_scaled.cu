@@ -82,7 +82,7 @@
 // The host runs the records of each stage over its first 64 lanes again, and they must equal those of the device word
 // for word. The same holds for each sum that the device takes, against that of the host over the same records.
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
@@ -92,7 +92,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 // the bytes of the text of a check at max
 #define SCALED_CHECK_BYTES 128u
 

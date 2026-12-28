@@ -21,8 +21,8 @@
 #ifndef BENCH_LOAD_LIMIT_H
 #define BENCH_LOAD_LIMIT_H
 
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_internal.h"
+#include "platform/platform.h"
+#include "platform/platform_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 

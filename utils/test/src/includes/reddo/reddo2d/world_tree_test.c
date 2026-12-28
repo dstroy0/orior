@@ -9,7 +9,7 @@
 //
 // A write of an editor moves the children at once, and a ragdoll goes along whole. A game with no parent runs no pass,
 // and its digest does not hold the parents
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

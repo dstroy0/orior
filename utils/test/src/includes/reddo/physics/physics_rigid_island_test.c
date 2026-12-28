@@ -3,7 +3,7 @@
 // physics_rigid_island_test.c: the check of the sleep of the bodies. A box at rest sleeps after its steps at rest, and
 // its place and its contact stay to the byte. A body that touches it, a push, a force and a floor that goes wake it. A
 // body that never sleeps keeps its whole island awake
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_rigid.h"
 #include "../../../ui/cli/cli_check.h"
 

@@ -5,10 +5,10 @@
 // includes/develop/executables/executables_advice.c
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the test's calls give: the output of dotnet and whether it ran, the python they find, and why a program did

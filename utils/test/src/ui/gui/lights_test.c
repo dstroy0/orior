@@ -3,7 +3,7 @@
 // lights_test.c: the window's lights' check. The key light hangs over the wordmark's eye at the top menu's head, above
 // the glass at full strength. The fill light is beyond the largest monitor's bottom right corner, and weaker. A window
 // of another size has the same lights
-#include "../../../../../includes/window/lights.h"
+#include "window/lights.h"
 #include "../cli/cli_check.h"
 
 #define LIGHTS_TEST_WIDTH 1440u

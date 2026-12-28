@@ -3,9 +3,9 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/servers/servers_internal.h"
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

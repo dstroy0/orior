@@ -8,7 +8,7 @@
 // data is empty, and a put gives it data in CSV. The chunks of an infinite map have no place here
 #ifndef REDDO2D_MAP_DATA_H
 #define REDDO2D_MAP_DATA_H
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"
 

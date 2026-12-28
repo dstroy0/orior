@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // link_address.c: an address of a machine, read and written. Also the programs that run a shell line there, and a line
 // that runs there, with what it wrote read back
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/runner/runner.h"
-#include "../../../../includes/program/machine/net.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
+#include "program/machine/net.h"
+#include "text/json_tree/json_tree.h"
 #include "link.h"
 
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 void cli_link_quote(const CliLinkTextSizeCfg *args)
 {

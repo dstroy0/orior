@@ -29,8 +29,8 @@ extern "C"
 }
 
 #include "../../../../../../includes/file_defs/krs/ruleset_flat.h"
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_target.h"

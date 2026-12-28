@@ -3,7 +3,7 @@
 // physics_rigid_sweep_test.c: the check of the bodies with continuous collision. A fast circle stops at a thin wall
 // that a discrete one passes. A trigger stops nothing, and neither does a wall that gives no force. A fast body slides
 // along a floor and over its seams, and it loses no part of its way there
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_rigid.h"
 #include "../../../ui/cli/cli_check.h"
 

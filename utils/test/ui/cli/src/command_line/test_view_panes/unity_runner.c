@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/terminal/terminal_tabs.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/command_line/view_layout.h"
 #include "ui/cli/src/command_line/view_panes.h"
 #include "ui/cli/src/preview/preview.h"

@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sort.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/sort/sort.c
+// deps/base/includes/base/sort/sort.c
 //
 // Its cases come from the first suite test_sort.
 //
 // test_sort.c: the sort. No record and one record stay as they are, and two records swap. A short run goes by
 // insertion, a long run by the quicksort, and a run of one value by the fallback to the heap. Records of an odd size
 // move whole, and every record stays present. The records end in the order that the call gives
-#include "includes/base/sort/sort.h"
+#include "base/sort/sort.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define SORT_MANY 5000u

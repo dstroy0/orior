@@ -13,9 +13,9 @@
 //
 // The driver and its reader are of Windows alone, and the file compiles to nothing on another system.
 #if defined(_WIN32)
-#include "../../../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_mmio/transpiler_mmio_calls.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

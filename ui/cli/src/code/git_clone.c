@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_clone.c: a folder made a repository, and a repository cloned into a folder of its own, each line of git's
 // progress reported as it comes
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/machine/net.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/machine/net.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "git_internal.h"
 
 #define CLI_GIT_PROGRESS 4096u

@@ -3,7 +3,7 @@
 #ifndef TRACK_H
 #define TRACK_H
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../src/cu/engine/engine.h"
 #include "../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
 

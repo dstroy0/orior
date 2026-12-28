@@ -5,9 +5,9 @@
 
 #include "../../engine_config.h"
 // the tower's format: the host's lift and lower, the subbands and the rulesets
-#include "../../../../../includes/file_defs/kcr/tower_format.h"
+#include "file_defs/kcr/tower_format.h"
 // the requests of the tower's jobs on a device
-#include "../../../../../includes/codecs/tower/tower_device.h"
+#include "codecs/tower/tower_device.h"
 
 #ifdef __cplusplus
 extern "C"

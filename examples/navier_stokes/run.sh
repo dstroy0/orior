@@ -23,13 +23,12 @@ build_stamp navier_stokes
 
 SIMS_CU="$SRC/sims/cu"
 source "$SRC/../ui/cli/toolchain_where.sh"
-source "$SRC/../includes/file_defs/file_defs.sh"
-source "$SRC/../includes/base/exact_types/exact_types.sh"
-NO_ROUNDING="$SRC/../includes/base/exact_types/integers"
-CFG_JSON="$SRC/../includes/formats/cfg_json"
-DAEMON_DIRECTORY="$SRC/../includes/compute/tessera"
-OBSIGNATIO="$SRC/../includes/codecs/obsignatio"
-OBSIGNATIO_CU="$SRC/../includes/codecs/obsignatio"
+source "$SRC/../includes/build_sources.sh"
+NO_ROUNDING="$SRC/../deps/base/includes/base/exact_types/integers"
+CFG_JSON="$SRC/../deps/base/includes/formats/cfg_json"
+DAEMON_DIRECTORY="$SRC/../deps/tessera/includes/compute/tessera"
+OBSIGNATIO="$SRC/../deps/base/includes/codecs/obsignatio"
+OBSIGNATIO_CU="$SRC/../deps/base/includes/codecs/obsignatio"
 
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
@@ -80,7 +79,7 @@ shared_objects_built C_WORDS "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFOR
     "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.c "${PLATFORM_TESSERA_LINK[@]}" "$DAEMON_DIRECTORY"/tessera_{paths,frame,self}.c \
     "${PLATFORM_PROGRAMS[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
-UNITS=("$SRC/../includes/codecs/obsignatio/obsignatio_hash.cu" "$SRC/../includes/compute/tessera/obsignatio_seal.cu")
+UNITS=("$SRC/../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu" "$SRC/../deps/tessera/includes/compute/tessera/obsignatio_seal.cu")
 for module in "${MODULES[@]}"; do
     UNITS+=("$ROOT/src/$module.cu")
 done

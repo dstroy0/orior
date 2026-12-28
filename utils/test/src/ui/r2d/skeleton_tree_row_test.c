@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_tree_row_test.c: the check of a row of the tree of the skeleton editor, made from a skeleton with no editor.
 // The skeleton has a skin bone, a mesh of the skin `default`, a linked mesh of the skin `red`, and one constraint
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_tree_row.h"
 #include "../cli/cli_check.h"

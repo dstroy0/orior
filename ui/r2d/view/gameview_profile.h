@@ -4,7 +4,7 @@
 // (gameview.c)
 #ifndef R2D_GAMEVIEW_PROFILE_H
 #define R2D_GAMEVIEW_PROFILE_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 // The chart of `shown` at the foot of the frame at `place`, a quarter of its height on the ground of the well. Each

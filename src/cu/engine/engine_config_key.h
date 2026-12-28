@@ -6,7 +6,7 @@
 
 #include "engine_config_platform.h"
 // the record machine's program format
-#include "../../../includes/base/exact_types/integers/record/record.h"
+#include "base/exact_types/integers/record/record.h"
 
 #ifdef __cplusplus
 extern "C"

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_engine_ledger.cu: the engine's threads, ledger and buffers
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_device.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
 

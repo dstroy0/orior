@@ -13,7 +13,7 @@
 // - the order as an index: a record program sweeps the records through it and writes each run's fields rising.
 // A request whose count is not a whole number of runs, whose count passes 2^32 records, or whose field passes its
 // record errors on both routes before a record is read. The test is one job on the device's tessera daemon.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -21,7 +21,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 #define SORT_TEST_LINE 8192ULL
 

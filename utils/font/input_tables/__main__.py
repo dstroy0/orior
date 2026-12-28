@@ -1,7 +1,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# The key tables of a font (includes/graphics/font/font_format.md). The call is `python -I utils/font/input_tables <font.pen>`.
+# The key tables of a font (deps/base/includes/graphics/font/font_format.md). The call is `python -I utils/font/input_tables <font.pen>`.
 # It puts the input blocks at the end of the font in place of the ones that it holds.
 #
 # The inputs are kana and zhuyin, which commit each sign as it is whole. Then Hangul, whose jamo compose into
@@ -15,7 +15,7 @@ ROWS = {
     "m": "まみむめも", "y": "や-ゆ-よ", "r": "らりるれろ", "w": "わ---を", "g": "がぎぐげご", "z": "ざじずぜぞ",
     "d": "だぢづでど", "b": "ばびぶべぼ", "p": "ぱぴぷぺぽ",
 }
-# the other spellings of a kana in romaji
+# the other forms of a kana in romaji
 SPELLINGS = {"shi": "し", "chi": "ち", "tsu": "つ", "fu": "ふ", "ji": "じ", "wo": "を", "nn": "ん", "n'": "ん",
              "n": "ん", "-": "ー", ",": "、", ".": "。", "[": "「", "]": "」",
              "xa": "ぁ", "xi": "ぃ", "xu": "ぅ", "xe": "ぇ", "xo": "ぉ", "xya": "ゃ", "xyu": "ゅ", "xyo": "ょ",
@@ -40,7 +40,7 @@ def code(text):
 
 
 def kana_keys():
-    # Each spelling in romaji and its kana. A doubled consonant before a kana gives a small tsu before it
+    # Each form in romaji and its kana. A doubled consonant before a kana gives a small tsu before it
     keys = dict(SPELLINGS)
     for consonant, row in ROWS.items():
         for vowel, kana in zip(VOWELS, row):

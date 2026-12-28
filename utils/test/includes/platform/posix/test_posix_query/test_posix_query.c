@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_posix_query.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/platform/posix/posix_query.c
+// deps/base/includes/platform/posix/posix_query.c
 //
 // The cases make a path full within the caller's room. The path is there, or is whole and not there yet, or runs from
 // the process's folder. Other cases remove a path. A tree goes whole at any depth, past the 45 levels where a call for
 // each level overran a Windows thread's stack. A link in a tree goes while what it leads to stays. A tree with an entry
 // that cannot go stays
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #if !defined(_WIN32)
-#include "includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 static char s_full[PATH_MAX_LEN];

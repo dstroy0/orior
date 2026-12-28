@@ -5,7 +5,7 @@
 // the binary in spine_pack_test.c
 #ifndef REDDO2D_SPINE_WRITE_CHECK_H
 #define REDDO2D_SPINE_WRITE_CHECK_H
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/spine.h"
 #include "../../../../../../includes/reddo/reddo2d/spine_write.h"
 #include "../../../ui/cli/cli_check.h"

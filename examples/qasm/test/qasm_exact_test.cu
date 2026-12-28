@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // qasm_exact_test.cu: the exact port against the values of its models: the gates, the MPS qubits, the symbols and the
 // lens
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

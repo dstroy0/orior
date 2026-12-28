@@ -49,12 +49,12 @@ train a model.
 - **Search**: the [sift](docs/sift.md), the [permutation test](docs/method.md), and shift agreement.
 - **Compression.** The engine removes noise of known types that it can reproduce exactly, such as pink,
   Poisson, photon and Johnson–Nyquist noise. The catalog of noise categories in
-  [`includes/compute/instrument/noise_catalog/`](includes/compute/instrument/noise_catalog) holds 38 of them, and a Lean project checks it.
-  **Arto** ([`ui/arto/`](ui/arto)) compresses a file or a store into its crystal, on the host or on the
+  [`includes/compute/instrument/noise_catalog/`](https://github.com/dstroy0/arto/tree/main/includes/compute/instrument/noise_catalog) holds 38 of them, and a Lean project checks it.
+  **Arto** ([`ui/arto/`](https://github.com/dstroy0/arto/tree/main/ui/arto)) compresses a file or a store into its crystal, on the host or on the
   GPU, inside the memory that `-M` gives it. On Linux, `arto -F` mounts crystals as a folder, read
   only, through FUSE. See [arto](docs/arto.md) and [Compression](theory/workbooks/compression).
-- **Error detection and correction** ([`includes/codecs/obsignatio/`](includes/codecs/obsignatio), and its device kernels in
-  [`includes/codecs/obsignatio/`](includes/codecs/obsignatio)).
+- **Error detection and correction** ([`includes/codecs/obsignatio/`](https://github.com/dstroy0/base/tree/main/includes/codecs/obsignatio), and its device kernels in
+  [`includes/codecs/obsignatio/`](https://github.com/dstroy0/base/tree/main/includes/codecs/obsignatio)).
   A BLAKE3 hash of each line of a file goes into a Merkle DAG. A flipped bit shows as one line with a
   bad hash, and the engine repairs that line.
 - **Data larger than memory.** Data that does not fit in memory stays on disk, and the engine reads it
@@ -195,7 +195,7 @@ ui/cli/build.sh                     # impero, into build/cli/<target>/
 ui/cli/build.sh window              # tabvla, into build/cli/<target>/
 ```
 
-The submodules are MMgr and embedded_types. On Windows, build the engine with
+The submodules are MMgr, embedded_types, base, window, arto and tessera. On Windows, build the engine with
 `utils/maint/engine/build_engine.ps1` in PowerShell, and build impero and tabvla in Git Bash.
 
 The tests:

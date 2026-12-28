@@ -40,7 +40,7 @@
  *       certificate, against the published table of Odlyzko, and the rest hold none. The null: the four corners
  *       alone. Their winding is already one circle, and the checker refuses their chords.
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "zeta_search.h"

@@ -29,7 +29,7 @@
 //
 // Past 13 places, the number outgrows an unsigned long long, and the container changes where the encoding does not. The
 // engine already supports an exact integer of any width: OriorExactInteger in
-// includes/base/exact_types/integers/exact_integer_api.h. Its limbs go least significant first, with the sign stored
+// deps/base/includes/base/exact_types/integers/exact_integer_api.h. Its limbs go least significant first, with the sign stored
 // apart. The program writes the number of a tree in base TREE_SYMBOLS into one in the same way that it writes it into a
 // word here.
 //

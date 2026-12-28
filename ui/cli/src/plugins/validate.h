@@ -24,7 +24,7 @@
 // validate_run.c, validate_code.c, validate_messages.c, validate_axioms.c, validate_report.c)
 #ifndef VALIDATE_H
 #define VALIDATE_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliValidatePathCfg CliValidatePathCfg;

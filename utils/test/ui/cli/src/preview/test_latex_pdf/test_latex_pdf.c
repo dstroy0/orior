@@ -7,8 +7,8 @@
 // A LaTeX text goes out as a PDF with a page for each page of its layout. Its faces go in as embedded TrueType subsets,
 // and a ToUnicode CMap maps them back to the text. Its links go in as link annotations. The PDF closes with its
 // cross-reference table and its end
-#include "includes/formats/pdf/pdf.h"
-#include "includes/graphics/font/font_families.h"
+#include "formats/pdf/pdf.h"
+#include "graphics/font/font_families.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/preview/latex_pdf.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

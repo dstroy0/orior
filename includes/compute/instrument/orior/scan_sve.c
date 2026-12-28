@@ -19,7 +19,7 @@
  * WHAT THIS ARM MUST NOT DO. It returns the count of the portable arm, or it has a defect. The
  * value is an integer count of alignments, and the two arms agree exactly or one is wrong. That
  * is the contract that OriorSteerEngine carries, the same one that the exact arms carry in
- * includes/base/exact_types/integers/arm.h.
+ * deps/base/includes/base/exact_types/integers/arm.h.
  *
  * @note No part in this project has SVE. The Raspberry Pi 5 is a Cortex-A76, NEON only. This arm
  *       never ran. The build compiles it for armv8.2-a+sve, and
@@ -42,7 +42,7 @@
 #include <arm_sve.h>
 
 #if defined(__linux__)
-#include "../../../platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 /** @brief Set where this translation unit can query the kernel about SVE. */
 #define ORIOR_STEER_SVE_CAN_DETECT 1
 #else

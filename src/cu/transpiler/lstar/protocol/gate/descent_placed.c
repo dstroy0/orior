@@ -3,7 +3,7 @@
 // descent_placed.c: the cases that orior's descent places for a relation, and its verdict on each arrangement
 #include "descent_placed.h"
 #include "../../../../../../includes/compute/instrument/orior/orior.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the needle at its longest: the ladder's cases, then the sweep's words

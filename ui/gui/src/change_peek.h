@@ -10,10 +10,10 @@
 // last drew them, which a press reads (change_peek.c)
 #ifndef GUI_WINDOW_CHANGE_PEEK_H
 #define GUI_WINDOW_CHANGE_PEEK_H
-#include "../../../includes/text/document/document.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/icons.h"
-#include "../../../includes/window/palette.h"
+#include "text/document/document.h"
+#include "window/glyphs.h"
+#include "window/icons.h"
+#include "window/palette.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 typedef struct GuiChangePeekCfg GuiChangePeekCfg;

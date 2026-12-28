@@ -7,7 +7,7 @@
 // Its cases come from the first suite test_scons.
 //
 // test_scons.c: SCons scripts are read and the names they import checked, and SCons's names complete
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/builds/scons_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

@@ -7,7 +7,7 @@
 //
 // A box stops at the edge of a wall and of a floor, from each side. A move with no tile on its way goes whole. The
 // tiles of a grid can be wider than high, and higher than wide
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics.h"
 #include "../../../ui/cli/cli_check.h"
 #include "memoria_operor/memoria_operor.h"

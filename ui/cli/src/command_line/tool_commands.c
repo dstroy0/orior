@@ -5,7 +5,7 @@
 // own commands. Each of them gets a name that the table does not have
 #include "tool_commands.h"
 
-#include "../../../../includes/program/command_line/saved_setting.h"
+#include "program/command_line/saved_setting.h"
 #include "project_commands.h"
 #include "view_layout.h"
 #include "view_opens.h"
@@ -19,17 +19,17 @@
 #include "../preview/latex_export.h"
 #include "../scripts/scripts.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/base/system_calls/system_calls.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/system_calls.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/develop/terminal/terminal_tabs.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/command_line/reader_menus.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/reader_menus.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // what the commands ask of the window
 static unsigned int s_wish;

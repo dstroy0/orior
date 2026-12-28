@@ -4,7 +4,7 @@
 // While that view floats in a window of its own, the main window's editor has a host that holds no view (gui_work.c)
 #ifndef GUI_WORK_H
 #define GUI_WORK_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "embed_dispatch_layout.h"
 
 // the host of the one view, wherever the view shows

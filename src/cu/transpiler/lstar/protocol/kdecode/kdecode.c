@@ -44,14 +44,14 @@
 //
 // Exit 0 where the program read every file, and 1 where it did not read one
 #include "../../../../../../includes/file_defs/kqr/kqr_record.h"
-#include "../../../../../../includes/file_defs/krep/krep_head.h"
-#include "../../../../../../includes/file_defs/krep/krep_records.h"
-#include "../../../../../../includes/file_defs/qry/qry_read.h"
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/file_defs/table_text/table_text.h"
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/text/parsers/line_read.h"
-#include "../../../../../../includes/text/parsers/who.h"
+#include "file_defs/krep/krep_head.h"
+#include "file_defs/krep/krep_records.h"
+#include "file_defs/qry/qry_read.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "file_defs/table_text/table_text.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
+#include "text/parsers/who.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -62,6 +62,12 @@
 
 // the longest line of an oracle, a word of one of its fields, and a who named
 #define KDECODE_LINE 8192u
+
+// the folder of the oracles of the run's own tables, from the top of the tree
+#define KDECODE_ORACLES "src/cu/transpiler/lstar/protocol"
+
+// the oracle of the rows of a k-file's table, from the top of the tree
+#define KDECODE_KFILE_ROWS "deps/base/includes/file_defs/krep/krep_records.oracle.tsv"
 
 #define KDECODE_WORD 64u
 
@@ -216,6 +222,9 @@ static int kdecode_blobs(const char *path, const char *name, int latest);
 // whether the `size` bytes at `bytes` are the records of a run whole, as a .qry stores them with no head of its own.
 // The return is 1, or 0 where they are none, or not records to their last byte
 static int kdecode_run_whole(const unsigned char *bytes, unsigned long long size);
+
+// the folders of the k-files' oracles, each `<type>/<type>.oracle.tsv` in one of them, from the top of the tree
+static const char *const s_kfile_oracles[] = {"includes/file_defs", "deps/base/includes/file_defs"};
 
 static KqrRecord s_record;
 
@@ -1201,16 +1210,21 @@ static const KdecodeOracle *kdecode_format_oracle(const KdecodeRun *run, unsigne
             length += 1u;
         }
         stem[length] = '\0';
-        char path[256];
-        VerbaLinea oracle_path = mmgr_line_over(path, EMBED_SIZEOF(path));
-        mmgr_line_put(&oracle_path, TABLE_KFILE_ORACLES);
-        mmgr_line_ch(&oracle_path, '/');
-        mmgr_line_put(&oracle_path, stem);
-        mmgr_line_ch(&oracle_path, '/');
-        mmgr_line_put(&oracle_path, stem);
-        mmgr_line_put(&oracle_path, ".oracle.tsv");
-        mmgr_line_finish(&oracle_path);
-        kdecode_oracle_read(run, path, oracle, 1);
+        int read = 0;
+        for (embed_word from = 0u; !read && (from < (EMBED_SIZEOF(s_kfile_oracles) / EMBED_SIZEOF(s_kfile_oracles[0])));
+             from += 1u)
+        {
+            char path[256];
+            VerbaLinea oracle_path = mmgr_line_over(path, EMBED_SIZEOF(path));
+            mmgr_line_put(&oracle_path, s_kfile_oracles[from]);
+            mmgr_line_ch(&oracle_path, '/');
+            mmgr_line_put(&oracle_path, stem);
+            mmgr_line_ch(&oracle_path, '/');
+            mmgr_line_put(&oracle_path, stem);
+            mmgr_line_put(&oracle_path, ".oracle.tsv");
+            mmgr_line_finish(&oracle_path);
+            read = kdecode_oracle_read(run, path, oracle, 1);
+        }
     }
     return oracle;
 }
@@ -1340,7 +1354,7 @@ static int kdecode_table(const char *path, const char *table, int raw, unsigned 
     unsigned long long format_for = 0ULL;
     char oracle_path[256];
     VerbaLinea oracle_line = mmgr_line_over(oracle_path, EMBED_SIZEOF(oracle_path));
-    mmgr_line_put(&oracle_line, TABLE_ORACLES);
+    mmgr_line_put(&oracle_line, KDECODE_ORACLES);
     mmgr_line_ch(&oracle_line, '/');
     mmgr_line_put(&oracle_line, table);
     mmgr_line_put(&oracle_line, ".oracle.tsv");
@@ -1356,7 +1370,7 @@ static int kdecode_table(const char *path, const char *table, int raw, unsigned 
         if (named[0] != '\0')
         {
             VerbaLinea from_line = mmgr_line_over(from_path, EMBED_SIZEOF(from_path));
-            mmgr_line_put(&from_line, TABLE_ORACLES);
+            mmgr_line_put(&from_line, KDECODE_ORACLES);
             mmgr_line_ch(&from_line, '/');
             mmgr_line_put(&from_line, named);
             if (mmgr_line_finish(&from_line) != 0ULL)
@@ -1371,7 +1385,7 @@ static int kdecode_table(const char *path, const char *table, int raw, unsigned 
     if (changed)
     {
         kdecode_oracle_free(&s_oracle);
-        kdecode_oracle_read(&run, TABLE_KFILE_ROWS, &s_oracle, 1);
+        kdecode_oracle_read(&run, KDECODE_KFILE_ROWS, &s_oracle, 1);
     }
     const int bare = raw || (!texts && !columned && !changed);
     for (embed_word at = 0u; read && !run.failed && (at < run.rows); at += 1u)

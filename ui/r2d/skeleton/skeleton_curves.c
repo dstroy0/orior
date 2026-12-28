@@ -4,10 +4,10 @@
 // skeleton
 #include "skeleton_curves.h"
 
-#include "../../../includes/platform/platform.h"
-#include "../../../includes/platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/dopesheet_row.h"
-#include "../../../includes/text/text.h"
+#include "text/text.h"
 #include "skeleton_key_type.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

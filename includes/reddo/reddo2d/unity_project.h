@@ -6,7 +6,7 @@
 // search (unity_project.c)
 #ifndef REDDO2D_UNITY_PROJECT_H
 #define REDDO2D_UNITY_PROJECT_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "art.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"

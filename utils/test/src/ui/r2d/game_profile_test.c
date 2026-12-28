@@ -12,7 +12,7 @@
 //
 // The light batches and the profiler are never open together. The command again closes the profiler, and the room shows
 // the world as it begins
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/viewpanels.h"

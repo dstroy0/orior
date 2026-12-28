@@ -6,9 +6,9 @@
 //
 // The comments, the clipboard and the other commands are stand-ins. Thus no case asks a forge or takes the clipboard.
 // The comment `1` is one of the tree, and `P1` is one of the pull request
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/code/forge_comments.h"
 #include "ui/cli/src/code/review_comments.h"
 #include "ui/cli/src/command_line/comment_commands.h"

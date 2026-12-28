@@ -2,15 +2,15 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/system_calls/system_calls.h"
-#include "includes/formats/png/png.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/program/command_line/saved_setting.h"
-#include "includes/program/machine/settings.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/reply.h"
-#include "includes/window/palette.h"
+#include "base/system_calls/system_calls.h"
+#include "formats/png/png.h"
+#include "program/command_line/command_line.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/command_line/saved_setting.h"
+#include "program/machine/settings.h"
+#include "text/messages/messages.h"
+#include "text/reply.h"
+#include "window/palette.h"
 #include "ui/cli/src/command_line/theme_commands.h"
 
 /*=======External Functions This Runner Calls=====*/

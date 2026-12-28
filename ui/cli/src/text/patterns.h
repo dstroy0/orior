@@ -13,7 +13,7 @@
 // names, and a pattern with no `!` hides files even among those. On Windows a pattern matches whatever the case
 #ifndef PATTERNS_H
 #define PATTERNS_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPatternsPathCfg CliPatternsPathCfg;

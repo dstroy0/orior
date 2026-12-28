@@ -5,9 +5,9 @@
 // includes/develop/executables/executables_cargo.c
 //
 // Cargo's named and found binaries, and none where autobins is off or the manifest is a workspace
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_cargo_manifest[] = "[package]\nname = \"tool\" # the package\n\n[[bin]]\nname = 'second'\npath = "

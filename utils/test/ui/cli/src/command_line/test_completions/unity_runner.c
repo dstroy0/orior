@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
-#include "includes/text/edits.h"
+#include "base/pool/pool.h"
+#include "text/edits.h"
 #include "ui/cli/src/editor/view_edits.h"
 #include "ui/cli/src/editor/view_tidy.h"
 

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_exact_integer_limbs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/exact_types/integers/exact_integer_limbs.c
+// deps/base/includes/base/exact_types/integers/exact_integer_limbs.c
 //
 // The cases compare the products with a frozen reference: the row by row long product, Karatsuba and the slices. The
 // source had them so before the column product and the one workspace a product. A product of two
 // integers is one integer. Thus the source and the reference agree limb for limb on every pair, or one of them is
 // wrong.
-#include "includes/base/exact_types/integers/exact_integer_internal.h"
+#include "base/exact_types/integers/exact_integer_internal.h"
 #include "unity.h"
 
 #define LIMBS_TEST_MAX 20000u

@@ -9,9 +9,9 @@
 // its end. The cells that run in the meantime wait for the kernel
 #include "notebook_kernel.h"
 
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/commands.h"
+#include "text/messages/messages.h"
 #include "notebook_cells_internal.h"
 #include "notebook_edit.h"
 

@@ -32,8 +32,8 @@
 // least significant first, the line "host 1" where the host's records over the first `checked` lanes equal the
 // device's word for word, else "host 0", and the line "steps P".
 
-#include "../../includes/base/error_frame/error_note.h"
-#include "../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
@@ -41,7 +41,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 // the scale every value is stored at, and the half of it one division takes
 #define SPHERICAL_SCALE_BITS 62u

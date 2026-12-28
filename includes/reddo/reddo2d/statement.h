@@ -7,7 +7,7 @@
 // The sources of the two grammars alone include this, with the tools that write a statement (statement.c, edit.c)
 #ifndef REDDO2D_STATEMENT_H
 #define REDDO2D_STATEMENT_H
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "reddo2d.h"
 #include "verba_scribo/verba_linea.h"
 

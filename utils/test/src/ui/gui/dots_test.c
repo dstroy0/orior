@@ -4,8 +4,8 @@
 // of the `role` given, right to left from the right edge given: servers, script plugins' hosts and remote sessions
 // apart. A record that blinks shows for half of each blink.
 // The remote dot shows the heaviest state of the remote sessions, and no record draws no dot
-#include "../../../../../includes/program/machine/overseer.h"
-#include "../../../../../includes/window/block.h"
+#include "program/machine/overseer.h"
+#include "window/block.h"
 #include "../../../../../ui/gui/src/dots.h"
 #include "../cli/cli_check.h"
 

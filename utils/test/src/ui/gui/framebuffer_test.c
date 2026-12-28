@@ -4,7 +4,7 @@
 // for the largest monitor and no further. A fit sizes them where they are and refuses a size past their capacity. A
 // flip goes between the two framebuffers while the ground stays. No owner counts their pages until the free gives them
 // back
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../cli/cli_check.h"
 
 // the largest monitor the check names, and the rows past it that clear the capacity's rounding to its boundary

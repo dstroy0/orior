@@ -11,8 +11,8 @@
 // A copy of the file with an index past the dictionary must not read.
 //
 //     utils/test/includes/formats/parquet/parquet_read_check.sh
-#include "../../../../../includes/formats/parquet/parquet_internal.h"
-#include "../../../../../includes/platform/platform.h"
+#include "formats/parquet/parquet_internal.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

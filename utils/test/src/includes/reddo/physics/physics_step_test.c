@@ -4,7 +4,7 @@
 // the rest. It stops at its cap, and gives no step for a time below 0 or a step of 0. One step of a spring matches
 // numbers from the hand. The damping of one step is the damping of a sixtieth of a second to the power of the step
 // in sixtieths. A damped spring under a steady force comes to rest at the force over the strength
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics.h"
 #include "../../../ui/cli/cli_check.h"
 

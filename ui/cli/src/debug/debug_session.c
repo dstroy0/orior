@@ -4,16 +4,16 @@
 // once its session is off the list, its adapter ended, and no request uses it. Then the requests sent to an adapter in
 // work states of their own, and the sessions listed. Last, a file's breakpoints set in each session that debugs it, and
 // sessions ended
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/debug/debug.h"
 #include "../../../../includes/develop/executables/executables.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../builds/compile_db.h"
 #include "../tests/cargo_tests.h"
 #include "../tests/test_runs.h"

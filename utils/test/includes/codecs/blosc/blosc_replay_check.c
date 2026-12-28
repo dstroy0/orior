@@ -7,9 +7,9 @@
 // Each chunk of <folder>/chunks.bin must decode to its input. Its parse, with the input, must write it again byte for
 // byte. The parse of an lz4 chunk must be the size the vectors give, which holds no stream's sequences. A record cut
 // short, data with every byte inverted, and a chunk with a byte past its blocks must each fail.
-#include "../../../../../includes/codecs/blosc/blosc.h"
-#include "../../../../../includes/codecs/lz4/lz4.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/blosc/blosc.h"
+#include "codecs/lz4/lz4.h"
+#include "platform/platform.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 

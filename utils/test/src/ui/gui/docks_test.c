@@ -4,7 +4,7 @@
 // past half its way by half its time and leaves less at each moment after, and at DOCKS_ARRIVING_MS it has arrived
 // and the arrival ends; the arrival's end is while it runs and not after; a panel displayed while motion is still is at
 // once; and no arrival is before any panel shows
-#include "../../../../../includes/window/docks.h"
+#include "window/docks.h"
 #include "../cli/cli_check.h"
 
 // the share of its way the panel left at `time_ms`, and when its arrival ends

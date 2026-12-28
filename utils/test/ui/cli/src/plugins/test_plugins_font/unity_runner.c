@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/graphics/font/font_input.h"
-#include "includes/program/plugins/plugins.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "graphics/font/font_input.h"
+#include "program/plugins/plugins.h"
 #include "ui/cli/src/comms/entry.h"
 #include "ui/cli/src/scripts/scripts.h"
 

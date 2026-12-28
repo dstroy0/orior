@@ -3,7 +3,7 @@
 // kernel_arranged.c: the code of a kernel arranged for a question (kernel_arranged.h)
 #include "kernel_arranged.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "frames_wide.h"
 #include "memoria_operor/memoria_operor.h"
 #include "part_fields.h"

@@ -13,10 +13,10 @@
 // inexact division error, on both sides. Both register files are exercised: the 64-limb kernel on signed
 // 160-bit numerators and the 256-limb kernel on 2048-bit numerators. The test is one job on the device's tessera
 // daemon, submitted before its first device work.
-#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
+#include "base/exact_types/integers/exact_integer.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -64,7 +64,7 @@ void divide_check(DivideResults *results, int passed, const char *what);
 void divide_step(DivideProgram *program, EngineRecordOperation operation, unsigned int left, unsigned int right);
 
 // Sets the count pass of the test, and starts the draws again. In the count pass the loads and the runs on the device
-// take no cell, and the test declares divide_counted, the most bytes that one of them would hold at once
+// take no cell. The test declares divide_counted, the most bytes that one of them would hold at once
 void divide_counting_set(int counting);
 
 unsigned long long divide_counted(void);

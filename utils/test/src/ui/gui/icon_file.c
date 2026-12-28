@@ -3,11 +3,11 @@
 // icon_file.c: the write of the icon file of tab. The writer of the run puts it into the folder it runs in. The file
 // orior.ico has the eye that the window of tab draws as its icon. It has every size at which the system shows an icon
 // (formats/ico/ico_write.h)
-#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../includes/formats/ico/ico_write.h"
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/pages.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "formats/ico/ico_write.h"
+#include "platform/platform.h"
+#include "window/block.h"
+#include "window/pages.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/window.h"
 

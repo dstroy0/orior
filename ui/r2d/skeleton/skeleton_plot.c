@@ -3,7 +3,7 @@
 // skeleton_plot.c: the searches and the measures of the keys in the plot of the Graph
 #include "skeleton_plot.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 
 // a frame past each frame of a plot, and the share of the plot that a fit leaves at each side of what it fits
 #define PLOT_PAST 3.0e38f

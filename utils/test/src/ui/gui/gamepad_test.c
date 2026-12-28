@@ -4,8 +4,8 @@
 // control of each standard control. A file of lines sorts, and a later line of a device takes the place of an earlier
 // one. A find gives the mapping of a device. A raw state goes through a mapping to the standard pad, and a change of
 // the pad goes on as inputs
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/window/gamepad.h"
+#include "platform/platform.h"
+#include "window/gamepad.h"
 #include "../cli/cli_check.h"
 
 // a pad of Xbox 360 on Linux, as the gamecontrollerdb has it, with the d-pad on hat 0 and the triggers on axes 2 and 5

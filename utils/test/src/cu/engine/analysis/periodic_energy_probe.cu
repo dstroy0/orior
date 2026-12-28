@@ -30,8 +30,8 @@
 // declaration, submits the job, and then runs the records. Its exit status is that of the file and the job. A device
 // call that fails is a "results" line that the test grades.
 
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "periodic_energy.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

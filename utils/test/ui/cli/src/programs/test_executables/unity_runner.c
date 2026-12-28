@@ -4,8 +4,8 @@
 #include "includes/develop/executables/executables.h"
 #include "includes/develop/executables/executables_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
 #include "unity.h"
 
 /*=======External Functions This Runner Calls=====*/

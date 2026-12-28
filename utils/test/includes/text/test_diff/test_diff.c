@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_diff.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/diff.c
+// deps/base/includes/text/diff.c
 //
 // Its cases come from the first suite test_diff.
 //
@@ -10,7 +10,7 @@
 // change of one line for one; a line put in and one taken out are two changes; an older text of one empty line is one
 // change putting every new line in; lines that hash alike and differ are told apart; and texts too far apart are
 // refused
-#include "includes/text/document/document.h"
+#include "text/document/document.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the units and lines each side's text is positioned into, and the changes found, at their max

@@ -7,12 +7,12 @@
 #include "../comms/macro.h"
 #include "../comms/sessions.h"
 
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/machine/reach.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/window/input_event.h"
+#include "program/command_line/command_line.h"
+#include "program/machine/reach.h"
+#include "text/document/document.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "window/input_event.h"
 
 // a command that waits for its answer: whether one waits, and whether it came through the door
 typedef struct

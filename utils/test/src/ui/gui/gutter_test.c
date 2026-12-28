@@ -7,12 +7,12 @@
 //
 // A line of a font that steps west puts its caret and its presses from its right. The text entry of the comms layer
 // shows its composition and its candidate list at the caret
-#include "../../../../../includes/base/arith/arith.h"
-#include "../../../../../includes/base/system_calls/query_internal.h"
-#include "../../../../../includes/network/comms/comms.h"
-#include "../../../../../includes/program/plugins/plugins.h"
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
+#include "base/arith/arith.h"
+#include "base/system_calls/query_internal.h"
+#include "network/comms/comms.h"
+#include "program/plugins/plugins.h"
+#include "window/block.h"
+#include "window/frame.h"
 #include "../../../../../ui/cli/src/comms/entry.h"
 #include "../../../../../ui/cli/src/editor/document_changes.h"
 #include "../../../../../ui/gui/src/editor.h"

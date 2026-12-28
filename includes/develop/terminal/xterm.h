@@ -17,7 +17,7 @@
 // out. The xterm reads past what it does not read (xterm.c).
 #ifndef TERMINAL_XTERM_H
 #define TERMINAL_XTERM_H
-#include "../../base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct TerminalXtermSizeCfg TerminalXtermSizeCfg;

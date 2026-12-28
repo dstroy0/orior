@@ -9,9 +9,9 @@
 // stops within half the window. Do Not Disturb shows in the signal on the right. A press on each item finds the item
 // that the bar draws there. An item of the host's kind shows the text that the program writes for it. A bar with no
 // items shows none at its right
-#include "../../../../../includes/window/base.h"
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/statusbar.h"
+#include "window/base.h"
+#include "window/block.h"
+#include "window/statusbar.h"
 #include "../../../../../ui/gui/src/crumbs.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/thread.h"

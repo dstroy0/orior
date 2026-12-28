@@ -8,7 +8,7 @@
 // way out, and auto-start-reverse turns the first marker back. A marker scales by the stroke width for strokeWidth
 // units. Its viewBox maps into markerWidth by markerHeight, and refX and refY lie on the vertex. Its children paint
 // apart, clip to its viewport where its overflow hides, and go over the layer of the shape
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "svg_paint_internal.h"
 
 // a half turn in radians

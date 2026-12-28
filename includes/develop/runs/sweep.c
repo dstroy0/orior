@@ -7,10 +7,10 @@
 //
 // Then each entry's median over every recorded sweep. Once QUERY_SWEEP_MIN sweeps report, the call writes
 // platform_host.h for the writer and files_host.js for the window, from the fastest
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../file_defs/qry/writer/qry_writer_internal.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "file_defs/qry/writer/qry_writer_internal.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "retention_internal.h"
 
 // An entry of the sweep: what it times, its size, and what it does at that size, the bytes done or 0

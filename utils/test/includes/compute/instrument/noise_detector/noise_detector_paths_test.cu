@@ -6,9 +6,9 @@
 // flicker, the lines, the neighbors, the clips, the crosstalk, the structure and the halves, and reads the two volumes
 // as a bias and a dark through the charge. The signum of the answers of each path must equal the signum of its case,
 // the answer that the device path gives
-#include "../../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "codecs/obsignatio/obsignatio.h"
 #include "../../../../../../includes/compute/instrument/noise_detector/noise_detector.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../src/cu/engine/engine.h"
 
 #include "memoria_operor/memoria_operor.h"

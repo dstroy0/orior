@@ -13,8 +13,8 @@
 //
 // The colors alone make the pack. The normals and the masks of a page take the places of its colors, and their pages
 // fill the same raster one after the other
-#include "../../base/arith/arith.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"

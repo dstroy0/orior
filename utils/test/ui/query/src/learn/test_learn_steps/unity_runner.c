@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "includes/compute/learn/learn_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

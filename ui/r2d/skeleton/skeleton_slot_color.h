@@ -5,7 +5,7 @@
 // (skeleton_slot_color.c)
 #ifndef R2D_SKELETON_SLOT_COLOR_H
 #define R2D_SKELETON_SLOT_COLOR_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/pose.h"
 #include "skeleton_key_put.h"
 #include "skeleton_key_state.h"

@@ -5,8 +5,8 @@
  * @brief The machine over the automata of exact_zeta_turing.cu, as zeta_machine.h states it.
  */
 #include "zeta_machine.h"
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_riemann_siegel.h"
 

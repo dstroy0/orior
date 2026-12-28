@@ -7,14 +7,14 @@
 // The process owns the programs that pass. Each one takes its cell on the persistent tier. The reason is that the
 // window's glyph cache reads the program at each draw while the process runs. A load gives back the programs of the
 // load before it
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/graphics/font/font_input.h"
-#include "../../../../includes/network/comms/comms.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "graphics/font/font_input.h"
+#include "network/comms/comms.h"
+#include "program/command_line/command_line.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../comms/entry.h"
 #include "../scripts/scripts.h"
 

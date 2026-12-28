@@ -3,7 +3,7 @@
 // test_symbols_table.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/symbols.c
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
 #include "ui/cli/src/code/symbols.c"
 #include "ui/cli/src/code/symbols_branch.c"

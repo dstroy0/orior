@@ -64,7 +64,7 @@
 //               daughter two; the ids count every row of the file from 0
 // A voxel v of a view depth x height x width lies at z = v / (height width), y = (v mod height width) / width,
 // x = v mod width.
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 

@@ -15,7 +15,7 @@
 #ifndef PERIOD_DETECTOR_H
 #define PERIOD_DETECTOR_H
 
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "game_record.h"
 #include "memoria_operor/memoria_operor.h"
 

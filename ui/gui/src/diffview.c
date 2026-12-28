@@ -5,10 +5,10 @@
 // steps and options
 #include "diffview.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/program/command_line/command_line.h"
-#include "../../../includes/text/document/document.h"
-#include "../../../includes/text/messages/messages.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/command_line/command_line.h"
+#include "text/document/document.h"
+#include "text/messages/messages.h"
 #include "../../cli/src/code/diff_view.h"
 #include "../../cli/src/code/review_comments.h"
 #include "../../cli/src/command_line/compare_commands.h"

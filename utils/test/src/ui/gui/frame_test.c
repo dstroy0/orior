@@ -9,10 +9,10 @@
 // half of the editor, and the editor keeps the other half. The definitions take a column at the right of the inside.
 // The bar's tools hidden have no width and take no press. The bar lays out the count of tools it has, and a bar with
 // none has no width
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
-#include "../../../../../includes/window/scrollbar.h"
-#include "../../../../../includes/window/top_menu.h"
+#include "window/block.h"
+#include "window/frame.h"
+#include "window/scrollbar.h"
+#include "window/top_menu.h"
 #include "../cli/cli_check.h"
 
 // the frame positioned for the claim's numbers, each lagged number its reveal's: the panes unstretched

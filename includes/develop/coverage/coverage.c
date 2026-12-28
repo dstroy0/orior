@@ -11,7 +11,7 @@
 // Each tile tests each edge once. An edge wholly left of the tile adds one number to each row. An edge wholly right of
 // the tile adds nothing. Only an edge that crosses the tile goes to each pixel
 #include "coverage.h"
-#include "../../base/arith/arith.h"
+#include "base/arith/arith.h"
 
 #include "memoria_operor/memoria_operor.h"
 

@@ -15,11 +15,11 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEST_CU="$TEST"
 TOP="$(cd "$TEST/../../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
+source "$TOP/includes/build_sources.sh"
 INTERFACE="$TOP/src/cu/transpiler/lstar/interface"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
-CODEGEN_CU_2="$TOP/includes/text/parsers"
+CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
 CUBIN="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp interface_sass_test
@@ -64,7 +64,7 @@ OBJECTS=()
 # the formats' objects, which the PTX probe links too: its ruleset reader reads a ruleset's .ksc as the run stores it
 # (qry_member.h). The probe is a program of the platform, and links MMgr's line with the platform
 # (exact_types_platform_link)
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 exact_types_device_platform_link || exit 1
 declare -A FORMAT_SOURCE=()
 for source in "${FILE_DEFS_FORMATS[@]}"; do
@@ -112,7 +112,7 @@ exact_types_split_link "$PROBE" "$TEST_CU"/interface_ptx_probe_{questions,runs,m
 # code before the part gets it
 NVIDIA="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia"
 LAYOUTS="$TOP/src/cu/transpiler/vendor_bin_layouts"
-TESSERA="$TOP/includes/compute/tessera"
+TESSERA="$TOP/deps/tessera/includes/compute/tessera"
 EXACT_TYPES_PROGRAM_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}")
 exact_types_device_program "$OUT/orior_cubin_run" "$NVIDIA/cubin_run.c" "$NVIDIA"/cubin_run/*.c \
     "$TOP/includes/platform/windows/windows_mmio_read.c" "$TOP/includes/platform/windows/windows_driver_events.c" \
@@ -120,7 +120,7 @@ exact_types_device_program "$OUT/orior_cubin_run" "$NVIDIA/cubin_run.c" "$NVIDIA
     "$NVIDIA/tables/choices.c" "$NVIDIA/cubin_write.c" "$LAYOUTS/container_write.c" "$LAYOUTS/container_pattern.c" \
     "$LAYOUTS/container_layout.c" "$NVIDIA"/sass_assemble/*.c "$NVIDIA"/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" \
     "$TESSERA"/tessera_client_{socket,jobs}.c "$TESSERA"/tessera_{paths,frame,self}.c "${PLATFORM_TESSERA_LINK[@]}" \
-    "${PLATFORM_PROGRAMS[@]}" "$TOP/includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/includes/compute/tessera/obsignatio_seal.cu" ||
+    "${PLATFORM_PROGRAMS[@]}" "$TOP/deps/base/includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/deps/tessera/includes/compute/tessera/obsignatio_seal.cu" ||
     { echo "  build failed: the carrier did not build"; exit 1; }
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -pthread \
     -I "$TOP/src/cu/engine" "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/orior_measuring_stick_query" \

@@ -15,8 +15,8 @@
 // jupyter_folders.c, jupyter_specs.c, jupyter_readers.c, jupyter_requests.c, jupyter_wire.c, jupyter_debug.c)
 #ifndef JUPYTER_H
 #define JUPYTER_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 #include "jupyter_calls.h"
 

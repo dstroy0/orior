@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_sequence_test.c: the check of the sequence of an attachment as an edit puts it. Each case gives the whole text
 // that the change must give, and the new text must read. An attachment that loses its sequence loses its keys too
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
 #include "edit_tree_pieces_check.h"

@@ -4,7 +4,7 @@
 // circles change their speeds by their masses and their bounce. A box rests, slides and stops by its friction, and a
 // stack stays. The filter goes by the types, the triggers, the groups and the layers. A body goes over the seam of an
 // edge with no catch. The same start gives the same bytes, in each order of the rows
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_rigid.h"
 #include "../../../ui/cli/cli_check.h"
 

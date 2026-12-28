@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_audio_test.c: the check of the sound of the skeleton editor. The check mutes its sounds. A
 // play starts the sound of each key in its frame, a stop closes the device, and the end gives each cell back
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../includes/reddo/reddo2d/sheet.h"
 #include "../../../../../ui/r2d/r2d.h"

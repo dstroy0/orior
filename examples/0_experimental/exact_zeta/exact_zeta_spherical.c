@@ -26,7 +26,7 @@
  *       over 1 - rho. At each step, the error of the device on a term grows by that factor. It also gains a few units
  *       of 2^-62 at most, as bounds() counts them.
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_exact.h"
 

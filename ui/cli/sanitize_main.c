@@ -12,8 +12,8 @@
 #include <pthread.h>
 #include <sys/auxv.h>
 
-#include "../../includes/platform/posix/linux/linux_runtime.h"
-#include "../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/linux/linux_runtime.h"
+#include "platform/posix/posix_kernel.h"
 
 // a thread that pthread_create started: what it runs, and whether it frees this record as it ends
 struct KernelThread

@@ -4,7 +4,7 @@
 // puts them into the text as one rename (edit_tree.h)
 #include "skeleton_folder.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/tree_folder.h"
 

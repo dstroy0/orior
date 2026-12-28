@@ -12,10 +12,10 @@
 // give an error.
 //
 //     utils/test/includes/formats/zarr/zarr_shard_check.sh
-#include "../../../../../includes/codecs/zip/zip.h"
-#include "../../../../../includes/codecs/zstd/zstd.h"
-#include "../../../../../includes/formats/zarr/zarr.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/zip/zip.h"
+#include "codecs/zstd/zstd.h"
+#include "formats/zarr/zarr.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_MEMBERS 32u

@@ -9,13 +9,13 @@
 // test_command_line.c: the help's lines wrapped preserving every word and the width, the help staying within its width
 // and naming every command, a run exiting as its program does, a job named by its id, the tail of its id or its title,
 // and the values a run's words set on a job
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/runner/runner.h"
-#include "includes/network/comms/comms.h"
-#include "includes/network/comms/interface.h"
-#include "includes/program/command_line/command_line_internal.h"
-#include "includes/program/command_line/commands.h"
-#include "includes/text/text.h"
+#include "network/comms/comms.h"
+#include "network/comms/interface.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/command_line/commands.h"
+#include "text/text.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

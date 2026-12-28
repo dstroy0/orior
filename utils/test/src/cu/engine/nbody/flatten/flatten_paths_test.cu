@@ -4,8 +4,8 @@
 // two seeded samples as .npy sources, each frame with more blobs than the frame before it, and ingests them as a set.
 // The flatten packs the bodies of each frame on the device, and the read gives them back. The count of the bodies and
 // the signum of their magnitudes must equal those of the device path
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/flatten/flatten.h"
 

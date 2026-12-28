@@ -16,7 +16,7 @@
 // of the pair a source reads.
 //
 //     wide_relation_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/wide_relation.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

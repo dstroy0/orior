@@ -8,13 +8,13 @@
 // Each pass goes `repeat` times, and its row has the least time: `name<tab>bytes<tab>microseconds<tab>megabytes a
 // second`. The row of the corpus and the repeats comes first. The first argument is a file of paths, one on each line,
 // and the second one is the top of the tree
-#include "../../../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../../../includes/base/error_frame/error_note.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/error_frame/error_note.h"
 #include "../../../../../../includes/develop/code/symbols.h"
-#include "../../../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../../../includes/text/regexp/regexp.h"
-#include "../../../../../../includes/text/sift.h"
-#include "../../../../../../includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/regexp/regexp.h"
+#include "text/sift.h"
+#include "text/text.h"
 #include "../../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
 #include "bench.h"

@@ -3,7 +3,7 @@
 // plugin_rights.h: the rights of the plugins of tab, which Preferences shows and changes (plugin_rights.c)
 #ifndef GUI_PLUGIN_RIGHTS_H
 #define GUI_PLUGIN_RIGHTS_H
-#include "../../../includes/window/preferences_view.h"
+#include "window/preferences_view.h"
 
 // the table of the rights, for the program of Preferences
 extern const PreferenceRightsNs gui_plugin_rights;

@@ -5,8 +5,8 @@
 // the grid's threads claim slots by compare-and-swap, each slot taken once; a count short of the threads times the
 // rounds is an add two threads made at once, and a slot claimed twice is a swap that did not compare. The host pass of
 // the same unit runs the same operations once, so the host arm compiles as C++ beside the device arm
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "embed_atomic.h"
 
 // the grid the global case runs, the rounds each thread adds for, the threads of a block in the shared case, and the

@@ -3,12 +3,12 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/job_ring/job_ring.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
 #include "includes/develop/servers/servers_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "ui/cli/src/builds/compile_db.h"
-#include "includes/program/machine/overseer.h"
+#include "program/machine/overseer.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

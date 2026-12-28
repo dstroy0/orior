@@ -10,7 +10,7 @@
 #include "../../../includes/reddo/reddo2d/state.h"
 #include "../../../includes/reddo/reddo2d/tree.h"
 #include "../../../includes/reddo/reddo2d/warning.h"
-#include "../../../includes/window/image.h"
+#include "window/image.h"
 #include "../sheets/sheets.h"
 #include "skeleton_audio.h"
 #include "skeleton_bone_fact.h"

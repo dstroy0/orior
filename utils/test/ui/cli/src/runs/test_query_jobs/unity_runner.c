@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_loops.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_loops.h"
 #include "includes/develop/runner/runner.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 #include "ui/cli/src/runs/protocol.h"
 
 /*=======External Functions This Runner Calls=====*/

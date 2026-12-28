@@ -8,7 +8,7 @@
 // the vertices of the path in the box become the selection, and with Ctrl they join it
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the tools of Edit Path, as Spine names them, in the order of R2D_SKELETON_PATH_*
 static const char *const s_path_tool_words[R2D_SKELETONVIEW_PATH_TOOL_WORDS] = {"New", "Create", "Delete"};

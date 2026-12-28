@@ -3,9 +3,9 @@
 // windows_install.c: orior's install on Windows. The default folder is under the reader's local application data. A
 // name reaches the PATH as a .cmd shim in the install folder's bin. The folder of the running program goes after the
 // program ends
-#include "../../base/system_calls/query_calls.h"
-#include "../../base/system_calls/system_calls.h"
-#include "../../text/messages/messages.h"
+#include "base/system_calls/query_calls.h"
+#include "base/system_calls/system_calls.h"
+#include "text/messages/messages.h"
 #include "install_calls.h"
 
 #if defined(_WIN32)

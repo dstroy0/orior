@@ -7,10 +7,10 @@
 // and a span jumps over the bytes between two numbers. The `tile` elements parse as a file of their own, and each one
 // is a step. Base64 goes through one cell for the gids as bytes and for their compression
 #include "map_data.h"
-#include "../../codecs/base64/base64.h"
-#include "../../codecs/deflate/deflate.h"
-#include "../../codecs/zip/zip.h"
-#include "../../codecs/zstd/zstd.h"
+#include "codecs/base64/base64.h"
+#include "codecs/deflate/deflate.h"
+#include "codecs/zip/zip.h"
+#include "codecs/zstd/zstd.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "endian/endian.h"
 #include "map_internal.h"

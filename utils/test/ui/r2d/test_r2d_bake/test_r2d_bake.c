@@ -7,8 +7,8 @@
 // The word `bake` of r2d writes the sheet of a skeleton into a folder. For a game, it writes the sheet of each skeleton
 // that an atlas of the game names. It passes an atlas that names a sheet. A refusal goes to the errors with its path,
 // its line and its reason. The source is a source of r2d and not of the library, and so the suite compiles it in
-#include "includes/platform/platform.h"
-#include "includes/text/messages/messages.h"
+#include "platform/platform.h"
+#include "text/messages/messages.h"
 #include "ui/r2d/r2d_bake.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

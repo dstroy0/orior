@@ -3,7 +3,7 @@
 // kernel_head.c: the head of the kernel blob, the encoding of a place, and a path beside the machine file
 // (kernel_head.h)
 #include "kernel_head.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"

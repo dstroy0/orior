@@ -9,8 +9,8 @@
 // test_devcontainer.c: an image's container mounts the tree and runs its commands there, a Dockerfile is built from its
 // context with its args, a compose description brings up its service, and a description with nothing to build reports
 // so
-#include "includes/text/text.h"
-#include "includes/text/plain_json.h"
+#include "text/text.h"
+#include "text/plain_json.h"
 #include "ui/cli/src/deploy/devcontainer_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

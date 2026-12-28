@@ -5,8 +5,8 @@
 // the JSON gives it, and its page holds its pixels. Clean Up takes out a key that changes no pose.
 //
 // A refusal gives its line in the text of the caller, and leaves no file
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/export.h"
 #include "../../../ui/cli/cli_check.h"
 

@@ -25,14 +25,14 @@
 #ifndef RECORD_STAGES_H
 #define RECORD_STAGES_H
 
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
 #include "sim.h"
 
-#include "../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"

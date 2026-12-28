@@ -4,8 +4,8 @@
 // test draws a seeded history of windows and seeded boxes of bodies, one of them empty, and gathers the counts of each
 // box. The counts must equal the counts that a walk of each box on the host gives, the device must find no
 // disagreement, and the signum of the counts must equal the signum of the device path
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/box_history/box_history.h"
 

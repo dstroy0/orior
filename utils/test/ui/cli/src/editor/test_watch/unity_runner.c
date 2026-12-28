@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/error_frame/error_note.h"
-#include "includes/base/job_ring/job_ring.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/error_frame/error_note.h"
+#include "base/job_ring/job_ring.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "ui/cli/src/text/patterns.h"
 

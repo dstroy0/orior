@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_unity.c: what impero's Unity suites share
 #include "cli_unity.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "includes/base/pool/pool.h"
-#include "includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 
 // ORIOR_CELLS_OWNERS set: the pool's report and MMgr's owner table written as the process ends, each owner's bytes now
 // and its peak

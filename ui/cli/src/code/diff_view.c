@@ -4,12 +4,12 @@
 // rows. Also the step from change to change, by a binary search over the changes' first rows, and its sentences. This
 // file also opens the view and lays it out
 #include "diff_view.h"
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/machine/state.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "program/machine/state.h"
+#include "text/document/document.h"
+#include "text/messages/messages.h"
 #include "../editor/files.h"
 #include "../editor/history.h"
 #include "git.h"

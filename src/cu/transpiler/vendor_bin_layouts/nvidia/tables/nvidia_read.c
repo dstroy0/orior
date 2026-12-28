@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // nvidia_read.c: the vendor's instruction set read: each CLASS with its opcode, its fields by name and its
 // constant-bank operand
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "read.h"
 
-#include "../../../../../../includes/text/parsers/line_read.h"
+#include "text/parsers/line_read.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does

@@ -12,11 +12,11 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/dicom_write_check"
 mkdir -p "$OUT/series"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 # the series' zips go through the tree's own zip and DICOM modules, as an ingest reads them
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/dicom_write_check" "$HERE/dicom_write_check.c" \
-    "$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/ljpeg/ljpeg.c" "$TOP/includes/codecs/zip"/zip_*.c \
+    "$TOP/deps/base/includes/formats/dicom"/dicom_*.c "$TOP/deps/base/includes/codecs/ljpeg/ljpeg.c" "$TOP/deps/base/includes/codecs/zip"/zip_*.c \
     "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: dicom_write_check did not compile"; exit 2; }
 "$OUT/dicom_write_check" "$OUT/series"

@@ -6,10 +6,10 @@
 // value that another job of its round codes.
 //
 //     utils/test/includes/codecs/kcr/kcr_workers_check.sh
-#include "../../../../../includes/codecs/kcr/compression.h"
-#include "../../../../../includes/codecs/kcr/kcr_internal.h"
-#include "../../../../../includes/codecs/kcr/kcr_strip.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/kcr/compression.h"
+#include "codecs/kcr/kcr_internal.h"
+#include "codecs/kcr/kcr_strip.h"
+#include "platform/platform.h"
 
 #define CHECK_VALUES 524288u
 #define CHECK_LIMBS (CHECK_VALUES * 2u)
@@ -153,7 +153,7 @@ static void check_head_value(KcrRange *range, KcrModel *model, KcrApm *apm, cons
 #define kcr_strip_contexts check_contexts
 #define kcr_strip_value check_strip_value
 #define kcr_head_value check_head_value
-#include "../../../../../includes/codecs/kcr/compression_context.c"
+#include "codecs/kcr/compression_context.c"
 #undef platform_processors
 #undef kcr_strip_contexts
 #undef kcr_strip_value

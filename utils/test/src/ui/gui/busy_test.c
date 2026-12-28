@@ -4,10 +4,10 @@
 // the wait of the ask, and not before. Its stage steps with the clock, and it stays at the first stage while it is
 // stationary. It sits at the foot of the editor on its right. The window draws it again only after a first draw, and
 // then at its own rectangle. It goes when no ask stays and its least time is past
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/busy.h"
-#include "../../../../../includes/window/frame.h"
-#include "../../../../../includes/window/palette.h"
+#include "window/block.h"
+#include "window/busy.h"
+#include "window/frame.h"
+#include "window/palette.h"
 #include "../cli/cli_check.h"
 
 int program_main(int word_count, char **words)

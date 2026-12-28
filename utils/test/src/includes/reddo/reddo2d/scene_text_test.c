@@ -8,7 +8,7 @@
 // A bake at the scale 2 draws the texts at the pixels of the window. A health bar fills from its first corner by its
 // amount, in a color from red to green. Last, the bake refuses a character that the font does not hold, and an atlas
 // with no room
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
 

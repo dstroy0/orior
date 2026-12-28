@@ -4,7 +4,7 @@
 // the path language of SVG, on a square of sixteen units or on a box of its own
 #ifndef R2D_ICONS_H
 #define R2D_ICONS_H
-#include "../../includes/window/icons.h"
+#include "window/icons.h"
 
 // the parts of the paths, and the dots of the icons as triples of center x, center y and radius
 static const char s_logo_strokes[] =

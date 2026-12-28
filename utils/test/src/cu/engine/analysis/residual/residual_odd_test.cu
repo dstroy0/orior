@@ -16,7 +16,7 @@
 // the background, to the gain. The sets with spaced pairs contain pairs on the smooth and on the background, more than
 // one at a spacing, and spacings past the extent. The test is one job on the device's tessera daemon, submitted before
 // its first device work.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -24,7 +24,7 @@
 #include "../../../../../../../src/cu/engine/analysis/unit_sweep/unit_sweep.h"
 #include "sim.h"
 
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define ODD_TEST_EXTENTS 5u

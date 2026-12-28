@@ -7,7 +7,7 @@
 // A property that inherits comes from the parent, and one that does not starts again. `inherit` takes the parent's
 // value. A bad value is a refusal at its line, and a property that SVG does not hold goes by. A selector with a part
 // past a type, a class and an id is a refusal, and so is a rule that does not close
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../ui/cli/cli_check.h"
 

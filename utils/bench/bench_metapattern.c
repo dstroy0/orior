@@ -45,11 +45,11 @@
  * the planted pair, and not merely move a number. The control runs as a ladder from two sigma up.
  * Thus the output is the sensitivity that this bench HAS, and not the one that it claims.
  */
-#include "../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "sha256_core.h"
 
 /** @brief Leading zero bits a first-winner must reach. Small, a header costs about 2^16 hashes. */

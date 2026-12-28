@@ -8,7 +8,7 @@
 //
 // The keys of the animation sort by timeline, and each holds its time, its curve and its values. A turn in radians
 // goes as degrees. An event key takes the values of its event that it leaves out. Each refusal names its line
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../ui/cli/cli_check.h"
 

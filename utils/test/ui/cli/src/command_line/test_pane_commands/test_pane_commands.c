@@ -8,8 +8,8 @@
 // Thus no case commits, pulls, pushes or starts a run. A case reads the calls that the commands make, in their order,
 // and the notice of each
 #include "includes/develop/servers/servers.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/command_line/pane_commands.h"

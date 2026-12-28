@@ -3,8 +3,8 @@
 // dialog_test.c: the dialog's check. It checks the ask and its refusals, the size that the texts want, and the layout
 // of the head, the body and the foot. It checks each button's press and release, Enter, Escape and the keys that move
 // the mark. It checks the grounds of the dialog against the grounds of the editor and of the tabs row
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/dialog.h"
+#include "window/block.h"
+#include "window/dialog.h"
 #include "../cli/cli_check.h"
 
 // the brightness of a pixel, the sum of its three channels

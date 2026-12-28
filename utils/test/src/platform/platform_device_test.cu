@@ -16,9 +16,9 @@
 // At the close, a hook of the test reads the primary context of the device from the driver. The device's own hook ran
 // before it, and the pool of the host is still there. The context must be inactive. The device then holds no page of
 // the host pool mapped when the pool gives its pages back to the system
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/platform/platform_device.h"
-#include "../../../../includes/platform/platform_places.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
+#include "platform/platform_places.h"
 
 #include "memoria_operor/memoria_operor.h"
 

@@ -8,20 +8,20 @@
 // The call notes a batch that the watch takes among the tree's runs, and walks it into the tree's branches. It passes
 // it to the servers on the watch's own thread, which takes the next batch once they finish. A file that git leaves out,
 // as it does a build's output, shows in the tree, and the check passes over it.
-#include "../../../../includes/base/sort/sort.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/program/command_line/command_line.h"
+#include "base/sort/sort.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "program/command_line/command_line.h"
 #include "save_commands.h"
 
-#include "../../../../includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
 #include "../../../../includes/develop/debug/debug.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/machine/reach.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/machine/reach.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../code/git.h"
 #include "../comms/link.h"
 #include "../editor/files.h"

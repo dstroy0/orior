@@ -9,7 +9,7 @@
 //
 // A place from `self` takes both scales of `self` and then its turn, and the new instance takes the three. An impulse
 // turns as the instance turns, and the root motion goes along the turn at the scale
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

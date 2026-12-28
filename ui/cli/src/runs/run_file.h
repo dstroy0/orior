@@ -12,7 +12,7 @@
 // {name} is the program of that name in the same folder (run_file.c)
 #ifndef RUN_FILE_H
 #define RUN_FILE_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliRunFileCfg CliRunFileCfg;

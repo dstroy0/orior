@@ -3,10 +3,10 @@
 // requests_ready.c: the request at a line of a file of requests, made ready to go. Its address, headers and body take
 // the variables of the file over those of the chosen environment. An address with no scheme goes over http. The call
 // reads a body named by `< path` from beside the file
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
 #include "requests_internal.h"
 
 typedef struct

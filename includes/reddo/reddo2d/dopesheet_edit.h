@@ -8,7 +8,7 @@
 // that the drag passes keeps its curve and its place
 #ifndef REDDO2D_DOPESHEET_EDIT_H
 #define REDDO2D_DOPESHEET_EDIT_H
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "dopesheet.h"
 #include "embed_dispatch_layout.h"
 

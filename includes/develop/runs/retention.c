@@ -7,9 +7,9 @@
 // reports the folder's median rate beside every run that wrote at under half of it. Where the part is free, it stores
 // each run but the newest as its crystal. The folder keeps only its newest QRY_RETAINED runs. The file retention_part.c
 // tells whether the part is free, and gives the crystal's program.
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "retention_internal.h"

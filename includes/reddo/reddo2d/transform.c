@@ -7,7 +7,7 @@
 // Each cosine and each sine of a double comes from includes/base/arith, which gives the same bits on each host
 #include "transform.h"
 
-#include "../../base/arith/arith.h"
+#include "base/arith/arith.h"
 
 // the degrees of a turn of one radian, and a whole turn in degrees
 #define TRANSFORM_DEGREES (180.0 / ARITH_PI)

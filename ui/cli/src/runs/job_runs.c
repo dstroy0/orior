@@ -11,14 +11,15 @@
 // into the three rings of the run. The oldest lines go as a new one needs the room. An end is a state, and the oldest
 // ended runs past JOB_RUNS_RETAINED go with their cells
 #include "../../../../includes/develop/runner/job_runs.h"
-#include "../../../../includes/base/rings/rings.h"
+#include "../../../../includes/develop/rings/rings_own.h"
+#include "base/rings/rings.h"
 #include "../../../../includes/develop/runner/job_runs_internal.h"
 #include "../../../../includes/develop/runner/runner.h"
-#include "../../../../includes/program/command_line/command_line_internal.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/text/typed.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/command_line/commands.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "text/typed.h"
 
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"

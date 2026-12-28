@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/document/undo_steps.h"
-#include "includes/platform/owners.h"
+#include "text/document/undo_steps.h"
+#include "platform/owners.h"
 #include "memoria_operor/memoria_operor.h"
 
 /*=======External Functions This Runner Calls=====*/

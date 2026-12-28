@@ -5,8 +5,8 @@
 // The second walk names and reads each file into the one cell of the parts and the rasters. The parts then sort once
 // (png_art.c)
 #include "art.h"
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

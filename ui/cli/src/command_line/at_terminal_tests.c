@@ -4,10 +4,10 @@
 // first line that it printed, and each file's coverage and the counts. It refuses a run that ran no test or failed one.
 // Also the settings that a file or a folder syncs, taken in: each named file and setting, or every one that differs.
 // Last, an import undone
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../machine/settings_sync.h"
 #include "../tests/test_runs.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

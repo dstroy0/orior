@@ -9,8 +9,8 @@
 #include "gameview_inspector.h"
 #include "gameview_play.h"
 
-#include "../../../includes/text/messages/messages.h"
-#include "../../../includes/window/input_event.h"
+#include "text/messages/messages.h"
+#include "window/input_event.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
 

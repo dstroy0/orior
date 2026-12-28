@@ -3,13 +3,13 @@
 // posix_install.c: orior's install on Linux and macOS. The default folder is .local/orior under the reader's home, and
 // a copied program's mode lets its owner alone run it. A name reaches the PATH as a link in ~/.local/bin, or as an
 // alias in the reader's shell profiles
-#include "../../base/system_calls/query_calls.h"
-#include "../../text/messages/messages.h"
+#include "base/system_calls/query_calls.h"
+#include "text/messages/messages.h"
 #include "../toolchains/toolchains_calls.h"
 #include "install_calls.h"
 
 #if !defined(_WIN32)
-#include "../../platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 int install_default_folder(const InstallCfg *args)
 {

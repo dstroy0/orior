@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/network/comms/comms.h"
-#include "includes/network/comms/interface.h"
-#include "includes/network/comms/interface_internal.h"
-#include "includes/network/comms/interface_serve.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "network/comms/comms.h"
+#include "network/comms/interface.h"
+#include "network/comms/interface_internal.h"
+#include "network/comms/interface_serve.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -21,7 +21,7 @@
 // cell under the pointer (notebook.c)
 #ifndef GUI_WINDOW_NOTEBOOK_H
 #define GUI_WINDOW_NOTEBOOK_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // the sizes in unscaled pixels: the bar's height, a row's, the gutter's width, the padding, the stripe's width, a
 // tool's side and its icon's. Last, the text sizes of the bar and of a line

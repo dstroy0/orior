@@ -6,7 +6,7 @@
 // there, and so this file takes kcr_bytes.c whole.
 //
 //     utils/test/includes/codecs/kcr/kcr_tokens_check.sh
-#include "../../../../../includes/codecs/kcr/kcr_bytes.c"
+#include "codecs/kcr/kcr_bytes.c"
 
 #define CHECK_MOST 200000u
 #define CHECK_KINDS 6u

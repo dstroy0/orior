@@ -12,7 +12,7 @@
 //
 // The bytes go out most significant first. A carry out of the low end of the interval runs back through the bytes that
 // wait in the cache, as in LZMA's range coder.
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "exact_counts.h"
 
 #define EXACT_ARITH_PLACE platform_place_g_program_owner

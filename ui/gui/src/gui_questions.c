@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_questions.c: the questions of the program in the dialog of the window (gui_questions.h)
 #include "gui_questions.h"
-#include "../../../includes/program/command_line/command_line.h"
-#include "../../../includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "../../cli/src/machine/trust.h"
 #include "../../cli/src/scripts/scripts.h"
 #include "dialog_window.h"

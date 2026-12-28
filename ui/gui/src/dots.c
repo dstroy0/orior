@@ -4,8 +4,8 @@
 // blink (dots.h)
 #include "dots.h"
 
-#include "../../../includes/program/machine/overseer.h"
-#include "../../../includes/window/frame.h"
+#include "program/machine/overseer.h"
+#include "window/frame.h"
 
 Color gui_dots_color(const GuiDotsCfg *args)
 {

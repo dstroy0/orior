@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dopesheet_curve_test.c: the check of the split of a bezier at a new key. The two parts go through the places of the
 // whole curve, at each place of the split. A new key off the curve moves the parts with it
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet_internal.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"

@@ -5,8 +5,8 @@
 // It gives that call the program's own record, and the caller gives the other arguments (gui_chrome.c)
 #ifndef GUI_CHROME_H
 #define GUI_CHROME_H
-#include "../../../includes/window/chrome.h"
-#include "../../../includes/window/preferences_view.h"
+#include "window/chrome.h"
+#include "window/preferences_view.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiChromeCfg GuiChromeCfg;

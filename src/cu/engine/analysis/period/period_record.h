@@ -6,7 +6,7 @@
 #ifndef PERIOD_RECORD_H
 #define PERIOD_RECORD_H
 
-#include "../../../../../includes/compute/period/period.h"
+#include "compute/period/period.h"
 #include "../../engine_config.h"
 
 #ifdef __cplusplus

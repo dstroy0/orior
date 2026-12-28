@@ -10,8 +10,8 @@
 //
 // The pane's table draws the bar with its actions and the rows under the Tests group's title. A press on Run All lands
 // on the action, and a press on a row lands on it. No tree gives no rows
-#include "../../../../../includes/text/text.h"
-#include "../../../../../includes/window/block.h"
+#include "text/text.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/tests/testing.h"
 #include "../../../../../ui/gui/src/tests.h"
 #include "../cli/cli_check.h"

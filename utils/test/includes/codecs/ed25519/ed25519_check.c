@@ -3,9 +3,9 @@
 // ed25519_check.c: SHA-512 checked against FIPS 180-4's examples, and Ed25519 against RFC 8032's test vectors
 // (section 7.1): each seed's public key, each signature made byte for byte, and each verified; a message changed, a
 // signature changed, and a signature with the group's order added to its S each refused. Exit 0 where every one passed
-#include "../../../../../includes/codecs/ed25519/ed25519.h"
-#include "../../../../../includes/codecs/sha512/sha512.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/ed25519/ed25519.h"
+#include "codecs/sha512/sha512.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"

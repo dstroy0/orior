@@ -9,10 +9,10 @@
 // test_qry.c: the suite reads a finished run whole, and then from where a read stopped. A run's bytes open as its
 // names, each joined. The suite lists a tree's runs, reads a lesson line, and skips any other line. With no run, a file
 // that the suite writes lands whole on the disk
-#include "includes/file_defs/qry/qry.h"
-#include "includes/file_defs/qry/qry_read.h"
-#include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/file_defs/qry/writer/qry_writer_internal.h"
+#include "file_defs/qry/qry.h"
+#include "file_defs/qry/qry_read.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_writer_internal.h"
 #include "ui/cli/src/runs/qry.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 // The source compiles here too, under stand-ins. The pool's guard refuses each movable cell where a case says. The

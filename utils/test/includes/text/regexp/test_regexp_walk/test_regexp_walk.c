@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_regexp_walk.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/regexp/regexp_walk.c
+// deps/base/includes/text/regexp/regexp_walk.c
 //
 // The cases are characters, classes and quantifiers, anchors and boundaries, alternation, groups and their names. Then
 // come lookahead and lookbehind, laziness, backreferences, case, and the properties of Unicode under the u flag. The
 // last are the syntax that the reader refuses, a string of any length, and a pattern that goes too deep. Each case runs
 // on the thread of the program, whose stack has room for more than a match can use
-#include "includes/text/regexp/regexp.h"
+#include "text/regexp/regexp.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_string[] = "\"(?:[^\"\\\\]|\\\\.)*\"";

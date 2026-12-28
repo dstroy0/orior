@@ -3,7 +3,7 @@
 // codegen_reader.cu: a ruleset's .krs file read, and its scratch arranged, on the device, and checked against the
 // host's
 #include "../../../../includes/file_defs/krs/ruleset_flat.h"
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "codegen_device.h"
 #include "codegen_device_internal.h"

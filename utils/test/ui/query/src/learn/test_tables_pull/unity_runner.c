@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/messages/messages.h"
 #include "includes/compute/learn/tables_internal.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/base/system_calls/query_loops.h"
+#include "base/system_calls/query_internal.h"
+#include "base/system_calls/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

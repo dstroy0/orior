@@ -20,8 +20,8 @@
 #include "gameview_tree.h"
 #include "viewpanels.h"
 
-#include "../../../includes/window/image.h"
-#include "../../../includes/window/input_event.h"
+#include "window/image.h"
+#include "window/input_event.h"
 #include "../game/game_editor.h"
 #include "../game/game_hierarchy.h"
 #include "cellularum_laboro/cellularum_laboro.h"

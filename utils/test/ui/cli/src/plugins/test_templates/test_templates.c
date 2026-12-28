@@ -8,7 +8,7 @@
 //
 // Project templates list in order. A project from a template has its own name in each place, and a binary file copies
 // unchanged. The code refuses a path that leaves its folder. A tree saves as a template whole, or not at all
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "ui/cli/src/editor/files.h"
 
 // the list of the files that the save reads comes through the suite, which can change the tree in that time

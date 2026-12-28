@@ -1,10 +1,10 @@
 // test_exact_integer_line.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/exact_types/integers/exact_integer_line.c
+// deps/base/includes/base/exact_types/integers/exact_integer_line.c
 //
 // The cases work each line by hand from its sums. The slope and the intercept are exact integers over one denominator,
 // and the cases compare all three.
-#include "includes/base/exact_types/integers/exact_integer_internal.h"
+#include "base/exact_types/integers/exact_integer_internal.h"
 #include "unity.h"
 
 void setUp(void)

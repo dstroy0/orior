@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // obsignatio_test_main.cu: device errors, staging, the report and main
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "obsignatio_test_internal.h"

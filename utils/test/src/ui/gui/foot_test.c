@@ -4,7 +4,7 @@
 // side table is in the side. The pane draws its rows inside the panel and not in the side. A pixel in the panel hits
 // its row, and a pixel in the side does not. The wheel scrolls the rows only until the last row fills the panel. The
 // panel's share fades the pane's text
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/gui/src/explorer.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/pane.h"

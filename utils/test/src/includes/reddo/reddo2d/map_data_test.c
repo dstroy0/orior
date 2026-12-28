@@ -7,8 +7,8 @@
 // with that text then reads back to those gids. The forms are CSV, a list of TMJ, base64 in each compression, and
 // `tile` elements. A layer with no data gets data. Each data that a put cannot write is a refusal with its reason, and
 // each cell goes back
-#include "../../../../../../includes/codecs/base64/base64.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "codecs/base64/base64.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../../../../includes/reddo/reddo2d/map_data.h"
 #include "../../../ui/cli/cli_check.h"

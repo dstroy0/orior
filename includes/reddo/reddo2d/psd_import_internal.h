@@ -4,7 +4,7 @@
 // and the lines of the text of a skeleton
 #ifndef REDDO2D_PSD_IMPORT_INTERNAL_H
 #define REDDO2D_PSD_IMPORT_INTERNAL_H
-#include "../../codecs/blake3/blake3.h"
+#include "codecs/blake3/blake3.h"
 #include "pose.h"
 #include "psd_import.h"
 #include "psd_layers.h"

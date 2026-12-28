@@ -8,10 +8,10 @@
 // is one pass of the store's diff
 #include "change_peek.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/text/messages/messages.h"
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/panel.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/messages/messages.h"
+#include "window/frame.h"
+#include "window/panel.h"
 #include "../../cli/src/editor/change_shown.h"
 
 // The peek as last positioned: its box, empty for none, and each control's square, revert first

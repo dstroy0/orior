@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_frame_outline_test.c: the check of the finds in the outlines of a frame, with no editor. Two regions lie one
 // over the other, a box stands to the right of them, and a path under them
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_frame_outline.h"
 #include "../cli/cli_check.h"

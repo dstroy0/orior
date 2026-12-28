@@ -4,8 +4,8 @@
 // (skeleton_sorted.c)
 #ifndef R2D_SKELETON_SORTED_H
 #define R2D_SKELETON_SORTED_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../includes/platform/platform_pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "platform/platform_pool.h"
 
 typedef struct R2dSkeletonSortedCfg R2dSkeletonSortedCfg;
 

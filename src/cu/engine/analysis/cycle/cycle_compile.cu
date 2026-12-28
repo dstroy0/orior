@@ -11,9 +11,9 @@
 // The run copies the lane's inputs from the device, and its records and errors back. The check (CYCLE_RECORD_CHECK=1)
 // checks it against the interpreter as it checks the device's. On Windows the compiler is nvcc, which gives the source
 // to the host compiler alone, with -ccbin $CYCLE_HOST_CCBIN where it is set. Elsewhere it is $CXX, else c++
-#include "../../../../../includes/base/error_frame/error_note.h"
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"

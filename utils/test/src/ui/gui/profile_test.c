@@ -9,7 +9,7 @@
 // - The counts list the functions, the most time first, and the pane draws them.
 // - A function of the tree opens its file at its line. A notice row opens nothing.
 // - A function's row has its menu
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/debug/profile_pane.h"
 #include "../../../../../ui/gui/src/profile.h"
 #include "../cli/cli_check.h"

@@ -3,9 +3,9 @@
 // pg_cancel.c: what a PostgreSQL connection read of the server: its head, its state, its parameters and its notices.
 // Also the request that stops the statement it runs, sent on a connection of its own. Last, a string written as
 // PostgreSQL reads it back
-#include "../../../../includes/program/machine/net.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/machine/net.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "pg_internal.h"
 
 const CliDbHead *cli_pg_head(const CliPgCancelCfg *args)

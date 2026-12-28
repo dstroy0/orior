@@ -4,7 +4,7 @@
 // the calls one reads from the other
 #ifndef PAIRS_INTERNAL_H
 #define PAIRS_INTERNAL_H
-#include "../../base/system_calls/query_loops.h"
+#include "base/system_calls/query_loops.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct QueryPairsPartDryCtx QueryPairsPartDryCtx;

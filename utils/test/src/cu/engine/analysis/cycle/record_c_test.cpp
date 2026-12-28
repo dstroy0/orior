@@ -12,8 +12,8 @@
 // max RECORD_C_TEXT_BYTES_MAX bytes is written again as the device writes it, on the host: the core's forms arranged as
 // the assembly printer's records and written by the host oracle (asm_printer.h), checked against the code generator's
 // text byte for byte.
-#include "../../../../../../../includes/base/error_frame/error_note.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "asm_printer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "code_generator.h"

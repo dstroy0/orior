@@ -8,7 +8,7 @@
 // timelines is one of reddo2d.
 //
 // Each refusal of the read has a text of its own, and comes at its line
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/rules.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../ui/cli/cli_check.h"

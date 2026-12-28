@@ -15,7 +15,7 @@
  *       quantity. The two differ wherever the survivor rate of the anchor differs between arms.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"

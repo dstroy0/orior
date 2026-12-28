@@ -3,7 +3,7 @@
 // noise_detector_static.c: the static voxels of a volume, in C for the engine and for exact_counts
 #include "noise_detector_static.h"
 
-#include "../../../platform/platform.h"
+#include "platform/platform.h"
 
 // the static voxels are the dimmest 1 / NOISE_STATIC_SHARE, by their mean over the frames, of those that change and
 // never touch either end of the lane

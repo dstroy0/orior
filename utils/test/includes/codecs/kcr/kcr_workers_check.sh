@@ -10,13 +10,13 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/kcr_workers_check"
-KCR="$TOP/includes/codecs/kcr"
+KCR="$TOP/deps/base/includes/codecs/kcr"
 mkdir -p "$OUT"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -I "$TOP/deps/embedded_types/include" -o "$OUT/kcr_workers_check" \
     "$HERE/kcr_workers_check.c" "$KCR/kcr_range.c" "$KCR/kcr_context.c" "$KCR/kcr_strip.c" "$KCR/kcr_bytes.c" \
-    "$TOP/includes/codecs/tower/tower_host.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
+    "$TOP/deps/base/includes/codecs/tower/tower_host.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: kcr_workers_check did not compile"; exit 2; }
 "$OUT/kcr_workers_check"

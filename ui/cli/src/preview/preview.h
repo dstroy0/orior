@@ -20,9 +20,9 @@
 // an address opened in the reader's browser here.
 #ifndef CLI_PREVIEW_H
 #define CLI_PREVIEW_H
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/program/machine/state.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPreviewCfg CliPreviewCfg;

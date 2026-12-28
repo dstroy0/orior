@@ -10,8 +10,8 @@
 // - mix: six rounds of a xor, a product by a constant, a sum and a 32-bit wrap over two 32-bit fields, then the golden
 //   ladder of the last pair
 // The test is one job on the device's tessera daemon, submitted before the first program is loaded onto the device.
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"

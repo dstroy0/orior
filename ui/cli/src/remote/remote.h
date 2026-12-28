@@ -20,8 +20,8 @@
 // remote_payload.c)
 #ifndef REMOTE_H
 #define REMOTE_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/keyed.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/keyed.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliRemoteCfg CliRemoteCfg;

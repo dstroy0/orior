@@ -3,16 +3,17 @@
 // runner_run.c: the steps of a job, which run one after another on a thread of their own. The code starts the process
 // of each step, carries its lines and reads its exit. It finds, signs and runs the program that a build made. It also
 // stops a run with all that the run started
-#include "../../../../includes/base/arith/arith.h"
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/arith/arith.h"
+#include "../../../../includes/develop/rings/rings_own.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/executables/executables.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../programs/binary.h"
 
 #include "embed_dispatch_layout.h"

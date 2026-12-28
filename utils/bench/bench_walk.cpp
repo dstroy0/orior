@@ -17,8 +17,8 @@
  *       that, and the anchor filters exactly on it. Nothing here is a proxy for the real objective.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "bench_hex.h"

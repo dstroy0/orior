@@ -6,9 +6,9 @@
 //
 // Stand-ins take the decoder's tool, its run, the run's writer and the printer. Each stand-in is a step by a name, and
 // the step named in s_refused fails
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/base/system_calls/query_loops.h"
-#include "includes/text/messages/messages.h"
+#include "base/system_calls/query_internal.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space

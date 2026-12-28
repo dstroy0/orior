@@ -21,13 +21,13 @@
 // prints the code read alone (cubin_listing.h). Exit 0 where the program read every code. Exit 2 where it did not
 // reach the run, the pattern, a code or the disassembler
 #include "cubin_listing.h"
-#include "../../../../../includes/base/error_frame/error_note.h"
-#include "../../../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_write.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "../../lstar/interface/interface.h"
 
 // one code of the list: its number, the name of its kernel, its bytes and their size, and its exits. Then 1 where the

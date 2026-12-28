@@ -5,7 +5,7 @@
 // Only the thread of the window calls here (skeleton_held.c)
 #ifndef R2D_SKELETON_HELD_H
 #define R2D_SKELETON_HELD_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 

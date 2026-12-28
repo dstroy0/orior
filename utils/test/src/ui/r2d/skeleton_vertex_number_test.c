@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_vertex_number_test.c: the check of the numbers of the tools on vertices and of the facts of the bones, with
 // no editor
-#include "../../../../../includes/base/arith/arith.h"
-#include "../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_bone_fact.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"

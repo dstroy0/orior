@@ -15,7 +15,7 @@
 #ifndef QUERY_DESCENT_H
 #define QUERY_DESCENT_H
 
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/order/query_order.h"
 
 #if defined(_WIN32)

@@ -3,7 +3,7 @@
 // physics_cast_test.c: the check of a ray, of the cast of a hull and of an overlap, against numbers worked out by hand.
 // A ray stops at the first surface on its way. It gives the part of its move, the place, and the unit out of the
 // surface. A cast that grazes a side, and a cast along the line of a segment, reach their surface too
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_cast.h"
 #include "../../../../../../includes/reddo/physics/physics_contact.h"
 #include "../../../../../../includes/reddo/physics/physics_internal.h"

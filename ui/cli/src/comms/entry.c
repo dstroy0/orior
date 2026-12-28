@@ -7,9 +7,9 @@
 // compile-time bound, as a body of a bounded list takes a bounded tree
 #include "entry.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/network/comms/comms.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
+#include "network/comms/comms.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
 
 // the bytes of a body's texts at most: the candidates of a list whole, and a key for each
 #define CLI_ENTRY_TEXTS ((CLI_ENTRY_CANDIDATES + 2u) * CLI_ENTRY_TEXT)

@@ -12,8 +12,8 @@
 #define GUI_WINDOW_EDITOR_H
 #include "../../../includes/develop/editor/view.h"
 #include "../../../includes/develop/servers/servers.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/palette.h"
+#include "window/glyphs.h"
+#include "window/palette.h"
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/editor/bookmarks.h"

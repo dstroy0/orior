@@ -3,7 +3,7 @@
 // codegen_lowering.cu: device memory, and the lowering of a program's steps to machine instructions on the
 // device
 #include "../../../../includes/file_defs/krs/ruleset_reader.h"
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "codegen_device_internal.h"
 
 #if !defined(PLATFORM_DEVICE_ABSENT)

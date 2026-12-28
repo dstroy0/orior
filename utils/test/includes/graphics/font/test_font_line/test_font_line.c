@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_font_line.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/graphics/font/font_line.c
-#include "includes/graphics/font/font_line.h"
-#include "includes/graphics/font/font_program.h"
+// deps/base/includes/graphics/font/font_line.c
+#include "graphics/font/font_line.h"
+#include "graphics/font/font_program.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static FontLine s_line;

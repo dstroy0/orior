@@ -7,7 +7,7 @@
 // (query_put.h, Q1). Where the .ksc names no clock or the carrier cannot reach the BAR0 driver, the event timer of the
 // driver times the launches. That is as before, and the answer tells which clock timed them
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_run_internal.h"
 

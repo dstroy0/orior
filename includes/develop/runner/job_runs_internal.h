@@ -10,9 +10,9 @@
 // of a text copies it out. A run's lines are in MMgr's rings, over the pane's part of the rings block.
 #ifndef RUNS_JOB_RUNS_INTERNAL_H
 #define RUNS_JOB_RUNS_INTERNAL_H
-#include "../../base/rings/rings.h"
-#include "../../program/command_line/command_line_internal.h"
-#include "../../text/typed.h"
+#include "base/rings/rings.h"
+#include "program/command_line/command_line_internal.h"
+#include "text/typed.h"
 #include "embed_ticket_ring.h"
 #include "job_runs.h"
 #include "memoria_anularis/memoria_anularis.h"

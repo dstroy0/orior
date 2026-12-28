@@ -5,7 +5,7 @@
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 
 unsigned int r2d_skeleton_value_field_tool(const R2dSkeletonValueFieldCfg *args)
 {

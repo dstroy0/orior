@@ -11,15 +11,15 @@
 // in, and an undo takes them back. A window command with no window open runs at the terminal where it can, and else
 // opens a window. A branch with commits of its own goes away only where the delete forces it. The update of the
 // snapshots runs at the terminal, and a tree with no build tells why
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
 #include "includes/develop/runner/runner.h"
-#include "includes/network/comms/comms.h"
-#include "includes/network/comms/interface.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/command_line_internal.h"
-#include "includes/program/command_line/commands.h"
-#include "includes/text/text.h"
+#include "network/comms/comms.h"
+#include "network/comms/interface.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/command_line/commands.h"
+#include "text/text.h"
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "ui/cli/src/machine/settings_sync.h"
 #include "ui/cli/src/tests/test_runs.h"

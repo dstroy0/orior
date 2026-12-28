@@ -16,7 +16,7 @@
 #ifndef PAGES_H
 #define PAGES_H
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/text/document/document.h"
+#include "text/document/document.h"
 #include "embed_dispatch_layout.h"
 
 // how the save of a paged text stands: none, one that goes on, one at its end, or a refusal

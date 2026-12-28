@@ -6,10 +6,10 @@
 // A press flattens the button's own bead over the press's time and stops at the last frame. The release springs it
 // back on the bead's curve, wobbles past rest and stops there. A release with no button pressed and a press past the
 // buttons do nothing. A button drawn positions its bead at its cell
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/button.h"
-#include "../../../../../includes/window/frame.h"
-#include "../../../../../includes/window/lights.h"
+#include "window/block.h"
+#include "window/button.h"
+#include "window/frame.h"
+#include "window/lights.h"
 #include "../cli/cli_check.h"
 
 #define BUTTON_TEST_SIDE 31u

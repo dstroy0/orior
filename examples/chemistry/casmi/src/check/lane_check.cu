@@ -8,11 +8,11 @@
 // the host reference and against x worked out apart from the record machine. Each column is positioned two ways, as
 // one line of lanes and as rows of a double's four lanes, and the coded bits of each are printed against the raw bits.
 // The run is one job on the device's tessera daemon.
-#include "../../../../../includes/base/exact_types/integerfloats/edouble/edouble_record.h"
-#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../../../includes/base/exact_types/integers/exact_record/exact_record.h"
-#include "../../../../../includes/codecs/kcr/compression.h"
-#include "../../../../../includes/platform/platform.h"
+#include "base/exact_types/integerfloats/edouble/edouble_record.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "base/exact_types/integers/exact_record/exact_record.h"
+#include "codecs/kcr/compression.h"
+#include "platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -24,7 +24,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 #define LANE_CHECK_COLUMNS 3u
 

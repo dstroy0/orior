@@ -12,7 +12,7 @@
 //              that begins with OPERATION SETS, a block of that buffer passed over
 //
 //     tables_funnel_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/tables/funnel.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

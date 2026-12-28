@@ -3,9 +3,9 @@
 // r2d_popup_test.c: the menu of a right press on the Hierarchy of r2d. A press on a row selects the row, and a press
 // past the rows selects the room. The menu opens at the pointer, and a press on one of its rows runs its command. A
 // right press on the Scene moves the camera and opens no menu
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/faces.h"
-#include "../../../../../includes/window/pages.h"
+#include "window/block.h"
+#include "window/faces.h"
+#include "window/pages.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.c"

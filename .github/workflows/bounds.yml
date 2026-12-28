@@ -48,7 +48,7 @@ jobs:
   bounds:
     runs-on: ubuntu-latest
     steps:
-      # MMgr and the embedded types are submodules, and each C file reads their headers
+      # MMgr, the embedded types and base are submodules, and each C file reads their headers
       - uses: actions/checkout@v4
         with:
           submodules: true

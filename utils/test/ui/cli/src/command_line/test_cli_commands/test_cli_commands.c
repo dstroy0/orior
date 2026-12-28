@@ -10,7 +10,7 @@
 //
 // Menu words and commands are unique, and a command is one word. The commands of a job menu are not job paths. An item
 // requires each <argument> outside brackets. A menu gets a new serial as it opens, and keeps it while it is open.
-#include "includes/program/command_line/commands.h"
+#include "program/command_line/commands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CommandLineItem s_items[ITEMS_MAX];

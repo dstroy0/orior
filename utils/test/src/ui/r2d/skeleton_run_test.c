@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_run_test.c: the check of a change of the text of a skeleton as one run, and of the read of the skeleton,
 // with no editor
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"

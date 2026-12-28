@@ -4,7 +4,7 @@
 // edit has no view, and the text stands in for it
 #ifndef SKELETON_LINES_CHECK_H
 #define SKELETON_LINES_CHECK_H
-#include "../../../../../includes/platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "../../../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"
 

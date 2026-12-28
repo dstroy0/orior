@@ -10,11 +10,11 @@
 //     who_check <folder>
 //
 // It runs in a query run (qry_run.sh), the folder within the top of the tree.
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 
-#include "../../../../../../../includes/file_defs/table_text/table_text.h"
-#include "../../../../../../../includes/text/parsers/who.h"
+#include "file_defs/table_text/table_text.h"
+#include "text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

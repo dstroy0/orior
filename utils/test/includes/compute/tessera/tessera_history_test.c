@@ -5,10 +5,10 @@
 // and read back into a fresh ledger. The file is whole records and a seal. A history damaged by one byte, cut short by
 // one byte, or with no seal does not read. Restored, it reads, and each tracked peak is there. The test runs the
 // daemon's own save and read, and starts no daemon: the system has one, which other jobs hold.
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 // The test has an entry of its own. The macro gives the entry of the daemon another name
 #define program_main daemon_main
-#include "../../../../../includes/compute/tessera/tessera_daemon_main.c"
+#include "compute/tessera/tessera_daemon_main.c"
 #undef program_main
 
 #include "cellularum_laboro/cellularum_laboro.h"

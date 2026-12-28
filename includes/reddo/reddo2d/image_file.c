@@ -3,10 +3,10 @@
 // image_file.c: the read of an image file. A PNG gives its size in its first 24 bytes, and the read of the size takes
 // no more of it. A JPEG has its size after markers of any length, and thus its file reads whole
 #include "image_file.h"
-#include "../../formats/jpeg/jpeg.h"
-#include "../../formats/png/png.h"
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "formats/jpeg/jpeg.h"
+#include "formats/png/png.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "art.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

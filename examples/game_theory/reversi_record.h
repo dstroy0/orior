@@ -18,8 +18,8 @@
 #ifndef REVERSI_RECORD_H
 #define REVERSI_RECORD_H
 
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "twister_record.h"
 

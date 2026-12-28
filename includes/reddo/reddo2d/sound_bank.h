@@ -6,7 +6,7 @@
 // (sound_bank.c)
 #ifndef REDDO2D_SOUND_BANK_H
 #define REDDO2D_SOUND_BANK_H
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "../audio/audio.h"
 #include "embed_dispatch_layout.h"
 #include "skeleton.h"

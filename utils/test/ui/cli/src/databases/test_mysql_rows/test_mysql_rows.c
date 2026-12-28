@@ -3,9 +3,9 @@
 // test_mysql_rows.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/databases/mysql_rows.c
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/databases/mysql_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

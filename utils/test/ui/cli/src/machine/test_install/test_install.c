@@ -10,8 +10,8 @@
 #include "includes/develop/install/install_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/program/machine/state.h"
-#include "includes/text/messages/messages.h"
+#include "program/machine/state.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The lines that the install said, each ended by a newline, and the calls of the parts, each a word after a space

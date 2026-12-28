@@ -9,13 +9,13 @@
 // into a build folder of its own. The read of a reply file passes through, and can fail at the one that a case names.
 // The call finds a Meson build's file from `meson introspect`, whose run is a stand-in that gives the output a case
 // names
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/reply.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/reply.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

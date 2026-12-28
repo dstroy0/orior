@@ -4,7 +4,7 @@
 // each read of the text, and they read no disk
 #include "skeleton_media.h"
 
-#include "../../../includes/base/bounds/bounds.h"
+#include "base/bounds/bounds.h"
 #include "../../../includes/reddo/reddo2d/art.h"
 #include "../../../includes/reddo/reddo2d/import_record.h"
 #include "../r2d.h"

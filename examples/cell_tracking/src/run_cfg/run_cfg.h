@@ -3,7 +3,7 @@
 #ifndef RUN_CFG_H
 #define RUN_CFG_H
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "track.h"
 
 // the outputs a .cfg names: edges, coherence, export, object, vis, pool, nodes and submission

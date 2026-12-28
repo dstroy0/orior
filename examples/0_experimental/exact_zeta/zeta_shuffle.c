@@ -5,7 +5,7 @@
  * @brief MT19937 and the shuffle of CPython. zeta_shuffle.h states the rules.
  */
 #include "zeta_shuffle.h"
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 /**

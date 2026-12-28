@@ -3,7 +3,7 @@
 // skeleton_put_keys.c: a run of lines inside of an animation put into the tables of its skeleton. The keys after a
 // `time` have its time and its curve. Thus the run grows to whole blocks, from the `time` over it to the next `time`
 // after it. The keys of the lines that go out leave the table, and those of the lines that come in take their places
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 #include "skeleton_internal.h"
 #include "verba_scribo/verba_linea.h"

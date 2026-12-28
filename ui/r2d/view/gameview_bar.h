@@ -9,7 +9,7 @@
 // frame larger than the panel moves with a drag (gameview_bar.c)
 #ifndef R2D_GAMEVIEW_BAR_H
 #define R2D_GAMEVIEW_BAR_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 typedef struct GameviewBarCfg GameviewBarCfg;

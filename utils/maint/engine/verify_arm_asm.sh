@@ -77,7 +77,7 @@ echo
 echo "  Instruction selection, read off the object file. This grades emission, never behavior."
 echo
 
-ARMS="$ROOT/includes/base/exact_types/integers"
+ARMS="$ROOT/deps/base/includes/base/exact_types/integers"
 
 
 # The two arms that also have hardware here. Checked the same way so the grade is comparable, and

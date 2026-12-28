@@ -7,7 +7,7 @@
 //
 // The least gap of two hulls is 0 where they overlap. A sweep of turned shapes holds the contact and the least gap to
 // each other
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_contact.h"
 #include "../../../../../../includes/reddo/physics/physics_internal.h"
 #include "../../../ui/cli/cli_check.h"

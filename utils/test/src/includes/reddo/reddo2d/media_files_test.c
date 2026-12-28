@@ -7,7 +7,7 @@
 // uses have their bits, those of a sequence among them. A path from the root of a drive takes no folder before it. The
 // groups of an SVG file are the files of the node. The tree has a row for each file. The path of a node goes into the
 // head of the text, and an event of an audio file takes its name and its path
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/art.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../../../includes/reddo/reddo2d/tree.h"

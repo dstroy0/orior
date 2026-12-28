@@ -21,8 +21,8 @@
  *          They exist to break.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "sha256_core.h"
 #include "verba_scribo/verba_linea.h"

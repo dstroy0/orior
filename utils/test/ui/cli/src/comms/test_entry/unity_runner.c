@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/document/document.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/document/document.h"
 #include "includes/develop/editor/view.h"
-#include "includes/network/comms/comms.h"
+#include "network/comms/comms.h"
 #include "ui/cli/src/comms/entry.h"
 
 /*=======External Functions This Runner Calls=====*/

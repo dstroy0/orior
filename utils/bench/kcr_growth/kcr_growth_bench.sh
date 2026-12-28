@@ -11,7 +11,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../.." && pwd)"
 NAME=kcr_growth_bench
 mkdir -p "$TOP/build/${NAME}_host"
-ARTO_NAME="$NAME" ARTO_PROGRAM="$HERE/$NAME.c" bash "$TOP/ui/arto/build_arto.sh" > "$TOP/build/${NAME}_host/build.txt" 2>&1 ||
+ARTO_NAME="$NAME" ARTO_PROGRAM="$HERE/$NAME.c" bash "$TOP/deps/arto/ui/arto/build_arto.sh" > "$TOP/build/${NAME}_host/build.txt" 2>&1 ||
     { tail -20 "$TOP/build/${NAME}_host/build.txt"; echo "  build failed: the bench did not build"; exit 1; }
 BINARY="$TOP/build/${NAME}_host/$NAME.exe"
 [ -f "$BINARY" ] || BINARY="$TOP/build/${NAME}_host/$NAME"

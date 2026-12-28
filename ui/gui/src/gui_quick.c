@@ -5,9 +5,9 @@
 #include "gui_hits.h"
 #include "quick.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/graphics/raster/raster.h"
-#include "../../../includes/window/panel.h"
+#include "base/system_calls/command_line_base.h"
+#include "graphics/raster/raster.h"
+#include "window/panel.h"
 
 // The box's parts in the frame: the box, the field in its head, and the rows under it. Then a row's height, and how
 // many rows the box shows from the first row in sight

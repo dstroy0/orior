@@ -9,13 +9,13 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/noise_catalog"
 mkdir -p "$OUT"
 
 cc "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" \
-    -o "$OUT/noise_catalog_test" "$HERE/noise_catalog_test.c" "$TOP/includes/compute/instrument/noise_catalog/"*.c \
-    "$TOP/includes/compute/period/period.c" "$TOP/includes/compute/period/period_host.c" \
+    -o "$OUT/noise_catalog_test" "$HERE/noise_catalog_test.c" "$TOP/deps/arto/includes/compute/instrument/noise_catalog/"*.c \
+    "$TOP/deps/arto/includes/compute/period/period.c" "$TOP/deps/arto/includes/compute/period/period_host.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 
 "$OUT/noise_catalog_test" || exit 1

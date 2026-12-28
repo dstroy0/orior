@@ -40,7 +40,7 @@ KEYSYMS_SHA256 = "292e94a8493c78d32d32f9c56c2db803a214189313093e57aebd7506ebf0cc
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 DATA = os.path.join(TOP, "build", "unicode", VERSION, "UnicodeData.txt")
 KEYSYMS = os.path.join(TOP, "build", "xorgproto", KEYSYMS_COMMIT, "keysymdef.h")
-OUT = os.path.join(TOP, "includes", "platform", "posix", "linux", "x11_case_tables.h")
+OUT = os.path.join(TOP, "deps", "window", "includes", "platform", "posix", "linux", "x11_case_tables.h")
 # the exact mapping of a keysym, as the first form of the rules at the head of keysymdef.h writes it
 EXACT = re.compile(r"^#define XK_([a-zA-Z_0-9]+)\s+0x([0-9a-f]+)\s*/\* U\+([0-9A-F]{4,6}) (.*) \*/\s*$")
 DEFINE = re.compile(r"^#define XK_([a-zA-Z_0-9]+)\s+0x([0-9a-f]+)\b")

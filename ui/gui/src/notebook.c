@@ -5,11 +5,11 @@
 // its cells and its kernel
 #include "notebook.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/program/command_line/commands.h"
-#include "../../../includes/text/document/document.h"
-#include "../../../includes/text/text.h"
+#include "base/arith/arith.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/command_line/commands.h"
+#include "text/document/document.h"
+#include "text/text.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 #include "../../cli/src/notebooks/notebook_edit.h"
 #include "../../cli/src/notebooks/notebook_kernel.h"

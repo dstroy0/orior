@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bridge.c: Lstar.klq, the .klm maps and the rulesets read line by line into the bridge
 #include "bridge.h"
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "embed_types.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // One line that contains something: its number from 0, its first word and the rest, trimmed

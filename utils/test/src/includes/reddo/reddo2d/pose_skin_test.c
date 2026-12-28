@@ -3,7 +3,7 @@
 // pose_skin_test.c: the check of the skin bones and the skin constraints of a pose. With no skin, a skin bone is not
 // active, and a constraint whose target is not active moves nothing. A `slot` of a bone that is not active shows no
 // attachment. A skin that names a bone makes it and its parents active, and a skin constraint that it names applies
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
 

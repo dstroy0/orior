@@ -1,13 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "flatten.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../../../includes/codecs/tower/tower_device.h"
-#include "../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../includes/file_defs/krep/krep.h"
+#include "codecs/tower/tower_device.h"
+#include "compute/tessera/tessera_job.h"
+#include "file_defs/krep/krep.h"
 #include "../../analysis/cycle/cycle.h"
 #include "../../engine.h"
 #include "../max_tree/max_tree.h"

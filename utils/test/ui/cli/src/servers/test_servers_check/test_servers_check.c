@@ -12,11 +12,11 @@
 // has the size of its files, and goes back as the check stops. The checkers check each file once and report how far
 // the check went. A stop leaves the files that wait with no check, and a file that the editor changes goes first
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
 #include "includes/develop/servers/servers_internal.h"
-#include "includes/platform/platform_internal.h"
+#include "platform/platform_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

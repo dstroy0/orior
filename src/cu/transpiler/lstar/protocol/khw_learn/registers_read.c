@@ -4,7 +4,7 @@
 #include "registers_read.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "form_fields.h"
 #include "frames_wide.h"

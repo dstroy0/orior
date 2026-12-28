@@ -13,12 +13,12 @@
 #include "../editor/files.h"
 #include "view_layout.h"
 
-#include "../../../../includes/base/system_calls/system_calls.h"
+#include "base/system_calls/system_calls.h"
 #include "../../../../includes/develop/files/files_calls.h"
 #include "../../../../includes/develop/terminal/terminal_tabs.h"
-#include "../../../../includes/network/comms/comms.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "network/comms/comms.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 
 // the bytes of a commit's message, or of the text of a Comms command, that go on the clipboard
 #define FILE_CLIPBOARD_BYTES 8192u

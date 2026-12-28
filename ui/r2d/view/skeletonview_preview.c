@@ -11,8 +11,8 @@
 // cursor on its statement, which selects it in the tree. A drag on a slider moves its value with the pointer
 #include "skeletonview_internal.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/window/image.h"
+#include "base/arith/arith.h"
+#include "window/image.h"
 
 _Static_assert(R2D_SKELETONVIEW_PREVIEW_TRACK_COUNT == REDDO2D_TRACKS,
                "skeletonview_preview.c: the track buttons of the Preview are the tracks of the state");

@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_utf8.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/utf8/utf8.c
+// deps/base/includes/text/utf8/utf8.c
 //
 // The cases of utf8_whole hold it to the syntax of RFC 3629 section 4. They take each lead's second byte at both ends
 // of its range and one past each end. They take a character that the size cuts, and a byte that continues none.
 //
 // The walks read the widest lane first, then a word, then the bytes left. Each case of a walk sizes its text from the
 // build's lane and word. Thus each part finds a byte and finds none on any target
-#include "includes/text/utf8/utf8.h"
+#include "text/utf8/utf8.h"
 #include "unity.h"
 #include "verbum_scrutor/verbum_scrutor.h"
 

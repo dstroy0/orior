@@ -5,7 +5,7 @@
  * @brief The search of the Gram index, as zeta_gram_walk.h states it.
  */
 #include "zeta_gram_walk.h"
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_theta.h"
 

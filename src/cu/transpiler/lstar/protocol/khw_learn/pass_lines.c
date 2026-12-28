@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pass_lines.c: the console lines of the passes of khw_learn.c (pass_lines.h)
 #include "pass_lines.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "verba_scribo/verba_scribo.h"
 
 // the end of a line, and the line out

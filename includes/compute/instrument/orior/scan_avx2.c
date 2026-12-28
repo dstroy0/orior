@@ -23,7 +23,7 @@
  * WHAT THIS ARM MUST NOT DO. It returns the count of the portable arm, or it has a defect. There is
  * no tolerance, no reordering that changes an answer, and no fast path that is right most of the
  * time. The value is an integer count of alignments, and the two arms agree exactly or one is
- * wrong. That is the contract that includes/base/exact_types/integers/arm.h states for the exact arms.
+ * wrong. That is the contract that deps/base/includes/base/exact_types/integers/arm.h states for the exact arms.
  * This arm keeps it for the same reason.
  *
  * @note Queries the processor at run time, and not the build. A binary compiled with AVX2

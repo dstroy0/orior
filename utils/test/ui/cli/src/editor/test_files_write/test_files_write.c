@@ -10,9 +10,9 @@
 // a part at a time. A file and a folder that come in arrive whole, and each file reports its end. A tree in a folder
 // that its repository ignores lists its files from the disk. Git tracks a file in a folder that starts after git's
 // view, and not one in an ignored folder
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/program/command_line/commands.h"
+#include "program/command_line/commands.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "ui/cli/src/editor/files_search_hits.h"

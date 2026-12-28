@@ -17,9 +17,9 @@
 // The filter knows the last reader of each result before the first primitive works. The plane of a result serves again
 // after that reader. A last reader takes its input in other colors in place, and a blur works in the plane of its
 // input. The source is the pixels of the layer, with the rows of the region together at their start
-#include "../../base/arith/arith.h"
-#include "../../graphics/compositor/compositor.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "graphics/compositor/compositor.h"
+#include "platform/platform_pool.h"
 #include "svg_filter_internal.h"
 
 // a primitive: its name, the count of its inputs, and its work. feMerge takes its inputs from its children

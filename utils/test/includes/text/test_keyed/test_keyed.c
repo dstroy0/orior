@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_keyed.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/keyed.c
+// deps/base/includes/text/keyed.c
 //
 // Its cases come from the first suite test_keyed.
 //
 // test_keyed.c: a keyed store's listed size is exactly the bytes its keys and side values write
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
-#include "includes/text/keyed.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "text/keyed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static Keyed s_keyed;

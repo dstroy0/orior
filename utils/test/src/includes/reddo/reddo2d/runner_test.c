@@ -11,7 +11,7 @@
 // Last, a view of another size fills the same picture. Its things, its tiles, its lights and its shadows have the
 // pixels of a game whose own view has that size. A larger view takes larger cells, and a view with no room in the pool
 // shows the part that fits
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
 #include "../../../ui/cli/cli_check.h"

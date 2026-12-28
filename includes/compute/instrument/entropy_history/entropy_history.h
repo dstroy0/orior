@@ -3,8 +3,8 @@
 #ifndef ENTROPY_HISTORY_H
 #define ENTROPY_HISTORY_H
 
-#include "../../../base/error_frame/error_frame.h"
-#include "../../../file_defs/krep/krep_sections.h"
+#include "base/error_frame/error_frame.h"
+#include "file_defs/krep/krep_sections.h"
 
 #ifdef __cplusplus
 extern "C"

@@ -7,9 +7,9 @@
 // A press on the run's row opens it. Its records become rows: its panics' heads and lines, its conference's question
 // and accounts with the overseer's verdict, its count, and its latest records. A second press closes it. The pane's
 // table draws the rows under the Runs group's title, and a press on a row lands on it. No tree gives no rows
-#include "../../../../../includes/file_defs/qry/qry_read.h"
-#include "../../../../../includes/text/text.h"
-#include "../../../../../includes/window/block.h"
+#include "file_defs/qry/qry_read.h"
+#include "text/text.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/runs/qry.h"
 #include "../../../../../ui/gui/src/runs.h"
 #include "../cli/cli_check.h"

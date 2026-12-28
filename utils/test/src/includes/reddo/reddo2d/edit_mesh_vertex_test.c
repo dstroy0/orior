@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_mesh_vertex_test.c: the check of the tools of the edit mode of a mesh. Each case takes the mesh from a text,
 // does one edit, and writes the text. The new text must read, and the check then takes the mesh from it again
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../ui/cli/cli_check.h"
 #include "edit_tree_pieces_check.h"

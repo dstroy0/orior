@@ -9,7 +9,7 @@
  *       first, and a failure here stops the benchmark, and does not only annotate it.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "bench_hex.h"
 #include "bench_tally.h"
 #include "cuda_miner.h"

@@ -4,7 +4,7 @@
 // what the system holds. This one records how the probe learned it: which channel each question went out on, and
 // whether an answer, nothing, or a refusal came back. The pipes that the system writes on belong to the part, and the
 // probe writes them into <part>.kdm
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "interface_sass_probe.h"
@@ -15,8 +15,8 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
 
-#include "../../../../../../includes/text/parsers/line_read.h"
-#include "../../../../../../includes/text/parsers/who.h"
+#include "text/parsers/line_read.h"
+#include "text/parsers/who.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does

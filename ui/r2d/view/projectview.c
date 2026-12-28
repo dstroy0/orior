@@ -3,7 +3,7 @@
 // projectview.c: the rows of the Project (projectview.h). r2d_project.c lists them and file_rows.c draws each one. The
 // scroll copies that of the Hierarchy of the game view (gameview_tree.c)
 #include "projectview.h"
-#include "../../../includes/window/file_rows.h"
+#include "window/file_rows.h"
 #include "../r2d.h"
 #include "../r2d_project.h"
 #include "cellularum_laboro/cellularum_laboro.h"

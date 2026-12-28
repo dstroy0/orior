@@ -18,7 +18,7 @@
  * @note THE REFERENCE. This arm uses no intrinsic and no compiler extension. It builds anywhere that a
  *       C11 compiler runs, and every other scan arm returns the same count or has a defect. That is
  *       the contract that OriorSteerEngine carries, the same one that the exact arms carry in
- *       includes/base/exact_types/integers/arm.h.
+ *       deps/base/includes/base/exact_types/integers/arm.h.
  * @note It counts a scan call, and never a wide call. orior_steer_count.c keeps the two
  *       counts, and orior_steer_scan_counted adds one scan to them. A wide arm
  *       counts in both. Wide over total is the share served on the vector path.

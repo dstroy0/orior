@@ -6,7 +6,7 @@
 //
 // test_highlight_line.c: a rule that names a state past the room of a name pushes none, and the line ends in the state
 // it began in
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

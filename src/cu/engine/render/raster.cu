@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster.cu: the raster and volume kernels
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "raster_cuda_internal.h"
 
 /** @brief The level at which one alignment died, matching raster_death_level on the host. */

@@ -24,7 +24,7 @@
 // (gameview_profile.c)
 #ifndef R2D_GAMEVIEW_H
 #define R2D_GAMEVIEW_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 #include "viewpanels.h"
 

@@ -3,8 +3,8 @@
 // jupyter_requests.c: what impero requests of a running kernel. That is requests sent and their replies waited for, and
 // code run. Also what it runs, interrupted, and whether it still runs. Last, the kernel stopped, with its process ended
 // where it does not stop
-#include "../../base/system_calls/command_line_base_calls.h"
-#include "../../text/messages/messages.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/messages/messages.h"
 #include "jupyter_internal.h"
 
 void jupyter_kernel_end(const JupyterAtCtx *args)

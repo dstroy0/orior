@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_reach.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/program/machine/reach.c
+// deps/base/includes/program/machine/reach.c
 //
 // A command line finds the window on its tree, and the window answers. The first command line that finds the interface
 // of a window closed takes away the file of that window. On POSIX, only its owner can read the stored file
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/network/comms/comms.h"
-#include "includes/network/comms/interface.h"
-#include "includes/program/machine/reach.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "network/comms/comms.h"
+#include "network/comms/interface.h"
+#include "program/machine/reach.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #if !defined(_WIN32)
-#include "includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 static const char *const s_on[1] = {"on"};

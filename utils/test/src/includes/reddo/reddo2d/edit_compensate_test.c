@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_compensate_test.c: the check of the text of Compensation. A bone turns, and its child bone, its region and its
 // vertices keep their places in the world. A mesh takes a turn of its own. The edit asks for the lines of those alone
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"

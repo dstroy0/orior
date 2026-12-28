@@ -6,7 +6,7 @@
 // cells that the game before it gave back.
 //
 // A change that must move a world also changes the hash. The line of the hash gives the number for the table
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
 #include "../../../ui/cli/cli_check.h"

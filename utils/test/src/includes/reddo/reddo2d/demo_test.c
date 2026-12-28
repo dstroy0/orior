@@ -3,7 +3,7 @@
 // demo_test.c: the check of the two fighters of the demo, examples/reddo2d/demo.game, played without a window. The
 // check makes the play of the demo and begins its world. Then it gives the keys of each round of the check and steps
 // the world. After each step it reads the pushboxes of the two fighters. Two pushboxes must not stay over each other
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../../includes/reddo/reddo2d/play.h"
 #include "../../../ui/cli/cli_check.h"

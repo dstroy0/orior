@@ -4,8 +4,8 @@
 // gives the key that a record has at a frame. The calls hold no state (skeleton_timeline_key.c)
 #ifndef R2D_SKELETON_TIMELINE_KEY_H
 #define R2D_SKELETON_TIMELINE_KEY_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../includes/platform/platform_pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 // a key: the place of its record in the table, its frame, its place in the order of the text, and its value

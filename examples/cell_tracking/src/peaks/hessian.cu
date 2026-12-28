@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "hessian.h"
 
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #define HESSIAN_THREADS 256u
 
 #define HESSIAN_ALL_ONES 0xFFFFFFFFu

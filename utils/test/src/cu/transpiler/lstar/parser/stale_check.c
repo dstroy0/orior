@@ -16,7 +16,7 @@
 //              R7. The start and the link are the delay. A ruleset short of a form composes nothing.
 //
 //     stale_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

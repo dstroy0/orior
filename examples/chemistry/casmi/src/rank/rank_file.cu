@@ -3,7 +3,7 @@
 // rank_file.cu: a parquet file read for the ranker, every row group in order. The engine's own codecs decode its pages
 // through the CASMI parquet reader. Each double keeps the 64 bits that the file stores. Each text column's strings
 // over every row group of every file read go into one table a column, and each row's id goes into it
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "rank_internal.h"
 
 #include "../parquet/parquet.h"

@@ -38,7 +38,7 @@
 //     `left`, `right`  the two words. `turns`  the turns that a section runs. `flag`  1, the predicate of every step.
 //     `cycles[s]`  the clock count of section s, singles first in MONOLITH_COSTED order, then each pair i <= j.
 //     `sink[s]`    the last word of section s, kept so that no chain is dead.
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "monolith.h"
 
 static_assert((PRECEPT_NOP == 0) && (PRECEPT_ERR == 1) && (PRECEPT_NOT == 2) &&

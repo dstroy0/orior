@@ -3,8 +3,8 @@
 // test_compile_db_program.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/builds/compile_db_program.c
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
 #include "ui/cli/src/builds/compile_db_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

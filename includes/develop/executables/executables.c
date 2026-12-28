@@ -3,11 +3,11 @@
 // executables.c: a toolchain's program, found where the toolchains window finds the tool. Also a program's version, and
 // a tool's output read. Last, the file that a job's build made, read back from its id and the lines that its build
 // printed
-#include "../../base/pool/pool.h"
-#include "../../base/system_calls/command_line_base_calls.h"
-#include "../../text/json_tree/json_tree.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"

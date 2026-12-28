@@ -9,9 +9,9 @@
 // a mask of the resource itself applies to what it gives first. The units of a resource are the units of the element,
 // or the box of its shapes for objectBoundingBox. A paint inside another counts its depth, and REDDO2D_SVG_USES bounds
 // it
-#include "../../base/arith/arith.h"
-#include "../../graphics/compositor/compositor.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "graphics/compositor/compositor.h"
+#include "platform/platform_pool.h"
 #include "svg_paint_internal.h"
 
 // a mask has a box of -10%, -10%, 120% and 120% of what it applies to, where it gives none

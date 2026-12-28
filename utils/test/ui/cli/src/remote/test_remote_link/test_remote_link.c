@@ -17,8 +17,8 @@
 // The host takes each connection to the session that its hello names, and it echoes each body once over a new
 // connection. Each tree and each build of imp starts its own host. The far tree crosses the link whole, and the near
 // end lists each folder from it. The remote mode refuses each start of a program
-#include "includes/codecs/blake3/blake3.h"
-#include "includes/codecs/zstd/zstd.h"
+#include "codecs/blake3/blake3.h"
+#include "codecs/zstd/zstd.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

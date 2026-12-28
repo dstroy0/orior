@@ -3,8 +3,8 @@
 // edit_tree_parent_test.c: the check of Set Parent of bones and slots. Each case gives the nodes, the new parent, and
 // the whole text that the move must give. The new text must read, and each bone must have the same matrix in the world
 // before and after the move. The skeleton in memory takes the same pieces
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../ui/cli/cli_check.h"
 #include "edit_tree_pieces_check.h"
 

@@ -13,7 +13,7 @@
 // file. The window's thread alone calls these, and the state is the process's own (merge_view.c)
 #ifndef CLI_MERGE_VIEW_H
 #define CLI_MERGE_VIEW_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliMergeCfg CliMergeCfg;

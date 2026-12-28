@@ -15,7 +15,7 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/develop/tools/tools.c"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define WRITER_TOOL "orior_qry_writer"

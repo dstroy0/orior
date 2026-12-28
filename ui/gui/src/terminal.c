@@ -7,10 +7,10 @@
 #include "embed_types.h"
 #include "gui_hits.h"
 
-#include "../../../includes/graphics/glass/glass.h"
+#include "graphics/glass/glass.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/text/text.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the terminal of the program, as the window last read it

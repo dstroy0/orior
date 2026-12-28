@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/program/command_line/command_line.h"
+#include "base/system_calls/query_internal.h"
+#include "program/command_line/command_line.h"
 #include "ui/cli/src/command_line/view_opens.h"
 
 /*=======External Functions This Runner Calls=====*/

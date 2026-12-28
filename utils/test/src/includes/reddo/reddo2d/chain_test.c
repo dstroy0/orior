@@ -6,7 +6,7 @@
 //
 // A parent is the longest front of a name before a dot that names a thing. A link that names nothing passes to the
 // front before it
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/chain.h"
 #include "../../../ui/cli/cli_check.h"
 

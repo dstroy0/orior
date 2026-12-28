@@ -6,10 +6,10 @@
 // run's log back. Also the stick's questions sliced into identities, with the integer questions computed on the host
 // over every case. Each identity's verdict goes to `Lstar.klq`, beside the forms of the given rulesets. Last, the
 // engine's writing of the stick, sifted through what nvcc writes
-#include "../../base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../file_defs/kernel_blob/kernel_blob.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "pairs_internal.h"
 
 // the words that a mode's program gets after its folder, added to `words`: the mode's own targets, or the given words

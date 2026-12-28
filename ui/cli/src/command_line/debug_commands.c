@@ -9,14 +9,14 @@
 
 #include "../debug/breakpoints.h"
 
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/debug/debug.h"
 #include "../../../../includes/develop/debug/debug_pane.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
 
 // the most texts of the Debug pane's options, its exceptions and the patterns that a step skips. Then the bytes of a
 // list of the sessions or of the machine's processes

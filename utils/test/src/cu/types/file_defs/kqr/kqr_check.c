@@ -28,12 +28,12 @@
 //
 // It runs in a query run (qry_run.sh). Each record that it writes goes to the writer of the run.
 #include "../../../../../../../includes/file_defs/kqr/kqr_record.h"
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/owners.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/owners.h"
+#include "platform/platform.h"
 
-#include "../../../../../../../includes/file_defs/table_text/table_text.h"
-#include "../../../../../../../includes/text/parsers/who.h"
+#include "file_defs/table_text/table_text.h"
+#include "text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"

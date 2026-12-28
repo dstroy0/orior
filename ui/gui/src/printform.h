@@ -6,7 +6,7 @@
 // to the printer at uri where uri has text, else to the file at path (printform.c)
 #ifndef GUI_WINDOW_PRINTFORM_H
 #define GUI_WINDOW_PRINTFORM_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // the sizes in unscaled pixels: a row's height, the label column's width, the padding and a box's side. Then the text
 // size

@@ -3,7 +3,7 @@
 // jet_rule.cu: stored functions and their relations, in one normal form (jet_rule.h)
 #include "jet_rule.h"
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "navier_stokes_record.h"

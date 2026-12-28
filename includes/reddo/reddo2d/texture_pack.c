@@ -8,8 +8,8 @@
 // With Polygons, the first walk makes the masks of the images too, and the second walk puts the pixels of the masks
 // alone (texture_mask.h)
 #include "texture_pack.h"
-#include "../../codecs/blake3/blake3.h"
-#include "../../platform/platform_pool.h"
+#include "codecs/blake3/blake3.h"
+#include "platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pack_rects.h"

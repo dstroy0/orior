@@ -7,7 +7,7 @@
 // (dbgrid.c)
 #ifndef GUI_WINDOW_DBGRID_H
 #define GUI_WINDOW_DBGRID_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // The sizes in unscaled pixels: the bar's height, a row's height and the padding at the left. Then the text sizes of
 // the bar and of a row

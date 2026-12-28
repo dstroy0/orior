@@ -11,7 +11,7 @@
 //   code       The code section of interface_ask holds ten registers and two exits, at 0x50 and 0x120.
 //
 //     container_check <layout>
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

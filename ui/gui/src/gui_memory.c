@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_memory.c: the working set of the program and the release of the free pages (gui_memory.h)
 #include "gui_memory.h"
-#include "../../../includes/base/job_ring/job_workers.h"
+#include "base/job_ring/job_workers.h"
 #include "window_texts.h"
 
 // The bytes of the working set at the last read, and the time of the next release at the earliest. Then the least

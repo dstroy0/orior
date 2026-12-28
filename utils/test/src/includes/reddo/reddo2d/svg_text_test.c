@@ -6,7 +6,7 @@
 //
 // An italic slants a glyph, a weight widens the pen, and a stroke outlines the glyphs. A character that no font holds
 // is a refusal
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../ui/cli/cli_check.h"
 #include "svg_reach_check.h"

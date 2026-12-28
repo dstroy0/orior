@@ -6,7 +6,7 @@
 // A sprite, an atlas and a layer of tiles count where the frame draws them, and an instance outside the view does not
 // count. Two instances of one sprite count one time. The textures of the lights count for each group of layers with
 // the same lights, where a layer of the group draws
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
 #include "../../../ui/cli/cli_check.h"

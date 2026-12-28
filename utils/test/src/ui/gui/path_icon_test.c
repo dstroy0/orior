@@ -4,9 +4,9 @@
 // beam at its left and three at its right, and its hollows show the ground. Each size has the prism, and each pixel is
 // opaque. A raster with no size, past the most, or not a square is a refusal. The pair for a window has the two sides
 // that the systems take
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/window/path_icon.h"
-#include "../../../../../includes/window/window_thread/window_thread_calls.h"
+#include "platform/platform.h"
+#include "window/path_icon.h"
+#include "window/window_thread/window_thread_calls.h"
 #include "../cli/cli_check.h"
 
 // the ground of the icon, and the prism on it

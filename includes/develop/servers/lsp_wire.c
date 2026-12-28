@@ -3,11 +3,11 @@
 // lsp_wire.c: the Language Server Protocol's wire. That is a message framed with its Content-Length and written, and a
 // message read back by its length. Also the members of its top object found, and a file's path and its URI each read as
 // the other
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/pool/pool.h"
-#include "../../text/json_tree/json_tree.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "lsp.h"

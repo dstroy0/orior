@@ -5,9 +5,9 @@
 // of the plane one time. The parent of each value must lie in a band before its own.
 //
 //     utils/test/includes/codecs/kcr/kcr_layout_check.sh
-#include "../../../../../includes/codecs/kcr/kcr_strip.h"
-#include "../../../../../includes/codecs/tower/tower_lifting.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/kcr/kcr_strip.h"
+#include "codecs/tower/tower_lifting.h"
+#include "platform/platform.h"
 
 #define CHECK_VALUES 70000u
 #define CHECK_BANDS 1024u

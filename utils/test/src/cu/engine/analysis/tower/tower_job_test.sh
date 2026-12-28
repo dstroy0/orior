@@ -41,11 +41,11 @@ for one in $ARCHES; do
 done
 
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 # the program is a program of the platform, and links what exact_types_platform_link compiles
 exact_types_device_platform_link || exit 1
 # the plan of the tower's floors, which its launches read, is the host tower's C
-exact_types_compile "$TOP/includes/codecs/tower/tower_host.c" || exit 1
+exact_types_compile "$TOP/deps/base/includes/codecs/tower/tower_host.c" || exit 1
 TOWER_HOST=("${EXACT_TYPES_OBJECTS[@]}")
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOWER" -I "$TOWER_CU" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"

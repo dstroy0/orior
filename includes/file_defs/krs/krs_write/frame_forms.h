@@ -5,7 +5,7 @@
 #ifndef KRS_FRAME_FORMS_H
 #define KRS_FRAME_FORMS_H
 
-#include "../../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 #include "embed_types.h"
 

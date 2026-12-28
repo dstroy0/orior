@@ -5,10 +5,10 @@
 // with edges on two floors, and a lattice of ints goes through the take. A value at the limit must error both ways.
 // The lower as one job (tower_lower_job) gives the lanes back after the lift job, and lowers a changed crystal as
 // tower_lower lowers it
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the room of the largest lattice of the cases, and the bits of the edges

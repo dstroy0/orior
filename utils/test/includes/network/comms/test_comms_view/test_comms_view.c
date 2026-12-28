@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_comms_view.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/network/comms/comms.c
+// deps/base/includes/network/comms/comms.c
 //
 // Its cases come from the first suite test_comms_pane.
 //
@@ -16,8 +16,8 @@
 //
 // The checks run the eight Comms commands of the catalog by name, and no other. The cases share the one comms layer of
 // the process, and run in order
-#include "includes/network/comms/comms.h"
-#include "includes/program/machine/net.h"
+#include "network/comms/comms.h"
+#include "program/machine/net.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_alpha[COMMS_KEY];

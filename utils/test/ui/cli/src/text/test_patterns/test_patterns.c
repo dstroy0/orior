@@ -9,7 +9,7 @@
 // test_patterns.c: a pattern hides what it names and what is in it, a pattern that includes hides every other file, a
 // set names its files and removes some, git picks the files the patterns leave, and the pathspecs name what the
 // patterns name, ignoring case on Windows
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/text/patterns.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -31,11 +31,11 @@
 //
 // This file holds the states, the lines and the runs of the walk. It colors the lines, and it reads what the walk
 // colored
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../code/symbols_internal.h"
 #include "document_branch_calls.h"
 #include "document_branch_colors.h"

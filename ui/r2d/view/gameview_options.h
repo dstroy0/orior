@@ -10,7 +10,7 @@
 // the top of the Scene. The model is in ui/r2d/game/game_editor.h (gameview_options.c)
 #ifndef R2D_GAMEVIEW_OPTIONS_H
 #define R2D_GAMEVIEW_OPTIONS_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 typedef struct GameviewOptionsCfg GameviewOptionsCfg;

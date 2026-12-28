@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_tree_find_test.c: the check of the nodes that Find and replace looks at, and of the judge of their new names.
 // One skeleton has a thing of each kind, two skins and one animation
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../ui/cli/cli_check.h"
 

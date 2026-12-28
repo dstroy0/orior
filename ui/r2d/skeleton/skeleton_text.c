@@ -8,7 +8,7 @@
 // An edit of the keys adds to the tables of the keys, the numbers and the strings, and thus the three share that room
 #include "skeleton_text.h"
 
-#include "../../../includes/platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/dopesheet_edit.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "skeleton_editor.h"

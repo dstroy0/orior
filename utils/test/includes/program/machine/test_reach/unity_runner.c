@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/network/comms/comms.h"
-#include "includes/network/comms/interface.h"
-#include "includes/program/machine/reach.h"
-#include "includes/platform/posix/posix_kernel.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "network/comms/comms.h"
+#include "network/comms/interface.h"
+#include "program/machine/reach.h"
+#include "platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

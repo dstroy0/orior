@@ -3,8 +3,8 @@
 // purpose_lines.c: the spans of a text that a comment comes from, trimmed and matched. Also a license's comment
 // known, and a comment's lines with their marks taken off
 #include "purpose_lines.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
 #include "../editor/files_internal.h"
 
 CliSpan cli_purpose_trimmed_start(const CliPurposeLinesSpanCfg *args)

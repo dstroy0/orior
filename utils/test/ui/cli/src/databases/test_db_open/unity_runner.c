@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/databases/db.h"
 #include "ui/cli/src/databases/db_internal.h"
 #include "ui/cli/src/databases/db_pane.h"

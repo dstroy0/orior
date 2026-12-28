@@ -13,7 +13,7 @@
 //     frame_round_check <overseer_carrier>
 //
 // The channel puts every question in the run (qry_member.h). The check runs in a run of its own, QRY naming it
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../protocol/overseer_carrier.h"
 #include "memoria_operor/memoria_operor.h"
 

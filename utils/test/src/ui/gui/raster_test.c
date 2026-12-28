@@ -5,9 +5,9 @@
 // their overlap, and a round fill leaves its corners short.
 //
 // A line colors its ends, and a dot has a soft edge. A stamp draws a dot to the same pixels as the dot itself
-#include "../../../../../includes/base/arith/arith.h"
-#include "../../../../../includes/graphics/raster/raster.h"
-#include "../../../../../includes/window/block.h"
+#include "base/arith/arith.h"
+#include "graphics/raster/raster.h"
+#include "window/block.h"
 #include "../cli/cli_check.h"
 
 static void row_positioned(Raster *raster, const unsigned char *cover, unsigned int width, int left, int right, int y,

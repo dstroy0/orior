@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_record.cu: the error recorded for the caller, and the record layout on the device
-#include "../../../includes/compute/tessera/tessera_job.h"
-#include "../../../includes/platform/platform.h"
+#include "compute/tessera/tessera_job.h"
+#include "platform/platform.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

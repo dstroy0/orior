@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // bridge.cu: each pair's concept folded, and each pair closed with the set that the call reads it into written beneath
 // it. Also the bridge passed back to the run's writer, and the decoding printed.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "decoder_internal.h"
 
 // 1 where a line of the bridge is a set's name alone, `<set>_coherence`

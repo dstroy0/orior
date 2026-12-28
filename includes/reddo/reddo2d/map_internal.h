@@ -6,7 +6,7 @@
 // records of a file, and walk its nodes in the order of the file to fill them
 #ifndef REDDO2D_MAP_INTERNAL_H
 #define REDDO2D_MAP_INTERNAL_H
-#include "../../formats/cfg_json/cfg_json.h"
+#include "formats/cfg_json/cfg_json.h"
 #include "map.h"
 #include "statement.h"
 #include "xml.h"

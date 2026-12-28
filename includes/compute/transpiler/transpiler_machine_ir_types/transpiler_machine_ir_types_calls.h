@@ -4,7 +4,7 @@
 // includes/ use. The engine includes it too
 #ifndef ENGINE_MACHINE_IR_TYPES_CALLS_H
 #define ENGINE_MACHINE_IR_TYPES_CALLS_H
-#include "../../../platform/platform.h"
+#include "platform/platform.h"
 #include "../transpiler_schema_forms/transpiler_schema_forms_calls.h"
 
 #ifdef __cplusplus

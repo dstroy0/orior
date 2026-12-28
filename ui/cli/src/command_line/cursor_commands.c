@@ -8,9 +8,9 @@
 #include "../editor/change_shown.h"
 
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 static unsigned int s_wish;
 static int s_compares;

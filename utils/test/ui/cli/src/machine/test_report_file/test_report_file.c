@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_report_file.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/program/machine/report_file.c
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/program/machine/net.h"
-#include "includes/program/machine/report_internal.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+// deps/base/includes/program/machine/report_file.c
+#include "base/job_ring/job_ring.h"
+#include "program/machine/net.h"
+#include "program/machine/report_internal.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // What the test's GitHub CLI answers: whether it starts, holds a sign-in, and what its list of issues writes. Also
@@ -187,7 +187,7 @@ static NetAddressNs s_test_net;
 #define g_platform_guard s_test_guard
 #define mmgr_line_put line_put_given
 #define report_internal s_test_report
-#include "includes/program/machine/report_file.c"
+#include "program/machine/report_file.c"
 #undef mmgr_line_put
 #undef report_internal
 #undef run_result_alloc

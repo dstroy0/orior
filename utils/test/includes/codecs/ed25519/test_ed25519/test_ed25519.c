@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_ed25519.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/codecs/ed25519/ed25519.c
+// deps/base/includes/codecs/ed25519/ed25519.c
 //
 // Its cases come from the first suite test_ssh.
 //
@@ -15,8 +15,8 @@
 // output, its input and its code cross the link. In a container that ORIOR_REMOTE_TEST_DOCKER names, and in a WSL
 // distribution that ORIOR_REMOTE_TEST_WSL names, the program of the way carries the link. A program's output and code
 // cross it
-#include "includes/codecs/chacha20/chacha20.h"
-#include "includes/codecs/ed25519/x25519.h"
+#include "codecs/chacha20/chacha20.h"
+#include "codecs/ed25519/x25519.h"
 #include "includes/develop/servers/servers.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history.c: what both bodies of the entropy history share, in C of the host. Every program of the history
 // links it: the count of the windows, the check of a request, the close of a projection, and the report
-#include "../../../platform/platform.h"
+#include "platform/platform.h"
 #include "entropy_history_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../codecs/crc/crc.h"
+#include "codecs/crc/crc.h"
 
 long entropy_history_windows(const unsigned long long extent[4], EngineError *error)
 {

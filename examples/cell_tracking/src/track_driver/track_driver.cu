@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/base/error_frame/error_note.h"
-#include "../../../../includes/codecs/kcr/compression.h"
-#include "../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../includes/codecs/tower/tower_device.h"
+#include "base/error_frame/error_note.h"
+#include "codecs/kcr/compression.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "codecs/tower/tower_device.h"
 #include "../../../../includes/compute/instrument/noise_detector/noise_detector.h"
-#include "../../../../includes/compute/tessera/tessera.h"
-#include "../../../../includes/platform/platform.h"
+#include "compute/tessera/tessera.h"
+#include "platform/platform.h"
 #include "../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../src/cu/engine/analysis/residual_survey/residual_survey.h"
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
@@ -31,7 +31,7 @@
 #include "sort.h"
 #include "track.h"
 
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

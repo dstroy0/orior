@@ -8,11 +8,11 @@
 // command with a listing of the case. The name of a place is a stand-in too. orior's own folder is a folder of the
 // case, which ORIOR_HOME names in this process
 #if !defined(_WIN32)
-#include "includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/platform/platform.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "platform/platform.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

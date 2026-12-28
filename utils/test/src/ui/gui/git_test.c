@@ -11,9 +11,9 @@
 // The table of the pane is the field under the head. A press on the field takes the keys, typed text then goes to the
 // field, and Escape lets the keys go. The branch's row is taller than a commit row. A press on a file row opens the
 // file.
-#include "../../../../../includes/program/command_line/commands.h"
-#include "../../../../../includes/text/text.h"
-#include "../../../../../includes/window/block.h"
+#include "program/command_line/commands.h"
+#include "text/text.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/command_line/pane_commands.h"
 #include "../../../../../ui/gui/src/git.h"

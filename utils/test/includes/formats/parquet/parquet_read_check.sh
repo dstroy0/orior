@@ -11,10 +11,10 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/parquet_read_check"
 mkdir -p "$OUT/files"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/parquet_read_check" "$HERE/parquet_read_check.c" \
-    "$TOP/includes/formats/parquet"/parquet_*.c \
+    "$TOP/deps/base/includes/formats/parquet"/parquet_*.c \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: parquet_read_check did not compile"; exit 2; }
 "$OUT/parquet_read_check" "$OUT/files"

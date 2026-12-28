@@ -5,11 +5,11 @@
 // ui/cli/src/command_line/command_line_bridge.c
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/pool/pool.h"
-#include "includes/program/command_line/command_line_internal.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "base/pool/pool.h"
+#include "program/command_line/command_line_internal.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/editor/bridge.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

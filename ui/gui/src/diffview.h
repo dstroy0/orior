@@ -21,7 +21,7 @@
 // comment's box is quieter. Where no line holds a comment's text, its box has a dashed edge (diffview.c)
 #ifndef GUI_WINDOW_DIFFVIEW_H
 #define GUI_WINDOW_DIFFVIEW_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // the sizes in unscaled pixels: the bar's height, the summary's, a row's, and a number cell's width. Also the padding,
 // and a tool's side and its icon's. Then a box's side, the gap after it, and the width that a box takes with its

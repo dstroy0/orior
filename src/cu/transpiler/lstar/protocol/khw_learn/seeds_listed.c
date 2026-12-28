@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // seeds_listed.c: the seeds of a listing (seeds_listed.h)
 #include "seeds_listed.h"
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/text/parsers/line_read.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
 #include "forms_chosen.h"
 #include "frames_wide.h"
 #include "part_fields.h"

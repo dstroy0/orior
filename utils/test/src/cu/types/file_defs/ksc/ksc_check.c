@@ -23,9 +23,9 @@
 //
 // It runs in a query run (qry_run.sh). It gives every file that it writes to the writer of the run.
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
-#include "../../../../../../../includes/text/parsers/who.h"
+#include "text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
 

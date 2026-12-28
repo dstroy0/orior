@@ -5,8 +5,8 @@
 // wait, and one worker thread takes them in the order that they came. The worker asks the host with the source
 // `server`. Where the message is a request, the worker answers the server with the host's answer, or null where the
 // host has none
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/servers/lsp.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "scripts_internal.h"

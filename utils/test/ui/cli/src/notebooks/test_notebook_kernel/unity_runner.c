@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/text/document/document.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/query_internal.h"
+#include "text/document/document.h"
 #include "includes/develop/jupyter/jupyter.h"
 #include "includes/develop/jupyter/zmtp.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"

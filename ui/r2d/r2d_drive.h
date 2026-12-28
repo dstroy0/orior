@@ -3,7 +3,7 @@
 // r2d_drive.h: the inputs that the door gives r2d, from its commands `r2d-pointer` and `r2d-input` (r2d_drive.c)
 #ifndef R2D_DRIVE_H
 #define R2D_DRIVE_H
-#include "../../includes/window/input_event.h"
+#include "window/input_event.h"
 #include "r2d.h"
 
 // the commands of the menu Window that give r2d its inputs

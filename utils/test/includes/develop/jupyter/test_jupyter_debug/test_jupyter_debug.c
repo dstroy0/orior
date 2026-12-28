@@ -8,7 +8,7 @@
 // the kernel's display name and the text of its spec. Thus the suite starts no kernel
 #include "includes/develop/jupyter/jupyter.h"
 #include "includes/develop/jupyter/jupyter_internal.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

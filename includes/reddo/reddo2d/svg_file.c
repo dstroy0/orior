@@ -3,7 +3,7 @@
 // svg_file.c: the read of an SVG file in three steps. Each step counts its tables and takes one cell at those counts.
 // It lays its tables in the cell aligned to 8 bytes, as the read of a skeleton lays its tables (skeleton.c)
 #include "svg_file.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the bytes of a table of `count` records of `size` bytes, aligned to 8

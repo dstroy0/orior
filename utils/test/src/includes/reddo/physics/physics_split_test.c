@@ -3,7 +3,7 @@
 // physics_split_test.c: the check of an outline cut into convex hulls. The hulls of an outline have its area, and each
 // turns clockwise at each point. A hole has no hull, also where it touches the outline. Edges that cross, a hole
 // outside its outline and a path below 3 points refuse. A sweep of outlines with holes reads places inside and outside
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_internal.h"
 #include "../../../../../../includes/reddo/physics/physics_split.h"
 #include "../../../ui/cli/cli_check.h"

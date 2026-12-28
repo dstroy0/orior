@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_file_paging.c: the cases of one module, named below.
 // Each call of the module gets a case that shows what it does. The module:
-// includes/text/file_paging/file_paging_index.c, file_paging_lines.c and file_paging_edit.c
+// deps/base/includes/text/file_paging/file_paging_index.c, file_paging_lines.c and file_paging_edit.c
 //
 // A file opens and its index reads. Its lines read from anywhere, across the starts that the index records. A put
 // takes the place of the lines that it reaches, and a later put cuts the piece of an earlier one. A write gives the
@@ -10,8 +10,8 @@
 //
 // The code refuses a put past the text. A file opened with no shadow reads, and
 // the code refuses each put to it. A close removes the shadow
-#include "includes/platform/owners.h"
-#include "includes/text/file_paging/file_paging.h"
+#include "platform/owners.h"
+#include "text/file_paging/file_paging.h"
 #include "memoria_operor/memoria_operor.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

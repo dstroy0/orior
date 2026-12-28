@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // highlight.c: a grammar read from its JSON into a work state, its patterns, tokens, states and words
-#include "../../../../includes/base/sort/sort.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/sort/sort.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "highlight_internal.h"
 
 // the max states an include reads through

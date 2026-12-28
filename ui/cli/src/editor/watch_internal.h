@@ -4,8 +4,8 @@
 // the tree read every two seconds, where the system does not report its changes
 #ifndef WATCH_INTERNAL_H
 #define WATCH_INTERNAL_H
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "watch.h"
 

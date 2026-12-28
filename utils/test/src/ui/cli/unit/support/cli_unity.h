@@ -5,9 +5,9 @@
 #ifndef CLI_UNITY_H
 #define CLI_UNITY_H
 
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/editor/view.h"
-#include "includes/text/json_tree/json_tree.h"
+#include "text/json_tree/json_tree.h"
 #include "ui/cli/src/builds/builds.h"
 #include "unity.h"
 

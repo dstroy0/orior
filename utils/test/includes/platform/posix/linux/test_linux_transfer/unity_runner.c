@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "embed_types.h"
-#include "includes/network/transfer/transfer.h"
-#include "includes/platform/posix/posix_kernel.h"
+#include "network/transfer/transfer.h"
+#include "platform/posix/posix_kernel.h"
 #include "unity.h"
 
 /*=======External Functions This Runner Calls=====*/

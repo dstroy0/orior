@@ -8,10 +8,10 @@
 // list reads the references table each time that it draws (reference_peek.h)
 #include "reference_peek.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/text/messages/messages.h"
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/panel.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/messages/messages.h"
+#include "window/frame.h"
+#include "window/panel.h"
 
 // The peek as last positioned: its box, empty for none, the close control, the preview, and each row of the list. Then
 // how many rows of the list it drew

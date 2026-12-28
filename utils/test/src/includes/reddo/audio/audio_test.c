@@ -11,7 +11,7 @@
 //
 // The lanes give the same bits as the scalar form over many orders and many counts of frames. Last, the device of the
 // system plays a sound of silence where the system has an output, and its close stops its thread
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/audio/audio_device.h"
 #include "../../../ui/cli/cli_check.h"
 

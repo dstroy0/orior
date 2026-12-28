@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/servers/servers.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/command_line/pane_commands.h"

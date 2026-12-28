@@ -17,7 +17,7 @@
 // reads
 #include "dopesheet_edit.h"
 
-#include "../../base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet_internal.h"
 #include "memoria_operor/memoria_operor.h"

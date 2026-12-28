@@ -2,13 +2,13 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/text/document/document.h"
+#include "text/document/document.h"
 #include "includes/develop/editor/view.h"
-#include "includes/program/machine/state.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/text.h"
+#include "program/machine/state.h"
+#include "program/plugins/plugins.h"
+#include "text/text.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/editor/pages.h"

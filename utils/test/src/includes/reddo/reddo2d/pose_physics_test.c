@@ -7,8 +7,8 @@
 // A play comes to rest at its start. The file gives the start of an animation, and a play can give its own start. A
 // loop goes back to 0 after its end. A reset key brings its constraint to rest where a step passes it. A mix of 0
 // moves nothing, and a start past the end of the animation is a refusal
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
 #include "verba_scribo/verba_linea.h"

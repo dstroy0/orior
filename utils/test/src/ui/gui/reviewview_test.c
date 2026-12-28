@@ -13,7 +13,7 @@
 //
 // The review of the last commit shows the same rows, and a commit that no repository holds refuses with a reason. A
 // tree with no change shows the CLI's sentence and no row
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/review.h"
 #include "../../../../../ui/gui/src/gui_icons.h"

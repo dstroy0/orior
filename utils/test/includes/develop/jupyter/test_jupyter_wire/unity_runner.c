@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/job_ring/job_ring.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
 #include "includes/develop/jupyter/jupyter_internal.h"
 #include "includes/develop/jupyter/zmtp.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/text/digest.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/digest.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

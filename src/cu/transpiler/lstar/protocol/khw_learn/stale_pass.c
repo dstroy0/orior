@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // stale_pass.c: the stale pass (passes.h)
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../../../vendor_bin_layouts/nvidia/sass_machine.h"
 #include "lines_written.h"
 #include "memoria_operor/memoria_operor.h"

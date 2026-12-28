@@ -4,7 +4,7 @@
 // 10. The overview holds each key, and a row of each record follows it in the order of the tables. An expanded bone
 // has a row of each of its timelines under it. Each key stands at its frame with its curve and its line. A table with
 // too little room holds what fits, and says so. A curve of its own keeps its shape across a move and a new value
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet_row.h"
 #include "../../../ui/cli/cli_check.h"
 

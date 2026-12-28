@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/base/error_frame/error_note.h"
-#include "../../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "crc.h"
 #include "divide.h"
 #include "embed_types.h"
@@ -618,7 +618,7 @@ static int output_graph_read(const char *sample, OutputFile *points, OutputFile 
     return ended;
 }
 
-// The CRC-64 of the whole .links (includes/codecs/crc/crc.h's key). The first request takes it, and the next request
+// The CRC-64 of the whole .links (deps/base/includes/codecs/crc/crc.h's key). The first request takes it, and the next request
 // reads the same value. Each byte of the file is a step of the CRC
 static unsigned long long output_links_crc(const OutputFile *links, OutputLinksCrc *crc)
 {

@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // history.c: a file's snapshots stored, listed and read back
 #include "history.h"
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "text/messages/messages.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 

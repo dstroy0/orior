@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_overseer.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/program/machine/overseer.c
+// deps/base/includes/program/machine/overseer.c
 //
 // Its cases come from the first suite test_overseer.
 //
 // test_overseer.c: each event gives its state, a blinking state shows for half of each blink, the records list by name,
 // and the tick ends a process past its limits
-#include "includes/program/machine/overseer.h"
+#include "program/machine/overseer.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // how often the fake end ran

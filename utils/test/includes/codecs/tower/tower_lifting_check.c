@@ -6,8 +6,8 @@
 // lowers a fixed walk of values on the C.
 //
 //     utils/test/includes/codecs/tower/tower_lifting_check.sh
-#include "../../../../../includes/codecs/tower/tower_lifting.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/tower/tower_lifting.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_LENGTH 257u

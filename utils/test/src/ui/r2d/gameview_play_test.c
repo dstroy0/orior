@@ -14,7 +14,7 @@
 // mode of Play. Maximized gives the Game the whole work until a pause. Unfocused leaves the keys with the editor. The
 // check turns Mute Audio, Unity Shortcuts, Stats and Gizmos on and off. Last, the Game shows the picture of an upscale
 #include "../../../../../includes/reddo/audio/audio.h"
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/view/gameview_bar.h"

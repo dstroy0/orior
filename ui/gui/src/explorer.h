@@ -7,7 +7,7 @@
 // the mark of a file's name, which the other panes draw before a file (explorer.c)
 #ifndef GUI_WINDOW_EXPLORER_H
 #define GUI_WINDOW_EXPLORER_H
-#include "../../../includes/window/file_rows.h"
+#include "window/file_rows.h"
 #include "../../cli/src/command_line/themes.h"
 #include "../../cli/src/editor/files.h"
 #include "embed_dispatch_layout.h"

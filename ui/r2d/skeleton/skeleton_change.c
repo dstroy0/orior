@@ -3,13 +3,13 @@
 // skeleton_change.c: the changes of the setup of a skeleton, each one as a run of its text
 #include "skeleton_change.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/constraint_order.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
-#include "../../../includes/text/text.h"
+#include "text/text.h"
 #include "skeleton_sorted.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

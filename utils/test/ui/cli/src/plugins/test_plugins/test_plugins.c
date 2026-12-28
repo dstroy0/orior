@@ -10,12 +10,12 @@
 // listed in the audit, a take past the pool is refused, the owner table holds the owners declared, a file of whole
 // pages in a cell is measured and searched past its end, and a movable cell moves at a quiet time with its bytes. The
 // cases run in source order: the mover's is last, the pool not being made anew once the option is assigned
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/text.h"
+#include "program/plugins/plugins.h"
+#include "text/text.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"
@@ -273,7 +273,7 @@ static void folders_read(void)
     file_written(tree, "defs/beta/beta.table.tsv", "where\tform\nhead 0\tmagic\n");
     file_written(tree, "defs/gamma/gamma.table.tsv", "where\tform\nline 1\tgo <x>\n");
     // the k-file plugin that comes with orior serves the folders of includes/file_defs, as in orior's own tree
-    file_written(tree, "includes/file_defs/klm/klm.oracle.tsv",
+    file_written(tree, "deps/base/includes/file_defs/klm/klm.oracle.tsv",
                  "where\twho\ttype\tform\tgloss\nline 1\torior_klq_write\tklm\tklm <language>\tthe language\nbody\t"
                  "orior_klq_write\tkey\tkey <name> <form>\ta name the language gives\n");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .relative = "defs/delta", .joined = empty);
@@ -492,6 +492,21 @@ void test_a_k_file_opens_as_the_k_file_language_of_its_folder(void)
 {
     folders_read();
     TEST_ASSERT_EQUAL_STRING("kfile:klm", s_folders_klm);
+}
+
+void test_a_word_of_a_table_in_the_second_folder_of_a_list_is_colored_as_a_keyword(void)
+{
+    char key[NAME_MAX_LEN];
+    const char *const lines[1] = {"key x"};
+    VerbaLinea err_msg = {s_error, EMBED_SIZEOF(s_error), 0ULL};
+    VerbaLinea out = {s_out, EMBED_SIZEOF(s_out), 0ULL};
+    folders_read();
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(plugins_id_key.grammar_store, PluginsIdKeyCfg, .id = "kfile:klm", .key = key, .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key, .state = "root",
+                                .lines = lines, .count = 1u, .out = &out, .err_msg = &err_msg));
+    (void)mmgr_line_finish(&out);
+    CLI_TEST_ASSERT_CONTAINS("\"keyword\"", s_out);
 }
 
 void test_a_word_of_a_k_files_table_is_colored_as_a_keyword(void)

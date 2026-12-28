@@ -20,20 +20,19 @@ export QRY_TOP
 # the writer and the reader copy and compare through MMgr, whose sources the writer compiles beside them. The writer
 # is a program of the platform
 source "$QRY_TOP/ui/cli/toolchain_where.sh"
-source "$QRY_TOP/includes/file_defs/file_defs.sh"
-source "$QRY_TOP/includes/base/exact_types/exact_types.sh"
+source "$QRY_TOP/includes/build_sources.sh"
 
 qry_writer_built() {
     local folder="$1"
     QRY_WRITER="$folder/orior_qry_writer"
-    local binary="$QRY_WRITER" sources=("$QRY_TOP/includes/file_defs/qry/qry_writer.c" "$QRY_TOP/includes/file_defs/qry/qry_writer_files.c" "$QRY_TOP/includes/file_defs/qry/writer"/*.c "${PLATFORM_QRY_RUN[@]}"
-        "$QRY_TOP/includes/file_defs/qry/qry_read.c" "$QRY_TOP/includes/file_defs/ksg/ksg_seal.c"
-        "$QRY_TOP/includes/file_defs/ksg/ksg_writing.c")
+    local binary="$QRY_WRITER" sources=("$QRY_TOP/deps/base/includes/file_defs/qry/qry_writer.c" "$QRY_TOP/deps/base/includes/file_defs/qry/qry_writer_files.c" "$QRY_TOP/deps/base/includes/file_defs/qry/writer"/*.c "${PLATFORM_QRY_RUN[@]}"
+        "$QRY_TOP/deps/base/includes/file_defs/qry/qry_read.c" "$QRY_TOP/deps/base/includes/file_defs/ksg/ksg_seal.c"
+        "$QRY_TOP/deps/base/includes/file_defs/ksg/ksg_writing.c")
     [ -f "$binary.exe" ] && binary="$binary.exe"
     local stale=0 source
     [ -f "$binary" ] || stale=1
-    for source in "${sources[@]}" "$QRY_TOP/includes/file_defs/qry/writer"/*.h "$QRY_TOP/includes/file_defs/qry/qry.h" \
-        "$QRY_TOP/includes/file_defs/qry/qry_read.h"; do
+    for source in "${sources[@]}" "$QRY_TOP/deps/base/includes/file_defs/qry/writer"/*.h "$QRY_TOP/deps/base/includes/file_defs/qry/qry.h" \
+        "$QRY_TOP/deps/base/includes/file_defs/qry/qry_read.h"; do
         [ "$source" -nt "$binary" ] && stale=1
     done
     if [ "$stale" -eq 1 ]; then

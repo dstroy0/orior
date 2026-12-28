@@ -7,7 +7,7 @@
 // The linear filter blends the two over the 8 pixels of the window that go from the middle of one to the middle of the
 // other. The nearest filter gives each pixel the red or the blue. A map that draws the image of a page keeps its tiles.
 // A normal map keeps the size of its page
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
 #include "../../../ui/cli/cli_check.h"

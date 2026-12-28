@@ -7,7 +7,7 @@
 //
 // A cut of an atlas of the check puts each region at its offsets in its frame. It turns back a region that its page
 // turns. It takes the alpha out of the colors of a page with `pma`. It keeps a file that is there
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_art.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/sheet.h"

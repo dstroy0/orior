@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_probe.c: the probe on POSIX: the rule that a signal names. The start itself is the platform's (platform.h)
 #include "../../compute/transpiler/transpiler_interface/transpiler_interface_calls.h"
-#include "../platform.h"
+#include "platform/platform.h"
 
 #if !defined(_WIN32)
-#include "posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 // the rule that a signal names
 static InterfaceFault interface_fault_of(unsigned long long signal_number)

@@ -26,7 +26,7 @@
 // here by hand from faces.h, cell_tracking_scan.cu, hessian.h and sort.h: a change to any must be made here too. The
 // CRC-64 the .faces carries is taken a bit at a time here, apart from cu/includes/codecs/crc/crc.h's table, which
 // faces_find.cu takes it by.
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "faces.h"
 #include "hessian.h"

@@ -7,7 +7,7 @@
 //
 // An attribute takes either quote. A text gives its named and number entities back as their bytes. Markup that does not
 // close, an end tag of another name, and an element left open are refusals at their line
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/xml.h"
 #include "../../../ui/cli/cli_check.h"
 

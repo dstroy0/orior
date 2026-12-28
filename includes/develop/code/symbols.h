@@ -8,9 +8,9 @@
 // it names (symbols.c)
 #ifndef SYMBOLS_H
 #define SYMBOLS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/command_line_base.h"
-#include "../../text/edits.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/edits.h"
 #include "../symbols/symbols_calls.h"
 #include "embed_dispatch_layout.h"
 

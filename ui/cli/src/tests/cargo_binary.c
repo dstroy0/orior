@@ -4,9 +4,9 @@
 // call reads it from Cargo's own words of the artifacts it made
 #include "../../../../includes/develop/executables/executables.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "cargo_report.h"
 #include "cargo_tests.h"
 

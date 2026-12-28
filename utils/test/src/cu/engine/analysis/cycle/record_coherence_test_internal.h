@@ -18,10 +18,10 @@
 // under the wrap; indexed by the two's complement residue x mod 2^b, the and with 2^b - 1 before it, it factors
 // through the wrap to every w >= b and breaks narrower. The test is one job on the device's tessera daemon, submitted
 // before its first device work.
-#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
+#include "base/exact_types/integers/exact_integer.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -91,7 +91,7 @@ unsigned int coherence_append(CoherenceProgram *program, EngineRecordOperation o
 void coherence_output(CoherenceProgram *program, unsigned int step);
 
 // Sets the count pass of the test, and starts the draws again. In the count pass the loads and the runs on the device
-// take no cell, and the test declares coherence_counted, the most bytes that one of them would hold at once
+// take no cell. The test declares coherence_counted, the most bytes that one of them would hold at once
 void coherence_counting_set(int counting);
 
 unsigned long long coherence_counted(void);

@@ -3,7 +3,7 @@
 // part_fields.c: the fields and the fixed registers that the .ksc of the part gives (part_fields.h)
 #include "part_fields.h"
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "frames_wide.h"
 

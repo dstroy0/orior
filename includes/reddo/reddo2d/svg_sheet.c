@@ -7,7 +7,7 @@
 // A selector is a type, then classes and an id. Its weight is the weight of CSS: the ids, then the classes, then the
 // type. The rules sort once by weight and place, through a cell of the temporary tier, as the regions of an atlas
 // sort (atlas.c)
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "svg_internal.h"
 
 // the bytes of a name of a type, a class or an id

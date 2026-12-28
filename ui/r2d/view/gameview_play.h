@@ -12,7 +12,7 @@
 // too (gameview_play.c)
 #ifndef R2D_GAMEVIEW_PLAY_H
 #define R2D_GAMEVIEW_PLAY_H
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 typedef struct GameviewPlayCfg GameviewPlayCfg;
 

@@ -5,8 +5,8 @@
 #include "git_act.h"
 #include "git_work.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/pool/pool.h"
+#include "text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

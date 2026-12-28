@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // target_parse.cu: the folder that holds the rulesets. The reader of ruleset_core.h then reads their lines
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/text/parsers/tree_folder.h"
+#include "platform/platform.h"
+#include "text/parsers/tree_folder.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "target_internal.h"

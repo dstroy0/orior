@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen.cu: the code generator's kernels: layout, counts, prologue and epilogue, schedule, record
 // tables
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "codegen_device_internal.h"
 
-#include "../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "../../../../includes/file_defs/krs/ruleset_reader.h"
 #include "memoria_operor/memoria_operor.h"
 

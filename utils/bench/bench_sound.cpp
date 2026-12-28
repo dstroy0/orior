@@ -31,9 +31,9 @@
  *          output.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "bench_load_limit.h"
 #include "bench_seed.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -44,7 +44,7 @@ OUT = os.path.join(ROOT, "build", "compile_commands.json")
 # as C. Every entry takes the folders and settings that file_defs.sh gives a program that links MMgr
 # (FILE_DEFS_MMGR_FLAGS)
 LIBRARIES = tuple(os.path.join(ROOT, "deps", name) for name in ("mmgr", "embedded_types"))
-FILE_DEFS = os.path.join(ROOT, "includes", "file_defs", "file_defs.sh")
+FILE_DEFS = os.path.join(ROOT, "deps", "base", "includes", "file_defs", "file_defs.sh")
 ASSIGNED = re.compile(r'^([A-Z_]+)="([^"]*)"$', re.MULTILINE)
 MMGR_FLAGS = re.compile(r"^FILE_DEFS_MMGR_FLAGS=\(([^)]*)\)", re.MULTILINE)
 

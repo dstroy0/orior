@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_posix_transfer.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/platform/posix/posix_transfer.c
+// deps/base/includes/platform/posix/posix_transfer.c
 //
 // Its cases come from the first suite test_transfer.
 //
@@ -10,13 +10,13 @@
 // is refused, a region shared on Windows reads and cannot be written, and a region on Linux is sealed against every
 // change
 #include "embed_types.h"
-#include "includes/network/transfer/transfer.h"
+#include "network/transfer/transfer.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include "includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 #define REGION_BYTES (TRANSFER_SMALL * 3u + 7u)

@@ -3,10 +3,10 @@
 // executables_read.c: the tree's build scripts found, to EXECUTABLES_DEEP folders deep. The search passes the
 // folders that a build writes into or a package manager fills, and those whose names start with a dot. Also every
 // program that they make, read
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/pool/pool.h"
-#include "../../base/system_calls/command_line_base_calls.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/text.h"
 #include "executables_internal.h"
 
 // folders a build writes into or a package manager fills, which contain no build scripts of the tree's

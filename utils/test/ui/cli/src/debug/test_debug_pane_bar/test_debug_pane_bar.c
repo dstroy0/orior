@@ -22,7 +22,7 @@
 // - A watch on a variable goes by its scope. The code of a Python frame is its bytecode.
 // - The values through a run go one to a line
 #include "includes/develop/debug/debug_pane.h"
-#include "includes/program/command_line/commands.h"
+#include "program/command_line/commands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the tree the suite's paths are under, and the session and thread its adapter reports

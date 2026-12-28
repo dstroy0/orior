@@ -24,7 +24,7 @@
 #ifndef LNG_H
 #define LNG_H
 #include "../../includes/file_defs/kfile_lines/kfile_lines.h"
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #ifdef __cplusplus
 extern "C"

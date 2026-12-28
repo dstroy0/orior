@@ -7,8 +7,8 @@
 // A value that a layer takes from the groups round it comes from a walk up through its groups
 #include "psd_layers.h"
 
-#include "../../formats/psd/psd.h"
-#include "../../platform/platform.h"
+#include "formats/psd/psd.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

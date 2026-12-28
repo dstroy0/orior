@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 #include "marginal.h"
-#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../../../includes/platform/platform.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 _Static_assert(MARGINAL_LIMBS <= ORIOR_EXACT_LIMBS, "marginal: the host's exact integer must represent every sum");

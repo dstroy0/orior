@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_vertex_text_test.c: the check of the writes of the block of an attachment, with no editor
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../../../ui/r2d/r2d.h"

@@ -7,8 +7,8 @@
 // Also the names that its `Import` calls take, and those it exports. Then the SConscripts that its `SConscript` calls
 // read, as the first argument gives them or as `dirs` and `name` do. Each call reads one file into a record that its
 // caller holds, and does not read a file larger than CLI_SCONS_TEXT
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/text.h"
 #include "scons_internal.h"
 
 int cli_scons_read(const CliSconsTextSizeClassOfCtx *args)

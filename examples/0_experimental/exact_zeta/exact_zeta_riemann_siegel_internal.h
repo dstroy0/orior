@@ -7,8 +7,8 @@
  */
 #ifndef EXACT_ZETA_RIEMANN_SIEGEL_INTERNAL_H
 #define EXACT_ZETA_RIEMANN_SIEGEL_INTERNAL_H
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_gram_walk.h"
 #include "zeta_riemann_siegel.h"

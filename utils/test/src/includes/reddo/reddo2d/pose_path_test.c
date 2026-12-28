@@ -6,7 +6,7 @@
 //
 // A position in percent moves the bones half way along. Mixes of 0 leave the bones. A path with too few vertices, or
 // with no lengths and no constant speed, refuses the read
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
 #include "verba_scribo/verba_linea.h"

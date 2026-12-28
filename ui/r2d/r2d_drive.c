@@ -8,9 +8,9 @@
 // pointer of r2d is the pointer of the window alone, and thus a command for a hand is a refusal
 #include "r2d_drive.h"
 
-#include "../../includes/program/machine/reach.h"
-#include "../../includes/window/input_lines.h"
-#include "../../includes/window/window_hands.h"
+#include "program/machine/reach.h"
+#include "window/input_lines.h"
+#include "window/window_hands.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "r2d_bar.h"
 

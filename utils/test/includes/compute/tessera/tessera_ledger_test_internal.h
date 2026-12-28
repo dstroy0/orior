@@ -4,7 +4,7 @@
 #ifndef TESSERA_LEDGER_TEST_INTERNAL_H
 #define TESSERA_LEDGER_TEST_INTERNAL_H
 
-#include "../../../../../includes/compute/tessera/tessera_ledger.h"
+#include "compute/tessera/tessera_ledger.h"
 
 #define TEST_EVENTS 64u
 #define TEST_SCENARIO_JOBS 12u

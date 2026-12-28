@@ -4,11 +4,11 @@
 // under includes/ use. The module of the command line includes it too
 #ifndef EXECUTABLES_CALLS_H
 #define EXECUTABLES_CALLS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/pool/pool.h"
-#include "../../base/system_calls/query_calls.h"
-#include "../../base/system_calls/system_calls.h"
-#include "../../program/catalog/catalog_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/query_calls.h"
+#include "base/system_calls/system_calls.h"
+#include "program/catalog/catalog_calls.h"
 #include "../runner/runner_calls.h"
 #include "embed_dispatch_layout.h"
 

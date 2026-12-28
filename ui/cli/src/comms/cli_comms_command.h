@@ -1,26 +1,26 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_comms_command.h: the commands of tabvla for the comms layer, which keep no state. Each call reads its values from
-// its arguments alone. The state of the layer is in includes/network/comms/comms.c.
+// its arguments alone. The state of the layer is in deps/base/includes/network/comms/comms.c.
 #ifndef COMMS_CLI_COMMS_COMMAND_H
 #define COMMS_CLI_COMMS_COMMAND_H
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/container/container.h"
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/rings/rings.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/container/container.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "base/rings/rings.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/network/comms/comms.h"
-#include "../../../../includes/network/comms/comms_internal.h"
-#include "../../../../includes/network/comms/interface_internal.h"
-#include "../../../../includes/network/comms/interface_serve.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/machine/net.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "network/comms/comms.h"
+#include "network/comms/comms_internal.h"
+#include "network/comms/interface_internal.h"
+#include "network/comms/interface_serve.h"
+#include "program/command_line/command_line.h"
+#include "program/machine/net.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../requests/requests.h"
 #include "embed_atomic.h"
 #include "embed_dispatch_layout.h"

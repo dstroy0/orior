@@ -8,12 +8,12 @@
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="$(cd "$TEST/../../../.." && pwd)"
+TOP="$(cd "$TEST/../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/period"
 mkdir -p "$OUT"
-PERIOD="$TOP/includes/compute/period"
+PERIOD="$TOP/deps/arto/includes/compute/period"
 
 cc "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" \
     -o "$OUT/period_host_test" "$TEST/period_host_test.c" "$PERIOD/period.c" "$PERIOD/period_host.c" \

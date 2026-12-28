@@ -3,7 +3,7 @@
 // floated_raster.c: the raster of the floated tool's window and the pixels that it has room for. Each call of this
 // file reads and writes them
 #include "floated_raster.h"
-#include "../../../includes/window/block.h"
+#include "window/block.h"
 
 typedef struct
 {

@@ -10,7 +10,7 @@
 //
 // Last, the make refuses a turned region. It also refuses a sprite name past its bound and a tileset with no image.
 // Then it refuses a sprite light with no sprite, and a sprite caster with no sprite
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
 

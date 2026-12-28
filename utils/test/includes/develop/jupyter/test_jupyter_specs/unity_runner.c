@@ -2,13 +2,13 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
-#include "includes/base/sort/sort.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/sort/sort.h"
 #include "includes/develop/jupyter/jupyter_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/digest.h"
-#include "includes/text/text.h"
+#include "text/digest.h"
+#include "text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -3,12 +3,12 @@
 // symbols_outline.c: the outline of one text, its declarations as rows. The code reads the text whole from its document
 // and passes it to the declaration reader in its path's language. It copies each declaration's name and type beside the
 // rows as they come. Once every row is there, it reads the depths off the lines' indents in one walk of the text
-#include "../../../../includes/base/job_ring/job_ring.h"
+#include "base/job_ring/job_ring.h"
 #include "../../../../includes/develop/code/symbols.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/document/document.h"
+#include "text/text.h"
 #include "../editor/document_internal.h"
 
 // the bytes that the code copies each row's name and type into

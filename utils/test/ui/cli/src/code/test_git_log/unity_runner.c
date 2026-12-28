@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/document/document.h"
-#include "includes/text/text.h"
+#include "text/document/document.h"
+#include "text/text.h"
 #include "ui/cli/src/code/git_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

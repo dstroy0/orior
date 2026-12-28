@@ -135,7 +135,7 @@
 // A clean step holds no zero. The code flags a step where it is not clean, and its ends do not carry certified signs
 // that change.
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
@@ -146,7 +146,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 // the seconds that the run spends on the imprint, layout and load of programs. Then the seconds on the checks of the
 // host with the copies back that they read. Each is a sum over each stage
 static double turing_load_seconds = 0.0;

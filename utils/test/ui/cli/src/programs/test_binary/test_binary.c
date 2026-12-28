@@ -8,7 +8,7 @@
 // delay-loaded imports. Their libraries lie in folders of the case: beside the program, in a Windows folder, and on two
 // PATHs. Stand-ins take the environment, the system's PATH and the read of ELF
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/programs/binary.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

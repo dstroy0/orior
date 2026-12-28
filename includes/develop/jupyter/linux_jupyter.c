@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // linux_jupyter.c: the reader's Jupyter data on Linux, under XDG's data folder, or under ~/.local/share where XDG
 // names none
-#include "../../base/system_calls/query_calls.h"
-#include "../../base/system_calls/system_calls.h"
+#include "base/system_calls/query_calls.h"
+#include "base/system_calls/system_calls.h"
 #include "jupyter_calls.h"
 
 #if defined(__linux__)

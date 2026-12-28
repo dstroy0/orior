@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_find.c: a regular expression searched by git over the tree's files, and the listed files whose paths contain
 // each word of a query
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/code/symbols.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
 #include "../code/git_internal.h"
 #include "../machine/trust.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

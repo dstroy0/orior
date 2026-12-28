@@ -7,11 +7,11 @@
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../includes/platform/platform.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "platform/platform.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 #define SIM_LINE_CAPACITY 8192ULL
 

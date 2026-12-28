@@ -8,7 +8,7 @@
 // Each search is a binary search in the rows of the grammar. The shape of the search is the search of the parent of a
 // category in font_program.c
 #include "chain.h"
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

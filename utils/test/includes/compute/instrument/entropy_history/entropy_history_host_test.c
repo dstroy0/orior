@@ -7,7 +7,7 @@
 //
 //     utils/test/includes/compute/instrument/entropy_history/entropy_history_host_test.sh
 #include "../../../../../../includes/compute/instrument/entropy_history/entropy_history_internal.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "entropy_history_case.h"
 #include "memoria_operor/memoria_operor.h"
 

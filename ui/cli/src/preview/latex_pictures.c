@@ -4,8 +4,8 @@
 // the shape of the table. Each record holds what one file gave, and a file that changed lets go of it. The pixels go in
 // a cell of their count, and the file's bytes in a temporary cell that the read gives back
 #include "latex_pictures.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/formats/png/png.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "formats/png/png.h"
 
 #include "latex_faces.h"
 #include "preview.h"

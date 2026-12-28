@@ -8,7 +8,7 @@
 // - The pane draws in the panel and nowhere in the side.
 // - With no read that runs, the head holds the Read Again button at its right, and its label names its action.
 // - The pane's own menu opens past its rows
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/deploy/containers_pane.h"
 #include "../../../../../ui/gui/src/containers.h"
 #include "../cli/cli_check.h"

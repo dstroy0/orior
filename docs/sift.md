@@ -40,7 +40,7 @@ The dispatcher still has a blind spot, and it comes from the statistic it uses.
 
 ## Building it, and what each tool tells you
 
-From a fresh clone, it is one command. You need `cmake` and a C11 compiler on your `PATH`. There is no network step, no submodule to fetch, no generator to run first, and no library beyond the C standard headers.
+Clone with `--recurse-submodules`. Then it is one command. You need `cmake` and a C11 compiler on your `PATH`. There is no network step, no generator to run first, and no library beyond the submodules and the C standard headers.
 
 ```sh
 utils/maint/engine/build_engine.sh               # configure, build, run the graders

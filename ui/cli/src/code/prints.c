@@ -3,9 +3,9 @@
 // prints.c: the lines that a change added that print as a print for a task does. The call reads them from git's diff of
 // each repository of the tree, and from the files new to git
 #include "prints.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
 #include "../editor/files_internal.h"
 #include "git.h"
 

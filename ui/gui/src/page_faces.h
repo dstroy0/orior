@@ -5,7 +5,7 @@
 #ifndef GUI_PAGE_FACES_H
 #define GUI_PAGE_FACES_H
 
-// the path of the face `face`, one of FACE_SERIF and up or FACE_MATH (includes/window/glyphs.h)
+// the path of the face `face`, one of FACE_SERIF and up or FACE_MATH (deps/window/includes/window/glyphs.h)
 const char *gui_page_face_path(unsigned int face);
 
 #endif

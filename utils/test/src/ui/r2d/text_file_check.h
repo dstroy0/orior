@@ -4,7 +4,7 @@
 // the check ends with a line end
 #ifndef TEXT_FILE_CHECK_H
 #define TEXT_FILE_CHECK_H
-#include "../../../../../includes/base/system_calls/query_internal.h"
+#include "base/system_calls/query_internal.h"
 #include "../../../../../ui/r2d/r2d_text.h"
 #include "../cli/cli_check.h"
 

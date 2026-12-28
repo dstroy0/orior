@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/regexp/regexp.h"
+#include "text/regexp/regexp.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

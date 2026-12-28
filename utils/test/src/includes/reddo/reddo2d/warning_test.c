@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // warning_test.c: the check of the warnings of a skeleton. One skeleton has a record for each rule, and beside it a
 // record that the rule passes
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/warning.h"
 #include "../../../ui/cli/cli_check.h"
 

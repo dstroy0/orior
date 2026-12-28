@@ -1,6 +1,6 @@
 
 // test_adversarial_projection.c: the joint projection and main
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "test_adversarial_internal.h"
 

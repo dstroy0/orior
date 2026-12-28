@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // climb_machine_extent.cu: the extent
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "climb_machine_internal.h"
 
 PLATFORM_DEVICE_KERNEL(machine_extent_kernel, const unsigned int *run_start, const unsigned int *run_length,

@@ -14,11 +14,11 @@
 // watch marks the search stale from its thread through an atomic word.
 #include "files.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/text/typed.h"
+#include "base/pool/pool.h"
+#include "text/messages/messages.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
+#include "text/typed.h"
 #include "embed_atomic.h"
 #include "files_search_hits.h"
 

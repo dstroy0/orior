@@ -10,7 +10,7 @@
 // from every position and over every length around the width of a lane and of a word. They read nothing past their
 // bounds
 #include "embed_types.h"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/text/measured.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

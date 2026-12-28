@@ -4,7 +4,7 @@
 // makes new keys of them for a hold (skeleton_held.h). Only the thread of the window calls here (skeleton_clipboard.c)
 #ifndef R2D_SKELETON_CLIPBOARD_H
 #define R2D_SKELETON_CLIPBOARD_H
-#include "../../../includes/platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 typedef struct R2dSkeletonClipboardCfg R2dSkeletonClipboardCfg;

@@ -7,8 +7,8 @@
 // Stand-ins take the programs of the stick: the generator, nvcc, cuobjdump, the engine, the readers and the run's
 // writer. A stand-in of a run writes the files that its program would. The tree of the case, its folders and its files
 // stay the tree's own
-#include "includes/base/system_calls/query_loops.h"
-#include "includes/text/messages/messages.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the calls of the parts, each a word after a space

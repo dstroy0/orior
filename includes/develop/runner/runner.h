@@ -14,10 +14,10 @@
 // stops it stops them.
 #ifndef RUNNER_H
 #define RUNNER_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/rings/rings.h"
-#include "../../base/system_calls/command_line_base.h"
-#include "../../program/command_line/catalog.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/rings/rings.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/command_line/catalog.h"
 #include "embed_dispatch_layout.h"
 #include "memoria_anularis/memoria_anularis.h"
 #include "runner_calls.h"

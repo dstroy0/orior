@@ -12,9 +12,9 @@
 // outside it go
 #include "db_grid.h"
 
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/job_ring/job_ring.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "db_pane.h"
 
 // The bytes that a read of rows can answer. Also the mark for a row that waits, and the SQL word for a null cell. The

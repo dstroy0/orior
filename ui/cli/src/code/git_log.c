@@ -12,16 +12,16 @@
 // For an opened commit, the call reads the files that it changed once, through git_lists.c. They go into a movable cell
 // of its own, with their paths under the tree. The call reads that cell a record at a time. It finds the commit again
 // by its id as the graph lists again. The opened commits' records are in a movable cell of their count.
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/job_ring/job_ring.h"
+#include "text/messages/messages.h"
 #include "embed_types.h"
 #include "git.h"
 #include "git_work.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/text/typed.h"
+#include "base/pool/pool.h"
+#include "program/command_line/commands.h"
+#include "text/text.h"
+#include "text/typed.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"
 

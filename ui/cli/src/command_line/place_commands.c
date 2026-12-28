@@ -8,13 +8,13 @@
 
 #include "../databases/db_pane.h"
 
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/edits.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line.h"
+#include "text/document/document.h"
+#include "text/edits.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // one place that Back and Forward go to: a file of the tree, and the place of the cursor in it
 typedef struct

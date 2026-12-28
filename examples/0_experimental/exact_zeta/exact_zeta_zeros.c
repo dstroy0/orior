@@ -29,7 +29,7 @@
  *       of Odlyzko. The null: the integral of the rest left out of both routes. Then the two routes move apart as
  *       N doubles, and no point is ever decided.
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "zeta_search.h"

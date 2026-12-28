@@ -10,9 +10,9 @@
 // the cells of the sheet that it replaces. The count of every put is atomic, so that the preview loads it with no job
 #include "servers_sheets_internal.h"
 
-#include "../../../includes/base/job_ring/job_ring.h"
-#include "../../../includes/base/pool/pool.h"
-#include "../../../includes/text/text.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // A place of the store: whether a sheet is in it, the key of its file, and the count of the check that put it. Then

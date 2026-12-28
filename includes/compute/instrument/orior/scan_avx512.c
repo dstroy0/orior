@@ -18,7 +18,7 @@
  * WHAT THIS ARM MUST NOT DO. It returns the count of the portable arm, or it has a defect. The
  * value is an integer count of alignments, and the two arms agree exactly or one is wrong. That
  * is the contract that OriorSteerEngine carries, the same one that the exact arms carry in
- * includes/base/exact_types/integers/arm.h.
+ * deps/base/includes/base/exact_types/integers/arm.h.
  *
  * @note No machine in this project has AVX-512, and this arm never ran. The build compiles it for
  *       the target, and utils/maint/engine/verify_arm_asm.sh reads its emitted instructions. That

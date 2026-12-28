@@ -6,8 +6,8 @@
 // division and gcd are correct at the same width; and each rung is timed, so the crossovers are measured, not assumed.
 // Every value is allocated from the heap. The test runs at any width the header accepts.
 
-#include "../../../../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"

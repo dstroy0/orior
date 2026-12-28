@@ -95,7 +95,7 @@
 #error "output_test is built with OUTPUT_TEST_FAULTS (test/output_test.sh): its faults are the seam's"
 #endif
 
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "divide.h"
 #include "faces.h"
 #include "output.h"

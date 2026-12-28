@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/programs/binary.h"
 #include "unity.h"
 

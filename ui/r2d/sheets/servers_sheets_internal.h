@@ -5,7 +5,7 @@
 // (servers_sheets.c)
 #ifndef CLI_SERVERS_SHEETS_INTERNAL_H
 #define CLI_SERVERS_SHEETS_INTERNAL_H
-#include "../../../includes/codecs/blake3/blake3.h"
+#include "codecs/blake3/blake3.h"
 #include "sheets.h"
 
 // The mark of a bake. It holds the digest of the text, and the art that the skeleton names with its stamp. Then it

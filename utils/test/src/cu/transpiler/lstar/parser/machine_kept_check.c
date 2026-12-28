@@ -12,8 +12,8 @@
 //
 //     machine_kept_check
 #include "../../../../../../../includes/file_defs/khw/khw_write/khw_write.h"
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 static unsigned int s_checks = 0u;

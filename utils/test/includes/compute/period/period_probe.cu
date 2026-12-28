@@ -19,11 +19,11 @@
 //
 // Each record prints "case <n> mode <read|draw> status <s>", the measurement's lines when the status is 0, and "end".
 
-#include "../../../../../includes/compute/period/period.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/period/period.h"
+#include "platform/platform.h"
 #include "sim.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define PROBE_MAGIC 0x31445250u

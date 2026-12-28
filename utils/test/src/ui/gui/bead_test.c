@@ -11,11 +11,11 @@
 //
 // The check reads the frames of the press shares. The blit leaves untouched pixels alone and lights the glint. It
 // shifts a line inside the bead away from the center. It positions nothing at no opacity and nothing outside its clip
-#include "../../../../../includes/graphics/glass/bead.h"
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
-#include "../../../../../includes/window/lights.h"
-#include "../../../../../includes/window/palette.h"
+#include "graphics/glass/bead.h"
+#include "window/block.h"
+#include "window/frame.h"
+#include "window/lights.h"
+#include "window/palette.h"
 #include "../cli/cli_check.h"
 
 #define BEAD_TEST_SIDE 31u

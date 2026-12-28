@@ -8,8 +8,8 @@
 //
 // The funnel reads the two tables off that capture (orior_tables_funnel). The call keeps an architecture whose two
 // tables stand already as it is
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "tables_internal.h"
 
 // `folder`/`name` into `path`

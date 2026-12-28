@@ -4,8 +4,8 @@
 // a client with no device of its own: it submits one job for the device named on its command line through the
 // system's endpoint that tessera_path_endpoint names, with no daemon path. Only the system's daemon already listening
 // there, or the socket that systemd owns, can answer. It prints what came back.
-#include "../../../../../includes/compute/tessera/tessera.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/tessera/tessera.h"
+#include "platform/platform.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

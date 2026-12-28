@@ -8,13 +8,13 @@
 // The tree's Python files are its files with names as the rules name a test file. They are outside the folders that the
 // call does not search, and inside the rules' folders where they name any. They go in the order of their paths. Its
 // Rust tests follow them
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
+#include "base/pool/pool.h"
+#include "text/json_tree/json_tree.h"
 #include "../code/symbols_internal.h"
 #include "../editor/files.h"
 #include "cargo_tests.h"
 
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 
 // the folders a search for tests does not go into: environments, what a build writes, and caches
 static const char *const s_not_searched[10] = {"venv",        ".venv", "env",  "node_modules", "site-packages",

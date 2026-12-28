@@ -5,7 +5,7 @@
 // height of a line and the width of a cell to each call. It takes the view's frame anew and draws (gui_scroll.c)
 #ifndef GUI_SCROLL_H
 #define GUI_SCROLL_H
-#include "../../../includes/window/scroll_ease.h"
+#include "window/scroll_ease.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiScrollCfg GuiScrollCfg;

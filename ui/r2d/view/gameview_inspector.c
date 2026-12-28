@@ -3,7 +3,7 @@
 // gameview_inspector.c: the inspector of the game view (gameview_inspector.h). The rows copy the fields of the print
 // form (printform.c), and the arrow of a head is that of the rows of a tree (tree_rows.h)
 #include "gameview_inspector.h"
-#include "../../../includes/window/tree_rows.h"
+#include "window/tree_rows.h"
 #include "../game/game_editor.h"
 #include "../game/game_hierarchy.h"
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -4,7 +4,7 @@
 // brackets. The first chain is the event, the last is the action, and the chains between are the conditions. The
 // event reads link by link. Each condition and the action read through chain.c, against the sorted names of the game
 // and the rows of the verbs below
-#include "../../window/gamepad.h"
+#include "window/gamepad.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"

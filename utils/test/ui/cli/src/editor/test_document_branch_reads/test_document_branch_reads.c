@@ -12,15 +12,15 @@
 // colored by a grammar and read through its view; its uses and brackets read off its grammar's roles; texts colored at
 // once by walkers on threads of their own read as one walked alone; and a paged text is colored the same way through
 // the pages
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
 #include "includes/develop/editor/view.h"
-#include "includes/program/machine/state.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/document/document.h"
-#include "includes/text/edits.h"
-#include "includes/text/text.h"
+#include "program/machine/state.h"
+#include "program/plugins/plugins.h"
+#include "text/document/document.h"
+#include "text/edits.h"
+#include "text/text.h"
 #include "ui/cli/src/editor/document_internal.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/editor/pages.h"

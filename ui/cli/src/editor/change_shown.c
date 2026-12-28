@@ -5,9 +5,9 @@
 
 #include "view_edits.h"
 
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/base/system_calls/system_calls.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/system_calls.h"
+#include "text/messages/messages.h"
 
 static CliChangeShown s_shown = {{0}, CLI_CHANGE_NONE, 0ULL};
 

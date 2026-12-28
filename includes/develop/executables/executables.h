@@ -10,7 +10,7 @@
 // lines.
 #ifndef EXECUTABLES_H
 #define EXECUTABLES_H
-#include "../../base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../runner/runner.h"
 #include "embed_dispatch_layout.h"
 #include "executables_calls.h"

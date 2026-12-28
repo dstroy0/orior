@@ -4,11 +4,11 @@
 // sign-in is RFC 4252 and the channel RFC 4254. The cipher is chacha20-poly1305@openssh.com, as the file
 // PROTOCOL.chacha20poly1305 of OpenSSH states it (remote_ssh.h)
 #include "remote_ssh.h"
-#include "../../../../includes/codecs/chacha20/chacha20.h"
-#include "../../../../includes/codecs/ed25519/ed25519.h"
-#include "../../../../includes/codecs/ed25519/x25519.h"
-#include "../../../../includes/text/digest.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "codecs/chacha20/chacha20.h"
+#include "codecs/ed25519/ed25519.h"
+#include "codecs/ed25519/x25519.h"
+#include "text/digest.h"
+#include "text/messages/messages.h"
 #include "../text/base64.h"
 
 // the messages of the protocol that the client sends or reads (RFC 4250, section 4.1.2)

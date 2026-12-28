@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/coverage/coverage.h"
-#include "includes/graphics/font/font.h"
-#include "includes/graphics/font/font_families.h"
+#include "graphics/font/font.h"
+#include "graphics/font/font_families.h"
 #include "unity.h"
 
 /*=======External Functions This Runner Calls=====*/

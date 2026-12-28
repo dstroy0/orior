@@ -4,8 +4,8 @@
 // module of the command line includes it too
 #ifndef COMPILE_DB_CALLS_H
 #define COMPILE_DB_CALLS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/system_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
 // Visual Studio's environment, as its vcvars64.bat sets it: each name and its value

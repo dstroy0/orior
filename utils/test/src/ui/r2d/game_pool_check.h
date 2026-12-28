@@ -5,7 +5,7 @@
 // has 159 MiB for them, and the pool of r2d has more than 2 GiB (ui/r2d/main.c). One file of a check includes this
 #ifndef GAME_POOL_CHECK_H
 #define GAME_POOL_CHECK_H
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "locus_carcerum/locus_carcerum.h"
 
 // the pool whole, with the regions of the temporary tier. The system gives a page only where the check writes it

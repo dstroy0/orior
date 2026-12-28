@@ -3,7 +3,7 @@
 // skeleton_rules_test.c: the check of the ruleset of a skeleton (rulesets/skeleton.rrs) through the tables that the
 // read takes from it (skeleton_rules.c). The check holds the keys of each record with their places and types. It holds
 // the words of each table and the default of each value too. Each timeline of the read has its rows in the ruleset
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/rules.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton_internal.h"

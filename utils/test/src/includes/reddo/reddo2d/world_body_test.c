@@ -7,7 +7,7 @@
 // An impulse of 128 across, 4 pixels above the center, also turns the box. The inertia of the box is 128 * 128 / 12,
 // and the spin is 512 over it, 0.375 radians in each step. Last, a density past its bound and a unit before a variable
 // stop the read
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

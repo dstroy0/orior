@@ -5,10 +5,10 @@
 // that the system ends a program with when it cannot load its DLLs. Also a frozen Python program's module that is not
 // in it. That is one that PyInstaller found nowhere, or one that the program imports by its name as it runs, which
 // PyInstaller cannot see
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/command_line_base_calls.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "executables_internal.h"

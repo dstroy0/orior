@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_digest.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/digest.c
+// deps/base/includes/text/digest.c
 //
 // Its cases come from the first suite test_digest.
 //
 // test_digest.c: SHA-1, MD5, SHA-256, HMAC-SHA-256 and PBKDF2 against their standards' test vectors
-#include "includes/text/digest.h"
+#include "text/digest.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_hex[256];

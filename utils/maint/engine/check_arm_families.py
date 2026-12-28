@@ -27,7 +27,7 @@ from pathlib import Path
 # resolution off the top of the drive.
 ROOT = Path(__file__).resolve().parents[3]
 SCAN_DIR = ROOT / "includes" / "compute" / "instrument" / "orior"
-ARM_DIR = ROOT / "includes" / "base" / "exact_types" / "integers"
+ARM_DIR = ROOT / "deps" / "base" / "includes" / "base" / "exact_types" / "integers"
 
 # The reference every other arm is graded against. A family without it has no baseline and errors.
 REFERENCE = "portable"

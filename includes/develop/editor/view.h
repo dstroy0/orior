@@ -18,10 +18,10 @@
 // paged (view.c).
 #ifndef VIEW_H
 #define VIEW_H
-#include "../../base/rings/rings.h"
-#include "../../program/machine/state.h"
-#include "../../text/document/document.h"
-#include "../../text/file_paging/file_saving.h"
+#include "base/rings/rings.h"
+#include "program/machine/state.h"
+#include "text/document/document.h"
+#include "text/file_paging/file_saving.h"
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
 

@@ -6,11 +6,11 @@
 //
 // The far end opens, edits and saves the files of a folder of the case with the window's own views. Stand-ins take
 // the link, the queue of the mode, the language servers, the problems and the wakes
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/editor/view.h"
 #include "includes/develop/servers/servers.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/messages/messages.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_views.h"
@@ -237,8 +237,8 @@ static int s_tree_own;
 #define plugins_languages_path (*(s_tree_own ? &plugins_languages_path : &s_test_languages))
 #define servers_root (*(s_tree_own ? &servers_root : &s_test_servers))
 #define view_file_open (s_tree_own ? view_file_open : view_file_open_given)
-#include "includes/codecs/chacha20/chacha20.h"
-#include "includes/codecs/ed25519/x25519.h"
+#include "codecs/chacha20/chacha20.h"
+#include "codecs/ed25519/x25519.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_ssh.h"

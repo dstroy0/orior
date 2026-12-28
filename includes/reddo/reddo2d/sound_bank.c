@@ -4,8 +4,8 @@
 // same path, else its file reads. The table of the sounds is short, and thus the search goes over all of it
 #include "sound_bank.h"
 
-#include "../../codecs/blake3/blake3.h"
-#include "../../platform/platform.h"
+#include "codecs/blake3/blake3.h"
+#include "platform/platform.h"
 #include "art.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sound_file.h"

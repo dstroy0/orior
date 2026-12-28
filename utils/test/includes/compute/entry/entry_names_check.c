@@ -7,8 +7,8 @@
 // named cases must give their bytes as written here. Without the map, every name must stay as it is.
 //
 //     utils/test/includes/compute/entry/entry_names_check.sh
-#include "../../../../../includes/compute/entry/entry_names.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/entry/entry_names.h"
+#include "platform/platform.h"
 
 #define CHECK_NAME_BYTES 64u
 

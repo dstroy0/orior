@@ -4,8 +4,8 @@
 // then through the read of png.h, and comes back pixel for pixel. The file opens with the signature and fits its
 // bound. A page of one color packs far below its rows. A side of 0 or past the most is a refusal, and so is a room
 // below the bound
-#include "../../../../../../includes/formats/png/png.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "formats/png/png.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"
 

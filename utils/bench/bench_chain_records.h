@@ -15,7 +15,7 @@
 #ifndef BENCH_CHAIN_RECORDS_H
 #define BENCH_CHAIN_RECORDS_H
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 

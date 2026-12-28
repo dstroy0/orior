@@ -21,10 +21,10 @@
  *       chaining value at the end, and it cancels in the exclusive-or exactly.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "base/arith/arith.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

@@ -8,7 +8,7 @@
 // of a bone selects at its release
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // The row of the tree whose statement is at the line `line`, and Draw Order for the line 0. The count of the rows where
 // no row has it. A record stands before its rows under a skin, and thus the first row is the record itself

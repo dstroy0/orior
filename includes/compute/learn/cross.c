@@ -3,9 +3,9 @@
 // cross.c: the cross alone (measuring_stick_query.c). The call carries the latest listed questions into a run of their
 // own from the latest run that contains them. The carrier pops each question's code with the part taken out. Then
 // the cross reads over them against the vendor's disassembler. It reaches no part
-#include "../../base/system_calls/query_loops.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the base source the words name, where they do, into `base`: 1, or 0 with why given
 int query_base_get(const QueryLoopsErrMsgWordsCfg *args)

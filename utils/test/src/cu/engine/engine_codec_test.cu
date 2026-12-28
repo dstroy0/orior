@@ -4,12 +4,12 @@
 // writes one seeded sample as a .npy source. The ingest lifts it, codes it on the host, seals it, writes the crystal,
 // reads it back and verifies it. The proof of the set verifies the crystal again from the disk. The load must give
 // the samples back. The bits of a lattice of ints must equal the bits of the host's tower and the crystal's code
-#include "../../../../../includes/codecs/kcr/compression.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/kcr/compression.h"
+#include "platform/platform.h"
 #include "../../../../../src/cu/engine/analysis/tower/tower.h"
 #include "../../../../../src/cu/engine/engine.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

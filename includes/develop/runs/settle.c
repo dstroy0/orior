@@ -6,9 +6,9 @@
 //
 // A file that differs from the tree's shows as leaves.c shows it, and it takes an answer. The call passes a refused
 // file back as the tree has it, with the writer's `file` word. Nothing here touches the disk.
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_internal.h"
-#include "../../text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "text/messages/messages.h"
 
 // the max bytes of a file that the call shows, and the max that a byte of a file shows as. An empty line is 1 byte, and
 // its lead and its break 2. A fold of the lines beside it is its own line

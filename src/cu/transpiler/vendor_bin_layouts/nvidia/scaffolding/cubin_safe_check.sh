@@ -10,10 +10,9 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 CUB="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
-KRS="$TOP/includes/text/parsers"
+KRS="$TOP/deps/base/includes/text/parsers"
 OUT="$TOP/build/cubin_safe"
 mkdir -p "$OUT"
 

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // psd_test.c: the check of the PSD encoder. The channels of a layer read back to the pixels of its raster in each
 // encoding, with runs at each edge of PackBits. The records and the head have the bytes that the format asks for
-#include "../../../../../../includes/codecs/inflate/inflate.h"
-#include "../../../../../../includes/formats/psd/psd.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "codecs/inflate/inflate.h"
+#include "formats/psd/psd.h"
+#include "platform/platform_pool.h"
 #include "../../../ui/cli/cli_check.h"
 
 #include "endian/endian.h"

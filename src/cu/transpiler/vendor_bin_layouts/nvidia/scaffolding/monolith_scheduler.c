@@ -24,9 +24,9 @@
 //   the fewest cycles that NVIDIA leaves between that wait and the read.
 //
 // and whether the form of the machine file for the operation records the barrier that NVIDIA writes.
-#include "../../../../../../includes/base/error_frame/error_note.h"
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../sass_assemble.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

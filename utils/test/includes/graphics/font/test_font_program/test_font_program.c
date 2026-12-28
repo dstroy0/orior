@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_font_program.c: the read of a font program. A program with a component, an order, a locale layer and the
 // facts of its characters reads whole. Each check refuses a program that breaks it, with the line
-#include "includes/graphics/font/font_program.h"
-#include "includes/platform/owners.h"
+#include "graphics/font/font_program.h"
+#include "platform/owners.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static FontProgram s_program;

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // devcontainer.c: the description found in the tree, and the container's name
 #include "devcontainer.h"
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 

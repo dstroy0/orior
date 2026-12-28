@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/system_calls/system_calls.h"
-#include "includes/window/window_hands.h"
+#include "base/system_calls/system_calls.h"
+#include "window/window_hands.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

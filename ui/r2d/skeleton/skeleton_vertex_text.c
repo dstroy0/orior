@@ -4,10 +4,10 @@
 // vertices and the statement (edit.h, edit_mesh.h, edit_vertices.h)
 #include "skeleton_vertex_text.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
-#include "../../../includes/text/text.h"
+#include "text/text.h"
 
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"

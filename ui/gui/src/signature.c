@@ -5,10 +5,10 @@
 // lines without a second layout
 #include "signature.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../includes/develop/servers/servers.h"
-#include "../../../includes/text/text.h"
-#include "../../../includes/window/frame.h"
+#include "text/text.h"
+#include "window/frame.h"
 
 // The signature of the program. It keeps the panel shown (EMBED_NULL for none), which the panels own. It also keeps the
 // rectangle of the box that the call drew last

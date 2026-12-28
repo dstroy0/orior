@@ -3,7 +3,7 @@
 // physics_compose_test.c: the check of the composite of shapes. Two squares give the areas of the four operations, and
 // a side that they share goes. An outline goes clockwise and a hole the other way. A sweep of shapes that turn, and one
 // of boxes on a grid, reads places against the operations. The outlines of the boxes go through the split too
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_compose.h"
 #include "../../../../../../includes/reddo/physics/physics_internal.h"
 #include "../../../../../../includes/reddo/physics/physics_split.h"

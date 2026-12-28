@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // pack_ground_test.c: the check of the pack by Polygons. The first free place of a mask on the ground is that of a scan
 // of each pixel. Two images whose meshes are two halves of a box share that box, and each page has the pixels of both
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pack_ground.h"
 #include "../../../../../../includes/reddo/reddo2d/texture_pack.h"
 #include "../../../ui/cli/cli_check.h"

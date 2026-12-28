@@ -8,9 +8,9 @@
 #include "engine_config_key.h"
 
 // the sections of a crystal's k-files: the parent, the stream, the signum, the seal, the history and the bodies
-#include "../../../includes/file_defs/krep/krep_sections.h"
+#include "file_defs/krep/krep_sections.h"
 // what a reader of a source format gets and gives
-#include "../../../includes/base/ingest/ingest.h"
+#include "base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

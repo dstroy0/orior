@@ -3,10 +3,10 @@
 // plugins_palette.c: a language plugin's palette, the color that each of its grammar's token names takes. The call
 // reads it from the settings that the plugins module keeps for the plugin under its id. It passes it out one color at
 // a time
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
 
 // The plugin sought: where each color goes, and whether the plugin carries a palette
 typedef struct

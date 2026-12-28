@@ -14,10 +14,10 @@
 // - a star, which matches any run, and versions, which sort as numbers
 // - a folder on the PATH, which the code adds only once, and the first search in the folder of the reader
 // - the PATH of a step, which begins with the folders ahead of it
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

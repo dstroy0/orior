@@ -5,9 +5,9 @@
  * @brief The exact arithmetic of the zeta examples. zeta_exact.h states each rule.
  */
 #include "zeta_exact.h"
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

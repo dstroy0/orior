@@ -11,7 +11,7 @@
 //
 // A number reads in each form that the files have, and groups read at any depth. A map reads after a byte order mark.
 // Each cut of a map gives back its cells
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
 

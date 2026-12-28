@@ -4,10 +4,10 @@
 // The packer asks for one image at once, and its stream then goes back to pixels
 #include "export_frames.h"
 
-#include "../../codecs/deflate/deflate.h"
-#include "../../codecs/inflate/inflate.h"
-#include "../../graphics/raster/raster_resampled.h"
-#include "../../platform/platform_pool.h"
+#include "codecs/deflate/deflate.h"
+#include "codecs/inflate/inflate.h"
+#include "graphics/raster/raster_resampled.h"
+#include "platform/platform_pool.h"
 #include "atlas.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "folder_images.h"

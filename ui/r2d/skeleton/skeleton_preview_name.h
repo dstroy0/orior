@@ -5,7 +5,7 @@
 // (skeleton_preview_name.c)
 #ifndef R2D_SKELETON_PREVIEW_NAME_H
 #define R2D_SKELETON_PREVIEW_NAME_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../includes/reddo/reddo2d/state.h"
 

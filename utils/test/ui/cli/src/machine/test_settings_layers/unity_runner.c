@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/program/machine/settings.h"
-#include "includes/program/machine/settings_internal.h"
-#include "includes/text/text.h"
+#include "program/machine/settings.h"
+#include "program/machine/settings_internal.h"
+#include "text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -3,10 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "includes/base/pool/pool.h"
-#include "includes/base/sort/sort.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "base/pool/pool.h"
+#include "base/sort/sort.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

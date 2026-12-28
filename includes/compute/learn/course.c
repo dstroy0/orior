@@ -5,8 +5,8 @@
 // one writer. The course reports its steps before the first, each step as it begins, where it stops, and that it ended.
 // These go through its own buffer into the run, which the window's panel reads to draw the line and walk the fire along
 // it
-#include "../../base/system_calls/query_loops.h"
-#include "../../text/messages/messages.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
 
 // the folder that holds the course's runs, a path from the top of the tree
 #define QUERY_COURSE_FOLDER "build/engine/course/qry"

@@ -5,8 +5,8 @@
 // frames before one cell at that count takes them, and the cell of the file goes back
 #include "sound_file.h"
 
-#include "../../formats/mp3/mp3.h"
-#include "../../formats/ogg/ogg.h"
+#include "formats/mp3/mp3.h"
+#include "formats/ogg/ogg.h"
 #include "memoria_operor/memoria_operor.h"
 
 // The read of audio.h gives AUDIO_TOO_LARGE for a sound past AUDIO_FRAMES_MOST. Each other refusal is a file that the

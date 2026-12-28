@@ -5,7 +5,7 @@
 #ifndef CUBIN_LISTING_H
 #define CUBIN_LISTING_H
 
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 // The listing of each kernel, cut out of one listing, all in one text. That of kernel `n` is `size[n]` bytes from

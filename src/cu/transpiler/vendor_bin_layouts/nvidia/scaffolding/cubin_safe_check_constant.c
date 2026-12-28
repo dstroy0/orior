@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_safe_check_constant.c: the offset of a constant, assembled against the forms of the machine file. Nothing here
 // touches a device.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../sass_assemble.h"
 #include "cubin_safe_check.h"
 

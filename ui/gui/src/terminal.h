@@ -13,9 +13,9 @@
 #define GUI_WINDOW_TERMINAL_H
 #include "../../../includes/develop/editor/view.h"
 #include "../../../includes/develop/terminal/terminal_tabs.h"
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/palette.h"
+#include "window/frame.h"
+#include "window/glyphs.h"
+#include "window/palette.h"
 #include "embed_dispatch_layout.h"
 #include "gui_hits.h"
 #include "thread.h"

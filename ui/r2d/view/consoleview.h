@@ -5,7 +5,7 @@
 // tabs. The Project has its rows there too (projectview.h, consoleview.c)
 #ifndef R2D_CONSOLEVIEW_H
 #define R2D_CONSOLEVIEW_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "viewpanels.h"
 
 // What a hit answers in the foot: a tab, with its place added, then Clear, then the rows. They are past each number of

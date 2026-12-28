@@ -9,9 +9,9 @@
 // crumb by a binary search (gui_crumbs.c)
 #ifndef GUI_WINDOW_CRUMBS_H
 #define GUI_WINDOW_CRUMBS_H
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/palette.h"
-#include "../../../includes/window/statusbar.h"
+#include "window/glyphs.h"
+#include "window/palette.h"
+#include "window/statusbar.h"
 #include "../../cli/src/code/crumbs.h"
 #include "embed_dispatch_layout.h"
 

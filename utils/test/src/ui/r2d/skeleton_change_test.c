@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_change_test.c: the check of the changes of the setup of a skeleton, with no editor. Each check puts the run
 // of a change into a text, and it compares the text after the change
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_change.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_skin_copy.h"

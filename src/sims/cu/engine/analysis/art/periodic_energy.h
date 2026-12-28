@@ -3,7 +3,7 @@
 #ifndef PERIODIC_ENERGY_H
 #define PERIODIC_ENERGY_H
 
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim.h"
 

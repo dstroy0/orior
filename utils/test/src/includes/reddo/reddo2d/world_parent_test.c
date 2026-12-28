@@ -6,7 +6,7 @@
 //
 // `parent.set` keeps the place in the room, or the local values with the word `local`. It never makes a ring, and a row
 // that is not in the world is no parent. An instance that comes as a child goes with its parent, and it ends with it
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

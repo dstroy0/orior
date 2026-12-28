@@ -4,10 +4,10 @@
 // what it ruled, and the admission of a blocked encoding or reach. Then what the lessons admit and block, and the
 // lessons read, passed and cleared
 #include "overseer.h"
-#include "../../../../../../includes/file_defs/table_text/table_text.h"
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/text/parsers/line_read.h"
-#include "../../../../../../includes/text/parsers/who.h"
+#include "file_defs/table_text/table_text.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
+#include "text/parsers/who.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

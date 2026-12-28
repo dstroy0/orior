@@ -6,8 +6,8 @@
 // A press on a tool flattens that tool's bead alone. A press on another lets the first go, and the release springs the
 // pressed one back. A press past the tools does nothing. The side_menu drawn positions the atlas out for every tool at
 // its place, and bakes the frame that it draws of every tool
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/side_menu.h"
+#include "window/block.h"
+#include "window/side_menu.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"

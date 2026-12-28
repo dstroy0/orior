@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_minimal_test.c: the check of the JavaScript form and the Minimal form of JSON. Each text gives one JSON, and a
 // text that is wrong gives a refusal at its line
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/json_minimal.h"
 #include "../../../ui/cli/cli_check.h"
 

@@ -4,7 +4,7 @@
 // The dot is before its name in the hover's color. A tab whose close waits on a second shows ×? for its close mark,
 // which is wider and still at the tab's right. A group's label goes before its tabs, and a folded group shows the label
 // alone. A tab moves to another place
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/gui/src/tabs.h"
 #include "../cli/cli_check.h"
 

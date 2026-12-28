@@ -3,7 +3,7 @@
 // edit_constraint_test.c: the check of the statement of a new constraint, and of new bones or a new target for one that
 // is there. Each kind has its statement, and the bones and the target that it refuses. Each statement goes back into
 // the text at its line, and the text must read
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/constraint_order.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"

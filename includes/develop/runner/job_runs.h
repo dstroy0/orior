@@ -15,8 +15,8 @@
 // and the rows, and job_runs.c the filter and the form.
 #ifndef RUNS_JOB_RUNS_H
 #define RUNS_JOB_RUNS_H
-#include "../../base/pool/pool.h"
-#include "../../program/command_line/catalog.h"
+#include "base/pool/pool.h"
+#include "program/command_line/catalog.h"
 #include "../terminal/xterm.h"
 #include "embed_dispatch_layout.h"
 

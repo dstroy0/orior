@@ -3,7 +3,7 @@
 // forms_chosen.c: the forms of the working set that a pass asks (forms_chosen.h)
 #include "forms_chosen.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 // the forms of the working set in `phase`, into `forms`, which has room for KHW_FORMS: their count
 unsigned int khw_forms_in_phase(KhwAnswered *named, unsigned int names, unsigned int phase, KhwAnswered **forms)

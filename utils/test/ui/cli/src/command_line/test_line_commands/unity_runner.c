@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/editor/view.h"
-#include "includes/platform/platform.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/commands.h"
-#include "includes/text/messages/messages.h"
+#include "platform/platform.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/commands.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/command_line/line_commands.h"
 #include "ui/cli/src/debug/breakpoints.h"
 #include "ui/cli/src/editor/bookmarks.h"

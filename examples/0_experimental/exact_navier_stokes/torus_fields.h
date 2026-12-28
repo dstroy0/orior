@@ -19,8 +19,8 @@
 #ifndef TORUS_FIELDS_H
 #define TORUS_FIELDS_H
 
-#include "../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../includes/platform/platform.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 /** @brief The three axes of the torus. */

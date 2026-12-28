@@ -5,8 +5,8 @@
 // the facts of this machine that a job comes from (executables_jobs.c)
 #ifndef EXECUTABLES_INTERNAL_H
 #define EXECUTABLES_INTERNAL_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "executables.h"
 #include "executables_calls.h"

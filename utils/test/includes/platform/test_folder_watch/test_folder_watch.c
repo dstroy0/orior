@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_folder_watch.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/platform/folder_watch.c
+// deps/base/includes/platform/folder_watch.c
 //
 // Its cases come from the first suite test_watch.
 //
@@ -10,9 +10,9 @@
 // system reports a written file and a new one. A poll of the tree finds what changed since the last poll. An entry that
 // the patterns of the watch hide still marks its folder changed as it comes or goes. The watch leaves out the whole
 // write of a hidden file
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/error_frame/error_note.h"
-#include "includes/base/job_ring/job_ring.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/error_frame/error_note.h"
+#include "base/job_ring/job_ring.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "ui/cli/src/text/patterns.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

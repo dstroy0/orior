@@ -5,8 +5,8 @@
 // sort once, and each find is a binary search
 #include "media_files.h"
 
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "art.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

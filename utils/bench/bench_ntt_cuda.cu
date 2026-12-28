@@ -34,9 +34,9 @@
  *       transform can still be its own inverse.
  */
 
-#include "../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 #ifdef _WIN32

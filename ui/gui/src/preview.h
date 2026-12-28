@@ -8,9 +8,9 @@
 // items pass the rectangle. The part passes the wheel and a press to the CLI (gui_preview.c)
 #ifndef GUI_WINDOW_PREVIEW_H
 #define GUI_WINDOW_PREVIEW_H
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/palette.h"
+#include "window/frame.h"
+#include "window/glyphs.h"
+#include "window/palette.h"
 #include "../../cli/src/preview/preview.h"
 #include "embed_dispatch_layout.h"
 

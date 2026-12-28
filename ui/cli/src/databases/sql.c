@@ -3,8 +3,8 @@
 // sql.c: a text's tokens off the leaves that the SQL grammar plugin's walk saves, begun in the state of the dialect
 // that the database writes. Also its statements, and the statement that a place is in
 #include "sql.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 #include "../code/symbols_internal.h"
 
 unsigned int cli_sql_dialect(const CliSqlCfg *args)

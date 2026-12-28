@@ -4,8 +4,8 @@
 // One pass draws the frame's start through the map. The grounds of the editor and of the tabs row are the blend of the
 // fill. The sheet and a pane are the ink with the grain. The lines' ring and the map's column are the lattice, and a
 // hole is the sheet
-#include "../../../../../includes/window/base.h"
-#include "../../../../../includes/window/block.h"
+#include "window/base.h"
+#include "window/block.h"
 #include "../cli/cli_check.h"
 
 // the pixel of `raster` at x, y

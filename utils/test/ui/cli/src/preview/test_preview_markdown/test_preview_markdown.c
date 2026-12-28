@@ -14,7 +14,7 @@
 // editor's scroll moving the top, the cursor's line marking its block, a press following a link, and a step positioning
 // the text again only where it changed
 #include "includes/develop/editor/view.h"
-#include "includes/text/document/document.h"
+#include "text/document/document.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_markdown.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

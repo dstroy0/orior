@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_ptx_probe_runs.cu: the probe's runs: PTX's header and the kernel, the cubins assembled, built, written
 // and run, and the membership, single and clocks probes
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform_device.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform_device.h"
 #include "interface_ptx_probe_internal.h"
 
 // the header of PTX for the device into `header`, `room` bytes of it. The call asks NVRTC for it with a compile of an

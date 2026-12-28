@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // turns_listed.c: the turned encodings that a widen step asks (turns_listed.h)
 #include "turns_listed.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "forms_chosen.h"
 #include "runs_cases.h"
 

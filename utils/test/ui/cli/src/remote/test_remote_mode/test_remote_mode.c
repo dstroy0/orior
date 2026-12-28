@@ -3,8 +3,8 @@
 // test_remote_mode.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/remote/remote_mode.c
-#include "includes/base/pool/pool.h"
-#include "includes/text/messages/messages.h"
+#include "base/pool/pool.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
@@ -382,8 +382,8 @@ static int s_tree_own;
 #define cli_remote_symbols_woken (s_tree_own ? cli_remote_symbols_woken : symbols_woken_given)
 #define cli_remote_symbols_ended (s_tree_own ? cli_remote_symbols_ended : symbols_ended_given)
 #define clock_milliseconds (s_tree_own ? clock_milliseconds : clock_given)
-#include "includes/codecs/chacha20/chacha20.h"
-#include "includes/codecs/ed25519/x25519.h"
+#include "codecs/chacha20/chacha20.h"
+#include "codecs/ed25519/x25519.h"
 #include "includes/develop/servers/servers.h"
 #include "ui/cli/src/remote/remote_mode.c"
 #include "ui/cli/src/remote/remote_ssh.h"

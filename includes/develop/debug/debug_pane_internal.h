@@ -5,7 +5,7 @@
 // (debug_pane.c)
 #ifndef DEBUG_PANE_INTERNAL_H
 #define DEBUG_PANE_INTERNAL_H
-#include "../../text/typed.h"
+#include "text/typed.h"
 #include "debug_pane.h"
 #include "embed_atomic.h"
 #include "memoria_anularis/memoria_anularis.h"

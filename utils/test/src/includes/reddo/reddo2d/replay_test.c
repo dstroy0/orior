@@ -8,7 +8,7 @@
 // Last, records each stop the read at a line. One is of another game, and one has a digest that does not read. One has
 // a step that goes back, one has a word of no form, and one has a key with no state. A blur alone reads, and a blur
 // with a word after it stops
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/replay.h"
 #include "../../../ui/cli/cli_check.h"
 

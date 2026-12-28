@@ -5,9 +5,9 @@
 // includes/develop/executables/executables_go.c
 //
 // Go's main packages by folder
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static Names s_names;

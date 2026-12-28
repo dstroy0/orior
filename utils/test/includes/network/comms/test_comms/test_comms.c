@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_comms.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/network/comms/comms.c
+// deps/base/includes/network/comms/comms.c
 //
 // The cases share the one container of the process. Each group has parts and channels of its own, and runs once
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/network/comms/comms.c"
-#include "includes/network/comms/comms.h"
-#include "includes/network/comms/comms_grants.c"
-#include "includes/network/comms/comms_serve.c"
-#include "includes/network/comms/comms_view.c"
-#include "includes/network/transfer/transfer.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "network/comms/comms.c"
+#include "network/comms/comms.h"
+#include "network/comms/comms_grants.c"
+#include "network/comms/comms_serve.c"
+#include "network/comms/comms_view.c"
+#include "network/transfer/transfer.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/comms/cli_comms_command.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

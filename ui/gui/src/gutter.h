@@ -6,8 +6,8 @@
 // the bar's column shows that line's change (gutter.c)
 #ifndef GUI_WINDOW_GUTTER_H
 #define GUI_WINDOW_GUTTER_H
-#include "../../../includes/graphics/raster/raster.h"
-#include "../../../includes/window/palette.h"
+#include "graphics/raster/raster.h"
+#include "window/palette.h"
 #include "embed_dispatch_layout.h"
 typedef struct GuiGutterCfg GuiGutterCfg;
 // the sizes in unscaled pixels: how far the bar's right is before the text, and its width. Also the reach of a press

@@ -4,10 +4,10 @@
 // Every change is one step of the view's, which one undo takes back whole
 #include "view_tidy.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/document/document.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../toolchains/format.h"
 #include "view_edits.h"
 

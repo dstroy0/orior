@@ -3,7 +3,7 @@
 #ifndef COHERENCE_H
 #define COHERENCE_H
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "track.h"
 
 void links_of_node(const NodeIndex *index, unsigned int node, const unsigned int **first, unsigned int *count);

@@ -5,8 +5,8 @@
 #ifndef ENGINE_CONFIG_PLATFORM_H
 #define ENGINE_CONFIG_PLATFORM_H
 
-#include "../../../includes/base/error_frame/error_frame.h"
-#include "../../../includes/platform/platform.h"
+#include "base/error_frame/error_frame.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 #ifdef __cplusplus

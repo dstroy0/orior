@@ -9,11 +9,11 @@
 // neither side waits for the other (thread.c).
 #ifndef CLI_VIEW_H
 #define CLI_VIEW_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../includes/base/pool/pool.h"
-#include "../../../includes/graphics/raster/raster.h"
-#include "../../../includes/window/input_event.h"
-#include "../../../includes/window/window_thread/window_thread_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "graphics/raster/raster.h"
+#include "window/input_event.h"
+#include "window/window_thread/window_thread_calls.h"
 #include "embed_atomic.h"
 #include "embed_ticket_ring.h"
 #include "gui_hits.h"

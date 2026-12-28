@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_state_save.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/program/machine/state_save.c
+// deps/base/includes/program/machine/state_save.c
 //
 // The saved entries of the window read back as they were, and settings go to settings.json. Each theme has its own
 // file, and a null entry removes it. A save does not go over a stored file with text that does not read. It goes over a
 // file of only zero bytes, which has no entry
-#include "includes/program/machine/state.h"
+#include "program/machine/state.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define STATE_ENTRIES 10u

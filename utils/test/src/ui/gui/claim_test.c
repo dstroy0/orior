@@ -6,7 +6,7 @@
 //
 // The part of one edge waits for the part of another to go. The ghost of the controls shows as the pointer slows in
 // their corner. The slats grow from the point of rest
-#include "../../../../../includes/window/claim.h"
+#include "window/claim.h"
 #include "../cli/cli_check.h"
 #include "test_clock.h"
 

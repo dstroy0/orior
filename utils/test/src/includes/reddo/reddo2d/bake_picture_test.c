@@ -3,7 +3,7 @@
 // bake_picture_test.c: the check of the image of one attachment alone. Each image comes in the middle of the raster
 // of the check. The regions are of a PNG part, of a group of the SVG art and of inline shapes, and one mesh stands
 // beside them
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
 #include "../../../../../../includes/reddo/reddo2d/svg_file.h"
 #include "../../../ui/cli/cli_check.h"

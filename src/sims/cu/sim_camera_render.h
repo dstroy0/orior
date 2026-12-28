@@ -5,7 +5,7 @@
 #ifndef SIM_CAMERA_RENDER_H
 #define SIM_CAMERA_RENDER_H
 
-#include "../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera_scene.h"
 

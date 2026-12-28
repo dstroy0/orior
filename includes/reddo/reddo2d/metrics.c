@@ -8,9 +8,9 @@
 // key
 #include "metrics.h"
 
-#include "../../base/arith/arith.h"
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "draw_order.h"
 #include "hull.h"

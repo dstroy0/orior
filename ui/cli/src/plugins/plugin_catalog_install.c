@@ -3,10 +3,10 @@
 // plugin_catalog_install.c: a plugin of a catalog installed. The call fetches its package, and checks its hash where
 // the catalog gives one. It checks its plugin.json against the entry's id and version. It writes its files into a
 // folder of its own beside the one they take the place of, then moves them into place
-#include "../../../../includes/text/digest.h"
+#include "text/digest.h"
 #include "plugin_catalog_internal.h"
 
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 
 typedef struct
 {

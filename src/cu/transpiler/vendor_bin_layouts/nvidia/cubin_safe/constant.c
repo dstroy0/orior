@@ -5,8 +5,8 @@
 // of its size. The part faults on that read with a misaligned address. The gate reads the instruction through the
 // vendor's own instruction set. That set also gives the longest stall that an encoding's class reads, for rule 2 and
 // the safety word.
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "cubin_safe_internal.h"
 
 #include "../tables/read.h"

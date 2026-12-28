@@ -4,7 +4,7 @@
 // center and the inertia of a body come from its pieces, or from the call. A body falls, takes a force, a torque and a
 // push, and loses speed by its damping. A static body, a frozen axis and a body with no PHYSICS_RIGID_SIMULATED stay.
 // The compaction moves each column of a row, and it takes out the contacts of a row that goes
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_rigid.h"
 #include "../../../ui/cli/cli_check.h"
 

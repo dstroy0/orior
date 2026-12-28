@@ -8,7 +8,7 @@
 // pointer on its queue, and it shows the dialog
 #ifndef CLI_DOOR_COMMANDS_H
 #define CLI_DOOR_COMMANDS_H
-#include "../../../../includes/window/pointer_words.h"
+#include "window/pointer_words.h"
 #include "view_commands.h"
 
 // The question of the `ask` command: its title, its body and `count` labels of buttons. `error` is 1 where it tells of

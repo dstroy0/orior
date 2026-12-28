@@ -13,7 +13,7 @@
 #ifndef BENCH_HEX_H
 #define BENCH_HEX_H
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"

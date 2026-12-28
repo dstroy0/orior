@@ -4,13 +4,12 @@
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="$(cd "$TEST/../../../.." && pwd)"
-MODULE="$TOP/includes/compute/period"
-MODULE_CU="$TOP/includes/compute/period"
-NO_ROUNDING="$TOP/includes/base/exact_types/integers"
+TOP="$(cd "$TEST/../../../../.." && pwd)"
+MODULE="$TOP/deps/arto/includes/compute/period"
+MODULE_CU="$TOP/deps/arto/includes/compute/period"
+NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
 build_stamp period_test

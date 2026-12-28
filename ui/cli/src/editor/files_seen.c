@@ -3,11 +3,11 @@
 // files_seen.c: what the tree lists off its trunk. That is git's list where git can read it, every file that it tracks
 // or would track, or else every file walked from the top. Also the tree's files set out flat for the length of one
 // call, sorted, in the temporary tier
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/code/symbols.h"
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 #include "../machine/trust.h"
 #include "files_internal.h"
 

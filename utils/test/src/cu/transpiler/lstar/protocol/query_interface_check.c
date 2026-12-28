@@ -11,7 +11,7 @@
 // at 0x8 and the system time at 0x14, each the low word of a count in hundred nanoseconds. That layout is the answer
 // key here and is never read by the walk: the walk queries every word of the page's head whether it advances, and the
 // check compares what came back against the key.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/query/query_interface.h"
 
 static unsigned int s_checks = 0u;

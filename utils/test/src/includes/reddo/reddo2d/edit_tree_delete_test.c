@@ -3,7 +3,7 @@
 // edit_tree_delete_test.c: the check of Delete of the nodes of the tree. One skeleton has each thing that can name
 // another one. Each case deletes some nodes and puts the change into the text. The new text must read, and it must have
 // nothing left that names what went
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../../../../includes/reddo/reddo2d/statement.h"
 #include "../../../ui/cli/cli_check.h"

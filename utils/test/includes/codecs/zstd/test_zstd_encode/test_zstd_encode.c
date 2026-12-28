@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_zstd_encode.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/codecs/zstd/zstd_encode.c
+// deps/base/includes/codecs/zstd/zstd_encode.c
 //
 // Its cases come from the first suite test_remote.
 //
@@ -17,8 +17,8 @@
 // The host takes each connection to the session that its hello names, and it echoes each body once over a new
 // connection. Each tree and each build of imp starts its own host. The far tree crosses the link whole, and the near
 // end lists each folder from it. The remote mode refuses each start of a program
-#include "includes/codecs/blake3/blake3.h"
-#include "includes/codecs/zstd/zstd.h"
+#include "codecs/blake3/blake3.h"
+#include "codecs/zstd/zstd.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

@@ -7,8 +7,8 @@
 // one read of the text gives the steps, and they run again for each bone of the selection
 #include "skeleton_number.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/system_calls/system_calls.h"
+#include "base/arith/arith.h"
+#include "base/system_calls/system_calls.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"

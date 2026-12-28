@@ -20,7 +20,7 @@
 //            takes the longest stall, over the lines between the two. So does the last line of a text.
 //
 //     assemble_check <the .khw of the part>
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

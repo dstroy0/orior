@@ -4,7 +4,7 @@
 #ifndef NOISE_FLOOR_INTERNAL_H
 #define NOISE_FLOOR_INTERNAL_H
 
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "sim_camera.h"
 
 #include "../../../../../../includes/compute/instrument/noise_detector/noise_detector.h"

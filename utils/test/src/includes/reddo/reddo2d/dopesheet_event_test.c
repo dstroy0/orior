@@ -3,7 +3,7 @@
 // dopesheet_event_test.c: the check of the event keys and of New Event. A key of an event holds each of its values, and
 // takes the place of the key that the event has at the frame. An event with an audio path has a volume and a balance
 // in its key too. New Event puts a statement after the last event, or before the first animation
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"

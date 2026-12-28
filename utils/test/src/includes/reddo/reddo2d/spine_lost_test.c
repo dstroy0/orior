@@ -10,7 +10,7 @@
 // the two texts are the same. Its keys turn the shorter way round, as its runtime turns them.
 //
 // A mesh with an internal vertex outside of its hull gives a warning in each version
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/export.h"
 #include "../../../../../../includes/reddo/reddo2d/spine.h"
 #include "../../../ui/cli/cli_check.h"

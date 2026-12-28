@@ -3,7 +3,7 @@
 // skeleton_skin_link.c: the statements that Add to Skin and Remove write
 #include "skeleton_skin_link.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../includes/reddo/reddo2d/statement.h"

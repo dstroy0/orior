@@ -21,12 +21,12 @@
 // validate reserves the cfg's query library and places each molecule's answer in its list. Test reads the test file
 // after the train file. It ranks its molecules against every spectrum of the train file and writes their lists' SMILES
 
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "rank.h"
 #include "rank_internal.h"
 
-#include "../../../../../includes/formats/cfg_json/cfg_json.h"
+#include "formats/cfg_json/cfg_json.h"
 #include "../../../../../src/cu/engine/engine.h"
 #include "../mass/mass.h"
 

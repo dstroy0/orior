@@ -6,9 +6,9 @@
 // of the line prints what it holds on the command's printed tab
 #include "command_job.h"
 #include "../../../../includes/develop/terminal/terminal_tabs.h"
-#include "../../../../includes/program/command_line/command_line_internal.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/command_line/commands.h"
+#include "text/messages/messages.h"
 #include "at_terminal.h"
 #include "embed_atomic.h"
 

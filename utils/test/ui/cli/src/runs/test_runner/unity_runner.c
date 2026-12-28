@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/runner/runner.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 #include "unity.h"
 
 /*=======External Functions This Runner Calls=====*/

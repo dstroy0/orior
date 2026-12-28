@@ -10,7 +10,7 @@
 // the version gives each member of the JSON, each sign and each default (spine_rule.c)
 #ifndef REDDO2D_SPINE_INTERNAL_H
 #define REDDO2D_SPINE_INTERNAL_H
-#include "../../formats/cfg_json/cfg_json.h"
+#include "formats/cfg_json/cfg_json.h"
 #include "png_art.h"
 #include "rules.h"
 #include "skeleton.h"

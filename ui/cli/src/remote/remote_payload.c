@@ -3,9 +3,9 @@
 // remote_payload.c: the payloads of a link. A payload goes as its BLAKE3 name alone where the other end holds it.
 // Else zstd packs it, and it goes in pieces, then its name. Each end holds each payload that it sent or took, by its
 // name, and the names that the other end holds (remote.h)
-#include "../../../../includes/codecs/blake3/blake3.h"
-#include "../../../../includes/codecs/zstd/zstd.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "codecs/blake3/blake3.h"
+#include "codecs/zstd/zstd.h"
+#include "text/messages/messages.h"
 #include "remote_internal.h"
 
 // the payloads that each store of a link holds at most

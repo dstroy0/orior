@@ -4,8 +4,8 @@
 // binary search over those starts, and over its cell's outputs' starts, finds a row. The rows from the top go into a
 // frame with their texts, runs and sentences. The top moves by a wheel or to a place. Last, the sentences that the rows
 // show, each written into a cell with its size
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/messages/messages.h"
 #include "notebook_cells_internal.h"
 
 // the max bytes of the sentence of a row, a count or a cut line

@@ -3,8 +3,8 @@
 // sheet_write.c: a sheet written to the disk. Each page becomes a PNG in one cell at the bound of its size, as the bake
 // gives it, and goes to its file. The normals and the mask of a page go to files beside it. The atlas then grows on a
 // text of the movable tier, as each file of a run does. It goes to its file whole
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "answer.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "png_write.h"

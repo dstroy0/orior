@@ -6,3 +6,19 @@
 	path = deps/embedded_types
 	url = https://github.com/dstroy0/embedded_types.git
 	branch = main
+[submodule "deps/base"]
+	path = deps/base
+	url = https://github.com/dstroy0/base.git
+	branch = main
+[submodule "deps/window"]
+	path = deps/window
+	url = https://github.com/dstroy0/window.git
+	branch = main
+[submodule "deps/arto"]
+	path = deps/arto
+	url = https://github.com/dstroy0/arto.git
+	branch = main
+[submodule "deps/tessera"]
+	path = deps/tessera
+	url = https://github.com/dstroy0/tessera.git
+	branch = main

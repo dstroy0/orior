@@ -11,7 +11,7 @@
 // no device plays with no sound
 #ifndef AUDIO_DEVICE_H
 #define AUDIO_DEVICE_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "audio.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"

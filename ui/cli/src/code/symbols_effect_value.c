@@ -5,8 +5,8 @@
 // name read as the value of the macro that they name. A macro call with arguments expands by the roles of the leaves of
 // its value. Brackets and separators follow the roles of their grammar, and each operator does the operation that its
 // grammar names. Only the grammar of a plugin tells this file about a language
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "symbols_internal.h"

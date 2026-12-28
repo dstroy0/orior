@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_edits.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/edits.c
+// deps/base/includes/text/edits.c
 //
 // Its cases come from the first suites test_servers, test_shape and test_view_edits.
 //
@@ -16,10 +16,10 @@
 // report of an attribute names it and its class; a completion is named by what it inserts; and the check slices a file
 // a view's height at a time
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "includes/develop/servers/servers_internal.h"
-#include "includes/text/edits.h"
+#include "text/edits.h"
 #include "ui/cli/src/code/shape_internal.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/view_edits.h"

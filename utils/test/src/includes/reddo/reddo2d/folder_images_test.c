@@ -4,7 +4,7 @@
 // tree of PNG files with some `pack.json` files. Each folder has pages of its own, and a folder takes the settings of
 // the folder above it. The settings that change the names and the groups each have a case, and so do a ninepatch and
 // the refusals
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 #include "../../../../../../includes/reddo/reddo2d/atlas.h"
 #include "../../../../../../includes/reddo/reddo2d/atlas_unpack.h"

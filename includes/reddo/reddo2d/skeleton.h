@@ -14,7 +14,7 @@
 // skeleton_attachment.c, skeleton_resolve.c, skeleton_animation.c)
 #ifndef REDDO2D_SKELETON_H
 #define REDDO2D_SKELETON_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "chain.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"

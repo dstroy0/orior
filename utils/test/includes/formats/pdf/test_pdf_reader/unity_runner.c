@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/formats/pdf/pdf.h"
-#include "includes/platform/owners.h"
+#include "formats/pdf/pdf.h"
+#include "platform/owners.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

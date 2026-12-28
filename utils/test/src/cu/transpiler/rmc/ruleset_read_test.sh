@@ -11,11 +11,10 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../.." && pwd)"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
-CODEGEN_CU_2="$TOP/includes/text/parsers"
+CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 build_stamp ruleset_read_test
 
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$CODEGEN" -I "$CODEGEN_CU" -I "$CODEGEN_CU_2" "${FILE_DEFS_MMGR_FLAGS[@]}")

@@ -9,7 +9,7 @@
 // the field, and Escape leaves the number as it is. The model is in ui/r2d/game/game_editor.h (gameview_snap.c)
 #ifndef R2D_GAMEVIEW_SNAP_H
 #define R2D_GAMEVIEW_SNAP_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 typedef struct GameviewSnapCfg GameviewSnapCfg;

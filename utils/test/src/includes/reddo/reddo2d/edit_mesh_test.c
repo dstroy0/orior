@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_mesh_test.c: the check of Mesh on and off. Each case gives the whole text that the change must give. The new
 // text must read, with an attachment of the new type at the line of the call
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../ui/cli/cli_check.h"
 #include "edit_tree_pieces_check.h"

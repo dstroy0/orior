@@ -6,8 +6,8 @@
 // sample. Other cases break one thing in a good stream and check the refusal names it.
 //
 //     utils/test/includes/codecs/ljpeg/ljpeg_check.sh
-#include "../../../../../includes/codecs/ljpeg/ljpeg.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/ljpeg/ljpeg.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

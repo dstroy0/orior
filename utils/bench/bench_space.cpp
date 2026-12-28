@@ -18,7 +18,7 @@
  *       and Sigma1.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "verba_scribo/verba_linea.h"
 

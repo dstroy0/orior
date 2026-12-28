@@ -24,7 +24,7 @@
 //
 // The sim counts the hits, the false candidates and the plane words read at every tolerance. It checks every candidate
 // set against the scan of the host.
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "sim_camera.h"
 
 #include "../../../../../cu/engine/analysis/tower/tower.h"

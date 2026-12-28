@@ -7,8 +7,8 @@
 // The revert puts the text of the last commit back, and one undo brings the change again. With two changes, the next
 // wraps from the second to the first, and the previous wraps from the first to the last. Escape closes the peek, which
 // then has no box to draw or to press. A change that just came on display has not settled against a scroll
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
+#include "window/block.h"
+#include "window/frame.h"
 #include "../../../../../ui/cli/src/editor/change_shown.h"
 #include "../../../../../ui/gui/src/change_peek.h"
 #include "../cli/cli_check.h"

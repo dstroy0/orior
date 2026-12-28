@@ -4,12 +4,12 @@
 #ifndef QASM_DEVICE_INTERNAL_H
 #define QASM_DEVICE_INTERNAL_H
 
-#include "../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "qasm.h"
 
-#include "../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../includes/compute/tessera/tessera.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "compute/tessera/tessera.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -19,7 +19,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
-#include "../../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 // A circuit runs as one sweep of the record machine per gate. Each amplitude is a lane; its program reads the

@@ -4,9 +4,9 @@
 // file in a folder that holds one that it lists or at the tree's top. Also a file in a folder that the tree does not
 // contain and that git does not ignore. The code queries git once a listing for each such folder. In a tree that git
 // cannot read, every path is
-#include "../../../../includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 #include "../machine/trust.h"
 #include "files_internal.h"
 

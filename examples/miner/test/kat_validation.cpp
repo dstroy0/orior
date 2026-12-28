@@ -13,7 +13,7 @@
  *       forbids it. Thus the test reports a miss as a failure, and not as a slow result.
  */
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"

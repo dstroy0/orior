@@ -20,7 +20,7 @@
 // The check reads the vendor's sm_86 tables only where the tables step pulled them.
 //
 //     record_identity_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_internal.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine.h"

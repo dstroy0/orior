@@ -7,12 +7,12 @@
 // Stand-ins take the run, its tools, its programs and their runs, and the run's writer. They also take the listings,
 // the bridge's files, the carrier's words, the identity and the host's answers. Each stand-in is a step by a name, and
 // the step named in s_refused fails. The tree of the case, its folders, its paths and its words stay the tree's own
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/base/system_calls/query_loops.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "base/system_calls/query_loops.h"
 #include "includes/compute/learn/pairs_internal.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space

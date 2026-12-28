@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // page_faces.c: the path of each face of the pages (page_faces.h)
 #include "page_faces.h"
-#include "../../../includes/window/glyphs.h"
+#include "window/glyphs.h"
 #include "../../cli/src/preview/latex_faces.h"
 
 const char *gui_page_face_path(unsigned int face)

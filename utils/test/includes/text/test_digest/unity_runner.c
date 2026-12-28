@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/digest.h"
+#include "text/digest.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

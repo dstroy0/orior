@@ -5,9 +5,9 @@
 // key and all text go to the box first while it is open, and a press off it closes it (rename.c)
 #ifndef GUI_WINDOW_RENAME_H
 #define GUI_WINDOW_RENAME_H
-#include "../../../includes/text/document/document.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/palette.h"
+#include "text/document/document.h"
+#include "window/glyphs.h"
+#include "window/palette.h"
 #include "embed_dispatch_layout.h"
 typedef struct GuiRenameCfg GuiRenameCfg;
 

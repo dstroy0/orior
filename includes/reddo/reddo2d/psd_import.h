@@ -16,7 +16,7 @@
 // psd_import_image.c)
 #ifndef REDDO2D_PSD_IMPORT_H
 #define REDDO2D_PSD_IMPORT_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "embed_dispatch_layout.h"
 #include "import_record.h"
 #include "locus_carcerum/locus_carcerum.h"

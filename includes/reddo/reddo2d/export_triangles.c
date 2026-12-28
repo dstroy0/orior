@@ -3,8 +3,8 @@
 // export_triangles.c: the triangles that the meshes of a skeleton show of the images of a pack, for a pack by Polygons.
 // The records grow on a text of the movable tier, as each skeleton of a pack adds its own. A sort by the image then
 // gives the packer the triangles of each image side by side (texture_mask.h)
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "export_internal.h"
 #include "folder_images.h"

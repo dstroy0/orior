@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_export_test.c: the check of the rows of the Export dialog, with no editor. Each check finds a row by its
 // label, changes it, and reads the settings and the text of the row
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_export.h"
 #include "../cli/cli_check.h"

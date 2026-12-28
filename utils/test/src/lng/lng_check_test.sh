@@ -13,8 +13,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/lng"
 # The objects hold machine code and not LTO data. The linker of leanc cannot read the LTO data of gcc. It then finds no
 # main in the objects and links the main of a Lean tool in its place

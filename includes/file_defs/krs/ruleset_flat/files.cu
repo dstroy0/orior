@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // files.cu: the calls that read files. They give the bytes of a file from the run or the disk, and append to a file.
 // They also give the paths of a part, the text of a ruleset, and the reports of the relations and the maps
-#include "../../../text/parsers/tree_folder.h"
+#include "text/parsers/tree_folder.h"
 #include "ruleset_flat_internal.h"
 
 // the folder of the files of a part: src/cu/transpiler/lstar/protocol/table in the tree of the build of this file. The

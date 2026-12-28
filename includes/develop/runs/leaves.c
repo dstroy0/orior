@@ -4,9 +4,9 @@
 // file shows as a line diff, and a record file as its byte counts. The reader answers `y`, `n`, `all` or `none` at the
 // terminal. Where no one is there, `--leave` gives the answer. settle.c takes each answer and passes a refused file
 // back to the writer. Nothing here touches the disk.
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_internal.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "text/text.h"
 
 // A diff of two texts' lines, each part in a cell of the texts' counts, given back as the diff ends. It holds the lines
 // of each side and their lengths. Then the shortest edit script's reach, Myers' way: the furthest x on each diagonal k,

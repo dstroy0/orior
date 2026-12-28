@@ -11,9 +11,9 @@
 // Outside of Edit Mesh, the selected mesh and each mesh with Wireframe on draw in the same colors
 #include "skeletonview_internal.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the colors of the hull, of a manual edge and of an automatic edge
 #define MESH_HULL_COLOR 0xff00ffffu

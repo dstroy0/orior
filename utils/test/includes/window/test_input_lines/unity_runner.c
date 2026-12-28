@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/window/input_lines.h"
+#include "window/input_lines.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -3,12 +3,12 @@
 // test_executables_dotnet.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // includes/develop/executables/executables_dotnet.c
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // The system's DOTNET_ROOT, EMBED_NULL for none, and the places where .NET installs for every user, two at max. Also

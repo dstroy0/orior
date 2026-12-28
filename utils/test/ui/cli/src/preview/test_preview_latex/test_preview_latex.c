@@ -8,9 +8,9 @@
 // paragraph that justifies each line but its last. They show a display with its number that a reference reads, a
 // fraction's rule, a list's labels and a table's rules. Then a macro of the text that expands, and a command that
 // the layout does not know, which shows in the signal
-#include "includes/graphics/font/font_families.h"
-#include "includes/platform/platform.h"
-#include "includes/text/utf8/utf8.h"
+#include "graphics/font/font_families.h"
+#include "platform/platform.h"
+#include "text/utf8/utf8.h"
 #include "ui/cli/src/preview/latex_faces.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_latex.h"

@@ -6,13 +6,13 @@
 // window is open and the terminal can do it, it runs here, else the window opens to run it.
 //
 // A word that names a file of the tree opens in the window
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/program/command_line/command_line_internal.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/program/machine/reach.h"
-#include "../../../../includes/program/machine/report.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/command_line/commands.h"
+#include "program/machine/reach.h"
+#include "program/machine/report.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "at_terminal.h"
 
 // the bytes that the call writes what a command run at the terminal writes and the help in

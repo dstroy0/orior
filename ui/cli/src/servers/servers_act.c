@@ -5,10 +5,10 @@
 // command runs, and the server asks for that command's edits on its own. A plugin server carries out its own action,
 // and passes to its plugin a command that it does not run itself. This file does not run a fix that runs a line in the
 // terminal.
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "../editor/view_edits.h"
 
 typedef struct

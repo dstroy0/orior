@@ -7,7 +7,7 @@
 // The check also reads the older names of the file IDs, and the names that an atlas does not hold as they are. A sprite
 // outside its image stays out alone. Each texture of the project under build/unity_samples reads with no sprite out. A
 // project that is not there has no check
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/unity_internal.h"
 #include "../../../ui/cli/cli_check.h"
 

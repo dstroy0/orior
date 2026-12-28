@@ -21,8 +21,8 @@
  *       wrapped figures.
  */
 
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "bench_renyi_cuda.h"
 #include "verba_scribo/verba_linea.h"
 

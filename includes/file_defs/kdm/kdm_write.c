@@ -19,11 +19,11 @@
 #include "../../compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
 #include "../../compute/transpiler/transpiler_precept_value/transpiler_precept_value_calls.h"
 #include "../../compute/transpiler/transpiler_precepts/transpiler_precepts_calls.h"
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "kdm.h"
 #include "verba_scribo/verba_scribo.h"
 

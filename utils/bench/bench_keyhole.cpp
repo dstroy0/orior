@@ -16,8 +16,8 @@
  *       fair coin. If the construction gives anything away, it gives it away here.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "bench_hex.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cuda_miner.h"

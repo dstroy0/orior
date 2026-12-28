@@ -6,7 +6,7 @@
 // The live bake paints no frame. Each capsule holds its ends in the units of its bone, through the place of its
 // attachment. Each frame holds the matrix of each bone from the root, its pen, its light and the draw order. Each
 // region holds the place of its frame
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
 #include "../../../ui/cli/cli_check.h"
 #include "memoria_operor/memoria_operor.h"

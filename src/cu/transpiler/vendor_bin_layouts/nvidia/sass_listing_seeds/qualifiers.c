@@ -4,7 +4,7 @@
 // compiler's listing (sass_listing_seeds_internal.h). The listing names LDG.E, LDG.E.64 and LDG.E.CONSTANT with one
 // key. A qualifier bit is a modifier bit that every instruction of one name holds alike, and two names hold apart. The
 // teacher keeps such a seed as a form of its own, and never folds it into an older form of the same answer
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_listing_seeds_internal.h"
 

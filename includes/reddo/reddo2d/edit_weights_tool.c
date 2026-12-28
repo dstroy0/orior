@@ -3,7 +3,7 @@
 // edit_weights_tool.c: what the Weights tool finds in a table of weights, and the stroke of its brush
 #include "edit_weights_tool.h"
 
-#include "../../base/arith/arith.h"
+#include "base/arith/arith.h"
 
 // the most dabs of a brush in one move
 #define WEIGHTS_DABS 32.0f

@@ -6,9 +6,9 @@
 // middle. The call cuts a place larger than its monitor to it
 #include "thread.h"
 
-#include "../../../includes/base/pool/pool.h"
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/text.h"
 
 // how much of a window's top edge must be on a monitor for its place there to count, in pixels. That is enough to take
 // it by its title and move it

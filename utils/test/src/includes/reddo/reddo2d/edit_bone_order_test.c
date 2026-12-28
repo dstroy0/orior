@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_bone_order_test.c: the check of Bone Order Up and Bone Order Down. Each case gives the picked bones, the way,
 // and the lines of the bones that the step must give. The `slot` between them stays on its line
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "../../../ui/cli/cli_check.h"

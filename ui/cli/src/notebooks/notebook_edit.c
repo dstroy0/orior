@@ -5,8 +5,8 @@
 // moves one. Last, a cell's menu
 #include "notebook_edit.h"
 
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "program/command_line/commands.h"
+#include "text/messages/messages.h"
 #include "notebook_cells_internal.h"
 #include "notebook_kernel.h"
 

@@ -6,10 +6,10 @@
 // together on the stack, and writes an ill-formed one as U+FFFD. A column's place in a row counts its characters, and a
 // sequence among them counts none
 #include "../../../../includes/develop/terminal/xterm.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/utf8/utf8.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/document/document.h"
+#include "text/utf8/utf8.h"
 #include "../editor/pages.h"
 
 // where the read of the output is: in plain text, after an escape, in a control sequence, or in an operating-system

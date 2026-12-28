@@ -6,7 +6,7 @@
 #ifndef REDDO2D_BOX_SELECT_H
 #define REDDO2D_BOX_SELECT_H
 
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 
 typedef struct Reddo2dBoxSelectCfg Reddo2dBoxSelectCfg;
 

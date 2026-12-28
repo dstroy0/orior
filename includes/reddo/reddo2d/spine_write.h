@@ -10,7 +10,7 @@
 // chain. Where two records have that link, each takes the link before it too, with a `-` between them
 #ifndef REDDO2D_SPINE_WRITE_H
 #define REDDO2D_SPINE_WRITE_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "rules.h"

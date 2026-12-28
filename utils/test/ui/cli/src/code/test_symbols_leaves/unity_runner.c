@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
 #include "ui/cli/src/code/symbols_calls.h"
 #include "ui/cli/src/code/symbols_internal.h"

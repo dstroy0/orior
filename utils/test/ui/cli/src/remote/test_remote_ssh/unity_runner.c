@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/codecs/chacha20/chacha20.h"
-#include "includes/codecs/ed25519/ed25519.h"
-#include "includes/codecs/ed25519/x25519.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/text/digest.h"
-#include "includes/text/messages/messages.h"
+#include "codecs/chacha20/chacha20.h"
+#include "codecs/ed25519/ed25519.h"
+#include "codecs/ed25519/x25519.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/digest.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/text/base64.h"
 #include "includes/develop/servers/servers.h"

@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/file_defs/kcr/tower_format.h"
-#include "includes/codecs/tower/tower_lifting.h"
+#include "file_defs/kcr/tower_format.h"
+#include "codecs/tower/tower_lifting.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

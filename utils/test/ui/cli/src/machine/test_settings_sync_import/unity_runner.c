@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
 

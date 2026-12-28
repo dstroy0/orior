@@ -6,8 +6,8 @@
 // (png_write.c)
 #ifndef REDDO2D_PNG_WRITE_H
 #define REDDO2D_PNG_WRITE_H
-#include "../../formats/png/png_write.h"
-#include "../../graphics/raster/raster.h"
+#include "formats/png/png_write.h"
+#include "graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"

@@ -12,7 +12,7 @@
 // the scale 1. The JSON or the binary of a skeleton of Spine imports, its atlas cuts into its art, then it bakes. Last,
 // a file that is not there and a line that does not read each stop the play at the path and the line. A sound reads
 // from its WAV file, and a sound that does not read stops the play at its path
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/play.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"

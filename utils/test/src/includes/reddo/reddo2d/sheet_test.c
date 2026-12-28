@@ -11,9 +11,9 @@
 //
 // A refusal of the read gives its line and its step. A refusal of the art names its step. A folder that is not there
 // is a file that does not write
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/sheet.h"
 #include "../../../ui/cli/cli_check.h"

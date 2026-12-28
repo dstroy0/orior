@@ -14,7 +14,7 @@
 // the arrows, the pages, Home and End scroll the rows. Escape closes through the host (reviewview.c)
 #ifndef GUI_WINDOW_REVIEWVIEW_H
 #define GUI_WINDOW_REVIEWVIEW_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // the sizes in unscaled pixels: the bar's height, a row's, the gutter's width, the padding and the stripe's width.
 // Also a tool's side and its icon's. Last, the text sizes of the bar and of a row

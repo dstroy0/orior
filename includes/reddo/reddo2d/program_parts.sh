@@ -7,12 +7,12 @@
 # A program calls reddo_target first, then reddo_library, then reddo_bundled, and reddo_linked last. The library goes into
 # build/cli/<target>/reddo/library.a, and the programs of reddo share it. An owner of a program comes after the owners of
 # includes, and thus each object of the library serves each program (platform_places.h).
-source "$TOP/includes/program/build_parts/library.sh"
+source "$TOP/deps/base/includes/program/build_parts/library.sh"
 source "$TOP/ui/program_sources.sh"
 # the rulesets of reddo2d, which each program that links reddo bundles
 LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
-source "$TOP/includes/program/build_parts/lto_words.sh"
-source "$TOP/includes/program/build_parts/compile_objects.sh"
+source "$TOP/deps/base/includes/program/build_parts/lto_words.sh"
+source "$TOP/deps/base/includes/program/build_parts/compile_objects.sh"
 source "$TOP/includes/reddo/reddo2d/pool_words.sh"
 JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
 
@@ -24,16 +24,15 @@ REDDO_WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(DIALOG,1u)')
 # sources of the body of the system as BODY_SOURCES, and the libraries that they link as LIBRARIES. Last come the end of
 # the name of a program as SUFFIX, and the words of a compile as WORDS
 reddo_target() {
-    local platform="$TOP/includes/platform"
     local target_words=()
     case "$(uname -s)" in
         MINGW*|MSYS*|CYGWIN*)
             HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"
-            BODY_SOURCES=("$platform/windows/windows_window.c" "$platform/windows/windows_pad.c" "$TOP/includes/reddo/audio/windows_audio.c")
+            window_body_of windows; BODY_SOURCES=("$TOP/includes/reddo/audio/windows_audio.c")
             LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
         Darwin)
             HOST="$(uname -m)-apple-darwin"; SUFFIX=""
-            BODY_SOURCES=("$platform/posix/macos/macos_window.c" "$platform/posix/macos/macos_pad.c" "$TOP/includes/reddo/audio/macos_audio.c")
+            window_body_of darwin; BODY_SOURCES=("$TOP/includes/reddo/audio/macos_audio.c")
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
                        -framework CoreServices -framework Security -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
         # the window of Linux speaks the X protocol through its own client, and links no library of X
@@ -42,10 +41,10 @@ reddo_target() {
             if ldd --version 2>&1 | grep -qi musl; then
                 HOST="$(uname -m)-alpine-linux-musl"
             fi
-            BODY_SOURCES=("$platform/posix/linux/x11_window.c" "$platform/posix/linux/x11_wire.c" "$platform/posix/linux/x11_wire_requests.c"
-                          "$platform/posix/linux/linux_pad.c" "$TOP/includes/reddo/audio/linux_audio.c")
+            window_body_of linux; BODY_SOURCES=("$TOP/includes/reddo/audio/linux_audio.c")
             LIBRARIES=(-nostdlib -static) ;;
     esac
+    BODY_SOURCES+=("${WINDOW_BODY[@]}")
     TARGET="${1:-$HOST}"
     OUT="$TOP/build/cli/$TARGET"
     # a program of Linux links no C library, and thus no math call sets errno
@@ -68,7 +67,7 @@ reddo_library() {
     # a program of reddo builds on the machine that runs it, and so its bundler runs here
     BUNDLER="$OUT/reddo/$(bin_named library_bundle)$SUFFIX"
     ENTRY_WORDS=()
-    bundler_linked "$BUNDLER" "$OUT/reddo/library.a" "$TOP/includes/program/bundle/library_bundle.c" ||
+    bundler_linked "$BUNDLER" "$OUT/reddo/library.a" "$TOP/deps/base/includes/program/bundle/library_bundle.c" ||
         { echo "  build failed: the bundler of reddo did not link"; return 1; }
 }
 

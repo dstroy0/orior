@@ -3,7 +3,7 @@
 // pad_test.c: the check of the fold of pads. A pad joins with its name. A button is down past its press. The tick
 // that it changes in holds its press or its release, and the end of the tick clears both. A stick inside its dead
 // zone is at its middle, and past it runs to full along its direction. A pad gone releases each button down
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pad.h"
 #include "../../../ui/cli/cli_check.h"
 

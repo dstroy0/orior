@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_exact_integer_divide.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/exact_types/integers/exact_integer_divide.c
+// deps/base/includes/base/exact_types/integers/exact_integer_divide.c
 //
 // A division is right where quotient . bottom + rest = top and rest < bottom. The cases check that definition with the
 // product of the same library, limb for limb.
-#include "includes/base/exact_types/integers/exact_integer_internal.h"
+#include "base/exact_types/integers/exact_integer_internal.h"
 #include "unity.h"
 
 #define DIVIDE_TEST_MAX 40000u

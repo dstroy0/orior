@@ -3,7 +3,7 @@
 // physics_effector_test.c: the check of the effectors, against numbers worked out by hand. An area and a point push a
 // box, and a fluid carries it. A platform lets a box through from below and holds it from above. A belt takes a box
 // along. The part of a hull under a level has its area, its mass and its center
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_effector.h"
 #include "../../../ui/cli/cli_check.h"
 

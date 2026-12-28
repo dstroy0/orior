@@ -25,11 +25,11 @@
 // or strips of an odd count of rows, derive none.
 //
 //     utils/test/includes/formats/tiff/tiff_bridge_check.sh
-#include "../../../../../includes/codecs/deflate/deflate.h"
-#include "../../../../../includes/codecs/inflate/inflate.h"
-#include "../../../../../includes/codecs/zip/zip.h"
-#include "../../../../../includes/formats/tiff/tiff.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/deflate/deflate.h"
+#include "codecs/inflate/inflate.h"
+#include "codecs/zip/zip.h"
+#include "formats/tiff/tiff.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_FILE_BYTES 65536u

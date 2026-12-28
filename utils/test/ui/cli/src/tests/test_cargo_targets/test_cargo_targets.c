@@ -3,7 +3,7 @@
 // test_cargo_targets.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/tests/cargo_scan.c
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/tests/cargo_scan.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

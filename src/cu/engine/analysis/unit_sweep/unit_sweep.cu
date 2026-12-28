@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/tessera/tessera_job.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "unit_sweep.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #define UNIT_SWEEP_THREADS 256u
 
 #define UNIT_SWEEP_SHARED_BYTES_MAX 49152u

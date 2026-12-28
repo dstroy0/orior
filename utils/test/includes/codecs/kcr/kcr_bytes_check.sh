@@ -12,11 +12,11 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/kcr_bytes_check"
 mkdir -p "$OUT"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -I "$TOP/deps/embedded_types/include" -o "$OUT/kcr_bytes_check" \
-    "$HERE/kcr_bytes_check.c" "$TOP/includes/codecs/kcr/kcr_bytes.c" "$TOP/includes/codecs/kcr/kcr_range.c" \
-    "$TOP/includes/codecs/deflate/deflate_tokens.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
+    "$HERE/kcr_bytes_check.c" "$TOP/deps/base/includes/codecs/kcr/kcr_bytes.c" "$TOP/deps/base/includes/codecs/kcr/kcr_range.c" \
+    "$TOP/deps/base/includes/codecs/deflate/deflate_tokens.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: kcr_bytes_check did not compile"; exit 2; }
 status=0
 for file in "$@"; do

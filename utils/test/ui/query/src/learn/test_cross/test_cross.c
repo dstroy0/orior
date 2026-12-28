@@ -13,12 +13,12 @@
 // The steps run the protocol in order. The cross accepts the base word and no other.
 // The readings of a table differ from a pull. nvcc gives the version and the architectures. The query reads its words
 // and reports a file that is not there. The writers read their words
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/base/system_calls/query_loops.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "base/system_calls/query_loops.h"
 #include "includes/compute/learn/tables_internal.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];

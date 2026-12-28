@@ -4,7 +4,7 @@
 // reads from the other
 #ifndef RETENTION_INTERNAL_H
 #define RETENTION_INTERNAL_H
-#include "../../base/system_calls/query_loops.h"
+#include "base/system_calls/query_loops.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct QueryRetentionContextFolderCtx QueryRetentionContextFolderCtx;

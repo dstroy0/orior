@@ -3,11 +3,11 @@
 // query_commands.c: the dispatch: words in, lines out through a sink, the code back. Each loop runs under a context:
 // the tree, the programs, the sink and the `--leave` choice. The context starts its run, builds its tools and runs its
 // programs
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_internal.h"
-#include "../../base/system_calls/query_loops.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the max bytes of a program's output a run records
 #define QUERY_OUTPUT_MAX (64ULL << 20u)

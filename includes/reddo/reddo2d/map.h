@@ -17,7 +17,7 @@
 // cell, and thus only an orthogonal map can hold a solid tile
 #ifndef REDDO2D_MAP_H
 #define REDDO2D_MAP_H
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "../physics/physics.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"

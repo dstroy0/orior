@@ -3,42 +3,9 @@
 // learn_files.c: what the part passes share with the cross, the pairs and the writers. That is a program's list of
 // words, the part's files in the tree, and the vendor's tables. Also the carrier's words for a live pass, the base
 // source through the vendor's compiler, and nvdisasm beside nvcc
-#include "../../base/system_calls/query_loops.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
-
-void query_words_add(const QueryLoopsWordsWordsCfg *args)
-{
-    if (args->words_words_pointer->count < QUERY_WORDS_MAX)
-    {
-        args->words_words_pointer->word_text[args->words_words_pointer->count] = args->word_text;
-        args->words_words_pointer->count += 1u;
-    }
-    args->words_words_pointer->word_text[args->words_words_pointer->count] = EMBED_NULL;
-}
-
-void query_words_text(const QueryLoopsWordsWordsTextCfg *args)
-{
-    static char (*s_texts)[QUERY_WORD_TEXT_MAX];
-    static unsigned int s_next;
-    if (s_texts == EMBED_NULL)
-    {
-        // The process takes the texts once and keeps them to its end: the persistent tier
-        s_texts = g_platform_guard->persistent_buf_alloc((unsigned long long)QUERY_WORD_TEXTS * QUERY_WORD_TEXT_MAX,
-                                                         g_query_owner);
-    }
-    if (s_texts == EMBED_NULL)
-    {
-        return;
-    }
-    char *const text = s_texts[s_next % QUERY_WORD_TEXTS];
-    s_next += 1u;
-    memor.cpy(&(MemoriaCfg){.dst = text,
-                            .src = args->text,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg,
-               .words_words_pointer = args->words_words_pointer, .word_text = text);
-}
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 typedef struct
 {

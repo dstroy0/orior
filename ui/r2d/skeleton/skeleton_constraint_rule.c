@@ -4,10 +4,10 @@
 // the skeleton for them. A weight shows from 0 to 100, and the text of the skeleton holds it from 0 to 1
 #include "skeleton_constraint_rule.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
-#include "../../../includes/text/text.h"
+#include "text/text.h"
 #include "skeleton_physics.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -3,7 +3,7 @@
 // encoding.c: the encoding read. It holds bits read, signed values, the open bits, and a form relocated and landed.
 // Also a name within, a holder named, the places an encoding matches, and an encoding's form. Last, an operand read,
 // the encoding read, and the loop walked.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_assemble_internal.h"

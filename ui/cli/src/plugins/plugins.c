@@ -3,15 +3,15 @@
 // plugins.c: the plugins found, those that come with orior and the reader's. Also the language that each file opens as.
 // Then a script plugin's code, read from its folder for the reader's plugin, and built into the program for one that
 // comes with orior. Last, a name as an id
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
+#include "program/plugins/plugins.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "embed_types.h"
+#include "text/messages/messages.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
 
 // The reader's plugins' ids in order, in a cell of `capacity`, `count` of them
 typedef struct
@@ -450,20 +450,24 @@ static void cli_language_each(const EachPluginCfg *args)
         EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json, .object = root, .name = "each");
     char tree[PATH_MAX_LEN];
     char folder[PATH_MAX_LEN];
-    unsigned long long folder_length = 0ULL;
-    const char *const named_folder =
-        EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg, .json_read = &json,
-                   .node = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
-                                      .object = each, .name = "folder"),
-                   .length_pointer = &folder_length);
-    if ((named_folder != EMBED_NULL) && EMBED_CALL(plugins_tree_table.tree, PluginsTreeCfg, .tree_out = tree))
+    // `folder` is the name of one folder, or a list of names
+    const unsigned int folders = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = &json,
+                                            .object = each, .name = "folder");
+    const int listed = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = &json, .node = folders,
+                                  .type = CFG_JSON_ARRAY);
+    const int in_tree = (folders != JSON_NONE) && EMBED_CALL(plugins_tree_table.tree, PluginsTreeCfg, .tree_out = tree);
+    for (unsigned int item = !in_tree ? JSON_NONE : (listed ? json.node[folders].first : folders); item != JSON_NONE;
+         item = listed ? json.node[item].next : JSON_NONE)
     {
+        unsigned long long folder_length = 0ULL;
+        const char *const named_folder = EMBED_CALL(json_tree_node_length.json_string, JsonTreeNodeLengthCfg,
+                                                    .json_read = &json, .node = item, .length_pointer = &folder_length);
         VerbaLinea line = {folder, EMBED_SIZEOF(folder), 0ULL};
         mmgr_line_put(&line, tree);
         mmgr_line_ch(&line, '/');
-        mmgr_line_put_n(&line, named_folder, folder_length);
+        mmgr_line_put_n(&line, (named_folder != EMBED_NULL) ? named_folder : "", folder_length);
         CliFoldersMapped mapped = {languages, &json, each, tree, id};
-        if (mmgr_line_finish(&line) != 0ULL)
+        if ((mmgr_line_finish(&line) != 0ULL) && (named_folder != EMBED_NULL))
         {
             (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
                              .each = cli_folder_map, .context_bytess = &mapped);

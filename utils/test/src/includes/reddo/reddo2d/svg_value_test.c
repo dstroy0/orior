@@ -7,7 +7,7 @@
 // A transform list goes function after function, and a turn about a point leaves that point where it is. A list of
 // numbers takes blanks and commas, and signs and points that start a new number. A length reads each unit. A word that
 // SVG does not hold in its place is a refusal
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../../../../includes/reddo/reddo2d/svg_color.c"
 #include "../../../ui/cli/cli_check.h"

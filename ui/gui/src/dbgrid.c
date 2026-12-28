@@ -5,7 +5,7 @@
 // rows or go to the CLI's grid
 #include "dbgrid.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../cli/src/databases/db_grid.h"
 
 typedef struct

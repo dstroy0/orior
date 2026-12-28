@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/formats/gif/gif.h"
-#include "includes/platform/owners.h"
+#include "formats/gif/gif.h"
+#include "platform/owners.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

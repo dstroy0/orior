@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // stage_read.c: the answers of a stage read into its forms (stage_read.h)
 #include "stage_read.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "part_fields.h"
 #include "runs_cases.h"

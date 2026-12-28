@@ -8,8 +8,8 @@
 // the lines of the shape and no fill
 #include "export_overlay.h"
 
-#include "../../base/arith/arith.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "platform/platform_pool.h"
 #include "svg_file.h"
 #include "verba_scribo/verba_linea.h"
 

@@ -4,7 +4,7 @@
 // device over records the host stores. A record's fields read and written as exact integers
 #include "rank_internal.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 int rank_machine_load(SimResults *results, const char *name, ExactRecordProgram *program, const unsigned int *outputs,

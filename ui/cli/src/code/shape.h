@@ -20,7 +20,7 @@
 #ifndef SHAPE_H
 #define SHAPE_H
 #include "../../../../includes/develop/code/symbols.h"
-#include "../../../../includes/text/edits.h"
+#include "text/edits.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliShapeLanguagesCfg CliShapeLanguagesCfg;

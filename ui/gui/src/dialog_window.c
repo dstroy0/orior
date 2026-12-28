@@ -3,14 +3,14 @@
 // dialog_window.c: the dialog's system window, its state and the calls of dialog_window.h. Each call of this file
 // reads and writes the state
 #include "dialog_window.h"
-#include "../../../includes/base/system_calls/system_calls.h"
-#include "../../../includes/program/command_line/command_line.h"
-#include "../../../includes/program/machine/reach.h"
-#include "../../../includes/text/messages/messages.h"
-#include "../../../includes/window/block.h"
-#include "../../../includes/window/chrome.h"
-#include "../../../includes/window/window_calls.h"
-#include "../../../includes/window/window_ground.h"
+#include "base/system_calls/system_calls.h"
+#include "program/command_line/command_line.h"
+#include "program/machine/reach.h"
+#include "text/messages/messages.h"
+#include "window/block.h"
+#include "window/chrome.h"
+#include "window/window_calls.h"
+#include "window/window_ground.h"
 #include "window.h"
 
 // The dialog's system window. Each call of this file reads and writes it

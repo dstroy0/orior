@@ -14,7 +14,7 @@
 // of each step in their order, and finds the first step whose digest differs (replay.c)
 #ifndef REDDO2D_REPLAY_H
 #define REDDO2D_REPLAY_H
-#include "../../window/input_event.h"
+#include "window/input_event.h"
 #include "world.h"
 
 typedef struct Reddo2dReplayCfg Reddo2dReplayCfg;

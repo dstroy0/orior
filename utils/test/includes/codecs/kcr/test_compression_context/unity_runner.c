@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/codecs/kcr/compression.h"
-#include "includes/file_defs/kcr/kcr_codec.h"
-#include "includes/codecs/kcr/kcr_strip.h"
+#include "codecs/kcr/compression.h"
+#include "file_defs/kcr/kcr_codec.h"
+#include "codecs/kcr/kcr_strip.h"
 #include "src/cu/engine/analysis/tower/tower.h"
 
 /*=======External Functions This Runner Calls=====*/

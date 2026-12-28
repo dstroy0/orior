@@ -6,9 +6,9 @@
 //
 // A tree's job for each program, and a build that prints every command it runs by default. A build
 // for this machine crosses to no other compiler
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CatalogJob s_jobs[256];

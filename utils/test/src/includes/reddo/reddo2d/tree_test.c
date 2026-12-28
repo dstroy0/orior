@@ -6,7 +6,7 @@
 //
 // The attachment of the skin `red` shows as a skin placeholder. While `red` is the active skin, its attachment stands
 // under the placeholder
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/tree.h"
 #include "../../../ui/cli/cli_check.h"
 

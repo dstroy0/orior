@@ -3,7 +3,7 @@
 // sass_assemble_fields.c: the fields. They are bits written, and a register's, a constant's, an address's and an
 // operand's value. Also the fields of a type and the field at a place, and the places of an instruction found. Last,
 // the high word written, and the control word made safe.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_assemble_internal.h"

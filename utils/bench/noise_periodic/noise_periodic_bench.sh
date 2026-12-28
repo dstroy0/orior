@@ -18,7 +18,7 @@ if [ "${1:-}" = "-M" ]; then
     shift 2
 fi
 mkdir -p "$TOP/build/$NAME"
-ARTO_NAME="$NAME" ARTO_PROGRAM="$HERE/$NAME.c" bash "$TOP/ui/arto/build_arto_device.sh" > "$TOP/build/$NAME/build.txt" 2>&1 ||
+ARTO_NAME="$NAME" ARTO_PROGRAM="$HERE/$NAME.c" bash "$TOP/deps/arto/ui/arto/build_arto_device.sh" > "$TOP/build/$NAME/build.txt" 2>&1 ||
     { tail -20 "$TOP/build/$NAME/build.txt"; echo "  build failed: the bench did not build"; exit 1; }
 BINARY="$TOP/build/$NAME/$NAME.exe"
 [ -f "$BINARY" ] || BINARY="$TOP/build/$NAME/$NAME"

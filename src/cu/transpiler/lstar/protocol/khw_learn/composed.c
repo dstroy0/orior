@@ -3,7 +3,7 @@
 // composed.c: the forms of a ruleset filled from their arguments into the texts of a composed question. The vendor's
 // writer then assembles those texts
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"

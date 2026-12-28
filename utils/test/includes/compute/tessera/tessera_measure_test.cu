@@ -1,17 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/compute/tessera/tessera.h"
-#include "../../../../../includes/compute/tessera/tessera_measure.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/tessera/tessera.h"
+#include "compute/tessera/tessera_measure.h"
+#include "platform/platform.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
 #else
-#include "../../../../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 #define MEASURE_TEST_BYTES (256ULL << 20u)

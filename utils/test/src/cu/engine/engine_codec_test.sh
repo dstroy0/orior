@@ -50,7 +50,7 @@ while IFS= read -r object; do
 done < "$OBJECTS_LIST"
 
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 # the device objects of the engine, which the device link of the program takes with its objects
 exact_types_split_devices_read "${OBJECTS_LIST%.objects}.devices" || { echo "  build failed: the engine wrote no list of device objects"; exit 1; }
 # the process stage of the platform: main, which calls program_main. A program of Linux with no C library also takes
@@ -58,7 +58,7 @@ exact_types_split_devices_read "${OBJECTS_LIST%.objects}.devices" || { echo "  b
 exact_types_compile "$PLATFORM_TOP/platform_process.c" \
     "${PLATFORM_LINUX_PROGRAM[@]+"${PLATFORM_LINUX_PROGRAM[@]}"}" || exit 1
 PROCESS_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc" "${FILE_DEFS_MMGR_FLAGS[@]}")
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/deps/base/includes/codecs/crc" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST/engine_codec_test.cu" "${ENGINE_OBJECTS[@]}" "${PROCESS_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"

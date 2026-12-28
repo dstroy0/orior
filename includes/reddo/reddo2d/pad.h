@@ -6,7 +6,7 @@
 // The fold takes no memory: the records are the caller's (pad.c)
 #ifndef REDDO2D_PAD_H
 #define REDDO2D_PAD_H
-#include "../../window/gamepad.h"
+#include "window/gamepad.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"
 

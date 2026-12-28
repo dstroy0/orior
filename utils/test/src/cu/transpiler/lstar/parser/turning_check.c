@@ -30,7 +30,7 @@
 //              fields nest. They are also one run where no field contains either.
 //
 //     turning_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

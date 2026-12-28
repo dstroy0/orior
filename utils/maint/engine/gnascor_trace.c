@@ -45,7 +45,7 @@
 // the counts of the clock word. The program writes the movement of each section into the trace as a line that
 // gnascor_read.py passes over. A satisfied run that costs past the bound is PAST_BOUND in the trace. The head of the
 // trace holds the four baseline cycles that gnascor_read.py reads its edge from, from the first eight runs.
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../src/cu/transpiler/lstar/protocol/query/query_put.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

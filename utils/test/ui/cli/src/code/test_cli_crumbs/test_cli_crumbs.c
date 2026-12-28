@@ -10,9 +10,9 @@
 // first, for a nested outline; none of the declarations before the first; the declarations beside one, those at its
 // depth under the one it is in and at the top those of the file, each running symbol-go with its line; the line a
 // word reads as; and the setting set off answering no crumbs, located across the state's save and read
-#include "includes/base/pool/pool.h"
-#include "includes/platform/platform.h"
-#include "includes/program/command_line/commands.h"
+#include "base/pool/pool.h"
+#include "platform/platform.h"
+#include "program/command_line/commands.h"
 #include "ui/cli/src/code/crumbs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -13,7 +13,7 @@
 // (containers_pane.c)
 #ifndef CONTAINERS_PANE_H
 #define CONTAINERS_PANE_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 // the kinds of the list: Docker's containers and the cluster's pods

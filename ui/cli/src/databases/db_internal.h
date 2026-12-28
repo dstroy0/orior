@@ -5,7 +5,7 @@
 // reads them
 #ifndef DB_INTERNAL_H
 #define DB_INTERNAL_H
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
 #include "db.h"
 #include "embed_dispatch_layout.h"

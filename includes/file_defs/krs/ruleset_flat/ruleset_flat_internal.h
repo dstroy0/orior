@@ -8,7 +8,7 @@
 #include "../ruleset_flat.h"
 
 #include "../../klang/klang.h"
-#include "../../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

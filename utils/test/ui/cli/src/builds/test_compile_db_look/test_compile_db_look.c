@@ -8,8 +8,8 @@
 //
 // test_compile_db.c: the compilation database: a CMake reply gives each source the build's compiler, includes and
 // defines, a tree's own database is read for its compilers, and a command line's quoted words stay whole
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/text.h"
 #include "ui/cli/src/builds/compile_db_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -4,7 +4,7 @@
 #include "unity.h"
 #include "includes/develop/jupyter/jupyter.h"
 #include "includes/develop/jupyter/jupyter_internal.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

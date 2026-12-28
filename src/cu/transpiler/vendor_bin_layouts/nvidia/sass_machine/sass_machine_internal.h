@@ -9,7 +9,7 @@
 #include "../sass_machine.h"
 
 #include "../../../../../../includes/file_defs/ksc/ksc.h"
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // the end of a line of a machine file, as the system writes that of a text file. The code passes the file to the
 // writer of the run as bytes, which it writes as they are

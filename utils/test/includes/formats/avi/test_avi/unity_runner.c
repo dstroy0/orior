@@ -3,11 +3,11 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "endian/endian.h"
-#include "includes/formats/avi/avi.h"
-#include "includes/formats/jpeg/jpeg.h"
-#include "includes/formats/jpeg/jpeg_write.h"
-#include "includes/formats/png/png_write.h"
-#include "includes/platform/owners.h"
+#include "formats/avi/avi.h"
+#include "formats/jpeg/jpeg.h"
+#include "formats/jpeg/jpeg_write.h"
+#include "formats/png/png_write.h"
+#include "platform/owners.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

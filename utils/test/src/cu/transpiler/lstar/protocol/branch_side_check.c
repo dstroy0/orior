@@ -24,7 +24,7 @@
 // not asserted, since that is the part's to determine. Its trials are not cut short where the count first leans: two
 // branches doing the same work give a count that leans by chance at some trial more often than the spread predicts. It
 // is read on the whole record, at CHECK_TRIALS_MAX. The run size is steered by the part, as query_descent.h states.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "query_descent.h"
 
 #define CHECK_LINKS QUERY_DESCENT_LINKS

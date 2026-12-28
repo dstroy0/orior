@@ -3,11 +3,11 @@
 // zip_write_test.c: the check of the writer of a ZIP archive. An archive of three members reads back from its end. They
 // are a text that the deflate makes smaller, bytes that it does not, and a member with no byte. A value outside its
 // range puts nothing
-#include "../../../../../../includes/codecs/deflate/deflate.h"
-#include "../../../../../../includes/codecs/inflate/inflate.h"
-#include "../../../../../../includes/codecs/zip/zip.h"
-#include "../../../../../../includes/codecs/zip/zip_write.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "codecs/deflate/deflate.h"
+#include "codecs/inflate/inflate.h"
+#include "codecs/zip/zip.h"
+#include "codecs/zip/zip_write.h"
+#include "platform/platform_pool.h"
 #include "../../../ui/cli/cli_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

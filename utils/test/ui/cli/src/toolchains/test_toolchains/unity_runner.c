@@ -2,13 +2,13 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/runner/runner.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/text/text.h"
-#include "includes/platform/posix/posix_kernel.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/text.h"
+#include "platform/posix/posix_kernel.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"
 #include "ui/cli/src/runs/run_file.h"

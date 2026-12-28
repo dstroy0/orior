@@ -3,11 +3,11 @@
 // plugins_settings.c: the settings of each plugin, its plugin.json read once into a tree and kept in memory. Every
 // reader of a plugin gets the kept tree, and a dotted key reaches a setting. A change of a setting changes the kept
 // tree in place (plugins.h)
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 

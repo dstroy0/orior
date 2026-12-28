@@ -19,12 +19,12 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/lz4_fast_check"
 rm -rf "$OUT/vectors"
 mkdir -p "$OUT/vectors"
-python3 -I "$HERE/lz4_fast_vectors.py" "$OUT/vectors" "$1" "$TOP/includes/codecs/lz4/lz4.c" ||
+python3 -I "$HERE/lz4_fast_vectors.py" "$OUT/vectors" "$1" "$TOP/deps/base/includes/codecs/lz4/lz4.c" ||
     { echo "  vectors failed: lz4_fast_vectors.py wrote no blocks"; exit 2; }
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
-    "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/lz4_fast_check" "$HERE/lz4_fast_check.c" "$TOP/includes/codecs/lz4/lz4.c" \
+    "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/lz4_fast_check" "$HERE/lz4_fast_check.c" "$TOP/deps/base/includes/codecs/lz4/lz4.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: lz4_fast_check did not compile"; exit 2; }
 "$OUT/lz4_fast_check" "$OUT/vectors"

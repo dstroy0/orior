@@ -5,10 +5,10 @@
 // a stream of bits as one job (obsignatio_bits_job) with obsignatio_bits, signum for signum. It compares the seals of
 // the host (obsignatio_lanes_host, obsignatio_bits_host) with the jobs in the same cases. An offset past the stream
 // must give an error in all three
-#include "../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "platform/platform.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the most lanes of a case, the most nodes of its seal, and the words and messages of the stream

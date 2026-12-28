@@ -13,9 +13,9 @@
 //
 // It runs in a query run (qry_run.sh): every file it writes is passed to the run's writer.
 #include "../../../../../../../includes/file_defs/krf/krf.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
-#include "../../../../../../../includes/text/parsers/who.h"
+#include "text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_scribo.h"
 

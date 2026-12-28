@@ -13,7 +13,7 @@
 #include "preview_markdown.h"
 #include "embed_types.h"
 
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the sizes in unscaled pixels: the body's text and its line, the code's text and its line, and the code block's

@@ -33,12 +33,12 @@ esac
 
 # the interface compares and copies through MMgr, whose sources the test compiles beside it
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
+source "$TOP/includes/build_sources.sh"
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$INTERFACE" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY" "$PROBE"
 # the test and its probe are programs of the platform, and link MMgr's line with the platform
 # (exact_types_platform_link)
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 exact_types_platform_link || exit 1
 OBJECTS=()
 for source in "$INTERFACE/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interface_names.c" "$TEST/interface_test.c"; do

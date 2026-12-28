@@ -13,13 +13,13 @@
 //
 // A press on a row closes a file's rows, or points to the file and the place of a diagnostic. The tree's check starts
 // and stops here.
-#include "../../../../includes/base/sort/sort.h"
+#include "base/sort/sort.h"
 #include "../../../../includes/develop/servers/servers.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
 
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/text.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 #include "../editor/files.h"
 
 // the severity that counts as an error

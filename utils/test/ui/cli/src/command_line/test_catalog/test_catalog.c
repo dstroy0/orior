@@ -2,17 +2,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_catalog.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/program/command_line/catalog.c
+// deps/base/includes/program/command_line/catalog.c
 //
 // Its cases come from the first suites test_catalog and test_query_jobs.
 //
 // test_catalog.c: the jobs catalog: case names reads the line after the case, a build script is traced by default and
 // quiet where requested, a short name stores the folder and the name, a driver's parts join its literals, and the tree
 // has a job of every group
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_loops.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_loops.h"
 #include "includes/develop/runner/runner.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 #include "ui/cli/src/command_line/catalog_internal.h"
 #include "ui/cli/src/runs/protocol.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

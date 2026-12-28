@@ -18,11 +18,11 @@
 // seals its own ticket in the daemon's folder, and the ticket holds the precalc note.
 //
 // tessera_history_test checks the history's seal, since a test cannot end the system's daemon.
-#include "../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../includes/compute/tessera/tessera.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "compute/tessera/tessera.h"
+#include "platform/platform.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #if defined(_WIN32)
@@ -30,7 +30,7 @@
 #include <windows.h>
 #else
 
-#include "../../../../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 #define JOB_TEST_DECLARED (64ULL << 20u)

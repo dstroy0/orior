@@ -4,13 +4,13 @@
 #ifndef NOISE_DETECTOR_INTERNAL_H
 #define NOISE_DETECTOR_INTERNAL_H
 
-#include "../../../file_defs/qry/writer/qry_member.h"
-#include "../../../platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "noise_detector.h"
 #include "noise_detector_static.h"
 
-#include "../../../base/exact_types/integers/exact_integer.h"
-#include "../../tessera/tessera_job.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "compute/tessera/tessera_job.h"
 
 // the status of a call of the platform: 0 for success, and 1 for a refusal
 #define NOISE_DETECTOR_STATUS_CHECK(call_, evacaddr_, error_)                                                          \

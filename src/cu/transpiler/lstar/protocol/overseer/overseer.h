@@ -81,7 +81,7 @@
 // register under that count, at every carrier (`lesson reach * <register> <registers>`, both in hex). The gate puts
 // each register up to it past rule 6 (overseer_reach_admission).
 
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 #include "embed_types.h"
 

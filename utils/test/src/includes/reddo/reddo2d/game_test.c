@@ -7,9 +7,9 @@
 // Each rule holds its event and its object, its conditions and its action, and the rules sort by their event. A name of
 // the object of an event is `self`. In an event of the game, the object of the action runs the line. A `tilemap` holds
 // its map, its layer and its keys. Each refusal names its line
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/game.h"
-#include "../../../../../../includes/window/gamepad.h"
+#include "window/gamepad.h"
 #include "../../../ui/cli/cli_check.h"
 
 // the cell of the tables of the check, at the alignment of a double

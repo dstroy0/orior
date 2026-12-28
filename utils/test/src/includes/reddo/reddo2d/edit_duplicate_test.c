@@ -3,7 +3,7 @@
 // edit_duplicate_test.c: the check of Duplicate of a skin. Each case gives the options, and the run of the text that
 // they must give. The check puts the run into the text, and the new text must read with the new skin at its line. A
 // drop of a skin on another one follows, with the same options
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
 #include "edit_tree_pieces_check.h"

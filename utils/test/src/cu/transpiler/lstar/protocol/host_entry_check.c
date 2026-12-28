@@ -4,7 +4,7 @@
 // and the word given back, with no bus. The reads and writes themselves are checked elsewhere
 // (query_interface_check.c); here the decision over the read-back words and the width over a sizing register's mask are
 // put their own values
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/query/host_entry.h"
 
 static unsigned int s_checks = 0u;

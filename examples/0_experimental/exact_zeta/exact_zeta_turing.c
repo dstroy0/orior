@@ -84,11 +84,11 @@
  *       zeta_riemann_siegel.c, rs_cut_at. By Euler-Maclaurin, it is against rs_em_at. At cell last, it is against the
  *       Z of Riemann-Siegel within the two bounds.
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "zeta_machine.h"
 #include "zeta_riemann_siegel.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

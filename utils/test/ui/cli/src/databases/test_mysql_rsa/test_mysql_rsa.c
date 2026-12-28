@@ -10,7 +10,7 @@
 // computes, each sign-in works and a query's rows come a page at a time, and MariaDB signs in, reads rows and stops a
 // query. The live cases run on the server orior's tests sign in to: MySQL, or MariaDB, at ORIOR_<name>_ADDRESS, else on
 // 127.0.0.1:3306, with the password ORIOR_<name>_PASSWORD names for root, and are ignored otherwise
-#include "includes/text/digest.h"
+#include "text/digest.h"
 #include "ui/cli/src/databases/mysql.h"
 #include "ui/cli/src/databases/mysql_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

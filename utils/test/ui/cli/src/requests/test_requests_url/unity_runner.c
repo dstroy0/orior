@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/network/tls/tls.h"
-#include "includes/text/text.h"
+#include "network/tls/tls.h"
+#include "text/text.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/requests/requests_internal.h"
 #include "unity.h"

@@ -16,7 +16,7 @@
  *          round. Thus its useful hash rate is exactly zero, however fast it iterates.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "bench_hex.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sha256_core.h"

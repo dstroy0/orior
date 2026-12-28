@@ -4,7 +4,7 @@
 // and the calls one reads from the other
 #ifndef TABLES_INTERNAL_H
 #define TABLES_INTERNAL_H
-#include "../../base/system_calls/query_loops.h"
+#include "base/system_calls/query_loops.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct QueryTablesErrMsgCtx QueryTablesErrMsgCtx;

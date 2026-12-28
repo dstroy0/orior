@@ -3,7 +3,7 @@
 // skeleton_sorted.c: the sort and the binary search of the tables of the skeleton editor
 #include "skeleton_sorted.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"
 

@@ -139,7 +139,7 @@ def cmd_build_cli(a):
 
 def cmd_build_tessera(a):
     """tessera's host programs, the system's daemon and tessera_run, built and published to build/tessera_host
-    (includes/compute/tessera/build.sh). Under WSL the same command builds and publishes the Linux programs."""
+    (deps/tessera/includes/compute/tessera/build.sh). Under WSL the same command builds and publishes the Linux programs."""
     import harness_cli
 
     out = os.path.join(BUILD, "tessera_host_build")
@@ -147,7 +147,7 @@ def cmd_build_tessera(a):
     env = dict(os.environ)
     env["BUILD_OUT"] = out.replace("\\", "/")
     log = os.path.join(BUILD, "tessera_build.log")
-    words = [harness_cli.bash(), os.path.join(ROOT, "includes", "compute", "tessera", "build.sh")]
+    words = [harness_cli.bash(), os.path.join(ROOT, "deps", "tessera", "includes", "compute", "tessera", "build.sh")]
     with open(log, "wb") as written:
         built = subprocess.run(words, cwd=ROOT, env=env, stdout=written, stderr=subprocess.STDOUT)
     if built.returncode != 0:
@@ -275,11 +275,11 @@ def device_folders(source):
     period and tessera that holds a tracked header. An example gets its own folders too."""
     if not (source.endswith(".cu") or source.startswith(("src/cu/", "examples/"))):
         return []
-    tops = ["src/cu/engine", "src/sims/cu", "includes/codecs", "includes/file_defs/dicom", "includes/formats/dicom", "includes/compute/period", "includes/compute/tessera"]
+    tops = ["src/cu/engine", "src/sims/cu", "deps/base/includes/codecs", "deps/base/includes/formats/dicom", "deps/arto/includes/compute/period", "deps/tessera/includes/compute/tessera"]
     parts = source.split("/")
     if parts[0] == "examples":
         tops.append("/".join(parts[:3]) if len(parts) > 3 else "/".join(parts[:2]))
-    listed = subprocess.run(["git", "-C", ROOT, "ls-files", "--", *("%s/**/*.h" % top for top in tops), *("%s/*.h" % top for top in tops)], capture_output=True, text=True, check=True)
+    listed = subprocess.run(["git", "-C", ROOT, "ls-files", "--recurse-submodules", "--", *("%s/**/*.h" % top for top in tops), *("%s/*.h" % top for top in tops)], capture_output=True, text=True, check=True)
     return sorted({os.path.dirname(name) for name in listed.stdout.splitlines()})
 
 
@@ -548,7 +548,7 @@ def cmd_source_unreached(a):
     function it names, and each function that a table's member holds where it reads the member as table.member. Data
     outside every body reaches each function it names, as a table of handlers does. The product is ui/ and includes/,
     and a test reaches nothing. The list goes to build/harness/out/unreached.txt, by file, and the count to the screen."""
-    product = [os.path.join(ROOT, "ui"), os.path.join(ROOT, "includes")]
+    product = [os.path.join(ROOT, *top.split("/")) for top in ("ui", *INCLUDES_TOPS)]
     texts = {}
     for top in product:
         for folder, _, names in os.walk(top):
@@ -880,7 +880,9 @@ def byte_loop_plain(text):
 
 # The catalogs of the messages. The first is that of the code of includes, which each program joins with its own. Each
 # other has the folders of its program. An empty text is a program with no catalog of its own
-MESSAGES_SHARED = "includes/text/messages/catalogs"
+MESSAGES_SHARED = "deps/base/includes/text/messages/catalogs"
+# the includes of orior and of each dep
+INCLUDES_TOPS = ("includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
 MESSAGES_PROGRAMS = (("ui/cli/messages", ("ui/cli", "ui/gui", "ui/query")), ("ui/r2d/messages", ("ui/r2d",)), ("", ("ui/reddo2d",)))
 # The ID of a command_line_message call, or the expression of the id of a MessageCfg. A choice between two IDs has each of
 # its literals read as an ID
@@ -952,7 +954,7 @@ def cmd_source_messages(a):
     The listing goes to build/harness/out/messages.txt. The answer is 1 for any fault but `unused`."""
     os.makedirs(OUT, exist_ok=True)
     shared = message_catalog(os.path.join(ROOT, *MESSAGES_SHARED.split("/"), "en.json"))
-    named, used = messages_named(["includes"])
+    named, used = messages_named(INCLUDES_TOPS)
     count = len(named)
     lines = ["absent\t%s\t%s" % (ident, named[ident]) for ident in sorted(named) if ident not in shared]
     used |= set(named)
@@ -1091,7 +1093,7 @@ def register(sub):
     p.add_argument("folders", nargs="*", default=["."], help="the folders or files read, from the top of the tree")
     p.set_defaults(fn=cmd_source_format_only)
     p = source.add_parser("repeats", help="the runs of C lines located in two or more places under the folder, the longest first")
-    p.add_argument("folder", nargs="?", default="includes/window", help="the folder read, from the top of the tree")
+    p.add_argument("folder", nargs="?", default="deps/window/includes/window", help="the folder read, from the top of the tree")
     p.add_argument("lines", nargs="?", type=int, default=6, help="the fewest folded lines a run has")
     p.set_defaults(fn=cmd_source_repeats)
     p = source.add_parser("unreached", help="each function under the folder that no code of the product reaches, to build/harness/out/unreached.txt")

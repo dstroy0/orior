@@ -11,8 +11,8 @@
 //     qry_settled_check
 //
 // It runs in a query run (qry_run.sh).
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"
 

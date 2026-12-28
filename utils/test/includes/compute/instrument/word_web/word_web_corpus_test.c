@@ -4,7 +4,7 @@
 // of a byte. The bound of a group of context holds at WORD_WEB_CONTEXT_MOST and fails one past it. A form given twice
 // is one form, and two shared keys count 2. A leading run equal to a trailing run makes two groups
 #include "../../../../../../includes/compute/instrument/word_web/word_web_corpus.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 #define TEST_PLACE platform_place_g_program_owner
 

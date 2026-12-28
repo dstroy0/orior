@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/runner/job_runs.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/command_line/job_commands.h"
 #include "ui/cli/src/command_line/save_commands.h"
 #include "ui/cli/src/command_line/view_opens.h"

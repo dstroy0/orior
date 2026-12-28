@@ -4,13 +4,13 @@
 // state below and saves it as a setting. The settings read back into the same state as the view starts
 #include "view_layout.h"
 
-#include "../../../../includes/program/command_line/saved_setting.h"
+#include "program/command_line/saved_setting.h"
 #include "view_opens.h"
 #include "view_panes.h"
 
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the start of the setting of a tool's icon, and of a tool's dock. The name of the tool follows
 #define LAYOUT_ICON_KEY "strip-icon."

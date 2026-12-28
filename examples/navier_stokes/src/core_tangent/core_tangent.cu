@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // core_tangent.cu: the axis core's tangent along the pressure datum in the direction e^(mu eta), every order exactly
 // e^(mu eta) times a polynomial in mu whose coefficients are exact Chebyshev weights in xi = eta / a
-#include "../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "run_cfg.h"
 
 #include "navier_stokes_record.h"
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "core_radius_weights.h"
 
 // The datum enters the core through Z_{-2A} Pi alone, and the tangent of the rule of core_radius_weights.h along a

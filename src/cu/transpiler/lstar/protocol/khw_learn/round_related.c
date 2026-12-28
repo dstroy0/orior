@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // round_related.c: the relations that a carried round answered, and the candidates that go again (round_related.h)
 #include "round_related.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "frame_read.h"
 #include "memoria_operor/memoria_operor.h"
 #include "stage_read.h"

@@ -10,8 +10,8 @@
 // marks pages of a stack that stay. A file of reduced images only has no page.
 //
 //     utils/test/includes/formats/tiff/tiff_subfile_check.sh
-#include "../../../../../includes/formats/tiff/tiff.h"
-#include "../../../../../includes/platform/platform.h"
+#include "formats/tiff/tiff.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_WIDTH 6u

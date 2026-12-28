@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // access.c: the memory accesses of a question that the cross admits. A load stays in the case of its thread, and a
 // store in its record. An access through the shared region stays in the bytes of the region.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"

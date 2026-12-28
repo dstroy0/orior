@@ -6,7 +6,7 @@
 #ifndef GUI_WINDOW_HOVER_H
 #define GUI_WINDOW_HOVER_H
 #include "../../../includes/develop/servers/servers.h"
-#include "../../../includes/window/panel.h"
+#include "window/panel.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiHoverRasterCfg GuiHoverRasterCfg;

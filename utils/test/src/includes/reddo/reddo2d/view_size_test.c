@@ -6,7 +6,7 @@
 //
 // The digest holds the size only where a rule of the game can change it. Thus a game with no such rule gives the hash
 // that the check holds. A new room shows its size at once. Last come the refusals of the two actions
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

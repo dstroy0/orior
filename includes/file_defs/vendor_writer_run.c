@@ -3,11 +3,11 @@
 // vendor_writer_run.c: the vendor's writer run through the interface by a format's writer, its output printed and
 // passed to the run
 #include "vendor_writer_run.h"
-#include "../platform/platform.h"
+#include "platform/platform.h"
 
-#include "../base/error_frame/error_frame.h"
+#include "base/error_frame/error_frame.h"
 #include "../compute/transpiler/transpiler_interface/transpiler_interface_calls.h"
-#include "qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 int vendor_writer_run(const char *const *command, const char *machine_name, const char *program, const char *mode)
 {

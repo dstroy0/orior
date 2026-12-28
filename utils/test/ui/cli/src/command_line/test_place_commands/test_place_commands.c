@@ -6,10 +6,10 @@
 //
 // The Database pane is a stand-in that keeps the SQL that it gets. The views are those of the editor. The test opens
 // the files that the commands leave, as the window does
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/editor/view.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/command_line/place_commands.h"
 #include "ui/cli/src/command_line/view_opens.h"
 #include "ui/cli/src/databases/db_pane.h"

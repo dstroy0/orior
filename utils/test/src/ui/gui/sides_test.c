@@ -8,8 +8,8 @@
 // A rest on the icon of another side tool shows its pane as a preview. The pointer that leaves the side_menu and the
 // pane takes the preview back, and a press on the icon makes the pane stay. A pane comes in from all its way gone on
 // its slide, and a pane that collapses goes over its slide on the ease. Its width stays known until the slide ends
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/sides.h"
+#include "window/block.h"
+#include "window/sides.h"
 #include "../../../../../ui/gui/src/window.h"
 #include "../cli/cli_check.h"
 

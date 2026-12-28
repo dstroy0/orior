@@ -4,8 +4,8 @@
 // stored text with a view on it. Also the panel that shows one or two of them, and the place each window starts from
 #ifndef TERMINAL_TABS_H
 #define TERMINAL_TABS_H
-#include "../../program/command_line/commands.h"
-#include "../../program/machine/state.h"
+#include "program/command_line/commands.h"
+#include "program/machine/state.h"
 #include "shells.h"
 #include "xterm.h"
 

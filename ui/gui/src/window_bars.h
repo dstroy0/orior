@@ -5,7 +5,7 @@
 // gives the numbers of what scrolls to each call, and it moves the view itself (window_bars.c)
 #ifndef GUI_WINDOW_BARS_H
 #define GUI_WINDOW_BARS_H
-#include "../../../includes/window/scrollbar.h"
+#include "window/scrollbar.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct WindowBarsCfg WindowBarsCfg;

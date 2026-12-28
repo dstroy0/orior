@@ -10,9 +10,9 @@
 // The first crossing goes into bytes that the program pinned, and the second into bytes that no call pinned. The host
 // reads its own fill after each refusal, and again once the device is idle. A third crossing has no launch before
 // it. It must bring back the whole pattern
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/platform/platform_device.h"
-#include "../../../../includes/platform/platform_places.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
+#include "platform/platform_places.h"
 
 #include "memoria_operor/memoria_operor.h"
 

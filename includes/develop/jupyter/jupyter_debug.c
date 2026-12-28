@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // jupyter_debug.c: a kernel's next run of a file's code, made ready for the debugger under that file's name. From the
 // first ask, debugpy listens in the kernel's process.
-#include "../../base/job_ring/job_ring.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/job_ring/job_ring.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "jupyter_internal.h"

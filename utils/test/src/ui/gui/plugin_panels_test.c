@@ -9,7 +9,7 @@
 // number. A press on a row of no command sends nothing.
 // A press on a field gives the pane the keys, text typed goes into the field, and Escape lets the keys go. The panels'
 // end leaves none
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/command_line/pane_commands.h"
 #include "../../../../../ui/cli/src/scripts/scripts.h"
 #include "../../../../../ui/gui/src/plugin_panels.h"

@@ -5,12 +5,12 @@
 // with its grade off and on. The mass of each body must equal the count of the voxels that carry its peak as their
 // label. The signum of the bodies, the labels, the positive words and the level code must equal the signum of its
 // case, the answer that the device path gives
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/max_tree/max_tree.h"
 
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the most voxels of a case, and the most bodies that a case holds

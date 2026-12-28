@@ -15,7 +15,7 @@
 // The root motion of a sprite moves an instance across. It moves between the frames and past the end of the loop, and
 // a scale of -1 turns the move round. The world keeps the sounds that each step plays. Last, a make comes at the end of
 // a limb, or at the contact of a collision
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

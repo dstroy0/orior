@@ -3,7 +3,7 @@
 // r2d_text_test.c: the check of the texts that r2d has open. Each write gives the text that it must, one undo takes a
 // step back whole, and one redo puts it in again. The file on the disk stays as it is until a save, and a change by
 // another program loses no edit
-#include "../../../../../includes/base/system_calls/query_internal.h"
+#include "base/system_calls/query_internal.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_text.h"
 #include "../cli/cli_check.h"

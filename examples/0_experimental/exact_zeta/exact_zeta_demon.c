@@ -38,8 +38,8 @@
  * @note It sits in 0_experimental, and is an entry in the workbook of analytic number theory, on its rail. It proves
  *       nothing. It reads which curves of the zeros their gaps alone draw, and which only their order draws.
  */
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_machine.h"
 #include "zeta_shuffle.h"

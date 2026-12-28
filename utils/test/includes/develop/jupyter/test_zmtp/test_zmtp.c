@@ -16,11 +16,11 @@
 // The socket is a stand-in. Its reads give the bytes that a case lays out, and fail past them or at the read that a
 // case names. Its writes record what goes out, and fail at the write that a case names. Its connection goes or fails
 // as a case names. The pool's temporary cells refuse the one that a case names
-#include "includes/base/pool/pool.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/base/system_calls/command_line_base_calls.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "includes/develop/jupyter/zmtp.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

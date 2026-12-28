@@ -3,7 +3,7 @@
 #ifndef FACES_H
 #define FACES_H
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../src/cu/engine/engine.h"
 
 #ifdef __cplusplus

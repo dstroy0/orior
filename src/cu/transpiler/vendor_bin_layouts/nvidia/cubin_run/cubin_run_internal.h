@@ -5,8 +5,8 @@
 // carrier maintains through a round, and the functions one module reads from another.
 #ifndef CUBIN_RUN_INTERNAL_H
 #define CUBIN_RUN_INTERNAL_H
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform_device.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform_device.h"
 #include "../cubin_safe.h"
 #include "../cubin_write.h"
 #include "../sass_assemble.h"

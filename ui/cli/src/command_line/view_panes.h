@@ -5,7 +5,7 @@
 // (view_panes.c)
 #ifndef CLI_VIEW_PANES_H
 #define CLI_VIEW_PANES_H
-#include "../../../../includes/window/side_menu.h"
+#include "window/side_menu.h"
 #include "embed_dispatch_layout.h"
 #include "view_commands.h"
 

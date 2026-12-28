@@ -7,9 +7,9 @@
 // double_fields_merge on the same words. The lanes are the edges of a double, every field at its least and max,
 // and drawn words; a merge's request carries words past every mask: the masking is tested as well. The test is
 // one job on the device's tessera daemon.
-#include "../../../../../../../includes/base/exact_types/integerfloats/double_fields/double_fields.h"
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "base/exact_types/integerfloats/double_fields/double_fields.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"

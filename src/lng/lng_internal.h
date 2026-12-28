@@ -5,8 +5,8 @@
 #ifndef LNG_INTERNAL_H
 #define LNG_INTERNAL_H
 #include "../../includes/file_defs/klang/klang.h"
-#include "../../includes/platform/platform.h"
-#include "../../includes/text/parsers/who.h"
+#include "platform/platform.h"
+#include "text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "lng.h"
 #include "memoria_operor/memoria_operor.h"
@@ -15,7 +15,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include "../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 // each operator a table names apart and the operator C writes for it

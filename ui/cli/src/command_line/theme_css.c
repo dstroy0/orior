@@ -3,8 +3,8 @@
 // theme_css.c: the colors of the window as CSS, and a theme read back from them (theme_css.h)
 #include "theme_css.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

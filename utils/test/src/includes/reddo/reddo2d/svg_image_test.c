@@ -5,7 +5,7 @@
 // preserveAspectRatio places it in its viewport. A pixelated image takes the nearest pixel, and a smooth one mixes the
 // pixels round each place. An image with no raster, a data url of another type, and base64 that does not read are
 // each a refusal
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../ui/cli/cli_check.h"
 #include "svg_reach_check.h"

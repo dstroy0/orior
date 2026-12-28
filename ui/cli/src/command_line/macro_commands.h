@@ -5,7 +5,7 @@
 #ifndef CLI_MACRO_COMMANDS_H
 #define CLI_MACRO_COMMANDS_H
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/machine/state.h"
+#include "program/machine/state.h"
 #include "view_commands.h"
 
 // the max bytes of a macro, its last zero among them

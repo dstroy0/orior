@@ -8,11 +8,11 @@
 // files that the entries work in. Stand-ins also take the place of the run's start and end, its runs and records, and
 // the pool's cells. The clock steps the same span each read, and so each entry's time is exact. The tree is a folder of
 // the case, and the host's header lands there
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/runs/retention_internal.h"
-#include "includes/file_defs/qry/writer/qry_writer_internal.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "file_defs/qry/writer/qry_writer_internal.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

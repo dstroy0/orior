@@ -4,7 +4,7 @@
 // or keeps state. The contracts are in khw_learn_internal.h and form_fields.h
 #include "form_fields.h"
 #include "../../../../../../includes/file_defs/khw/khw_write/khw_write.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "frames_wide.h"
 #include "lines_written.h"

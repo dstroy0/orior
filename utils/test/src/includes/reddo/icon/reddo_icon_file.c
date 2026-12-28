@@ -3,11 +3,11 @@
 // reddo_icon_file.c: the write of the icon file of reddo. The writer of the run puts it into the folder it runs in. The
 // file reddo.ico has the prism that the windows of reddo show, at every size at which the system shows an icon
 // (formats/ico/ico_write.h)
-#include "../../../../../../includes/base/pool/pool.h"
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/formats/ico/ico_write.h"
-#include "../../../../../../includes/platform/owners.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/pool/pool.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "formats/ico/ico_write.h"
+#include "platform/owners.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/icon/reddo_icon.h"
 
 // the sizes the file has, the system's own from the list's smallest to the largest it shows

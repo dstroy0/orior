@@ -4,8 +4,8 @@ Arto compresses a source into its crystal, `.kcr`, and writes the source back fr
 
 There are two builds:
 
-- `ui/arto/build_arto.sh` builds the host program, `build/arto/arto.exe`.
-- `ui/arto/build_arto_device.sh` builds the program that codes on the GPU, `build/arto_device/arto.exe`.
+- `deps/arto/ui/arto/build_arto.sh` builds the host program, `build/arto/arto.exe`.
+- `deps/arto/ui/arto/build_arto_device.sh` builds the program that codes on the GPU, `build/arto_device/arto.exe`.
 
 The two builds write the same crystal from the same source.
 

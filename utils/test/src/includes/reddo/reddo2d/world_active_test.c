@@ -7,7 +7,7 @@
 // The create event of an instance waits until the instance is active for the first time. An instance that never was
 // active ends with no destroy event. `number` counts the active instances alone. A rule that names an object reaches
 // its active instances, and a rule that writes `active_self` reaches each of them
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

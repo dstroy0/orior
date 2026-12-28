@@ -6,7 +6,7 @@
 // Each thing of the game has the same pixels in both views, moved by the way from one view to the other. The view of
 // the editor also shows an instance outside the view of the game. The lights example draws with both views. Last, the
 // runner takes room for the light of each set of rendering layers that its game names
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/runner.h"
 #include "../../../ui/cli/cli_check.h"

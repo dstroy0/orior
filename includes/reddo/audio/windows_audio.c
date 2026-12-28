@@ -15,7 +15,7 @@
 #include <mmdeviceapi.h>
 #include <windows.h>
 
-#include "../../platform/windows/platform_windows.h"
+#include "platform/windows/platform_windows.h"
 
 // The length of the buffer of the output, 20 ms in units of 100 ns. Then the longest wait for the event of the
 // output, after which the thread reads the word that stops it

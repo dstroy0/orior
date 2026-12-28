@@ -13,7 +13,7 @@
 // that got the hang up and still runs TERMINAL_HANG_UP_MS later (shells.c).
 #ifndef TERMINAL_SHELLS_H
 #define TERMINAL_SHELLS_H
-#include "../../base/system_calls/system_calls.h"
+#include "base/system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 #include "verba_scribo/verba_linea.h"
 #include "xterm.h"

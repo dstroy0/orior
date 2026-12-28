@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // memory_operands.c: the memory operand of an instruction, read off the text of the compiler's listing. Also the runs
 // of bits that a memory class holds its operands in, learned over its instructions (sass_listing_seeds_internal.h)
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"

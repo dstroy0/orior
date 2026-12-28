@@ -12,11 +12,11 @@
 // and wakes the view's thread. That thread's step takes the answer into the grid, or opens the ask where the run
 // confirms first. It gives the run's cells back
 #include "db_pane.h"
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/text/typed.h"
+#include "base/job_ring/job_ring.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "text/typed.h"
 #include "db_grid.h"
 #include "db_internal.h"
 #include "sql.h"

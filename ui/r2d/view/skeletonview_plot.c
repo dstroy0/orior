@@ -10,7 +10,7 @@
 // scales them in time, as in Spine
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // whether the square of `reach` pixels each side of the frame and the value `at` of the plot holds the place of `work`
 static int plot_square_holds(const SkeletonviewCtx *args, const float *at, int reach)

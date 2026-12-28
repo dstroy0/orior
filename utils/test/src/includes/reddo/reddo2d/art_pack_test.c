@@ -6,7 +6,7 @@
 //
 // Images of many sizes go on their pages with their padding between them, each pixel at its place. An image with no
 // covered pixel keeps one clear pixel. A refusal of a draw or of a page ends the pack, and each cell goes back
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/art_pack.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"

@@ -4,13 +4,13 @@
 // within the tree. Also the values of an environment that they give, the private file's over the shared file's, and
 // `$shared` under the environment's own. Then whether an environment checks the peer's certificate. Last, the reader's
 // private file made
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/json_tree/json_tree.h"
 #include "requests_internal.h"
 
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the bytes that the call takes a values' pool with, and that it writes a value as JSON in
 #define CLI_REQUESTS_OBJECT_CAPACITY (1ULL << 20u)

@@ -60,12 +60,12 @@
 #if !defined(_WIN32)
 // setenv and unsetenv are POSIX, outside strict C11
 #endif
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/overseer/overseer.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel.h"
 
-#include "../../../../../../../includes/file_defs/table_text/table_text.h"
+#include "file_defs/table_text/table_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

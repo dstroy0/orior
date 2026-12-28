@@ -6,7 +6,7 @@
 // Each call of the contexts tests the marks of the places that Values.lean says it reads.
 //
 //     utils/test/includes/codecs/kcr/kcr_values_check.sh
-#include "../../../../../includes/codecs/kcr/kcr_strip.h"
+#include "codecs/kcr/kcr_strip.h"
 
 #define CHECK_MOST 700000u
 #define CHECK_VALUES 4096u
@@ -107,7 +107,7 @@ static void check_head_value(KcrRange *range, KcrModel *model, KcrApm *apm, cons
 #define kcr_strip_contexts check_contexts
 #define kcr_strip_value check_strip_value
 #define kcr_head_value check_head_value
-#include "../../../../../includes/codecs/kcr/compression_context.c"
+#include "codecs/kcr/compression_context.c"
 #undef kcr_strip_row_found
 #undef kcr_strip_contexts
 #undef kcr_strip_value

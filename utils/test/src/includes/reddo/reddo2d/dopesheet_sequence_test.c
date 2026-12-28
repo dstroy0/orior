@@ -3,7 +3,7 @@
 // dopesheet_sequence_test.c: the check of the sequence keys of an attachment. A key takes the place of the key at its
 // frame, and a key at another frame goes in. A key names a skin that is not `default`, and it leaves seconds of 0 out.
 // A mode that plays with no seconds, and an attachment with no sequence, key nothing
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../ui/cli/cli_check.h"
 

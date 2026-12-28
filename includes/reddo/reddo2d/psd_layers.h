@@ -14,7 +14,7 @@
 // pixel (psd_layers.c)
 #ifndef REDDO2D_PSD_LAYERS_H
 #define REDDO2D_PSD_LAYERS_H
-#include "../../formats/psd/psd_read.h"
+#include "formats/psd/psd_read.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"
 #include "skeleton.h"

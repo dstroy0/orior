@@ -16,7 +16,7 @@
 // has no place or no size for the head, the box of the setup pose gives both.
 //
 // Import PSD goes the same way (psd_import.h). Its images come from the layers of the file, and it has no atlas
-#include "../../includes/formats/psd/psd_read.h"
+#include "formats/psd/psd_read.h"
 #include "../../includes/reddo/reddo2d/answer.h"
 #include "../../includes/reddo/reddo2d/art.h"
 #include "../../includes/reddo/reddo2d/import_record.h"

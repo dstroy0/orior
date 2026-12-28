@@ -56,10 +56,10 @@
  *       the grader shares them, and does not compute them again and hope.
  */
 
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 
-#include "../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "verba_scribo/verba_linea.h"
 
 #define DEGREE_CEILING 10

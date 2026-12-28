@@ -14,13 +14,13 @@
 // The call sets out the rows again only as the answers, the open groups, the displayed answer, the checked boxes or the
 // compare change. A send runs on a worker of its own. The worker passes the answers that it read to the view's thread
 // through one word and a wake, and the step takes them in.
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line.h"
+#include "text/document/document.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_atomic.h"
 #include "embed_types.h"

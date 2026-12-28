@@ -19,7 +19,7 @@
 
 #include <limits.h>
 
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "rank_internal.h"
 #include "rank_mass.h"
@@ -27,7 +27,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "../../../../../src/cu/engine/engine.h"
 
 // the elements of a structure, in the order of the sift's table, and the hydrogen among them

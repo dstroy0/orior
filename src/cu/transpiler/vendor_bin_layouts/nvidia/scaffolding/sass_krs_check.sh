@@ -15,12 +15,12 @@ set -u
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
+source "$TOP/includes/build_sources.sh"
 # the program is a program of the platform: it links the process stage, the pool, the system calls and the carcer
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
-CODEGEN_CU_2="$TOP/includes/text/parsers"
+CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
 CUBIN="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
 OUT="$TOP/build/sass_krs_check"
 mkdir -p "$OUT"

@@ -5,9 +5,9 @@
 // the units of the pose, one unit to a pixel of the frame
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "../r2d_text.h"
 
 // the view laid out from its rectangle, the zoom of the window and what the editor shows

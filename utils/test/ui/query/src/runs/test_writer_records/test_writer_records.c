@@ -7,12 +7,12 @@
 // Stand-ins take this process's membership of a run and the member's calls into the run's ring. The ring is records
 // that the case puts, each with its CRC. A finished .qry is a file of such records that the tree's own reader maps.
 // The pool's guard refuses its cells in turn where a case asks
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/file_defs/qry/qry_read.h"
-#include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "file_defs/qry/qry_read.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the steps taken, each a word after a space

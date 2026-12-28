@@ -26,8 +26,8 @@
 // the cell gives each table its place (rules.c)
 #ifndef REDDO2D_RULES_H
 #define REDDO2D_RULES_H
-#include "../../platform/platform.h"
-#include "../../program/bundle/bundled_file.h"
+#include "platform/platform.h"
+#include "program/bundle/bundled_file.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"
 #include "reddo2d.h"

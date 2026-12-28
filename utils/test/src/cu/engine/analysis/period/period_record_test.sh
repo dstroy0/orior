@@ -6,17 +6,16 @@ set -u
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../../.." && pwd)"
 MODULE="$TOP/src/cu/engine/analysis/period"
-PERIOD="$TOP/includes/compute/period"
+PERIOD="$TOP/deps/arto/includes/compute/period"
 CYCLE="$TOP/src/cu/engine/analysis/cycle"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
-LSTAR_PARSER="$TOP/includes/text/parsers"
+LSTAR_PARSER="$TOP/deps/base/includes/text/parsers"
 KEYMATH="$TOP/src/cu/engine/analysis/keymath"
 KEY_SCHEDULE="$TOP/src/cu/engine/analysis/key_schedule"
-NO_ROUNDING="$TOP/includes/base/exact_types/integers"
-EXACT_RECORD="$TOP/includes/base/exact_types/integers/exact_record"
+NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
+EXACT_RECORD="$TOP/deps/base/includes/base/exact_types/integers/exact_record"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
 build_stamp period_record_test
@@ -64,8 +63,8 @@ exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 # The ruleset reader reads the blob of a ruleset through the member reader of a query file, as the engine does
 shared_objects_built SHARED_WORDS "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
-    "$PERIOD/period.c" "$CYCLE/cycle.c" "$EXACT_RECORD/exact_record.c" "$TOP/includes/file_defs/qry/writer"/*.c "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/file_defs/ksg/ksg_writing.c" \
-    "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" || exit 1
+    "$PERIOD/period.c" "$CYCLE/cycle.c" "$EXACT_RECORD/exact_record.c" "$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/base/includes/file_defs/ksg/ksg_writing.c" \
+    "${PLATFORM_QRY_RUN[@]}" "$TOP/deps/base/includes/file_defs/qry/qry_read.c" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # the test is a job on the device's tessera daemon, built beside it
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1

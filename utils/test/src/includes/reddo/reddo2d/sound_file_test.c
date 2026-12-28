@@ -6,11 +6,11 @@
 //
 // The read of a sound file takes each of them at the rate of the mixer. It gives back each cell that it takes. A cut
 // file reads or refuses, and a text of another format refuses
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/codecs/base64/base64.h"
-#include "../../../../../../includes/formats/mp3/mp3.h"
-#include "../../../../../../includes/formats/ogg/ogg.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "codecs/base64/base64.h"
+#include "formats/mp3/mp3.h"
+#include "formats/ogg/ogg.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/sound_file.h"
 #include "../../../ui/cli/cli_check.h"
 #include "sound_samples.h"

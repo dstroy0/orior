@@ -7,7 +7,7 @@
 // A viewBox maps into its viewport as preserveAspectRatio gives. A chain finds its group, and an id finds its element.
 // An href that names nothing, a `use` inside what it names, and an id or a name that comes twice are refusals. So are a
 // chain past its bound, a size below 0, a bad viewBox, and a table with no room
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../ui/cli/cli_check.h"
 

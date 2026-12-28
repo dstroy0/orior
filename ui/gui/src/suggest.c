@@ -3,9 +3,9 @@
 // suggest.c: the completion panel, its rows as the panels over the editor rank them, read where they are
 #include "suggest.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/text/text.h"
-#include "../../../includes/window/frame.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/text.h"
+#include "window/frame.h"
 
 // The completion of the program. It keeps the rows that the panels gave last, and the panel shown (EMBED_NULL for
 // none). It also keeps the rectangles of the list, its rows and the detail pane that the call drew last

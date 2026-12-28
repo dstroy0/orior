@@ -4,8 +4,8 @@
 // column, the map shows only within the column, and nothing of it shows past the editor's right edge. A press past the
 // column's edge misses the map, and a press within it lands. The column whole shows the overview side_menu at the
 // map's right
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
+#include "window/block.h"
+#include "window/frame.h"
 #include "../../../../../ui/gui/src/minimap.h"
 #include "../cli/cli_check.h"
 

@@ -5,7 +5,7 @@
 // a press on a file selects it. A double press opens the file (projectview.c)
 #ifndef R2D_PROJECTVIEW_H
 #define R2D_PROJECTVIEW_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // What a hit answers on a row of the Project, with its place added. The rows are past Clear and the rows of the
 // Console, and before R2D_PANEL_SPACES (viewpanels.h)

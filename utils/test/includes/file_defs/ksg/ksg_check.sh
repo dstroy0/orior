@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds ksg_check and holds a file's seal (includes/file_defs/ksg) to what ksg.h says it is: its folded root
+# Builds ksg_check and holds a file's seal (deps/base/includes/file_defs/ksg) to what ksg.h says it is: its folded root
 # against RFC 6962's root of its leaves, pieces of every size, one changed line, no bytes, and a long line. The
 # compiler is CC where it is set, else cc.
 #
@@ -13,13 +13,12 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/ksg"
 mkdir -p "$OUT"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 # the script would otherwise run a program that an earlier build made under the other name, with or without .exe
 rm -f "$OUT/ksg_check" "$OUT/ksg_check.exe" "$OUT/ksg" "$OUT/ksg.exe"
 
 "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra -o "$OUT/ksg_check" "$HERE/ksg_check.c" \
-    "$TOP/includes/file_defs/ksg/ksg_seal.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+    "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 "$OUT/ksg_check" || exit 1
 
 # the ksg program on the tree's sm_86.gsm: sealed, checked, a relation on line 5 changed and named, and checked once more as
@@ -28,10 +27,10 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) RANDOMNESS=(-lbcrypt) ;;
     *) RANDOMNESS=() ;;
 esac
-"${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -o "$OUT/ksg" "$TOP/includes/file_defs/ksg/ksg.c" \
-    "$TOP/includes/file_defs/ksg/ksg_approvals.c" "$TOP/includes/file_defs/ksg/ksa.c" \
-    "$TOP/includes/file_defs/ksg/ksg_seal.c" "$TOP/includes/codecs/ed25519/ed25519.c" \
-    "$TOP/includes/codecs/sha512/sha512.c" \
+"${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -o "$OUT/ksg" "$TOP/deps/base/includes/file_defs/ksg/ksg.c" \
+    "$TOP/deps/base/includes/file_defs/ksg/ksg_approvals.c" "$TOP/deps/base/includes/file_defs/ksg/ksa.c" \
+    "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/base/includes/codecs/ed25519/ed25519.c" \
+    "$TOP/deps/base/includes/codecs/sha512/sha512.c" \
     "${RANDOMNESS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 TRIAL="$OUT/trial"
 rm -rf "$TRIAL"

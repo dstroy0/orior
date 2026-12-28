@@ -6,8 +6,8 @@
 // JSON array of "path:line" texts, each line from 1. The next start reads them back (bookmarks.c)
 #ifndef CLI_BOOKMARKS_H
 #define CLI_BOOKMARKS_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/program/machine/state.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/machine/state.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliBookmarksCfg CliBookmarksCfg;

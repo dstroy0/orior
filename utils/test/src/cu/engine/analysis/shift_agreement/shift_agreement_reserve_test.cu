@@ -3,7 +3,7 @@
 // shift_agreement_reserve_bytes against sums worked by hand from the layout. They are the six cells of the
 // words and the volumes, and the cells of the root and negation tables. Each holds its payload rounded up to the grain
 // of 8 bytes, and 16 bytes of header and owner word. The test is host arithmetic and touches no device.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 
 typedef struct

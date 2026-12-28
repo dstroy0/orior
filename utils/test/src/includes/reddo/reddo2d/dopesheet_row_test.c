@@ -3,7 +3,7 @@
 // dopesheet_row_test.c: the check of the rows of the Dopesheet that go under a bone. The keys of a `slot`, of its
 // attachments and of a constraint go under their bone, each with its own row. An event and the draw order come last,
 // and the caller can give the order of the bones
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet_row.h"
 #include "../../../ui/cli/cli_check.h"
 

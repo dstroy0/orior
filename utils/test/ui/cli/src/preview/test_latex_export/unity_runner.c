@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/editor/view.h"
-#include "includes/formats/pdf/pdf.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/messages/messages.h"
+#include "formats/pdf/pdf.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "ui/cli/src/preview/latex_export.h"
 #include "unity.h"

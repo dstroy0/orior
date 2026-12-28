@@ -6,7 +6,7 @@
 // search.
 //
 // Last, each instance takes from its object each value that its line does not give
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

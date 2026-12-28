@@ -9,7 +9,7 @@
 // test_shape.c: structural search: an expression placeholder matches a whole call and writes its text back, a name
 // placeholder matches one name, statements match past spaces and comments, and a last expression takes the rest of its
 // statement
-#include "includes/text/edits.h"
+#include "text/edits.h"
 #include "ui/cli/src/code/shape_internal.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

@@ -8,8 +8,8 @@
 // refusals: an axis of the frames, a period of 0, and a period past the axis.
 //
 //     utils/test/includes/compute/instrument/noise_catalog/noise_periodic_test.sh
-#include "../../../../../../includes/compute/instrument/noise_catalog/noise_periodic.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "compute/instrument/noise_catalog/noise_periodic.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 unsigned long long program_pool_bytes(int count, char **words)

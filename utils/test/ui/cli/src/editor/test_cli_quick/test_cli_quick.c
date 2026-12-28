@@ -16,7 +16,7 @@
 // chosen where it is stationary
 #include "includes/develop/code/symbols.h"
 #include "includes/develop/editor/view.h"
-#include "includes/program/command_line/commands.h"
+#include "program/command_line/commands.h"
 #include "ui/cli/src/editor/quick.h"
 #include "ui/cli/src/machine/recent.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

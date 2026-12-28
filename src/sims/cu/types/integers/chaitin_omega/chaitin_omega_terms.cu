@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_terms.cu: terms: the count of terms, a term from its rank, and the reduction of a term
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
 #include "memoria_operor/memoria_operor.h"

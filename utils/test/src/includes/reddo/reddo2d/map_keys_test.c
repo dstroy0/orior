@@ -4,7 +4,7 @@
 // gives has its value and the bytes of its removal. A key that the file does not give has the place of its write. The
 // layers count in the order of the read, through a group. Each layer has its bytes, and its place among the layers
 // with the same parent. The places count from the first byte of the file, a byte order mark too
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map.h"
 #include "../../../ui/cli/cli_check.h"
 

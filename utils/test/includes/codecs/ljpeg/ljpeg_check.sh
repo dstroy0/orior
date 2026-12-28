@@ -11,9 +11,9 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/ljpeg_check"
 mkdir -p "$OUT"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
-    "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/ljpeg_check" "$HERE/ljpeg_check.c" "$TOP/includes/codecs/ljpeg/ljpeg.c" \
+    "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/ljpeg_check" "$HERE/ljpeg_check.c" "$TOP/deps/base/includes/codecs/ljpeg/ljpeg.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: ljpeg_check did not compile"; exit 2; }
 "$OUT/ljpeg_check"

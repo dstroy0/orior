@@ -6,8 +6,8 @@
 // while a field has the keys
 #include "plugin_panels.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/text/text.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/text.h"
 #include "../../cli/src/command_line/pane_commands.h"
 #include "../../cli/src/scripts/scripts.h"
 

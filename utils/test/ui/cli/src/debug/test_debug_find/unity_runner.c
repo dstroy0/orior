@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/executables/executables.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/debug/debug_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

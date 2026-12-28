@@ -4,8 +4,8 @@
 // word `rows` the program prints the table in the Lean's own words instead. noise_catalog_check.py then compares that
 // text with Catalog.lean, row for row. The cases of the readers close it: the page, the depths, the step, the ranks,
 // the clips and the impulses
-#include "../../../../../../includes/compute/instrument/noise_catalog/noise_catalog.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "compute/instrument/noise_catalog/noise_catalog.h"
+#include "platform/platform.h"
 
 #define TEST_FRAMES 3u
 #define TEST_ROWS 4u

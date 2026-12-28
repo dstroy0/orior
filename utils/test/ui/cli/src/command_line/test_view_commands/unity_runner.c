@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/saved_setting.h"
-#include "includes/text/messages/messages.h"
+#include "base/system_calls/query_internal.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/saved_setting.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/code/merge_view.h"
 #include "ui/cli/src/command_line/view_commands.h"
 #include "ui/cli/src/command_line/view_layout.h"

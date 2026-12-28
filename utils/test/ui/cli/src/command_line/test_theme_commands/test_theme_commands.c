@@ -6,15 +6,15 @@
 //
 // The clipboard, the PNG reader and the folder of the settings are stand-ins. The settings go into a folder of the
 // test, and no case writes the settings of the reader
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/base/system_calls/system_calls.h"
-#include "includes/formats/png/png.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/program/command_line/saved_setting.h"
-#include "includes/program/machine/settings.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/reply.h"
-#include "includes/window/palette.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/system_calls.h"
+#include "formats/png/png.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/saved_setting.h"
+#include "program/machine/settings.h"
+#include "text/messages/messages.h"
+#include "text/reply.h"
+#include "window/palette.h"
 #include "ui/cli/src/command_line/theme_commands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

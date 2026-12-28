@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // toolchains_path.c: the tree whose own tools come first, and its environment. Also the PATH's folders as the program
 // reads them, the PATH that every step runs with, and a folder added to the reader's own PATH
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/job_ring/job_ring.h"
-#include "../../base/pool/pool.h"
-#include "../../base/system_calls/command_line_base_calls.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/text.h"
 #include "toolchains_internal.h"
 
 // how long the login shell gets to report its PATH, in milliseconds

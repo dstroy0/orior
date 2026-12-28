@@ -5,8 +5,8 @@
 // function, the round, and the value. The value is the bits in hex, an integer in decimal, or the word nan for a NaN.
 // No input takes a function into a conversion that the C leaves undefined. Each line goes out through the platform's
 // line, as the checkers of examples/cell_tracking write theirs
-#include "includes/base/arith/arith.h"
-#include "includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 
 // the rounds, each a set of inputs
 #define MATCH_ROUNDS 600u

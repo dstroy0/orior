@@ -5,7 +5,7 @@
 // and a folder that is no project go to the caller.
 //
 // The project under build/unity_samples gives a sprite by its guid too. A project that is not there has no check
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/unity_project.h"
 #include "../../../ui/cli/cli_check.h"
 

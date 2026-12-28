@@ -22,28 +22,28 @@ CHECKS="$(cd "${ORIOR_CHECKS:-$HERE}" && pwd)" || exit 1
 CHECKS_RUN="${ORIOR_CHECKS_RUN:-gui_test}"
 CLI_CHECKS="$TOP/utils/test/src/ui/cli"
 WINDOW="$TOP/ui/gui/src"
-VIEW=("$TOP/includes/base/arith" "$TOP/includes/text/utf8" "$TOP/includes/develop/coverage" "$TOP/includes/graphics/font" "$TOP/includes/graphics/raster" "$TOP/includes/graphics/frame_buffer" "$TOP/includes/graphics/glass" "$TOP/includes/window" "$TOP/includes/graphics/compositor" "$TOP/includes/graphics/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d")
+VIEW=("$TOP/deps/base/includes/base/arith" "$TOP/deps/base/includes/text/utf8" "$TOP/includes/develop/coverage" "$TOP/deps/base/includes/graphics/font" "$TOP/deps/base/includes/graphics/raster" "$TOP/deps/window/includes/graphics/frame_buffer" "$TOP/deps/window/includes/graphics/glass" "$TOP/deps/window/includes/window" "$TOP/deps/window/includes/graphics/compositor" "$TOP/deps/window/includes/graphics/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d")
 CC="${CC:-clang}"
 
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
 case "$(uname -s)" in
-    MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
-                          BODY_PADS="$TOP/includes/platform/windows/windows_pad.c"
+    MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/deps/window/includes/platform/windows/windows_window.c"
+                          BODY_PADS="$TOP/deps/window/includes/platform/windows/windows_pad.c"
                           BODY_AUDIO="$TOP/includes/reddo/audio/windows_audio.c"
                           LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid -lhid) ;;
     # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
-    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
-            BODY_PADS="$TOP/includes/platform/posix/macos/macos_pad.c"
+    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/deps/window/includes/platform/posix/macos/macos_window.c"
+            BODY_PADS="$TOP/deps/window/includes/platform/posix/macos/macos_pad.c"
             BODY_AUDIO="$TOP/includes/reddo/audio/macos_audio.c"
             LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
                        -framework CoreServices -framework Security -framework IOKit -framework AudioToolbox -framework CoreAudio) ;;
     # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
     # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
     # entry, and the check defines program_main
-    *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
-       BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
-       BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"
-       BODY_PADS="$TOP/includes/platform/posix/linux/linux_pad.c"
+    *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/deps/window/includes/platform/posix/linux/x11_window.c"
+       BODY_CLIENT="$TOP/deps/window/includes/platform/posix/linux/x11_wire.c"
+       BODY_REQUESTS="$TOP/deps/window/includes/platform/posix/linux/x11_wire_requests.c"
+       BODY_PADS="$TOP/deps/window/includes/platform/posix/linux/linux_pad.c"
        BODY_AUDIO="$TOP/includes/reddo/audio/linux_audio.c"; LIBRARIES=(-nostdlib -static) ;;
 esac
 if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
@@ -70,8 +70,8 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/deps/embedded_types/inclu
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(THEME_IMAGE,1u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)')
 
 source "$HERE/../sanitized.sh"
-source "$TOP/includes/program/build_parts/lto_words.sh"
-source "$TOP/includes/program/build_parts/compile_objects.sh"
+source "$TOP/deps/base/includes/program/build_parts/lto_words.sh"
+source "$TOP/deps/base/includes/program/build_parts/compile_objects.sh"
 # ORIOR_COVERAGE=1 builds the checks for the scan, as ui/cli/build.sh builds its own objects for it. Each module
 # compiles with the counters of gcov, into build/gui_test-coverage. Each check links the library that build.sh
 # builds for coverage, which holds the runtime of the counters, linux_gcov.c, on Linux. No object is bitcode, as gcov
@@ -98,7 +98,7 @@ mkdir -p "$RUN"
 PROGRAM_BUNDLE=()
 BUNDLED_PROGRAM="$TOP/ui/${ORIOR_CHECKS_PROGRAM:-}"
 if [ -n "${ORIOR_CHECKS_PROGRAM:-}" ] && [ -f "$BUNDLED_PROGRAM/commands.json" ]; then
-    source "$TOP/includes/program/build_parts/library.sh"
+    source "$TOP/deps/base/includes/program/build_parts/library.sh"
     source "$TOP/ui/program_sources.sh"
     LIBRARY_FILES=(--files rulesets .rrs "$TOP/includes/reddo/reddo2d/rulesets")
     PROGRAM_BUNDLE=("$RUN/${ORIOR_CHECKS_PROGRAM}_bundled.c")

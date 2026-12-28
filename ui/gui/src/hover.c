@@ -3,8 +3,8 @@
 // hover.c: the hover panel, its box positioned under its word as the panels over the editor carry it
 #include "hover.h"
 
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/window/frame.h"
+#include "base/system_calls/command_line_base.h"
+#include "window/frame.h"
 
 // The hover of the program. It keeps the panel that the panels gave last, and the panel shown (EMBED_NULL for none). It
 // also keeps the rectangle of the box that the call drew last

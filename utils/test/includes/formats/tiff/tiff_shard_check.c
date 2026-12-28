@@ -14,9 +14,9 @@
 // after the tiles. Without derived overviews it holds none, and the file still comes back.
 //
 //     utils/test/includes/formats/tiff/tiff_shard_check.sh
-#include "../../../../../includes/codecs/inflate/inflate.h"
-#include "../../../../../includes/formats/tiff/tiff.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/inflate/inflate.h"
+#include "formats/tiff/tiff.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_FILE_BYTES 65536u

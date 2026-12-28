@@ -10,8 +10,8 @@
 // On X11 the check opens a window and sends key events to it from a connection of its own. A key that stays down comes
 // as its press and as presses with their repeat, and its release comes by its bare name. With no display, and on
 // macOS, the check has no window to open, and checks nothing
-#include "../../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../../includes/window/system.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "window/system.h"
 #include "../cli/cli_check.h"
 
 #if defined(_WIN32) || defined(__linux__)
@@ -404,7 +404,7 @@ int program_main(int word_count, char **words)
     return cli_on_check();
 }
 #elif defined(__linux__)
-#include "../../../../../includes/platform/posix/linux/x11_wire.h"
+#include "platform/posix/linux/x11_wire.h"
 
 // the keysyms of the keys that the check sends
 #define CHECK_KEYSYM_LEFT 0xff51u

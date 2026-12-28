@@ -7,7 +7,7 @@
 #include "command_job.h"
 
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
+#include "program/command_line/command_line.h"
 
 static char s_key[LABEL_MAX_LEN];
 static int s_keyed;

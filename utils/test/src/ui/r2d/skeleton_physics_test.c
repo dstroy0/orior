@@ -3,7 +3,7 @@
 // skeleton_physics_test.c: the check of the physics of the viewport, with no editor. The checks Simulate and
 // Deterministic give the mode. The clock steps the springs until they are still, and stops. A fast forward gives one
 // physics for each way to a frame, and a reset key that a play passes brings its constraint to rest
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_physics.h"
 #include "../cli/cli_check.h"

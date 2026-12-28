@@ -5,8 +5,8 @@
 // status-reset change them, and the settings keep them. The window reads them and draws (view_layout.c)
 #ifndef CLI_VIEW_LAYOUT_H
 #define CLI_VIEW_LAYOUT_H
-#include "../../../../includes/program/machine/state.h"
-#include "../../../../includes/window/side_menu.h"
+#include "program/machine/state.h"
+#include "window/side_menu.h"
 #include "embed_dispatch_layout.h"
 #include "view_commands.h"
 

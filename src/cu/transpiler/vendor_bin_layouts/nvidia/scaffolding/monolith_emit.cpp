@@ -22,7 +22,7 @@
 // The listing is cuobjdump -sass -fun monolith of the build with MONOLITH_TAGGED 1.
 extern "C"
 {
-#include "../../../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "../sass_assemble.h"
 #include "../sass_machine.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -31,8 +31,8 @@ extern "C"
 #include "memoria_operor/memoria_operor.h"
 }
 
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../../../rmc/word_web.h"
 #include "sass_target.h"
 #include "target.h"

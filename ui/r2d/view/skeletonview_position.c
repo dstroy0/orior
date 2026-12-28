@@ -5,9 +5,9 @@
 // Ctrl a press passes the handle, and takes a knot or a handle of the path under it
 #include "skeletonview_internal.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/window/input_event.h"
-#include "../../../includes/window/work.h"
+#include "base/arith/arith.h"
+#include "window/input_event.h"
+#include "window/work.h"
 
 // the radius of the handle and the length of a dash, in pixels at the scale 100, and the most dashes of one line
 #define POSITION_RADIUS 5

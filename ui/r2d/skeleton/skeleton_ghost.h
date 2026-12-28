@@ -4,8 +4,8 @@
 // make the lines of Xray and Motion Vectors. They hold no state (skeleton_ghost.c)
 #ifndef R2D_SKELETON_GHOST_H
 #define R2D_SKELETON_GHOST_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../includes/graphics/raster/raster.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "graphics/raster/raster.h"
 #include "../../../includes/reddo/reddo2d/bake.h"
 #include "../sheets/sheets.h"
 #include "skeleton_sheet_key.h"

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_font_input.c: the inputs of a font program. The read takes input blocks and refuses a broken one. A kana input
 // commits each sign when it is whole, and a Hangul input composes syllables
-#include "includes/graphics/font/font_input.h"
-#include "includes/platform/owners.h"
+#include "graphics/font/font_input.h"
+#include "platform/owners.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static FontProgram s_program;

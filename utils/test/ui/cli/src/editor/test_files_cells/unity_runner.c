@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/text.h"
+#include "program/plugins/plugins.h"
+#include "text/text.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"

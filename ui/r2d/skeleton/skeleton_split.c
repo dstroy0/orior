@@ -3,7 +3,7 @@
 // skeleton_split.c: the number of bones that the pane of Split shows and takes
 #include "skeleton_split.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 
 // the least length that has a hundredth after the round
 #define SPLIT_LENGTH 0.005f

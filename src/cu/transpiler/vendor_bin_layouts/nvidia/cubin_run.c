@@ -106,14 +106,14 @@
 // The carrier reaches the driver by name and by its own entry points, and compiles nothing against the toolchain of its
 // vendor. Exit 0 where a line went out. Exit 2 where no writer of the run runs, or where the inputs, the machine or the
 // driver were out of reach.
-#include "../../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "../../../../../includes/compute/transpiler/transpiler_driver_events/transpiler_driver_events_calls.h"
-#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../includes/file_defs/table_text/table_text.h"
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
-#include "../../../../../includes/text/parsers/line_read.h"
-#include "../../../../../includes/text/parsers/who.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "file_defs/table_text/table_text.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
+#include "text/parsers/line_read.h"
+#include "text/parsers/who.h"
 #include "cubin_run/cubin_run_internal.h"
 #include "cubin_safe.h"
 #include "cubin_write.h"

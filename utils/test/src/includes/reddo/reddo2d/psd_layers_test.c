@@ -3,7 +3,7 @@
 // psd_layers_test.c: the check of the tags of a PSD file. Each file is a list of names from the top down, as Photoshop
 // shows its layers. A name after `>` begins a group, and `<` ends it. `-` hides a layer, and `^` is a layer that the
 // one under it clips
-#include "../../../../../../includes/formats/psd/psd.h"
+#include "formats/psd/psd.h"
 #include "../../../../../../includes/reddo/reddo2d/psd_layers.h"
 #include "../../../ui/cli/cli_check.h"
 

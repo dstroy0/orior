@@ -4,12 +4,12 @@
 // JSON's values are, a number by its value. Then values shown in a message as serde_json writes them, an object's keys
 // in order, cut short past forty characters. Also a pattern matched as ECMAScript reads one. Last, a number and a
 // string checked against the keywords that bound them
-#include "../../../../includes/base/arith/arith.h"
-#include "../../../../includes/text/regexp/regexp.h"
+#include "base/arith/arith.h"
+#include "text/regexp/regexp.h"
 #include "embed_types.h"
 #include "schema_internal.h"
 
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max characters of a string that the call matches a pattern against, and the max bytes of a pattern. Also the

@@ -13,11 +13,11 @@
 // the text of each field of its panel, as a JSON object by the fields' names
 #include <stddef.h>
 
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "scripts_internal.h"
 
 _Static_assert((CLI_SCRIPTS_PRESSES & (CLI_SCRIPTS_PRESSES - 1u)) == 0u, "CLI_SCRIPTS_PRESSES is a power of two");

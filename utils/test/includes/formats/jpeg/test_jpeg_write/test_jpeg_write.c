@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_jpeg_write.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/formats/jpeg/jpeg_write.c
+// deps/base/includes/formats/jpeg/jpeg_write.c
 // The read of jpeg.h gives the pixels of each file back. That read has a photograph of another writer in its own suite
-#include "includes/formats/jpeg/jpeg.h"
-#include "includes/formats/jpeg/jpeg_write.h"
-#include "includes/platform/owners.h"
+#include "formats/jpeg/jpeg.h"
+#include "formats/jpeg/jpeg_write.h"
+#include "platform/owners.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define SIDE 256u

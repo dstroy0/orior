@@ -5,7 +5,7 @@
 // persistent tier, as the device plays them long after the call returns (sound_file.c)
 #ifndef REDDO2D_SOUND_FILE_H
 #define REDDO2D_SOUND_FILE_H
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "../audio/audio.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"

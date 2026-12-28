@@ -5,8 +5,8 @@
 // includes/formats/pdf
 // The suite writes small files of its own, whose pixels follow from their content. Then it draws pages of the research
 // papers, and puts each into build/cli_unit/pdf_pages for a look
-#include "includes/formats/pdf/pdf.h"
-#include "includes/platform/owners.h"
+#include "formats/pdf/pdf.h"
+#include "platform/owners.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the side of the page of the small files, in points and in pixels

@@ -20,8 +20,8 @@
 // record, and the third rule then keeps each file that is there (import_record.c)
 #ifndef REDDO2D_IMPORT_RECORD_H
 #define REDDO2D_IMPORT_RECORD_H
-#include "../../codecs/blake3/blake3.h"
-#include "../../platform/platform.h"
+#include "codecs/blake3/blake3.h"
+#include "platform/platform.h"
 #include "art.h"
 #include "embed_dispatch_layout.h"
 #include "locus_carcerum/locus_carcerum.h"

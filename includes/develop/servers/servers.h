@@ -30,9 +30,9 @@
 // tree, and whole otherwise (servers_*.c)
 #ifndef SERVERS_H
 #define SERVERS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../text/edits.h"
-#include "../../text/json_tree/json_tree.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/edits.h"
+#include "text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct ServersRootCfg ServersRootCfg;

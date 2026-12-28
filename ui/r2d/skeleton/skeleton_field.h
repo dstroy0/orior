@@ -4,7 +4,7 @@
 // which characters it takes, and what a key does to its text. They hold no state (skeleton_field.c)
 #ifndef R2D_SKELETON_FIELD_H
 #define R2D_SKELETON_FIELD_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 
 // What a field belongs to: the bar of the Dopesheet, a transform tool, and Length of a bone. Then come the digits of a
 // color, the count of Split, the name of Rename, the search of the tree, and Find and replace. Slot Color, an event, a

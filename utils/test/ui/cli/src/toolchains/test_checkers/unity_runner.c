@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/machine/trust.h"
 #include "ui/cli/src/toolchains/checkers_internal.h"
 

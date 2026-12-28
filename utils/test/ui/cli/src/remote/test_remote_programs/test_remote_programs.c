@@ -3,9 +3,9 @@
 // test_remote_programs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/remote/remote_programs.c
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/text/messages/messages.h"
+#include "base/job_ring/job_ring.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"

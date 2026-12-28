@@ -4,8 +4,8 @@
 // headers under includes/ use. The engine includes it too
 #ifndef TRANSPILER_INTERFACE_CALLS_H
 #define TRANSPILER_INTERFACE_CALLS_H
-#include "../../../base/error_frame/error_frame.h"
-#include "../../../platform/platform.h"
+#include "base/error_frame/error_frame.h"
+#include "platform/platform.h"
 
 #ifdef __cplusplus
 extern "C"

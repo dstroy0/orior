@@ -7,7 +7,7 @@
 // the menu closes it, and the press then goes on
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the words of the menu, the types in the order of R2D_SKELETON_TREE_FILTER_*
 static const char *const s_filter_words[R2D_SKELETONVIEW_TREE_FILTER_WORDS] = {

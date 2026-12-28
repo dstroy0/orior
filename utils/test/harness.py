@@ -26,10 +26,10 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
                                           build/tessera_host
                                           (harness_build.py).
 
-    `harness.py arith prove | match`      the Lean theory of includes/base/arith built, and its model compared with the C
+    `harness.py arith prove | match`      the Lean theory of deps/base/includes/base/arith built, and its model compared with the C
                                           bit for bit (harness_arith.py).
 
-    `harness.py exact_types prove`        the Lean theory of includes/base/exact_types built (harness_exact_types.py).
+    `harness.py exact_types prove`        the Lean theory of deps/base/includes/base/exact_types built (harness_exact_types.py).
 
     `harness.py cli build | test | coverage`  the CLI built, its Unity suites run, and their coverage merged (harness_cli.py).
     `harness.py cli run -- WORD...`       one command of the CLI as built (harness_cli.py).
@@ -800,7 +800,7 @@ def cmd_run(a):
     if a.build_only:
         os.environ["HARNESS_BUILD_ONLY"] = "1"
     os.makedirs(script_build, exist_ok=True)
-    # A coverage run builds each suite with gcov's counters (includes/platform/platform.sh). Each program writes a
+    # A coverage run builds each suite with gcov's counters (includes/build_sources.sh). Each program writes a
     # stream of its counts into the folder that ORIOR_GCOV_STREAMS names, and tessera_run gives each job this
     # environment. The counts of an earlier run go first, and the streams merge into the .gcda once every suite ends
     if a.coverage:

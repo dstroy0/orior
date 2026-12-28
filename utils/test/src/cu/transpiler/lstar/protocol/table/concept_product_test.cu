@@ -5,7 +5,7 @@
 // pair goes in put by put, over random cases. A plain table beside it takes each case by a linear search, and the two
 // must agree after each put. One product then serves pair after pair, as the decoder uses it. The record of the
 // queries gives back each key, from the rows of the .ksc and from the queries stored after them
-#include "../../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "concept_product.h"
 #include "identity/identity_internal.h"

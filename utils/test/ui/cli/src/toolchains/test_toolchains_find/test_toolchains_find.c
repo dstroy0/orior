@@ -17,12 +17,12 @@
 //
 // The source compiles here too. Its own cases run over the case's manifest, environment, tree, choices and PATH, and
 // a version command runs in the shell
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/program/machine/report.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "program/machine/report.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

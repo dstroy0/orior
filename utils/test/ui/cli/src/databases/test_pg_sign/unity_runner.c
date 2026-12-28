@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/digest.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/digest.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/databases/pg.h"
 #include "ui/cli/src/databases/pg_internal.h"
 #include "ui/cli/src/text/base64.h"

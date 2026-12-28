@@ -3,16 +3,16 @@
 // kfile_lines.c: a k-file that people read and write, open as pages (kfile_lines.h). A walk reads its lines, a who puts
 // them, and the file goes whole into a stream of the run
 #include "kfile_lines.h"
-#include "../../platform/owners.h"
-#include "../../platform/platform.h"
+#include "platform/owners.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_scribo.h"
 
 #include "../klang/klang.h"
 
-#include "../../text/parsers/who.h"
-#include "../table_text/table_text_calls.h"
+#include "text/parsers/who.h"
+#include "file_defs/table_text/table_text_calls.h"
 
 // the bytes of a who line, `who <code>` or `who -`, with its terminator
 #define KFILE_WHO_LINE (WHO_CODE_CHARACTERS + 8u)

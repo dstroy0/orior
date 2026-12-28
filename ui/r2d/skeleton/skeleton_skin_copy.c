@@ -3,7 +3,7 @@
 // skeleton_skin_copy.c: Duplicate of Spine for a skin, and the copies of a drop on another skin
 #include "skeleton_skin_copy.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 unsigned int r2d_skeleton_skin_copy_place(const Reddo2dSkeleton *skeleton, const char *name)

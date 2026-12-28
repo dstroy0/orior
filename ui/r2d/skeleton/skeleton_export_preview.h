@@ -6,7 +6,7 @@
 #ifndef R2D_SKELETON_EXPORT_PREVIEW_H
 #define R2D_SKELETON_EXPORT_PREVIEW_H
 #include "../../../includes/reddo/reddo2d/export.h"
-#include "../../../includes/window/image.h"
+#include "window/image.h"
 
 // What a press holds until its release. First are nothing, the slider of the frames, and the box of Crop. Then come the
 // right edge and the low edge of the panel, and the corners of Crop. A corner adds a bit for the right side and a bit

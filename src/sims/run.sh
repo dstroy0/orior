@@ -23,22 +23,22 @@ if [ "${1:-}" = "--" ]; then
 fi
 
 source "$TOP/../ui/cli/toolchain_where.sh"
-source "$TOP/../includes/file_defs/file_defs.sh"
+source "$TOP/../includes/build_sources.sh"
 
-source "$TOP/../includes/base/exact_types/exact_types.sh"
-NO_ROUNDING="$TOP/../includes/base/exact_types/integers"
-PERIOD="$TOP/../includes/compute/period"
-PERIOD_CU="$TOP/../includes/compute/period"
+source "$TOP/../includes/build_sources.sh"
+NO_ROUNDING="$TOP/../deps/base/includes/base/exact_types/integers"
+PERIOD="$TOP/../deps/arto/includes/compute/period"
+PERIOD_CU="$TOP/../deps/arto/includes/compute/period"
 TOWER="$TOP/cu/engine/analysis/tower"
 TOWER_CU="$TOP/cu/engine/analysis/tower"
-TOWER_HOST="$TOP/../includes/codecs/tower"
-COMPRESSION="$TOP/../includes/codecs/kcr"
-DEFLATE="$TOP/../includes/codecs/deflate"
+TOWER_HOST="$TOP/../deps/base/includes/codecs/tower"
+COMPRESSION="$TOP/../deps/base/includes/codecs/kcr"
+DEFLATE="$TOP/../deps/base/includes/codecs/deflate"
 CYCLE="$TOP/cu/engine/analysis/cycle"
 CYCLE_CU="$TOP/cu/engine/analysis/cycle"
 CODEGEN="$TOP/cu/transpiler/rmc"
 CODEGEN_CU="$TOP/cu/transpiler/rmc"
-CODEGEN_CU_2="$TOP/../includes/text/parsers"
+CODEGEN_CU_2="$TOP/../deps/base/includes/text/parsers"
 KEYMATH="$TOP/cu/engine/analysis/keymath"
 KEYMATH_CU="$TOP/cu/engine/analysis/keymath"
 KEY_SCHEDULE="$TOP/cu/engine/analysis/key_schedule"
@@ -142,13 +142,13 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-DAEMON_DIRECTORY="$TOP/../includes/compute/tessera"
-OBSIGNATIO="$TOP/../includes/codecs/obsignatio"
-OBSIGNATIO_CU="$TOP/../includes/codecs/obsignatio"
+DAEMON_DIRECTORY="$TOP/../deps/tessera/includes/compute/tessera"
+OBSIGNATIO="$TOP/../deps/base/includes/codecs/obsignatio"
+OBSIGNATIO_CU="$TOP/../deps/base/includes/codecs/obsignatio"
 INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$PERIOD" -I "$PERIOD_CU" -I "$TOWER" -I "$TOWER_CU"
           -I "$COMPRESSION" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$DAEMON_DIRECTORY" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
 if [ "$SIM" = "knf_identity" ]; then
-    INCLUDES+=(-I "$TOP/../includes/codecs/crc" -I "$TOP/../includes/codecs/crc" -I "$ENTROPY_HISTORY")
+    INCLUDES+=(-I "$TOP/../deps/base/includes/codecs/crc" -I "$TOP/../deps/base/includes/codecs/crc" -I "$ENTROPY_HISTORY")
 fi
 case "$SIM" in
     noise_terms|noise_root|noise_floor) INCLUDES+=(-I "$NOISE_DETECTOR" -I "$NOISE_DETECTOR_CU") ;;
@@ -186,7 +186,7 @@ if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
     OBJECTS+=("${SHARED_OBJECTS[@]}")
 fi
 SEAL_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -rdc=true "${GENCODE[@]}" "${WIDTH[@]}" "${INCLUDES[@]}")
-exact_types_split_built SEAL_WORDS "$TOP/../includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/../includes/compute/tessera/obsignatio_seal.cu" || exit 1
+exact_types_split_built SEAL_WORDS "$TOP/../deps/base/includes/codecs/obsignatio/obsignatio_hash.cu" "$TOP/../deps/tessera/includes/compute/tessera/obsignatio_seal.cu" || exit 1
 SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")

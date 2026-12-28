@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history_device.cu: the body of entropy_history_project on the device. A thread counts its voxels with
 // entropy_history_voxel, and a block sums the products of their densities in shared memory before one add to the cloud
-#include "../../../platform/platform.h"
+#include "platform/platform.h"
 #include "entropy_history_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../platform/platform_device.h"
+#include "platform/platform_device.h"
 static_assert(0 == 0, "the engine reads a CUDA status of 0 as success");
 
 #define ENTROPY_HISTORY_THREADS 256u

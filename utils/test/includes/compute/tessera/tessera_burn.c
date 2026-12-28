@@ -6,14 +6,14 @@
 // threads, the affinity mask and the clock are outside strict C11
 #endif
 
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
 #include <windows.h>
 #else
-#include "../../../../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 
 #endif
 

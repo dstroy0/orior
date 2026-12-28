@@ -3,10 +3,10 @@
 // patterns.c: the patterns of a part read from their lines, and matched against a path. Also written as git's
 // pathspecs, and stored for each part of the window
 #include "patterns.h"
-#include "../../../../includes/base/job_ring/job_ring.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
+#include "base/job_ring/job_ring.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
 
 // the patterns of each part, 1 in `s_created` where the call set them, each read and set in a job of the patterns ring
 static CliPatterns s_set[CLI_PARTS];

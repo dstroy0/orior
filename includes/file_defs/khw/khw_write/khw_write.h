@@ -8,8 +8,8 @@
 #include "../../../compute/transpiler/transpiler_frame_relation/transpiler_frame_relation_calls.h"
 #include "../../../compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
 #include "../../../compute/transpiler/transpiler_wide_relation/transpiler_wide_relation_calls.h"
-#include "../../../text/parsers/line_read.h"
-#include "../../qry/writer/qry_member.h"
+#include "text/parsers/line_read.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "../../vendor_writer_run.h"
 
 // the max runs a form's operands sit in, and the max forms the part answers for

@@ -4,7 +4,7 @@
 // the text (edit_tree.h)
 #include "skeleton_tree_edit.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/pose.h"

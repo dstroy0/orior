@@ -8,9 +8,9 @@
 // through the frame of its bone
 #include "psd_import.h"
 
-#include "../../base/arith/arith.h"
-#include "../../formats/psd/psd.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "formats/psd/psd.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "edit_internal.h"
 #include "memoria_operor/memoria_operor.h"

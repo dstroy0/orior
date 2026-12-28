@@ -4,7 +4,7 @@
 // on. The worker wakes the window at the end, and a later step takes the result (git_work.c)
 #ifndef CLI_GIT_WORK_H
 #define CLI_GIT_WORK_H
-#include "../../../../includes/base/job_ring/job_workers.h"
+#include "base/job_ring/job_workers.h"
 #include "embed_atomic.h"
 
 // One work, static in the module that owns it:

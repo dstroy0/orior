@@ -4,11 +4,11 @@
 // that more than one of them opens, and the presses and the reads of the view
 #ifndef SKELETON_EDITOR_CHECK_H
 #define SKELETON_EDITOR_CHECK_H
-#include "../../../../../includes/program/command_line/command_line.h"
+#include "program/command_line/command_line.h"
 #include "../../../../../includes/reddo/reddo2d/edit_tree.h"
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/input_event.h"
-#include "../../../../../includes/window/tree_rows.h"
+#include "window/block.h"
+#include "window/input_event.h"
+#include "window/tree_rows.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"
 #include "../../../../../ui/r2d/r2d_text.h"

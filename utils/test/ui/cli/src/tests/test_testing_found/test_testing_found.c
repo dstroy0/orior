@@ -8,7 +8,7 @@
 //
 // test_testing.c: tests are found as pytest and unittest find them, a tree's configuration sets pytest's rules, and a
 // tree is searched for its tests
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/tests/testing.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

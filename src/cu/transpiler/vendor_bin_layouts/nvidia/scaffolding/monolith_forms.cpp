@@ -28,7 +28,7 @@
 // The tool compares each form that it reads with the ruleset's own form, and writes it whole to the record. With apply,
 // the tool writes into the ruleset in place each form whose questions all read whole and alike (read_adopted defines
 // what whole is).
-#include "../../../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "../../../../../../utils/test/src/cu/engine/analysis/cycle/record_programs.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -38,14 +38,14 @@
 // the cubin writer is C and its headers carry no guard of their own: this file names the linkage here
 extern "C"
 {
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "../../../lstar/interface/interface.h"
 #include "../sass_assemble.h"
 #include "../sass_machine.h"
 #include "interface_sass_probe.h"
 }
 
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../scaffolding/c_target.h"
 #include "machine_ir_types.h"
 #include "target.h"

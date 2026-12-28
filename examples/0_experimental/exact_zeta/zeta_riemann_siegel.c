@@ -5,7 +5,7 @@
  * @brief Z(t) by the formula of Riemann and Siegel, and every C_n of Gabcke, as zeta_riemann_siegel.h states them.
  */
 #include "zeta_riemann_siegel.h"
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_theta.h"
 

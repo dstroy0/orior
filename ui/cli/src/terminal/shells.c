@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // shells.c: a terminal's shell, a passthrough between its pseudo-terminal and its xterm (shells.h)
 #include "../../../../includes/develop/terminal/shells.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
 

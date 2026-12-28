@@ -6,8 +6,8 @@
 // patterns show, past git's own folder (templates.c)
 #ifndef TEMPLATES_H
 #define TEMPLATES_H
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliTemplatesTemplateNameCfg CliTemplatesTemplateNameCfg;

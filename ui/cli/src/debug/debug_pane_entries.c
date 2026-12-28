@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_pane_entries.c: the calls of debug_pane_entries.h, with the steps that only they take
 #include "debug_pane_entries.h"
-#include "../../../../includes/base/rings/rings.h"
+#include "base/rings/rings.h"
 #include "../../../../includes/develop/debug/debug_pane.h"
 #include "../../../../includes/develop/debug/debug_pane_internal.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/text/typed.h"
+#include "program/command_line/commands.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "text/typed.h"
 #include "debug_internal.h"
 #include "debug_pane_answers.h"
 #include "embed_atomic.h"

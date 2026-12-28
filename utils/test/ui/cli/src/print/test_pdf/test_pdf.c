@@ -9,7 +9,7 @@
 // test_pdf.c: a listing is a PDF whose cross-reference finds each object, and a layout that names one page prints one
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/print/print.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tower.cu: the tower's kernels and plan. The lifting step itself is tower_lifting.h's, which the host's lift shares
-#include "../../../../../includes/codecs/tower/tower_lifting.h"
-#include "../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
+#include "codecs/tower/tower_lifting.h"
+#include "compute/tessera/tessera_job.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../engine_config.h"
 #include "tower.h"
 #include "tower_internal.h"

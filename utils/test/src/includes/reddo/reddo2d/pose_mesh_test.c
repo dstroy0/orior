@@ -4,7 +4,7 @@
 // the bone of its `slot`. A vertex with weights is the sum of its places through its bones, by their weights. A linked
 // mesh takes the vertices of its parent. A deform key adds to the vertices, from the key to the next key, and to the
 // weights of a mesh with weights. A `slot` with no mesh, or too little room, gives no vertices
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"
 

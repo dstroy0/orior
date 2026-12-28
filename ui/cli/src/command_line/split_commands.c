@@ -9,9 +9,9 @@
 #include "view_opens.h"
 
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/window/frame.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
+#include "window/frame.h"
 
 static CliSplit s_split;
 // the views of the two halves as the last step found them, -1 for none, and whether a command changed the split since

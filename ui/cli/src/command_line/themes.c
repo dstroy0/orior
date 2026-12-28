@@ -7,10 +7,10 @@
 #include "themes.h"
 #include "embed_types.h"
 
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/window/palette.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
+#include "window/palette.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the scheme that the call draws every theme over, as the entry names it

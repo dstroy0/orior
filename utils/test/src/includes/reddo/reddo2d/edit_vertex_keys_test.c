@@ -3,7 +3,7 @@
 // edit_vertex_keys_test.c: the check of the deform keys of a path, a `boundingbox` and a clip after an edit of their
 // vertices. Each case takes the vertices from the text, does one edit, and writes the text. The new text must read, and
 // the check then takes the vertices from it again
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
 #include "edit_tree_pieces_check.h"

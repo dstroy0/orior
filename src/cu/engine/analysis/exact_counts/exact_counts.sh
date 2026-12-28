@@ -25,20 +25,20 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/exact_counts"
 mkdir -p "$OUT"
 BINARY="$OUT/exact_counts"
 # the engine's context coder and its tower on the host
-KCR="$TOP/includes/codecs/kcr"
+KCR="$TOP/deps/base/includes/codecs/kcr"
 TOWER="$TOP/src/cu/engine/analysis/tower"
 # the DICOM series of a zip go through the tree's own zip, inflate and DICOM modules
-INGEST=("$TOP/includes/formats/dicom"/dicom_*.c "$TOP/includes/codecs/ljpeg/ljpeg.c" "$TOP/includes/codecs/zip"/zip_*.c
-    "$TOP/includes/codecs/inflate"/inflate_*.c)
+INGEST=("$TOP/deps/base/includes/formats/dicom"/dicom_*.c "$TOP/deps/base/includes/codecs/ljpeg/ljpeg.c" "$TOP/deps/base/includes/codecs/zip"/zip_*.c
+    "$TOP/deps/base/includes/codecs/inflate"/inflate_*.c)
 # the static voxels are the noise detector's, in C
-STATIC="$HERE/../noise_detector/noise_detector_static"
+STATIC="$TOP/includes/compute/instrument/noise_detector/noise_detector_static"
 SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$HERE/exact_counts_transfer.c"
-    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$STATIC.c" "$KCR"/kcr_*.c "$TOP/includes/codecs/tower/tower_host.c"
+    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$STATIC.c" "$KCR"/kcr_*.c "$TOP/deps/base/includes/codecs/tower/tower_host.c"
     "${INGEST[@]}"
     "${EXACT_TYPES_INTEGERS[@]}"
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
@@ -47,7 +47,7 @@ built="$BINARY"
 stale=0
 [ -f "$built" ] || stale=1
 for source in "${SOURCES[@]}" "$HERE/exact_counts.h" "$STATIC.h" "$KCR/kcr_codec.h" "$KCR/kcr_internal.h" \
-    "$TOWER/tower.h" "$TOP/includes/codecs/tower/tower_lifting.h" "$TOP/includes/file_defs/kcr/tower_format.h"; do
+    "$TOWER/tower.h" "$TOP/deps/base/includes/codecs/tower/tower_lifting.h" "$TOP/deps/base/includes/file_defs/kcr/tower_format.h"; do
     [ "$source" -nt "$built" ] && stale=1
 done
 if [ "$stale" -eq 1 ]; then

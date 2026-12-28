@@ -4,10 +4,10 @@
 // edges between its floors and a lower that replays their inverses in reverse rebuilds the lanes
 // exactly, the edges actually change the crystal, and a table that is not a permutation errors.
 
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/tower/tower.h"
 
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define EDGE_BITS 8u

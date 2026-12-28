@@ -5,8 +5,8 @@
 // regions of an atlas do (atlas.c). Then each find is a binary search. The read of a PNG takes its size from the head
 // chunk, then reads its pixels through the reader of the window (png.h)
 #include "png_art.h"
-#include "../../formats/png/png.h"
-#include "../../platform/platform_pool.h"
+#include "formats/png/png.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

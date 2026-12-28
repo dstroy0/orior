@@ -41,7 +41,7 @@
  *       of Gram's law at n = 126, as the same article reports it. The null: the Bernoulli terms left out of both
  *       routes of theta. Then the routes do not meet at the doublings shown, and the search decides no Gram index.
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "zeta_gram_walk.h"

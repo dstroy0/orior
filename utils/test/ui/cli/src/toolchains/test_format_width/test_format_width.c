@@ -8,10 +8,10 @@
 //
 // test_format.c: formatting: each formatter names a language, a width is read from each formatter's own settings, and a
 // file's language is the window's
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/program/machine/net.h"
-#include "includes/program/machine/report_internal.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "base/job_ring/job_ring.h"
+#include "program/machine/net.h"
+#include "program/machine/report_internal.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

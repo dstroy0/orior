@@ -7,12 +7,12 @@
 #define KHW_MACHINE_WRITE_INTERNAL_H
 #include "../../../compute/transpiler/transpiler_cubin_write/transpiler_cubin_write_calls.h"
 #include "../../../compute/transpiler/transpiler_sass_machine/transpiler_sass_machine_calls.h"
-#include "../../../text/parsers/line_read.h"
+#include "text/parsers/line_read.h"
 #include "../../kernel_blob/assembled_blob.h"
 #include "../../kernel_blob/forms_blob.h"
 #include "../../kernel_blob/kernel_blob.h"
 #include "../../kernel_blob/writings_blob.h"
-#include "../../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "endian/endian.h"
 
 // the max bytes a container takes, the max places its code contains, the bytes of one instruction, and the max

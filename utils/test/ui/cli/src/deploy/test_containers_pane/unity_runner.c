@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "includes/develop/runner/runner.h"
-#include "includes/program/command_line/commands.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/commands.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/deploy/containers.h"
 #include "ui/cli/src/deploy/containers_internal.h"
 #include "ui/cli/src/deploy/containers_pane.h"

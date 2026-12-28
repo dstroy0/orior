@@ -99,7 +99,7 @@
 //              short of a place of its tuple is void. A question of a wide form reads the wide kernel.
 //
 //     relation_check <the part's .khw>
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

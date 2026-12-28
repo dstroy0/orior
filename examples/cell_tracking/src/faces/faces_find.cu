@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/base/error_frame/error_note.h"
-#include "../../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "crc.h"
 #include "faces.h"
 #include "hessian.h"
@@ -168,7 +168,7 @@ static int faces_sample_counted(const FacesRequest *request, const char *sample,
     return headed;
 }
 
-// the CRC-64 of the whole file (includes/codecs/crc/crc.h's key), read through `chunk`, which contains FACES_CHUNK *
+// the CRC-64 of the whole file (deps/base/includes/codecs/crc/crc.h's key), read through `chunk`, which contains FACES_CHUNK *
 // 4 bytes
 static int faces_file_crc(const char *path, unsigned int *chunk, unsigned long long *crc)
 {

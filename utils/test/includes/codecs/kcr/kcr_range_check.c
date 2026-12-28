@@ -6,8 +6,8 @@
 // among them. They count the carries that reach a run of 0xFF bytes. Thus the rows show that the path runs.
 //
 //     utils/test/includes/codecs/kcr/kcr_range_check.sh
-#include "../../../../../includes/codecs/kcr/kcr_internal.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/kcr/kcr_internal.h"
+#include "platform/platform.h"
 
 #define CHECK_DECISIONS 65536u
 #define CHECK_BYTES (CHECK_DECISIONS + 64u)

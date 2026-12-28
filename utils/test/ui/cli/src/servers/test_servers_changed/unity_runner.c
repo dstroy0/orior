@@ -3,10 +3,10 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/servers/servers_internal.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/keyed.h"
+#include "program/plugins/plugins.h"
+#include "text/keyed.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

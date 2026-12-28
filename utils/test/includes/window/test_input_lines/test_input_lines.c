@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_input_lines.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/window/input_lines.c
-#include "includes/window/input_lines.h"
+// deps/window/includes/window/input_lines.c
+#include "window/input_lines.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_text[256];

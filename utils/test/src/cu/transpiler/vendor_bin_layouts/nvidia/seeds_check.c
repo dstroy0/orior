@@ -24,7 +24,7 @@
 //               one operation has no qualifier bit.
 //
 //     seeds_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/sass_listing_seeds/sass_listing_seeds_internal.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

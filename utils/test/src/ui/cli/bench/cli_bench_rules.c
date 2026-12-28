@@ -3,9 +3,9 @@
 // cli_bench_rules.c: the C grammar's root rules, each read as a pattern of its own and tried at every character of
 // every loaded file as the colorer tries it, the characters moved past a match; a row a rule, named by the pattern's
 // start
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../../../includes/text/regexp/regexp.h"
+#include "platform/platform.h"
+#include "text/json_tree/json_tree.h"
+#include "text/regexp/regexp.h"
 #include "../../../../../../ui/cli/src/editor/highlight.h"
 #include "bench.h"
 #include "embed_types.h"

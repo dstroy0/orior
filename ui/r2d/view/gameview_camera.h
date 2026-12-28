@@ -12,7 +12,7 @@
 // (gameview_camera.c)
 #ifndef R2D_GAMEVIEW_CAMERA_H
 #define R2D_GAMEVIEW_CAMERA_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 typedef struct GameviewCameraCfg GameviewCameraCfg;

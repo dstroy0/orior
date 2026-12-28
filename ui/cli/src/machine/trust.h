@@ -16,8 +16,8 @@
 // fsmonitor hook. The window never asks about a tree with no code of its own.
 #ifndef TRUST_H
 #define TRUST_H
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliTrustFolderCfg CliTrustFolderCfg;

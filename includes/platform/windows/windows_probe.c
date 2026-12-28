@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_probe.c: the probe on Windows: the rule that a fault names. The start itself is the platform's (platform.h)
 #include "../../compute/transpiler/transpiler_interface/transpiler_interface_calls.h"
-#include "../platform.h"
+#include "platform/platform.h"
 
 #if defined(_WIN32)
 #define NOMINMAX

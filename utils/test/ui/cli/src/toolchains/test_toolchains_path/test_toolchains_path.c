@@ -9,10 +9,10 @@
 //
 // A star matches a run of any characters, and versions sort as numbers. A folder goes on the PATH once, and a tool in a
 // chosen folder comes first. The PATH of a step begins with the folders that the reader put ahead of it
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/toolchains/toolchains_internal.h"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #if defined(_WIN32)

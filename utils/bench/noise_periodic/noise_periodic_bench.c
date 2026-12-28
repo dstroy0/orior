@@ -13,9 +13,9 @@
 // part, and the bench writes no file. It links the parts of arto in place of its command line:
 //
 //     utils/bench/noise_periodic/noise_periodic_bench.sh <source>...
-#include "../../../includes/compute/entry/entry_crystal.h"
-#include "../../../includes/compute/instrument/noise_catalog/noise_periodic.h"
-#include "../../../includes/platform/platform.h"
+#include "compute/entry/entry_crystal.h"
+#include "compute/instrument/noise_catalog/noise_periodic.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

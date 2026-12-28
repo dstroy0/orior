@@ -17,8 +17,8 @@
 // frame. A zarr store codes its chunks in that way:
 //
 //     zstd_libzstd_check --pairs <decoded> <frame> ...
-#include "../../../../../includes/codecs/zstd/zstd.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/zstd/zstd.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_INPUTS_MAX 32u

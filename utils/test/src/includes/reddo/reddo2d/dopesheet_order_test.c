@@ -5,7 +5,7 @@
 // the `slot` statements in that order, and each key keeps its order. The Dopesheet has one row for the draw order.
 //
 // A key of a folder moves the slots of the folder alone, and each folder has a row of its own
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet_row.h"
 #include "../../../../../../includes/reddo/reddo2d/draw_order.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"

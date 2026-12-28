@@ -4,10 +4,10 @@
 #include "line_history.h"
 
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "platform/platform.h"
+#include "program/command_line/command_line.h"
+#include "text/document/document.h"
+#include "text/messages/messages.h"
 
 // The history, EMBED_NULL while Git Blame is off. Its cell is of the persistent tier, because it lives across frames
 // while Git Blame is on, and no caller holds it. `key` is the view that the history is for, empty where the next step

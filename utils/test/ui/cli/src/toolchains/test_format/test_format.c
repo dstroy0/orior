@@ -12,10 +12,10 @@
 // The source compiles here too, under stand-ins. A case gives its own plugins and its own manifest, and names the
 // folder where the search finds a tool. Its formatters are shell scripts that run within its own patience. The
 // pool's guard refuses the temporary cell that a case names, and a run's result can get no cell of the pool
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/json_tree/json_tree.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

@@ -14,8 +14,8 @@
  *       one. The anchor rule still only promises soundness. The gain comes from the hardware.
  */
 
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "cuda_miner.h"
 #include "embed_types.h"
 

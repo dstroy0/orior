@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // frame_variants.c: the variants of the places of a kernel (frame_variants.h)
 #include "frame_variants.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "forms_chosen.h"
 #include "frame_read.h"
 #include "memoria_operor/memoria_operor.h"

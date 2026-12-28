@@ -19,18 +19,18 @@
 // end lists each folder from it. The remote mode refuses each start of a program
 //
 // The source compiles here too. Thus a case reaches the hold of a host's tree
-#include "includes/codecs/blake3/blake3.h"
-#include "includes/codecs/zstd/zstd.h"
+#include "codecs/blake3/blake3.h"
+#include "codecs/zstd/zstd.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/query_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/platform/platform.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/messages/messages.h"
+#include "platform/platform.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/remote/remote_internal.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_symbols.h"

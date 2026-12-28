@@ -6,10 +6,10 @@
 // pointer's button shows on its own ground (reader_bar.c)
 #ifndef GUI_READER_BAR_H
 #define GUI_READER_BAR_H
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/icons.h"
-#include "../../../includes/window/palette.h"
+#include "window/frame.h"
+#include "window/glyphs.h"
+#include "window/icons.h"
+#include "window/palette.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiReaderBarCfg GuiReaderBarCfg;

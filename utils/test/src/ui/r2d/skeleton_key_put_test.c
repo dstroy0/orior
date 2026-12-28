@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_key_put_test.c: the check of the puts of keys, with no editor. Each check gives one change to a put, and it
 // looks for the statement of the key in the body that a write makes. It also checks the table of the deforms
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_deform.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_key_put.h"

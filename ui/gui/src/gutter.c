@@ -4,7 +4,7 @@
 // gutter's column before the text
 #include "gutter.h"
 
-#include "../../../includes/window/frame.h"
+#include "window/frame.h"
 #include "../../cli/src/editor/document_changes.h"
 
 typedef struct

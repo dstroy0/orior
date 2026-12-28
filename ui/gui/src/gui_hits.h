@@ -3,7 +3,7 @@
 // gui_hits.h: the codes of what a pixel of the main window of tab is on, after those of the bars of the library
 #ifndef GUI_HITS_H
 #define GUI_HITS_H
-#include "../../../includes/window/hits.h"
+#include "window/hits.h"
 
 // a tab of the editor and its close button. Then a tool of the side menu, and a row and an action of its pane
 #define GUI_HIT_TAB (WINDOW_HIT_PROGRAM + 0u)

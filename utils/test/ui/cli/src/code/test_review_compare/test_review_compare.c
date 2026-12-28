@@ -3,10 +3,10 @@
 // test_review_compare.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/review_compare.c
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
 #include "ui/cli/src/code/review_internal.h"
 #include "ui/cli/src/editor/files_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

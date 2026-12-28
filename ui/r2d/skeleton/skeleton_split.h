@@ -4,7 +4,7 @@
 // gives, and the calls hold no state (skeleton_split.c)
 #ifndef R2D_SKELETON_SPLIT_H
 #define R2D_SKELETON_SPLIT_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/pose.h"
 #include "skeleton_bone_fact.h"
 

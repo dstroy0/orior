@@ -11,9 +11,9 @@
 // - v 2^s for a signed v below 2^23 in size and s below 2^8, against orior_exact_from_i64 and orior_exact_shift_left;
 // - on the host, the fold of known constants: the program knows a value only below 2^62 in size.
 // The test is one job on the device's tessera daemon.
-#include "../../../../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../../../../includes/base/exact_types/integers/exact_record/exact_record.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "base/exact_types/integers/exact_record/exact_record.h"
+#include "platform/platform.h"
 #include "../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -21,7 +21,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 #define RECORD_TEST_LINE 8192ULL
 

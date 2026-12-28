@@ -11,10 +11,10 @@
 // with none takes the file out; a press closes a file's rows; and threads publishing while a reader steps and reads
 // every row leave the table with each file's last report
 #include "embed_atomic.h"
-#include "includes/base/pool/pool.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/codecs/chacha20/chacha20.h"
-#include "includes/codecs/ed25519/x25519.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "codecs/chacha20/chacha20.h"
+#include "codecs/ed25519/x25519.h"
 #include "includes/develop/servers/servers.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/remote/remote_mode.h"

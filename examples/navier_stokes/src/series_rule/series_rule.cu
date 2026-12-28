@@ -3,7 +3,7 @@
 // series_rule.cu: series stored by the rule of their entries, in one normal form (series_rule.h)
 #include "series_rule.h"
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "navier_stokes_record.h"
 

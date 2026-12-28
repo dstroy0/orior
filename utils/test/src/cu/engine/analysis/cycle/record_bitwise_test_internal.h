@@ -17,10 +17,10 @@
 // two's complement at every tapped floor. And one level of the tower's 5/3 lifting with its inverse, the floor
 // divisions made from an and and an exact quotient, must equal tower_*.cu's formulas and return every sample exactly.
 // The test is one job on the device's tessera daemon, submitted before its first device work.
-#include "../../../../../../../includes/base/exact_types/integers/exact_integer.h"
 #include "../../../../../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../../../src/cu/engine/analysis/keymath/keymath.h"
+#include "base/exact_types/integers/exact_integer.h"
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
@@ -94,7 +94,7 @@ void bitwise_step(BitwiseProgram *program, EngineRecordOperation operation, unsi
 void bitwise_field(BitwiseProgram *program, unsigned int bits);
 
 // Sets the count pass of the test, and starts the draws of the atoms again. In the count pass the loads and the runs on
-// the device take no cell, and the test declares bitwise_counted, the most bytes that one of them would hold at once
+// the device take no cell. The test declares bitwise_counted, the most bytes that one of them would hold at once
 void bitwise_counting_set(int counting);
 
 unsigned long long bitwise_counted(void);

@@ -18,21 +18,20 @@ fi
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 HERE="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
 RULESETS="$TOP/src/cu/transpiler/lstar/protocol/table"
 CYCLE="$TOP/src/cu/engine/analysis/cycle"
 CYCLE_CU="$TOP/src/cu/engine/analysis/cycle"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
-CODEGEN_CU_2="$TOP/includes/text/parsers"
+CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
 KEYMATH="$TOP/src/cu/engine/analysis/keymath"
 KEYMATH_CU="$TOP/src/cu/engine/analysis/keymath"
 KEY_SCHEDULE="$TOP/src/cu/engine/analysis/key_schedule"
 KEY_SCHEDULE_CU="$TOP/src/cu/engine/analysis/key_schedule"
-NO_ROUNDING="$TOP/includes/base/exact_types/integers"
-source "$TOP/includes/file_defs/file_defs.sh"
+NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/monolith/forms"
 # the objects, in a folder that the LTO flags name, so that an object of other flags is not current
 OBJECT_OUT="$OUT/objects_$FILE_DEFS_LTO_KEY"
@@ -58,7 +57,7 @@ case "$(uname -s)" in
 esac
 
 # the tool, linked from the code generator and the record programs as sass_lane_needs is
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/includes/codecs/crc" -I "$CYCLE"
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/deps/base/includes/codecs/crc" -I "$CYCLE"
     -I "$CYCLE_CU" -I "$CODEGEN" -I "$CODEGEN_CU" -I "$CODEGEN_CU_2" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE"
     -I "$KEY_SCHEDULE_CU" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$TOP/utils/test/src/cu/engine/analysis/cycle")
 
@@ -109,7 +108,7 @@ for source in "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.
     "${PLATFORM_PROBE[@]}"; do
     object="$OBJECT_OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_').o"
     if stale "$source" "$object"; then
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -w -I "$TOP/src/cu/engine" -I "$TOP/includes/text/parsers" \
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -w -I "$TOP/src/cu/engine" -I "$TOP/deps/base/includes/text/parsers" \
             -I "$TOP/src/cu/transpiler/lstar/interface" "${FILE_DEFS_MMGR_FLAGS[@]}" -MMD -MF "${object%.o}.d" \
             -c "$source" -o "$object" || exit 1
     fi

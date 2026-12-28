@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/tessera/tessera_job.h"
+#include "platform/platform.h"
 #include "box_history.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #define BOX_HISTORY_THREADS 256u
 
 static_assert((ENGINE_HISTORY_BITS * 4u) == 64u, "box_history: a window's counts fill one 64 bit word, a nibble a bit");

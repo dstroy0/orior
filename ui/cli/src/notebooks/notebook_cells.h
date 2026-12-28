@@ -19,7 +19,7 @@
 // it on the view's (notebook_cells.c, notebook_cells_rows.c).
 #ifndef NOTEBOOK_CELLS_H
 #define NOTEBOOK_CELLS_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "embed_dispatch_layout.h"
 

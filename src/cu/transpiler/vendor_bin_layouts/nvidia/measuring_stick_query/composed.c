@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // composed.c: the places that the teacher composes past the probe of a question. The cross refuses a control
 // transfer among them, a memory access outside the memory of the question, and a write to an address register.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "msq_internal.h"

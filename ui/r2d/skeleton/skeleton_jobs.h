@@ -5,7 +5,7 @@
 // job runs at once (skeleton_editor.c)
 #ifndef R2D_SKELETON_JOBS_H
 #define R2D_SKELETON_JOBS_H
-#include "../../../includes/base/job_ring/job_ring.h"
+#include "base/job_ring/job_ring.h"
 #include "../../../includes/reddo/reddo2d/skeleton.h"
 
 // the skeleton that the active skin follows

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_preview_name_test.c: the check of the names of the animations of the tracks. An animation goes to another
 // place in a new text, and a second one has no place there
-#include "../../../../../includes/base/pool/pool.h"
-#include "../../../../../includes/platform/platform.h"
+#include "base/pool/pool.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_text.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_preview_name.h"

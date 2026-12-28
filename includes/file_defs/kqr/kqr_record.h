@@ -8,10 +8,10 @@
 #ifndef KQR_RECORD_H
 #define KQR_RECORD_H
 
-#include "../krep/krep_records.h"
+#include "file_defs/krep/krep_records.h"
 #include "kqr.h"
 
-#include "../../text/parsers/who.h"
+#include "text/parsers/who.h"
 #include "embed_types.h"
 
 #ifdef __cplusplus

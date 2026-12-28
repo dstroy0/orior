@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_raster_output.c: the PGM, the volume and the device entry points
-#include "../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "orior_raster_internal.h"
 

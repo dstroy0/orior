@@ -7,7 +7,7 @@
 // tables, sorts the names once, and sorts the rules once by their event (game.c)
 #ifndef REDDO2D_GAME_H
 #define REDDO2D_GAME_H
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "chain.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"

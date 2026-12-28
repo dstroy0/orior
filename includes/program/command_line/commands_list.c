@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // commands_list.c: the commands of the query, the one list that the command line and the window read. Each has its
 // params and the words that run it. Also the dispatch of a command's name to its loop
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_loops.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the steps of the course by name, in order, as the window offers them to start from (course.c)
 static const char *const s_course_names[QUERY_COURSE_STEPS] = {

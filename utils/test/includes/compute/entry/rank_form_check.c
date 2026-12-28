@@ -6,7 +6,7 @@
 // static there, and so this file takes entry_listing.c whole.
 //
 //     utils/test/includes/compute/entry/rank_form_check.sh
-#include "../../../../../includes/compute/entry/entry_listing.c"
+#include "compute/entry/entry_listing.c"
 
 #define CHECK_KEYS 1024u
 #define CHECK_SQUARE 1024u

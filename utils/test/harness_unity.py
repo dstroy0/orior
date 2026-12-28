@@ -58,7 +58,9 @@ WINDOW_SUITES = os.path.join(SUITES_FOUND, "ui", "gui")
 # owner table has a place for them. The two sources of the pool link ahead of the library (pool_words.sh)
 R2D_SUITES = os.path.join(SUITES_FOUND, "ui", "r2d")
 R2D_OWNERS = os.path.join("ui", "r2d", "r2d_owners.h")
-R2D_POOL_SOURCES = (os.path.join("includes", "platform", "platform_pool.c"), os.path.join("includes", "platform", "platform_carcer.c"))
+# the includes of orior and of each dep, from which an include names a header
+INCLUDES_TOPS = ("includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
+R2D_POOL_SOURCES = (os.path.join("deps", "base", "includes", "platform", "platform_pool.c"), os.path.join("deps", "base", "includes", "platform", "platform_carcer.c"))
 REDDO_LARGE_REGION_WORD = "-DMMGR_CARCER_LARGE_REGION_BYTES=536870912u"
 # The window block's parts of the program's own, as WINDOW_WORDS in ui/cli/build.sh gives them. Every suite takes them,
 # as the library does. Thus a suite sees the block that the library has
@@ -181,7 +183,7 @@ def r2d_words(root):
 
 
 def link_words(root):
-    """The thin LTO link flags matching includes/program/build_parts/lto_words.sh. The library is bitcode, and a suite links it through lld."""
+    """The thin LTO link flags matching deps/base/includes/program/build_parts/lto_words.sh. The library is bitcode, and a suite links it through lld."""
     cache = os.path.join(root, "build", "lto_cache").replace("\\", "/")
     os.makedirs(cache, exist_ok=True)
     words = ["-flto=thin"]
@@ -200,7 +202,7 @@ def link_words(root):
 def compile_words(root):
     """The include roots and MMgr's configuration, matching what ui/cli/build.sh compiles the library with."""
     mmgr = os.path.join(root, "deps", "mmgr")
-    words = ["-I", root, "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "deps", "embedded_types", "include"),
+    words = ["-I", root, *(word for folder in INCLUDES_TOPS for word in ("-I", os.path.join(root, *folder.split("/")))), "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "deps", "embedded_types", "include"),
              "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u",
              "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
              "-include", os.path.join(root, "ui", "cli", "src", "cli_owners.h"), *WINDOW_WORDS]
@@ -609,7 +611,7 @@ def coverage_ran(root, names):
 
 
 # The folder of the streams of GCC's counters, under the top of the tree. Each program of a coverage run of the matrix
-# writes its stream there (includes/platform/posix/linux/linux_gcc_gcov.c)
+# writes its stream there (deps/base/includes/platform/posix/linux/linux_gcc_gcov.c)
 GCC_STREAMS = os.path.join("build", "coverage_streams")
 
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sift.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/sift.c
+// deps/base/includes/text/sift.c
 //
 // Its cases come from the first suite test_sift.
 //
@@ -11,8 +11,8 @@
 // middle of a long text is found once each, and empty and too long needles are found nowhere
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/sift.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/sift.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the max offsets a search records, and the bytes of the long text

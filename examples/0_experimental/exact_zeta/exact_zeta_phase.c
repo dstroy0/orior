@@ -38,7 +38,7 @@
  *       and the line against -theta. The nulls: the repeated offset and the half spread. Each one is blind to the
  *       third of an eighth above the step.
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "zeta_theta.h"

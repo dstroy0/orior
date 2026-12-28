@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // lsp_start.c: a language server started at a tree, its readers started, and requested to initialize with what
 // impero can do
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/pool/pool.h"
-#include "../../base/system_calls/command_line_base_calls.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "lsp_internal.h"
 
 // how long the server has to answer that it started, in milliseconds

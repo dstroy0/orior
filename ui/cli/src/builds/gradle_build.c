@@ -3,12 +3,12 @@
 // gradle_build.c: a Gradle build around a script. That is whether a word is a configuration that Gradle or the script
 // declares, and the folder of the build that a file belongs to. Also the program that runs it, and the catalogs of its
 // `gradle` folder, at max CLI_GRADLE_CATALOGS of them
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/sort/sort.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/sort/sort.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "gradle_internal.h"
 
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 
 // the ends of the configurations that a source set or a build variant declares
 static const char *const s_suffixes[8] = {"Implementation",      "Api",  "CompileOnly", "RuntimeOnly",

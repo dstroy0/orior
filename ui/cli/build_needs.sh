@@ -5,7 +5,7 @@
 # a list and the command that installs each part. Then the build stops before it compiles a file.
 #
 # The script utils/test/window_host_probe.sh finds the package manager. The window of Linux needs no X11 header: it
-# speaks the X protocol through includes/platform/posix/linux/x11_wire.c. The table
+# speaks the X protocol through deps/window/includes/platform/posix/linux/x11_wire.c. The table
 # utils/test/window_packages.tsv gives the package for each program and header. The table utils/test/window_managers.tsv
 # gives the install command of each manager. The script harness_build.py shows each line that starts with NEEDS_MARK.
 # Thus the harness shows the full list.
@@ -30,14 +30,28 @@ needs_found() {
     [[ -x "$folder/$program" ]] || [[ -x "$folder/$program.exe" ]]
 }
 
+# The check of the submodules, which the build runs before it reads a file of one. A non-zero exit tells that the
+# checkout does not have a submodule
+needs_submodules_met() {
+    local name absent=()
+    for name in mmgr embedded_types base window arto tessera; do
+        [[ -n "$(ls -A "$TOP/deps/$name" 2> /dev/null)" ]] || absent+=("deps/$name")
+    done
+    if [[ "${#absent[@]}" -eq 0 ]]; then
+        return 0
+    fi
+    echo "$NEEDS_MARK The build cannot start. This checkout does not have these submodules: ${absent[*]}"
+    echo "$NEEDS_MARK To get them, run this command:"
+    echo "$NEEDS_MARK   git -C \"$TOP\" submodule update --init"
+    echo "$NEEDS_MARK Then run the build again."
+    return 1
+}
+
 # The check. "$1" is 1 for a build of the window, and "$2" is the target. A non-zero exit tells that the machine does
 # not have a part.
 build_needs_met() {
     local window="$1" target="$2"
-    local names=() reasons=() submodules=0
-    if [[ ! -f "$TOP/deps/mmgr/CMakeLists.txt" ]] || [[ ! -d "$TOP/deps/embedded_types/include" ]]; then
-        submodules=1
-    fi
+    local names=() reasons=()
     if ! needs_found "$CC"; then
         names+=("$(basename "$CC")"); reasons+=("the compiler of each source")
     fi
@@ -78,7 +92,7 @@ build_needs_met() {
         echo "$NEEDS_MARK If the link fails, install lld: $(needs_line "$manager" lld)"
     fi
 
-    if [[ "${#names[@]}" -eq 0 ]] && [[ "$submodules" -eq 0 ]]; then
+    if [[ "${#names[@]}" -eq 0 ]]; then
         return 0
     fi
     echo "$NEEDS_MARK The build cannot start. This machine does not have these parts:"
@@ -86,18 +100,10 @@ build_needs_met() {
     for i in "${!names[@]}"; do
         echo "$NEEDS_MARK   ${names[$i]}: ${reasons[$i]}"
     done
-    if [[ "$submodules" -eq 1 ]]; then
-        echo "$NEEDS_MARK   deps/mmgr and deps/embedded_types: the submodules that hold MMgr"
-    fi
     echo "$NEEDS_MARK To get them, run these commands:"
-    if [[ "$submodules" -eq 1 ]]; then
-        echo "$NEEDS_MARK   git -C \"$TOP\" submodule update --init --recursive"
-    fi
-    if [[ "${#names[@]}" -gt 0 ]]; then
-        needs_line "$manager" "${names[@]}" | while IFS= read -r line; do
-            echo "$NEEDS_MARK   $line"
-        done
-    fi
+    needs_line "$manager" "${names[@]}" | while IFS= read -r line; do
+        echo "$NEEDS_MARK   $line"
+    done
     local note
     note="$(needs_cell "$NEEDS_MANAGERS" "$manager" note)"
     [[ -z "$note" ]] || echo "$NEEDS_MARK $note"

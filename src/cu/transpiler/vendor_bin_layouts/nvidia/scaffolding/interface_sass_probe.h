@@ -20,11 +20,11 @@
 //     has no use.
 //
 // Every process runs through the interface, whose runner loses nothing when the disassembler fails
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "../../../lstar/interface/interface.h"
 #include "../sass_machine.h"
 
-#include "../../../../../../includes/text/parsers/who.h"
+#include "text/parsers/who.h"
 
 // the longest instruction text stored, and the max instructions a listing contains
 #define SASS_TEXT 192u

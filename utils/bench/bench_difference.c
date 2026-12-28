@@ -41,11 +41,11 @@
  * bench refuses, and does not report a null that it did not earn.
  */
 
-#include "../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "sha256_core.h"
 
 /**

@@ -13,8 +13,8 @@
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/window/input_event.h"
+#include "base/arith/arith.h"
+#include "window/input_event.h"
 #include "../r2d_text.h"
 
 // the steps between two numbers of the ruler, in frames, from the least

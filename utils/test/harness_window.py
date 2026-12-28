@@ -1616,8 +1616,8 @@ def cmd_in_job(a):
     return 0
 
 
-PALETTE_HEADER = os.path.join(ROOT, "includes", "window", "palette.h")
-PALETTE_SOURCE = os.path.join(ROOT, "includes", "window", "palette.c")
+PALETTE_HEADER = os.path.join(ROOT, "deps", "window", "includes", "window", "palette.h")
+PALETTE_SOURCE = os.path.join(ROOT, "deps", "window", "includes", "window", "palette.c")
 PLUGINS = os.path.join(ROOT, "ui", "plugins")
 
 

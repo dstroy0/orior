@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_repositories.c: the repositories of the tree, the one it is in and each folder under it that contains its own
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/text.h"
 #include "git_internal.h"
 
 // the folders that a search for the tree's repositories does not go into, those that a build or a package manager

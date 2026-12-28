@@ -4,10 +4,10 @@
 // module of the command line includes it too
 #ifndef TOOLCHAINS_CALLS_H
 #define TOOLCHAINS_CALLS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_calls.h"
-#include "../../base/system_calls/system_calls.h"
-#include "../../text/json_tree/json_tree_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_calls.h"
+#include "base/system_calls/system_calls.h"
+#include "text/json_tree/json_tree_calls.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct ToolchainsJsonCfg ToolchainsJsonCfg;

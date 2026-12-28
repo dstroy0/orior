@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/graphics/font/font_families.h"
-#include "includes/platform/platform.h"
-#include "includes/text/utf8/utf8.h"
+#include "graphics/font/font_families.h"
+#include "platform/platform.h"
+#include "text/utf8/utf8.h"
 #include "ui/cli/src/preview/latex_faces.h"
 #include "ui/cli/src/preview/preview.h"
 #include "ui/cli/src/preview/preview_latex.h"

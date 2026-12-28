@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // export_settings_test.c: the check of the settings of an export. A file in the members of Spine reads into the
 // settings, and a write of the settings reads back the same. A refusal gives its line
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/export_settings.h"
 #include "../../../ui/cli/cli_check.h"
 

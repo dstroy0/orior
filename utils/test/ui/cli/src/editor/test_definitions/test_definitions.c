@@ -7,9 +7,9 @@
 // A file's rows start with its type's forms. In a file of the bridge's folder, a .klq or a .klm, the bridge of the key
 // on the cursor's line comes after them. While the search has text, the rows are the keys that hold it. The rows read
 // the tree's own oracle tables and bridge
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/editor/view.h"
-#include "includes/text/document/document.h"
+#include "text/document/document.h"
 #include "ui/cli/src/editor/bridge.h"
 #include "ui/cli/src/editor/definitions.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -99,12 +99,12 @@ void test_a_files_rows_start_with_its_types_name_and_its_forms(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_definitions.row, CliDefinitionsCfg, .at = 0u, .row = &row));
     TEST_ASSERT_EQUAL_UINT(CLI_DEFINITIONS_HEAD, row.kind);
     TEST_ASSERT_EQUAL_STRING("klm", row.text);
-    TEST_ASSERT_EQUAL_STRING("includes/file_defs/klm/klm.oracle.tsv", row.path);
+    TEST_ASSERT_EQUAL_STRING("deps/base/includes/file_defs/klm/klm.oracle.tsv", row.path);
     const unsigned int count = EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u);
     const unsigned int form = row_found(CLI_DEFINITIONS_FORM, "key <name> <form>", &row);
     TEST_ASSERT_LESS_THAN_UINT(count, form);
     TEST_ASSERT_TRUE(row.aside[0] != '\0');
-    TEST_ASSERT_EQUAL_STRING("includes/file_defs/klm/klm.oracle.tsv", row.path);
+    TEST_ASSERT_EQUAL_STRING("deps/base/includes/file_defs/klm/klm.oracle.tsv", row.path);
     TEST_ASSERT_TRUE(row.line > 0ULL);
 }
 

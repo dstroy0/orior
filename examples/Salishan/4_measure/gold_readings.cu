@@ -50,8 +50,8 @@
 //   5. every distance lies in [0, 1], its numerator at max its denominator;
 //   6. the records are written out.
 
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "../../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
@@ -62,7 +62,7 @@
 
 #include "record_stages.h"
 
-#include "../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 // the pool of the host: the pair tables, a cell of GOLD_CELLS counts each, and the distance stage's records
 extern "C" unsigned long long program_pool_bytes(int count, char **words)

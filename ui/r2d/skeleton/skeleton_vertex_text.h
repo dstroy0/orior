@@ -4,7 +4,7 @@
 // new statement. The calls hold no state (skeleton_vertex_text.c)
 #ifndef R2D_SKELETON_VERTEX_TEXT_H
 #define R2D_SKELETON_VERTEX_TEXT_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../r2d_text.h"
 #include "skeleton_run.h"

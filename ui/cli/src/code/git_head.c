@@ -4,7 +4,7 @@
 // document store. There the store's diff reads it for the changes of the open file
 #include "git.h"
 
-#include "../../../../includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/servers/servers_internal.h"
 #include "../editor/document_internal.h"
 

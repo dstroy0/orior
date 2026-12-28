@@ -3,7 +3,7 @@
 // skeleton_play.c: the rules of the play of an animation
 #include "skeleton_play.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 
 unsigned long long r2d_skeleton_play_duration(const R2dSkeletonPlayCfg *args)
 {

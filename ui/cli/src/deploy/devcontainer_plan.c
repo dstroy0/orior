@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // devcontainer_plan.c: a description's JSON read: its strings, members and lists, and its variables read in. Also the
 // plan's texts that the call stores it in
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/plain_json.h"
-#include "../../../../includes/formats/cfg_json/cfg_json.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/plain_json.h"
+#include "formats/cfg_json/cfg_json.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "devcontainer_internal.h"
 
 // the max bytes a description contains and the max tokens it reads into

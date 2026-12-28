@@ -7,12 +7,12 @@
 //
 // The null names none. A planted term is the root, or there is none, and never another term. At the strongest, each is
 // the root, and every yank returns the box exactly.
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sim_camera.h"
 
-#include "../../../../../../includes/codecs/kcr/compression.h"
+#include "codecs/kcr/compression.h"
 #include "../../../../../../includes/compute/instrument/noise_detector/noise_detector.h"
 #include "../../../../../cu/engine/analysis/tower/tower.h"
 

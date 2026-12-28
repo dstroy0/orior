@@ -5,8 +5,8 @@
 // flipped. Each pair runs through shift_agreement_run and through shift_agreement_host. The second pair starts from the
 // later volume of the first, so the device takes its kept transform. The lag, the padding, the agreement and the counts
 // of the device must equal those of the host, and their signum must equal the signum of the device path
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 

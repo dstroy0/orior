@@ -35,7 +35,7 @@
  *       reachability everywhere would pass the first test trivially. Thus the bench needs both halves.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "sha256_core.h"
 #include "verba_scribo/verba_linea.h"

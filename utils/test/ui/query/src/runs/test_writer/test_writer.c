@@ -8,11 +8,11 @@
 // the PATH, and it looks for a program beside nvcc. Where it does not find a program, it reports the program by its
 // name. A run starts, the writer writes it and reads it, and the run stops. The run tees the output of a program into
 // itself
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
 #include "includes/develop/tools/tools.c"
-#include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/text/messages/messages.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- stand-ins ----

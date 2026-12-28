@@ -8,7 +8,7 @@
 // Each line of the text stays on its line. Thus a reader of the JSON gives the line of the first text (json_minimal.c)
 #ifndef REDDO2D_JSON_MINIMAL_H
 #define REDDO2D_JSON_MINIMAL_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "embed_dispatch_layout.h"
 #include "reddo2d.h"
 

@@ -9,7 +9,7 @@
 // launches what the code generator writes. This header is the base that every language inherits, and each language is
 // the file of its ruleset (code_generator.h)
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../engine/engine_config.h"
 #include "embed_atomic.h"
 

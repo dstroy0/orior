@@ -3,14 +3,14 @@
 // git_run.c: git started at a tree with the words that trust gives. The call reads its errors on a thread of their own.
 // It writes its input on another while it reads its output. Thus none of the three waits on a pipe that the others
 // fill. What git gave goes in a work state of the run's own, a cell taken for it
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "../machine/trust.h"
 #include "embed_types.h"
 #include "git_internal.h"
 
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max words that git starts with

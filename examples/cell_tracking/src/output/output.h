@@ -3,7 +3,7 @@
 #ifndef OUTPUT_H
 #define OUTPUT_H
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 #ifdef __cplusplus
 extern "C"

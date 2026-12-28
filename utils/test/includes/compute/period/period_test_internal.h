@@ -4,7 +4,7 @@
 #ifndef PERIOD_TEST_INTERNAL_H
 #define PERIOD_TEST_INTERNAL_H
 
-#include "../../../../../includes/compute/period/period.h"
+#include "compute/period/period.h"
 
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"

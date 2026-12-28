@@ -6,8 +6,8 @@
 // takes the type's color.
 //
 // A box goes below its cell where the capacity allows, and above it where it does not. It stays inside its bounds
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/panel.h"
+#include "window/block.h"
+#include "window/panel.h"
 #include "../cli/cli_check.h"
 
 // whether any pixel of `rect` is `color`

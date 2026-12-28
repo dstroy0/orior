@@ -7,7 +7,7 @@
 //
 // The count and the fill are the shape of the walk of an art folder (art.c)
 #include "unity_project.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"

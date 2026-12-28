@@ -1,18 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // dialog_window.h: the dialog's system window on the view's thread. dialog_window.c holds the dialog, its raster and
-// its lattice, the pointer on it, and the answer. It passes each input to the dialog part (includes/window/dialog.c).
+// its lattice, the pointer on it, and the answer. It passes each input to the dialog part (deps/window/includes/window/dialog.c).
 // It sends the answer to the kept command of the interface, or keeps it for the caller. The view opens the window
 // modal over its owner while the dialog shows, and closes it after (thread.c)
 #ifndef GUI_DIALOG_WINDOW_H
 #define GUI_DIALOG_WINDOW_H
-#include "../../../includes/graphics/raster/raster.h"
-#include "../../../includes/window/dialog.h"
-#include "../../../includes/window/ground.h"
-#include "../../../includes/window/input_event.h"
-#include "../../../includes/window/palette.h"
-#include "../../../includes/window/pointer.h"
-#include "../../../includes/window/window_thread/window_thread_calls.h"
+#include "graphics/raster/raster.h"
+#include "window/dialog.h"
+#include "window/ground.h"
+#include "window/input_event.h"
+#include "window/palette.h"
+#include "window/pointer.h"
+#include "window/window_thread/window_thread_calls.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiWindowDialogAskCfg GuiWindowDialogAskCfg;

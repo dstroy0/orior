@@ -3,7 +3,7 @@
 // skeleton_take.c: the take of the keys of an animation, and the edits of its keys
 #include "skeleton_take.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "skeleton_bits.h"
 #include "skeleton_sorted.h"

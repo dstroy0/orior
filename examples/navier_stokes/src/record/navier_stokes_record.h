@@ -7,7 +7,7 @@
 // A record is plain text. It opens with the cfg as it was read, then each line as the run gives it. Nothing is
 // truncated; two runs that give the same lines give the same bytes.
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "run_cfg.h"
 #include "sim_rational.h"
 #include "verba_scribo/verba_linea.h"

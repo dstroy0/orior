@@ -18,12 +18,12 @@
 // The menu bar has the titles of the Unity editor. A press on a title opens its menu, a press on a row runs its
 // command, and a press off the menus closes them. In animate mode the status bar shows the animation and its frame at
 // its right
-#include "../../../../../includes/program/machine/reach.h"
-#include "../../../../../includes/window/bar_mark.h"
-#include "../../../../../includes/window/claim.h"
-#include "../../../../../includes/window/controls.h"
-#include "../../../../../includes/window/faces.h"
-#include "../../../../../includes/window/pages.h"
+#include "program/machine/reach.h"
+#include "window/bar_mark.h"
+#include "window/claim.h"
+#include "window/controls.h"
+#include "window/faces.h"
+#include "window/pages.h"
 #include "../../../../../ui/gui/src/thread.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"

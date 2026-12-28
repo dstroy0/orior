@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds pbkdf2_check and holds the HMAC-SHA-512 and PBKDF2 of includes/codecs/pbkdf2 to published vectors: RFC 4231,
-# Wycheproof, and the BIP-39 vectors of trezor/python-mnemonic. The compiler is CC where it is set, else cc.
+# Builds pbkdf2_check. It holds the HMAC-SHA-512 and PBKDF2 of deps/base/includes/codecs/pbkdf2 to published vectors:
+# RFC 4231, Wycheproof, and the BIP-39 vectors of trezor/python-mnemonic. The compiler is CC where it is set, else cc.
 #
 # Run utils/test/includes/codecs/pbkdf2/pbkdf2_check.sh to use each cached vector file whose hash matches.
 # Run it with --fetch to fetch every vector file again.
@@ -73,8 +73,7 @@ fi
 
 # the codecs copy and fill through MMgr, whose sources the check compiles beside them
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/pbkdf2_check" "$HERE/pbkdf2_check.c" \
-    "$TOP/includes/codecs/pbkdf2/pbkdf2.c" "$TOP/includes/codecs/sha512/sha512.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+    "$TOP/deps/base/includes/codecs/pbkdf2/pbkdf2.c" "$TOP/deps/base/includes/codecs/sha512/sha512.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 "$OUT/pbkdf2_check" "${FILES[@]}"

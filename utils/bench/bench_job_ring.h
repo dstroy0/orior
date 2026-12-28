@@ -20,7 +20,7 @@
 #ifndef BENCH_JOB_RING_H
 #define BENCH_JOB_RING_H
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "bench_load_limit.h"
 #include "embed_ticket_ring.h"
 #include "verba_scribo/verba_linea.h"

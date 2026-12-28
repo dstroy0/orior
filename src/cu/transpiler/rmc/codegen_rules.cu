@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // codegen_rules.cu: the assembly printer's ruleset built on the device, and checked against the host's
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "asm_printer_internal.h"
 #include "codegen_device.h"
 #include "codegen_device_internal.h"

@@ -4,8 +4,8 @@
 // goes on as inputs, and it leaves. The controls of a DualShock 4, as its HID gives them, take the order of SDL. An
 // Xbox 360 pad of evdev has the bits and the ranges that xpad of Linux gives it. It takes the mapping of its line in
 // the gamecontrollerdb, and its events put its raw state
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/window/gamepad.h"
+#include "platform/platform.h"
+#include "window/gamepad.h"
 #include "../cli/cli_check.h"
 
 // the line of the gamecontrollerdb for the Xbox 360 pad of xpad

@@ -5,7 +5,7 @@
 // follows
 #include "crumbs.h"
 
-#include "../../../includes/window/frame.h"
+#include "window/frame.h"
 
 // the crumbs' mark between a crumb and the one it holds
 static const char s_crumb_mark[] = "\xe2\x80\xba";

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_query_cubin.c: the container, checked safe and run. Also its answers first and whole and by the
 // toolchain, and the clock. Last, a query's text and name, and the loop or the time preferred.
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../../../../lstar/protocol/teacher/run_channel.h"
 #include "../../cubin_write.h"
 #include "cellularum_laboro/cellularum_laboro.h"

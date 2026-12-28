@@ -10,8 +10,8 @@
 //
 // A group of the SVG art gives a companion too. Two frames with the same colors and other normals take two places. A
 // bake with no companion takes the bytes of a bake that asks for none
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
 #include "../../../../../../includes/reddo/reddo2d/svg_file.h"
 #include "../../../ui/cli/cli_check.h"

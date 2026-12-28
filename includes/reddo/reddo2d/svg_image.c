@@ -6,8 +6,8 @@
 // The words of preserveAspectRatio map the size of the image into its viewport. A width or a height of auto takes the
 // size of the image, or keeps its shape where the file gives the other. The image then fills the box where its viewport
 // and its own box meet, from its tile
-#include "../../codecs/base64/base64.h"
-#include "../../platform/platform_pool.h"
+#include "codecs/base64/base64.h"
+#include "platform/platform_pool.h"
 #include "png_art.h"
 #include "svg_paint_internal.h"
 

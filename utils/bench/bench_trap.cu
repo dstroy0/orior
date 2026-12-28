@@ -24,9 +24,9 @@
  *          at the real threshold, and not at this one.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "verba_scribo/verba_linea.h"

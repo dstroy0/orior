@@ -6,9 +6,9 @@
 //
 // Each line stays inside its square, and the close icon makes a cross. An icon that the call asks for again comes from
 // the cache. A name that no icon has draws nothing. The search by names finds each shape of the table
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/icons.c"
-#include "../../../../../includes/window/icons.h"
+#include "window/block.h"
+#include "window/icons.c"
+#include "window/icons.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../cli/cli_check.h"
 

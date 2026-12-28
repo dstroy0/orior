@@ -17,8 +17,8 @@
 #ifndef ZETA_EXACT_H
 #define ZETA_EXACT_H
 
-#include "../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../includes/platform/platform.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 /** @brief The guard places of each natural constant, dropped after the two routes agree. */

@@ -5,7 +5,7 @@
 // of each record, and the row of each timeline of an expanded record
 #include "dopesheet_row.h"
 
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 
 // A key in the order of the sort. It holds the record that has its row, and the place of that record in the order of

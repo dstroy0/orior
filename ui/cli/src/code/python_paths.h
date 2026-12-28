@@ -17,8 +17,8 @@
 // python_paths_eval.c)
 #ifndef PYTHON_PATHS_H
 #define PYTHON_PATHS_H
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPythonPathsCfg CliPythonPathsCfg;

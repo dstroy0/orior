@@ -15,7 +15,7 @@
 // Adjust follow them, each lit while it is on
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the width of a tool of the toolbar: the square of its icon, with its text label after it where the toolbar shows them
 EMBED_INLINE int skeletonview_tool_width(const SkeletonviewCtx *args)

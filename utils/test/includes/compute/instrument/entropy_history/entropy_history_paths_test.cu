@@ -3,9 +3,9 @@
 // entropy_history_paths_test.cu: the path of the entropy history on the device, with the engine linked into the
 // program. The test draws a seeded volume and projects its history. The history and the cloud must equal the history
 // and the cloud that the host counts flip by flip. The signum of both must equal the signum of the device path
-#include "../../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "codecs/obsignatio/obsignatio.h"
 #include "../../../../../../includes/compute/instrument/entropy_history/entropy_history.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../src/cu/engine/engine.h"
 #include "entropy_history_case.h"
 

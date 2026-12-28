@@ -6,7 +6,7 @@
 // world_ragdoll.c, world_tree.c)
 #ifndef REDDO2D_WORLD_INTERNAL_H
 #define REDDO2D_WORLD_INTERNAL_H
-#include "../../codecs/blake3/blake3.h"
+#include "codecs/blake3/blake3.h"
 #include "world.h"
 
 // The kind of the event `event` of an object, with the alarm `detail`, among the REDDO2D_WORLD_KINDS runs of an object.

@@ -3,7 +3,7 @@
 // settings_listed.c: the encodings that the register pass and the tie round ask of a form (settings_listed.h)
 #include "settings_listed.h"
 #include "../../../../../../includes/compute/transpiler/transpiler_ladder/transpiler_ladder_calls.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "form_fields.h"
 #include "runs_cases.h"
 

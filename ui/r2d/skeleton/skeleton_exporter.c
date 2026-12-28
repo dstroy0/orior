@@ -8,11 +8,11 @@
 // The rows and the values of the settings are in skeleton_export.c, and the pack and the unpack in skeleton_packer.c
 #include "skeleton_exporter.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/job_ring/job_ring.h"
-#include "../../../includes/base/job_ring/job_workers.h"
-#include "../../../includes/base/system_calls/system_calls.h"
-#include "../../../includes/base/ticket_order/ticket_order.h"
+#include "base/arith/arith.h"
+#include "base/job_ring/job_ring.h"
+#include "base/job_ring/job_workers.h"
+#include "base/system_calls/system_calls.h"
+#include "base/ticket_order/ticket_order.h"
 #include "../../../includes/reddo/reddo2d/psd_layers.h"
 #include "../r2d.h"
 #include "cellularum_laboro/cellularum_laboro.h"

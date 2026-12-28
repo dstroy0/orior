@@ -4,7 +4,7 @@
 // (gameview.c)
 #ifndef R2D_GAMEVIEW_BATCH_H
 #define R2D_GAMEVIEW_BATCH_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 // The tiles that the selected lamp of `shown` reaches over the frame at `place`, as a grid in the guide color. Then the

@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/codecs/blake3/blake3.h"
-#include "includes/codecs/zstd/zstd.h"
+#include "codecs/blake3/blake3.h"
+#include "codecs/zstd/zstd.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 

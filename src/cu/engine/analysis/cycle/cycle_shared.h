@@ -13,12 +13,12 @@
 //
 // A kernel stays in the file that launches it. The kernel of a compiled program belongs to its own text (program_unit)
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "cycle.h"
 
 // the CRC that seals a program's block, and the signum that names its program
-#include "../../../../../includes/codecs/crc/crc.h"
-#include "../../../../../includes/codecs/obsignatio/obsignatio.h"
+#include "codecs/crc/crc.h"
+#include "codecs/obsignatio/obsignatio.h"
 
 // the code generator, which writes the lane of a program as PTX or C source for the target named here. Then the launch
 // that it reads. Then its assembly printer, which the device runs to write the text of the lane again
@@ -31,7 +31,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #else
-#include "../../../../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 #define CYCLE_BLOCK 256u

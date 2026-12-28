@@ -4,11 +4,11 @@
 // Another file reads them through the const pointers of SkeletonState
 #ifndef R2D_SKELETON_STATE_H
 #define R2D_SKELETON_STATE_H
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/system_calls/command_line_base.h"
-#include "../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../includes/codecs/blake3/blake3.h"
-#include "../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "codecs/blake3/blake3.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/art.h"
 #include "../../../includes/reddo/reddo2d/box_select.h"
 #include "../../../includes/reddo/reddo2d/dopesheet_row.h"
@@ -26,7 +26,7 @@
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "../../../includes/reddo/reddo2d/tree_folder.h"
 #include "../../../includes/reddo/reddo2d/warning.h"
-#include "../../../includes/text/text.h"
+#include "text/text.h"
 #include "../console.h"
 #include "../r2d_text.h"
 #include "cellularum_laboro/cellularum_laboro.h"

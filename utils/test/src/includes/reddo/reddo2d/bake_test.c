@@ -7,7 +7,7 @@
 //
 // Two frames of the same pixels share one place on the page. A square on a bone that gravity pulls falls from frame to
 // frame, from the start of its animation. A budget and an image that no art has each refuse the bake
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
 #include "../../../../../../includes/reddo/reddo2d/svg_file.h"
 #include "../../../ui/cli/cli_check.h"

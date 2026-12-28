@@ -33,8 +33,8 @@
 //
 // The dry channel appends every question to the run (qry_member.h). The check runs in a run of its own that QRY
 // names, and reads the round back from it. The check runs the halted and faulted rounds where it has its carrier.
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/order/scheduler.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel.c"
 #include "overseer_carrier.h"

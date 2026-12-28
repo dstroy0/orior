@@ -6,7 +6,7 @@
 //
 // An empty animation mixes a track out. With Hold Previous the old entry stays whole under the new one. A mix turns
 // the short way round. The speed of a track moves its entries faster, and a track past the table is a refusal
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/state.h"
 #include "../../../ui/cli/cli_check.h"
 

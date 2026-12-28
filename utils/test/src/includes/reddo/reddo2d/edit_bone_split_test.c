@@ -3,8 +3,8 @@
 // edit_bone_split_test.c: the check of Split of a bone. Each case gives the bones, the count, the options, and the
 // whole text that the split must give. The new text must read, and the last new bone must end at the old tip in the
 // world
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
 

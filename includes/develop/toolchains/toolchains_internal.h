@@ -4,7 +4,7 @@
 // that they cache, read and write. Also what the toolchains' check reaches inside toolchains.c and toolchains_path.c
 #ifndef TOOLCHAINS_INTERNAL_H
 #define TOOLCHAINS_INTERNAL_H
-#include "../../base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "embed_dispatch_layout.h"
 #include "toolchains.h"
 

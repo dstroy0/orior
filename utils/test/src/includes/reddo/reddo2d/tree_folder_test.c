@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // tree_folder_test.c: the check of the folders in the names of a skeleton. It takes the folders of a name apart, puts
 // names into groups, and reads the tree of a skeleton with folders of each kind
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/tree.h"
 #include "../../../../../../includes/reddo/reddo2d/tree_folder.h"
 #include "../../../ui/cli/cli_check.h"

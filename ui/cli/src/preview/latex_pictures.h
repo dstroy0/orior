@@ -6,9 +6,9 @@
 // (latex_pictures.c)
 #ifndef CLI_LATEX_PICTURES_H
 #define CLI_LATEX_PICTURES_H
-#include "../../../../includes/formats/jpeg/jpeg.h"
-#include "../../../../includes/formats/pdf/pdf.h"
-#include "../../../../includes/graphics/raster/raster.h"
+#include "formats/jpeg/jpeg.h"
+#include "formats/pdf/pdf.h"
+#include "graphics/raster/raster.h"
 
 // the most pictures that the window keeps at once
 #define LATEX_PICTURES 64u

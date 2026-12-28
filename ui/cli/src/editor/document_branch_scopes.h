@@ -4,11 +4,11 @@
 // arguments alone. The state machine is in document_branch.c.
 #ifndef EDITOR_DOCUMENT_BRANCH_SCOPES_H
 #define EDITOR_DOCUMENT_BRANCH_SCOPES_H
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "../../../../includes/develop/code/symbols.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../code/symbols_internal.h"
 #include "document_branch_lines.h"
 #include "document_branch_states.h"

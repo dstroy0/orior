@@ -4,7 +4,7 @@
 // a check goes through svg_reach_seen, and the end of the check calls svg_reach_checked
 #ifndef SVG_REACH_CHECK_H
 #define SVG_REACH_CHECK_H
-#include "../../../../../../includes/graphics/raster/raster.h"
+#include "graphics/raster/raster.h"
 #include "../../../ui/cli/cli_check.h"
 
 // the box of the paint at hand, the paints with a box, and those that changed a pixel outside of their box

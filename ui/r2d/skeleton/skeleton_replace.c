@@ -7,9 +7,9 @@
 // character itself. With an empty Find, `Unused` and `Missing images` match each node that they leave
 #include "skeleton_replace.h"
 
-#include "../../../includes/platform/platform.h"
-#include "../../../includes/text/regexp/regexp.h"
-#include "../../../includes/text/text.h"
+#include "platform/platform.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
 #include "skeleton_sorted.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"

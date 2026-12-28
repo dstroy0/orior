@@ -7,9 +7,9 @@
 // into a cell that the job takes on the device. After the barrier of the grid, its second stage counts the odd squares
 // and sums every square. The job decides from the count whether it takes a second cell. The host crosses the answer
 // out and agrees with it
-#include "../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../includes/platform/platform.h"
-#include "../../../../../includes/platform/platform_device.h"
+#include "compute/tessera/tessera_job.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 
 // the values of the lattice, and the threads of each block of the job
 #define JOB_TEST_VALUES 100000u

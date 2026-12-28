@@ -3,8 +3,8 @@
 // export.c: the data export of a skeleton. The skeleton reads into the sheet of the caller, and Clean Up goes over it
 // where the caller asks for that. The writer of Spine makes the data on a text of the movable tier. The files go out
 // last
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "dopesheet.h"
 #include "export_internal.h"

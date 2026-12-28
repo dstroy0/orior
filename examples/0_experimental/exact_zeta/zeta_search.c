@@ -11,7 +11,7 @@
  *       the midpoint into the path. An edge is final where the readings agree and every verdict is positive.
  */
 #include "zeta_search.h"
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

@@ -12,7 +12,7 @@
 #define RUN_CHANNEL_INTERNAL_H
 #include "../../../../../../../includes/file_defs/kqr/kqr_record.h"
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "../../../interface/interface.h"
 #include "../../overseer/overseer.h"
 #include "../run_channel.h"

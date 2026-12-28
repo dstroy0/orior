@@ -15,7 +15,7 @@
 // it. Mark Resolved writes the result, stages the file and closes the view (mergeview.c)
 #ifndef GUI_WINDOW_MERGEVIEW_H
 #define GUI_WINDOW_MERGEVIEW_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // The sizes in unscaled pixels: the bar's height, a row's, a gutter's width, the padding, and a tool's side with its
 // icon's. Then a button's height and the gap between two buttons. Last, the text sizes of the bar and of a row

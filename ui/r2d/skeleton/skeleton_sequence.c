@@ -3,8 +3,8 @@
 // skeleton_sequence.c: the sequence of an attachment in the properties
 #include "skeleton_sequence.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/art.h"
 #include "../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../includes/reddo/reddo2d/edit.h"

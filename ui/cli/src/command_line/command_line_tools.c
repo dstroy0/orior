@@ -5,10 +5,10 @@
 // `imp file new-plugin` writes a language plugin to the reader's plugins folder. `imp file toolchains add` adds the
 // toolchain that it describes, with its name, then each flag and its value
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "../../../../includes/program/command_line/command_line_internal.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the max plugins in the list, and the rows that hold their capacity
 #define CLI_PLUGINS_LISTING 1024u

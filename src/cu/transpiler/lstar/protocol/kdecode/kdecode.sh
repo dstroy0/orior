@@ -12,8 +12,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../../../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/engine"
 mkdir -p "$OUT"
 BINARY="$OUT/orior_kdecode"
@@ -23,8 +22,8 @@ built="$BINARY"
 stale=0
 [ -f "$built" ] || stale=1
 for source in "${SOURCES[@]}" "$TOP/includes/file_defs/kqr/kqr.h" \
-    "$TOP/includes/file_defs/krep/krep_records.h" "$TOP/includes/file_defs/qry/qry.h" \
-    "$TOP/includes/file_defs/qry/qry_read.h" "$HERE/../writer/qry_member.h"; do
+    "$TOP/deps/base/includes/file_defs/krep/krep_records.h" "$TOP/deps/base/includes/file_defs/qry/qry.h" \
+    "$TOP/deps/base/includes/file_defs/qry/qry_read.h" "$HERE/../writer/qry_member.h"; do
     [ "$source" -nt "$built" ] && stale=1
 done
 if [ "$stale" -eq 1 ]; then

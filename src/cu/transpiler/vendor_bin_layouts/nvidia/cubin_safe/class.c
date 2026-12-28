@@ -3,7 +3,7 @@
 // class.c: an instruction's class read off the vendor's instruction set for rules 2 and 3. The class tells whether the
 // operation that gives the class its name transfers control or waits, whatever name the machine file's form gives the
 // encoding.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cubin_safe_internal.h"

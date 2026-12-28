@@ -12,8 +12,8 @@
 // and a stream past the room for it each give their result. Settings out of zlib's range give an error.
 //
 //     utils/test/includes/codecs/deflate/deflate_zlib_check.sh
-#include "../../../../../includes/codecs/deflate/deflate.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/deflate/deflate.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_INPUTS_MAX 32u

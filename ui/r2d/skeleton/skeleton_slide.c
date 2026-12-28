@@ -3,8 +3,8 @@
 // skeleton_slide.c: the way that the rows of a list still have to go after a scroll (skeleton_slide.h)
 #include "skeleton_slide.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/window/scroll_ease.h"
+#include "base/arith/arith.h"
+#include "window/scroll_ease.h"
 
 void r2d_skeleton_slide_moved(const R2dSkeletonSlideCfg *args)
 {

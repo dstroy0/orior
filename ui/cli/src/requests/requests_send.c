@@ -4,10 +4,10 @@
 // follows them. A 303, or a 301 or 302 of a POST, goes on as a GET with no body. Also the request at a line of a file
 // sent and its answer stored. Also a request that a caller gives whole, sent and its answer written. Two work states
 // contain what a request sends and reads, and a third request waits for one
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
 #include "requests_internal.h"
 
 // the max requests sent at once, each in a fixed work state outside the pool, with its body, its raw answer and the

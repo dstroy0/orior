@@ -4,10 +4,10 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "base/system_calls/query_internal.h"
 #include "includes/develop/runs/retention_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

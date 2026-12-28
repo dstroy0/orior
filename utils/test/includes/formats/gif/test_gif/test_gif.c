@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_gif.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/formats/gif/gif.c
+// deps/base/includes/formats/gif/gif.c
 // The suite reads each file with a reader of its own. The reader walks the blocks as the format gives them, and it
 // builds the strings of LZW from the codes alone
-#include "includes/formats/gif/gif.h"
-#include "includes/platform/owners.h"
+#include "formats/gif/gif.h"
+#include "platform/owners.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 #define SIDE 512u

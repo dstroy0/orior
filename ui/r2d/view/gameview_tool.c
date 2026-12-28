@@ -7,9 +7,9 @@
 #include "gameview.h"
 #include "gameview_inspector.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/text/messages/messages.h"
-#include "../../../includes/window/icons.h"
+#include "base/arith/arith.h"
+#include "text/messages/messages.h"
+#include "window/icons.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the lines of the ring of a gizmo, and the side of the square at an end of a gizmo in unscaled pixels

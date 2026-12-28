@@ -3,9 +3,9 @@
 // game_rename_test.c: Rename of an instance in the game editor of r2d, on a tree of its own. The command opens the
 // field of the name, and the row of the Hierarchy shows it. The write changes the `parent` of each child too, as one
 // step of the undo. A name that another instance has is a refusal, and the text stays
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/tree_rows.h"
+#include "window/block.h"
+#include "window/icons.h"
+#include "window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.c"

@@ -4,8 +4,8 @@
 // where the expression matches a part of it
 #include "skeleton_tree_search.h"
 
-#include "../../../includes/platform/platform.h"
-#include "../../../includes/text/regexp/regexp.h"
+#include "platform/platform.h"
+#include "text/regexp/regexp.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 

@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// mount_check.c: the program that mount_check.sh mounts and reads (includes/platform/posix/linux/linux_mount.c).
+// mount_check.c: the program that mount_check.sh mounts and reads (deps/base/includes/platform/posix/linux/linux_mount.c).
 //
 //     Serve: mount_check serve <folder>. It serves the tree below at <folder> until an unmount ends it, with exit 0.
 //     Expect: mount_check expect <index> <out>. It writes the bytes that file <index> of the tree holds to <out>.
@@ -11,7 +11,7 @@
 // The tree: small.txt of 1000 bytes, deep/a/b.bin of 300000, more than one read takes, and later.bin of 100000. A
 // worker makes later.bin 10000 bytes at a time, one step each 50 ms, and wakes the mount after each step. A read of
 // later.bin past what it made waits. Byte `at` of file `index` is (at * 31 + index * 7) mod 251
-#include "../../../../../../includes/platform/platform_mount.h"
+#include "platform/platform_mount.h"
 #include "embed_atomic.h"
 
 #define CHECK_FILES 3u

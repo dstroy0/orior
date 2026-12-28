@@ -15,7 +15,7 @@
 // again, its knots draw in place of the outline of the path
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the straight lines of each curve of a path, enough for a smooth curve at the zoom of the viewport
 #define OUTLINES_STEPS 16u

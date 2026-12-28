@@ -7,7 +7,7 @@
 //
 // Last, game_rule.c reads each rule against the sorted names, and the read sorts the rules once by their event. Each
 // find is a binary search (chain.c)
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "game_internal.h"
 #include "memoria_operor/memoria_operor.h"

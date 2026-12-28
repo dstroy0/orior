@@ -15,13 +15,13 @@ TOP="$(cd "$HERE/../../../../.." && pwd)"
 OUT="$TOP/build/deflate_zlib_check"
 rm -rf "$OUT/vectors"
 mkdir -p "$OUT/vectors"
-python3 -I "$HERE/deflate_zlib_vectors.py" "$OUT/vectors" "$TOP/includes/codecs/deflate/deflate_zlib.c" ||
+python3 -I "$HERE/deflate_zlib_vectors.py" "$OUT/vectors" "$TOP/deps/base/includes/codecs/deflate/deflate_zlib.c" ||
     { echo "  vectors failed: deflate_zlib_vectors.py wrote no streams"; exit 2; }
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/deflate_zlib_check" "$HERE/deflate_zlib_check.c" \
-    "$TOP/includes/codecs/deflate/deflate_zlib.c" "$TOP/includes/codecs/zip/zip_crc.c" \
+    "$TOP/deps/base/includes/codecs/deflate/deflate_zlib.c" "$TOP/deps/base/includes/codecs/zip/zip_crc.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: deflate_zlib_check did not compile"; exit 2; }
 inputs=()

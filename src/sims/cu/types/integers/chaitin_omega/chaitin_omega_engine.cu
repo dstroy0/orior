@@ -6,7 +6,7 @@
 // takes its cells on the temporary tier and copies the live terms into them on the device. It admits its jobs there,
 // runs its kernels and the record machine on them, and copies its retained terms back into the movable cells. It then
 // gives its cells back, the last taken first
-#include "../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "chaitin_omega_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

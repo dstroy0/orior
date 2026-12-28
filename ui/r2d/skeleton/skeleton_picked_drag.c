@@ -8,7 +8,7 @@
 // and Shear changes none
 #include "skeleton_picked_drag.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "skeleton_vertex_number.h"
 
 // the values that an attachment has

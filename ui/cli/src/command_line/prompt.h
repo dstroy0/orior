@@ -7,9 +7,9 @@
 // button's place to the continuation that the ask opened with, and the ask closes (prompt.c)
 #ifndef PROMPT_H
 #define PROMPT_H
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/text/typed.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "text/typed.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPromptCfg CliPromptCfg;

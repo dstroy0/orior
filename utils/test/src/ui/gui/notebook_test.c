@@ -7,8 +7,8 @@
 // model. A press on the code cell's source gives the keys to the cell at the press's column, and the text typed goes
 // into the cell. Escape lets the cell go, and the view stays open. A press on an add row adds a cell after its cell.
 // The menu of a row is its cell's menu
-#include "../../../../../includes/program/command_line/commands.h"
-#include "../../../../../includes/window/block.h"
+#include "program/command_line/commands.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/command_line/view_commands.h"
 #include "../../../../../ui/cli/src/notebooks/notebook_cells.h"
 #include "../../../../../ui/gui/src/gui_icons.h"

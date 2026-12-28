@@ -16,9 +16,9 @@
 //   `knee_period spacing --set <dir> --out <spacing.tsv>`
 //   `knee_period ladder --readings <periods.tsv> --spacing <spacing.tsv> --set <dir>`
 //                      `--out <ladder.tsv> [--bodies <dir>] [--list <file>]`
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/codecs/tower/tower_device.h"
-#include "../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "codecs/tower/tower_device.h"
+#include "platform/platform.h"
 #include "body_overlap.h"
 #include "compression.h"
 #include "cycle.h"
@@ -32,7 +32,7 @@
 #include "tessera.h"
 #include "tower.h"
 
-#include "../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

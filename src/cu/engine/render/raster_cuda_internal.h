@@ -39,7 +39,7 @@
 
 extern "C"
 {
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "orior_raster.h"
 }
 

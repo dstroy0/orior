@@ -4,8 +4,8 @@
 // themes, the theme that shows and the scheme, and the window draws them (theme_commands.c)
 #ifndef CLI_THEME_COMMANDS_H
 #define CLI_THEME_COMMANDS_H
-#include "../../../../includes/program/machine/state.h"
-#include "../../../../includes/window/palette.h"
+#include "program/machine/state.h"
+#include "window/palette.h"
 #include "themes.h"
 #include "view_commands.h"
 

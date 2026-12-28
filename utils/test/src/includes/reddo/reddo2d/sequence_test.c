@@ -4,7 +4,7 @@
 // delay is a refusal. The pose gives the image of each mode, as SequenceTimeline of Spine does. A bake draws the image
 // that the pose shows, from the numbered files of the art, for a region, a mesh and a linked mesh. An image of a
 // sequence draws its own mask
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
 #include "../../../ui/cli/cli_check.h"
 

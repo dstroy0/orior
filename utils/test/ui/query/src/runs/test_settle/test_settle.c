@@ -6,8 +6,8 @@
 //
 // A run settles each file that it leaves with the tree. A changed file shows and takes an answer. A refused file goes
 // back as the tree has it. A file that no step names settles as a named one does
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];

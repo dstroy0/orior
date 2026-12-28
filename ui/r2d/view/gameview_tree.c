@@ -5,8 +5,8 @@
 // host moves the rows, as it moves those of the skeleton view. The columns of the eyes and the hands stand at the left,
 // as in the Unity editor. Its icons copy those of a record of the Dopesheet (skeletonview_sheet.c)
 #include "gameview_tree.h"
-#include "../../../includes/window/icons.h"
-#include "../../../includes/window/tree_rows.h"
+#include "window/icons.h"
+#include "window/tree_rows.h"
 #include "../game/game_editor.h"
 #include "../game/game_hierarchy.h"
 #include "cellularum_laboro/cellularum_laboro.h"

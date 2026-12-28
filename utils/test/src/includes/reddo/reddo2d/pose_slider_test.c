@@ -4,8 +4,8 @@
 // that time, and its mix goes a share of the way. An additive slider adds the change of the keys to the pose. A slider
 // with a bone takes its time from a property of the bone. With Loop the time goes round, and else it ends at the last
 // key. A second world of the same pose gives the same pose
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/constraint_order.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"

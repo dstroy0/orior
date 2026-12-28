@@ -5,7 +5,7 @@
 // and draws it
 #include "view_commands.h"
 
-#include "../../../../includes/program/command_line/saved_setting.h"
+#include "program/command_line/saved_setting.h"
 #include "view_layout.h"
 
 #include "../code/diff_view.h"
@@ -18,11 +18,11 @@
 #include "../preview/preview.h"
 
 #include "../../../../includes/develop/servers/servers.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/program/machine/state.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line.h"
+#include "program/command_line/commands.h"
+#include "program/machine/state.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // The state that the window reads. `asked` is 1 until a view shows the question, and `person` is 1 while a command that
 // a person chose runs. `over` is the view to open over the editor, and `wish` is what a command asks of the zoom and

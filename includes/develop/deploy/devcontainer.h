@@ -21,7 +21,7 @@
 // The code names the container for the tree, and finds it again by that name. Once brought up, it starts again as it is
 #ifndef DEVCONTAINER_H
 #define DEVCONTAINER_H
-#include "../../base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct DevcontainerErrMsgCfg DevcontainerErrMsgCfg;

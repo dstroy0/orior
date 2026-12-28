@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/text.h"
-#include "includes/text/plain_json.h"
+#include "text/text.h"
+#include "text/plain_json.h"
 #include "ui/cli/src/deploy/devcontainer_internal.h"
 
 /*=======External Functions This Runner Calls=====*/

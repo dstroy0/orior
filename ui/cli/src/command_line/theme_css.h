@@ -4,7 +4,7 @@
 // colors of the window alone, and none of a language (theme_css.c)
 #ifndef CLI_THEME_CSS_H
 #define CLI_THEME_CSS_H
-#include "../../../../includes/window/palette.h"
+#include "window/palette.h"
 #include "themes.h"
 
 typedef struct

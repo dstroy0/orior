@@ -14,9 +14,9 @@
 #include "latex_pictures.h"
 #include "preview_latex.h"
 
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/utf8/utf8.h"
+#include "text/document/document.h"
+#include "text/messages/messages.h"
+#include "text/utf8/utf8.h"
 #include "../editor/archive.h"
 #include "endian/endian.h"
 

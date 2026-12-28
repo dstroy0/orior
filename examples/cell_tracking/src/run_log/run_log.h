@@ -3,7 +3,7 @@
 #ifndef RUN_LOG_H
 #define RUN_LOG_H
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "track.h"
 
 // the path of the log in place of the default one, EMBED_NULL for the default

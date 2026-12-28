@@ -2,21 +2,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cli_programs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/system_calls/programs.c
+// deps/base/includes/base/system_calls/programs.c
 //
 // Two cases run this program again as the head of a container. setUp reads the variable. The program then ends as the
 // head before a case runs
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/container/container.h"
-#include "includes/codecs/chacha20/chacha20.h"
-#include "includes/codecs/ed25519/x25519.h"
+#include "base/container/container.h"
+#include "codecs/chacha20/chacha20.h"
+#include "codecs/ed25519/x25519.h"
 #include "includes/develop/runner/runner.h"
 #include "includes/develop/servers/servers.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/platform/platform.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/text.h"
+#include "platform/platform.h"
+#include "program/command_line/command_line.h"
+#include "text/text.h"
 #include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/debug/debug_start.h"
 #include "ui/cli/src/debug/profile.h"

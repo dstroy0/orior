@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_bone_change_test.c: the check of the edits of bones and of attachments, with no editor. Each check puts the
 // run of an edit into the text and reads the text after it
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_attachment_change.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_bone_change.h"

@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cycle_record_launch.cu: the resident program, the launch, the check against the interpreter, the latch
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "cycle_record_internal.h"
 #include "embed_types.h"
 
-#include "../../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the kernels of a record program, one for each width and for a program with a division and one without

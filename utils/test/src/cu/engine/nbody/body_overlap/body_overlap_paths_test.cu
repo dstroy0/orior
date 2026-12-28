@@ -5,9 +5,9 @@
 // body_overlap_run_on_device from cells that cross into the device, and through body_overlap_host. The answers of each
 // device path must equal the answers of the host. The signum of the answers of the device paths must equal the signum
 // of the device path
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/compute/tessera/tessera_job.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "compute/tessera/tessera_job.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/body_overlap/body_overlap.h"
 

@@ -8,7 +8,7 @@
 // The children of the tile draw in its units. A viewBox maps into the tile, or else the box of the shape gives the
 // units for objectBoundingBox. The tile paints once into a cell at the pixels of the paint, through a paint inside the
 // paint of the shape (svg_paint.c). Each pixel that the shape covers then takes the pixel of the tile under its middle
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "svg_paint_internal.h"
 
 // A chain of patterns: each element, the first the one that the url names, and how many

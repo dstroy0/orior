@@ -6,8 +6,8 @@
 //
 // The rules last as long as the program and do not grow. Thus their cell is on the persistent tier. The first call
 // reads them in a job of their ring, and each later call reads the mark that the job left
-#include "../../base/job_ring/job_ring.h"
-#include "../../platform/platform_pool.h"
+#include "base/job_ring/job_ring.h"
+#include "platform/platform_pool.h"
 #include "skeleton_internal.h"
 
 // a record of the ruleset by its name and its type, EMBED_NULL for each type

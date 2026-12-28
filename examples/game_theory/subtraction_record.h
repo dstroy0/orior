@@ -18,8 +18,8 @@
 #ifndef SUBTRACTION_RECORD_H
 #define SUBTRACTION_RECORD_H
 
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "game_record.h"
 #include "memoria_operor/memoria_operor.h"
 

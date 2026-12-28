@@ -14,8 +14,8 @@
 // text files, each up to 512 KiB (purpose.c, purpose_comment.c)
 #ifndef PURPOSE_H
 #define PURPOSE_H
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliPurposeCfg CliPurposeCfg;

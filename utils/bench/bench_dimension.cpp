@@ -20,7 +20,7 @@
  *          where it stops for that reason, and not because of a finding there.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_hex.h"
 #include "bench_seed.h"

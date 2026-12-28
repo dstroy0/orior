@@ -10,7 +10,7 @@
 //
 // The bones and the constraints of the active skin show under it. Add to Skin puts a name at the end of a list of the
 // skin. Remove takes it out, and an empty list loses its key
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../../../../includes/reddo/reddo2d/tree.h"
 #include "../../../ui/cli/cli_check.h"

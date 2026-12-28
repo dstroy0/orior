@@ -4,12 +4,11 @@
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODULE="$(cd "$TEST/../../../../../includes/codecs/obsignatio" && pwd)"
+MODULE="$(cd "$TEST/../../../../../deps/base/includes/codecs/obsignatio" && pwd)"
 MODULE_CU="$MODULE"
-TOP="$(cd "$MODULE/../../../src" && pwd)"
+TOP="$(cd "$TEST/../../../../../src" && pwd)"
 source "$TOP/../ui/cli/toolchain_where.sh"
-source "$TOP/../includes/file_defs/file_defs.sh"
-source "$TOP/../includes/base/exact_types/exact_types.sh"
+source "$TOP/../includes/build_sources.sh"
 # utils/maint/ is at the repository's root, one above src/
 source "$(cd "$TOP/.." && pwd)/utils/maint/engine/build_stamp.sh"
 build_stamp obsignatio_test
@@ -48,7 +47,7 @@ if ! command -v nvcc > /dev/null 2>&1; then
     done
     "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -o "$BINARY" \
         -x c++ "$TEST"/obsignatio_test_{vectors,properties,streams,main}.cu "$MODULE_CU/obsignatio_hash.cu" \
-        "$MODULE_CU/../../compute/tessera/obsignatio_seal.cu" \
+        "$TOP/../deps/tessera/includes/compute/tessera/obsignatio_seal.cu" \
         -x none "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
     [ -f "$BINARY" ] || { echo "  build failed: c++ could not build the test"; exit 1; }
     "$BINARY" "$TEST/test_vectors.json"
@@ -74,7 +73,7 @@ rm -f "$BINARY"
 exact_types_device_platform_link || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST"/obsignatio_test_{vectors,properties,streams,main}.cu \
-    "$MODULE_CU/obsignatio_hash.cu" "$MODULE_CU/../../compute/tessera/obsignatio_seal.cu" "${PLATFORM_LINK[@]}"
+    "$MODULE_CU/obsignatio_hash.cu" "$TOP/../deps/tessera/includes/compute/tessera/obsignatio_seal.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY" "$TEST/test_vectors.json"

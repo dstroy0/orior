@@ -6,7 +6,7 @@
 //
 // The mass of a rod and of a lump has its center and its inertia by the parallel axis. A spin keeps its momentum where
 // the inertia changes. A turn of a quarter takes x onto y. The heavier end of a link moves less
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics.h"
 #include "../../../ui/cli/cli_check.h"
 #include "memoria_operor/memoria_operor.h"

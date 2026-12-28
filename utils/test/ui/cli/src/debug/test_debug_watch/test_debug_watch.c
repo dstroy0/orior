@@ -9,8 +9,8 @@
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "includes/develop/debug/debug.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

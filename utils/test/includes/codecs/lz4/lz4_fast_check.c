@@ -8,8 +8,8 @@
 // The fast compressor must write each block of <folder>/blocks.bin byte for byte from its input and acceleration. The
 // decoder must give the input back from it. The parse's record, with the input, must give the block back through the
 // replay. A record with one length off, a block cut short and an offset of 0 must each fail.
-#include "../../../../../includes/codecs/lz4/lz4.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/lz4/lz4.h"
+#include "platform/platform.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"
 

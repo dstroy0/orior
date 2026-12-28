@@ -25,10 +25,10 @@
 #ifndef KFILE_LINES_H
 #define KFILE_LINES_H
 
-#include "../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 
-#include "../../text/file_paging/file_paging.h"
-#include "../../text/parsers/who.h"
+#include "text/file_paging/file_paging.h"
+#include "text/parsers/who.h"
 
 #ifdef __cplusplus
 extern "C"

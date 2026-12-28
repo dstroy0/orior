@@ -8,7 +8,7 @@
 // (word_web_corpus_check.sh writes them from the Salishan extraction). The table that this writes must equal the table
 // of word_web.py byte for byte, which word_web_corpus_check.sh tests with cmp
 #include "../../../../../../includes/compute/instrument/word_web/word_web_corpus.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_PLACE platform_place_g_program_owner

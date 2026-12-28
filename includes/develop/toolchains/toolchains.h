@@ -29,8 +29,8 @@
 // keys. The modules that start a tool's server, debugger, checker or formatter read those keys by name
 #ifndef TOOLCHAINS_H
 #define TOOLCHAINS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../text/json_tree/json_tree.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/json_tree/json_tree.h"
 #include "embed_dispatch_layout.h"
 #include "toolchains_calls.h"
 

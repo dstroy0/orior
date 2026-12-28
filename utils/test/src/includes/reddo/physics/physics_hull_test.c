@@ -3,7 +3,7 @@
 // physics_hull_test.c: the check of a convex hull, against numbers worked out by hand. A pose turns and moves each
 // point, and the box of a hull holds its radius. A mirror keeps the points clockwise. The mass of a box, of a circle
 // and of a capsule has its area, its center and its inertia. A segment has no mass, and a hull past 1024 pixels gives 0
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/physics/physics_hull.h"
 #include "../../../ui/cli/cli_check.h"
 

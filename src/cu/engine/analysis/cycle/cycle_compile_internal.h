@@ -4,7 +4,7 @@
 #ifndef CYCLE_COMPILE_INTERNAL_H
 #define CYCLE_COMPILE_INTERNAL_H
 
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cycle_shared.h"
 
 // The record program, compiled. No hand-written code links with it. The own forms of the language write every record

@@ -3,12 +3,12 @@
 // plugins_tables.c: the grammar of a language plugin, made whole before the colorer stores it. Each word list that a
 // table of the tree fills reads from that table. `{name}` in the paths of the tables is the name of the plugin's
 // folder. A rule whose pattern is a word list takes the words of the list as its pattern. Also the folders of a plugin
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/regexp/regexp.h"
-#include "../../../../includes/text/text.h"
 #include "../editor/defs.h"
+#include "base/pool/pool.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
+#include "text/regexp/regexp.h"
+#include "text/text.h"
 
 // the patterns that read a list of a table: the rows that a cell in one column keeps. Also each cell that a pattern
 // takes or leaves out
@@ -369,12 +369,19 @@ EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
         place += 1u;
     }
     mmgr_line_ch(out, '[');
-    if (patterns_read && EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = json,
-                                    .table = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
-                                                        .json_read = json, .object = list, .name = "table"),
-                                    .tree = args->tree, .name = name, .path = path))
+    // `table` is the path of one table, or a list of paths. The first table that the tree has gives the words
+    const unsigned int tables =
+        EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = json, .object = list, .name = "table");
+    const int listed = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = json, .node = tables,
+                                  .type = CFG_JSON_ARRAY);
+    int found = 0;
+    for (unsigned int item = listed ? json->node[tables].first : tables; patterns_read && !found && (item != JSON_NONE);
+         item = listed ? json->node[item].next : JSON_NONE)
     {
-        (void)EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_line, .context = &read);
+        found =
+            EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = json, .table = item, .tree = args->tree, .name = name,
+                       .path = path) &&
+            EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_line, .context = &read);
     }
     mmgr_line_ch(out, ']');
     g_platform_guard->buf_release(work_state, g_plugins_owner);
@@ -660,17 +667,12 @@ int plugins_folder_exists(const PluginsJsonCfg *args)
     }
     char folder[PATH_MAX_LEN];
     char path[PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = args->json,
-                    .table = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                        .object = args->each_u32, .name = "folder"),
-                    .tree = args->tree, .name = args->name, .path = folder) ||
-        !EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = args->json,
-                    .table = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
-                                        .object = args->each_u32, .name = "table"),
-                    .tree = folder, .name = args->name, .path = path))
-    {
-        return 0;
-    }
+    const unsigned int folders = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                            .object = args->each_u32, .name = "folder");
+    const unsigned int table = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
+                                          .object = args->each_u32, .name = "table");
+    const int listed = EMBED_CALL(json_tree_node_type.json_is, JsonTreeNodeTypeCfg, .json_read = args->json,
+                                  .node = folders, .type = CFG_JSON_ARRAY);
     const unsigned int unless = EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg, .json_read = args->json,
                                            .object = args->each_u32, .name = "unless");
     const char *const source =
@@ -687,11 +689,22 @@ int plugins_folder_exists(const PluginsJsonCfg *args)
     const int read =
         (work_state != EMBED_NULL) && EMBED_CALL(cli_tables_pattern_read, PluginsTablesCtx, .pattern_out = &pattern,
                                                  .work_state = work_state, .source = source, .err_msg = &err_msg);
-    CliTablesUnless matched = {args->json, unless, CLI_DEFS_CELLS, read ? &pattern : EMBED_NULL, 0};
-    const int exists = ((source == EMBED_NULL) || read) &&
-                       EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_unless_line,
-                                  .context = &matched) &&
-                       !matched.matched;
+    // the first of the plugin's folders that holds the table tells whether the language exists
+    int found = 0;
+    int exists = 0;
+    for (unsigned int item = listed ? args->json->node[folders].first : folders;
+         ((source == EMBED_NULL) || read) && !found && (item != JSON_NONE);
+         item = listed ? args->json->node[item].next : JSON_NONE)
+    {
+        CliTablesUnless matched = {args->json, unless, CLI_DEFS_CELLS, read ? &pattern : EMBED_NULL, 0};
+        found = EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = args->json, .table = item, .tree = args->tree,
+                           .name = args->name, .path = folder) &&
+                EMBED_CALL(cli_tables_path, PluginsTablesCtx, .json = args->json, .table = table, .tree = folder,
+                           .name = args->name, .path = path) &&
+                EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_unless_line,
+                           .context = &matched);
+        exists = found && !matched.matched;
+    }
     g_platform_guard->buf_release(work_state, g_plugins_owner);
     return exists;
 }

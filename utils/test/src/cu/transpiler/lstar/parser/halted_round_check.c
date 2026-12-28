@@ -13,7 +13,7 @@
 //     halted_round_check <overseer_carrier> 1|2
 //
 // The channel puts every question in the run (qry_member.h). The check runs in a run of its own, QRY naming it
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel/run_channel_internal.h"
 #include "../protocol/overseer_carrier.h"
 #include "memoria_operor/memoria_operor.h"

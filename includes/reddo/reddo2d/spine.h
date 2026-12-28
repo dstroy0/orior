@@ -10,7 +10,7 @@
 // the edges of a mesh (spine.c)
 #ifndef REDDO2D_SPINE_H
 #define REDDO2D_SPINE_H
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "embed_dispatch_layout.h"
 #include "import_record.h"
 #include "locus_carcerum/locus_carcerum.h"

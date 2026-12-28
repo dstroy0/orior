@@ -5,12 +5,12 @@
 // measures them. It then stores two more frames over the first two and does the same again. The machine runs once with
 // the land at the peak and once with the land by mass along a spiral. The signum of the answers of each path must equal
 // the signum of its case, the answer that the device path gives
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/climb_machine/climb_machine.h"
 
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the extent of each frame, its voxels and the words of its positive bits

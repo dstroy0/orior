@@ -3,7 +3,7 @@
 // mesh_test.c: the check of the triangulation of a mesh. Each case must fill its hull. The areas of the triangles add
 // to the area of the hull, and each triangle turns as the hull does. Each vertex is in a triangle. With no manual edge,
 // no vertex lies inside the circle round a triangle, which a walk over each pair of the two finds
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/mesh.h"
 #include "../../../ui/cli/cli_check.h"
 

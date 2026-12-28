@@ -7,11 +7,11 @@
 // The server is the case's: a script of the packets that it sends, and a record of the packets that it gets. The
 // answers to a scramble are the tree's own. The address's reach, the socket, its wait and the seal by the server's RSA
 // key are the case's too
-#include "includes/base/pool/pool.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/program/machine/net.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/machine/net.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/databases/mysql_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

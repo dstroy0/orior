@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/file_defs/qry/qry_read.h"
-#include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "file_defs/qry/qry_read.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "base/system_calls/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

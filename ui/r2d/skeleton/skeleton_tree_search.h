@@ -8,7 +8,7 @@
 // Each call reads what its caller gives and holds no state (skeleton_tree_search.c)
 #ifndef R2D_SKELETON_TREE_SEARCH_H
 #define R2D_SKELETON_TREE_SEARCH_H
-#include "../../../includes/platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "skeleton_tree_row.h"
 
 typedef struct R2dSkeletonTreeSearchCfg R2dSkeletonTreeSearchCfg;

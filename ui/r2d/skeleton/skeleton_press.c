@@ -6,7 +6,7 @@
 // The lines grow through the first move and outlast its call, and thus they are on the movable tier
 #include "skeleton_press.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/dopesheet_edit.h"
 #include "../../../includes/reddo/reddo2d/statement.h"
 #include "skeleton_editor.h"

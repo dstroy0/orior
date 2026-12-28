@@ -7,7 +7,7 @@
 // (notebook_kernel.c)
 #ifndef NOTEBOOK_KERNEL_H
 #define NOTEBOOK_KERNEL_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliNotebookKernelStateCfg CliNotebookKernelStateCfg;

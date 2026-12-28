@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-#include "../../../../includes/base/error_frame/error_note.h"
-#include "../../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../../includes/codecs/tower/tower_device.h"
-#include "../../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "codecs/tower/tower_device.h"
+#include "platform/platform.h"
 #include "../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../src/cu/engine/engine.h"
 #include "drift.h"

@@ -36,8 +36,8 @@
  *       from its own logarithm. The gap is in units of 2^-62, and every first and last boundary of a window runs the
  *       same way. The bar: the V_n of the device meets the direct sum within 2^-40 at every boundary checked.
  */
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_exact.h"
 

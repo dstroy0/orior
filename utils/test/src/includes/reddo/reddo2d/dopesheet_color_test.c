@@ -3,8 +3,8 @@
 // dopesheet_color_test.c: the check of the color keys of a `slot`. A put gives a key of the color with its alpha, of
 // the color alone or of the alpha alone. Separate on gives each key of both a key of each part, and off joins them
 // again. Tint Black gives the `slot` and each of its color keys a dark color, or takes it out
-#include "../../../../../../includes/base/arith/arith.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"

@@ -7,7 +7,7 @@
 //
 // The vertices are the world places at the scale of the bake. A path, a `boundingbox` and a clip that give no color
 // take the colors of Spine
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
 #include "../../../../../../includes/reddo/reddo2d/svg_file.h"
 #include "../../../ui/cli/cli_check.h"

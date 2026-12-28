@@ -8,13 +8,13 @@
 // overseer.txt for its lessons. The call reads a run opened in the pane through the run's records, and copies its
 // panics' and conferences' texts into the pane's own cell. It lists every other record by its name and size alone. All
 // of it is in one cell taken at the first list.
-#include "../../../../includes/base/sort/sort.h"
+#include "base/sort/sort.h"
 #include "qry.h"
 
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "../editor/files.h"
 #include "embed_atomic.h"
 

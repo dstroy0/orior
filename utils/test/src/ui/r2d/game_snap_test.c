@@ -3,9 +3,9 @@
 // game_snap_test.c: Grid and Snap of the Scene of r2d, on a tree of its own. The grid starts at its size and shows its
 // lines. A drag of a tool goes to the grid or by the increments, by the switches of the overlay and by Control. The
 // fields take a number, and the commands of the menu move the grid and the instance
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/input_event.h"
+#include "window/block.h"
+#include "window/icons.h"
+#include "window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.c"
 #include "../../../../../ui/r2d/r2d_icons.h"

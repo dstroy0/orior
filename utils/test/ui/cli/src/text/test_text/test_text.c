@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_text.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/text/text.c
+// deps/base/includes/text/text.c
 //
 // Its cases come from the first suite test_text_walks.
 //
@@ -10,7 +10,7 @@
 // from every position and over every length around the width of a lane and of a word. They read nothing past their
 // bounds
 #include "embed_types.h"
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/text/measured.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

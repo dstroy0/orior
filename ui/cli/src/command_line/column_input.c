@@ -8,12 +8,12 @@
 
 #include "../editor/view_edits.h"
 
-#include "../../../../includes/base/system_calls/system_calls.h"
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/document/document.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "base/system_calls/system_calls.h"
+#include "platform/platform.h"
+#include "program/command_line/command_line.h"
+#include "text/document/document.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the block: its lines, the last among them, and its columns from `low` to before `high`
 typedef struct

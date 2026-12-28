@@ -12,10 +12,10 @@
 // grows the source. The bench writes no file. It links the parts of arto in place of its command line:
 //
 //     utils/bench/kcr_growth/kcr_growth_bench.sh <source>...
-#include "../../../includes/codecs/kcr/compression.h"
-#include "../../../includes/compute/entry/entry_crystal.h"
-#include "../../../includes/file_defs/kcr/kcr_codec.h"
-#include "../../../includes/platform/platform.h"
+#include "codecs/kcr/compression.h"
+#include "compute/entry/entry_crystal.h"
+#include "file_defs/kcr/kcr_codec.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 // the pool of the run, as the pool of arto where no -M names one. It takes its pages only as the program touches them

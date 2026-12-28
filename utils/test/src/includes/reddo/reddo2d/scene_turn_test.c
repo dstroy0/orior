@@ -16,7 +16,7 @@
 //
 // The live limbs of an instance with no ragdoll take the scale and the turn at each end of a capsule. The radius of a
 // capsule takes the greater of the two scales. Live limbs with a ragdoll take the mirror alone
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/scene.h"
 #include "../../../ui/cli/cli_check.h"
 

@@ -4,7 +4,7 @@
 // period in it, a needle from the corpus and two probes. It renders each layout, channel and reduce rule as a sheet
 // and as a volume, of two sizes each, on the device and on the host. The device must answer each case, its bytes must
 // equal the bytes of the host, and the signum of all its bytes must equal the signum of the device path
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../src/cu/engine/render/orior_raster.h"
 
 #include "memoria_operor/memoria_operor.h"

@@ -9,9 +9,9 @@
 // test_test_runs.c: the checks of the test runs. A run spreads by whole files, the largest first. The run reads verbose
 // reports. A report records the message and line of each failure. A run reports each result, its failures and its
 // coverage. The run reads the failures of unittest
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/machine/cores.h"
 #include "ui/cli/src/tests/test_runs.c"
 #include "ui/cli/src/tests/test_runs.h"

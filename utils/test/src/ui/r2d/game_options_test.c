@@ -5,9 +5,9 @@
 // together or by their kind, and one that does not show takes no press. The button of an isolation ends it.
 //
 // The state of the Scene goes out as a text. The editor of the same game takes it back after a close
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/input_event.h"
+#include "window/block.h"
+#include "window/icons.h"
+#include "window/input_event.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"
 #include "../../../../../ui/r2d/r2d.h"

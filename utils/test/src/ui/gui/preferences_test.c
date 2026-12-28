@@ -4,8 +4,8 @@
 // The keys and presses mark and move what they name. The part draws one section at a time, and the brightness of each
 // thing tells them apart. Last come the colors' grid, a value typed as hex that the grid takes, and one that is no
 // color, which the grid refuses
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/preferences.h"
+#include "window/block.h"
+#include "window/preferences.h"
 #include "../cli/cli_check.h"
 
 // the bytes of `text`

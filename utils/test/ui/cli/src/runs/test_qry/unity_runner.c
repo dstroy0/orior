@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/file_defs/qry/qry.h"
-#include "includes/file_defs/qry/qry_read.h"
-#include "includes/file_defs/qry/writer/qry_member.h"
-#include "includes/file_defs/qry/writer/qry_writer_internal.h"
+#include "file_defs/qry/qry.h"
+#include "file_defs/qry/qry_read.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_writer_internal.h"
 #include "ui/cli/src/runs/qry.h"
 
 /*=======External Functions This Runner Calls=====*/

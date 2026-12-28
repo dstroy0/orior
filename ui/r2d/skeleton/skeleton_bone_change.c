@@ -3,7 +3,7 @@
 // skeleton_bone_change.c: the edits of the bones of a skeleton, each one as a run of its text
 #include "skeleton_bone_change.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 

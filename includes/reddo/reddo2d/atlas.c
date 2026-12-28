@@ -3,7 +3,7 @@
 // atlas.c: the walk of the lines of an atlas, the sort of its regions, the finds, and the write. The walk jumps from
 // one line end to the next and gives each line to atlas_read.c. The sort is the sort of the decoder through a cell of
 // the temporary tier (decoder_internal.h), and each find is a binary search (chain.c)
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "spine_atlas_internal.h"

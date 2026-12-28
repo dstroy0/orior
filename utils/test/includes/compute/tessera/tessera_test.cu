@@ -8,9 +8,9 @@
 // Each ledger must be the host's job for job, recorded peak for recorded peak and deadline for deadline.
 //
 // The test is one job on the device's tessera daemon, submitted before its first device work.
-#include "../../../../../includes/compute/tessera/tessera_device.h"
-#include "../../../../../includes/compute/tessera/tessera_ledger.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/tessera/tessera_device.h"
+#include "compute/tessera/tessera_ledger.h"
+#include "platform/platform.h"
 #include "sim.h"
 
 #include "memoria_operor/memoria_operor.h"

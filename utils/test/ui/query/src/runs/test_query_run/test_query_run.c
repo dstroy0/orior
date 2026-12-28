@@ -12,9 +12,9 @@
 // The run reads a name from its latest run that holds it, else from the disk. The run writes a file it reads under its
 // path, and keeps the file as a leaf. The run refuses a path longer than a record holds. The end of a run gives back
 // the cells of its leaves.
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/text/messages/messages.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_root[QUERY_PATH_MAX_LEN];

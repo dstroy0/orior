@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
-// x11_wire_test.c: the X11 client of includes/platform/posix/linux/x11_wire.c run against a server. x11_wire_test.py
+// x11_wire_test.c: the X11 client of deps/window/includes/platform/posix/linux/x11_wire.c run against a server. x11_wire_test.py
 // starts a headless Xvfb for it and reads what each mode prints. The modes are these.
 //
 // `connect` prints the screen of DISPLAY, one field a line.
@@ -12,9 +12,9 @@
 //
 // The program links no C library, as every program of the tree. Its lines match those of x11_xlib_keys.c and
 // x11_xlib_case.c, which print through printf, byte for byte. Thus each number goes out as printf's own form writes it
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/platform/posix/linux/x11_wire.h"
-#include "../../../../includes/platform/posix/posix_kernel.h"
+#include "platform/platform.h"
+#include "platform/posix/linux/x11_wire.h"
+#include "platform/posix/posix_kernel.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

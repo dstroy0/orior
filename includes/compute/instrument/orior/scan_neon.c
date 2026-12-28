@@ -19,7 +19,7 @@
  * WHAT THIS ARM MUST NOT DO. It returns the count of the portable arm, or it has a defect. The
  * value is an integer count of alignments, and the two arms agree exactly or one is wrong. That
  * is the contract that OriorSteerEngine carries, the same one that the exact arms carry in
- * includes/base/exact_types/integers/arm.h.
+ * deps/base/includes/base/exact_types/integers/arm.h.
  *
  * @note Written for the Raspberry Pi 5, a Cortex-A76 at aarch64. This arm runs, and its name has
  *       no unrun tag. NEON is mandatory in the base aarch64 architecture. A build that reached

@@ -5,15 +5,15 @@
 // the reader given. Last, the functions one module reads from another.
 #ifndef MSQ_INTERNAL_H
 #define MSQ_INTERNAL_H
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "../../../lstar/interface/interface.h"
 #include "embed_atomic.h"
 
 #if defined(_WIN32)
 #include <windows.h>
 #else
-#include "../../../../../../includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 // a NOP for the architecture: put in place of an instruction the vendor calls illegal so the run reads past it. The

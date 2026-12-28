@@ -13,13 +13,13 @@
 // off the top, with one state a tool
 #ifndef GUI_WINDOW_PANE_H
 #define GUI_WINDOW_PANE_H
-#include "../../../includes/text/document/document.h"
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/icons.h"
-#include "../../../includes/window/palette.h"
-#include "../../../includes/window/side_menu.h"
-#include "../../../includes/window/tree_rows.h"
+#include "text/document/document.h"
+#include "window/frame.h"
+#include "window/glyphs.h"
+#include "window/icons.h"
+#include "window/palette.h"
+#include "window/side_menu.h"
+#include "window/tree_rows.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPaneCfg GuiPaneCfg;

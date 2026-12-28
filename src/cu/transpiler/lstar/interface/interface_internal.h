@@ -7,7 +7,7 @@
 #define INTERFACE_INTERNAL_H
 
 #include "../../../../../includes/compute/transpiler/transpiler_interface/transpiler_interface_calls.h"
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "interface.h"
 
 #define INTERFACE_MILLION 1000000ULL

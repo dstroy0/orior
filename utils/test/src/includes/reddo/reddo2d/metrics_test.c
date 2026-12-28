@@ -5,7 +5,7 @@
 //
 // The clip goes into two convex polygons, and it cuts the two triangles of the square. The animation has a timeline for
 // each property of a record. The keys of the draw order at one time are one key
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/metrics.h"
 #include "../../../ui/cli/cli_check.h"
 

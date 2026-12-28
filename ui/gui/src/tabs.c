@@ -4,9 +4,9 @@
 // and its close mark. The tabs are in one strip, and the row shows the part of the strip from the frame's
 // `tabs_left`. The row's edges cut the tabs that cross them
 #include "tabs.h"
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/window/block.h"
-#include "../../../includes/window/lights.h"
+#include "base/arith/arith.h"
+#include "window/block.h"
+#include "window/lights.h"
 #include "../../cli/src/editor/marks.h"
 #include "../../cli/src/notebooks/notebook_cells.h"
 

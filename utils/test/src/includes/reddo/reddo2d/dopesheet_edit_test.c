@@ -7,7 +7,7 @@
 //
 // A drag moves the keys, scales them, deletes them or copies them, or it pastes copies of them onto bones at random. A
 // drag of the Graph changes the keys at their lines. The first key of an animation with no key goes in too
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet_edit.h"
 #include "../../../ui/cli/cli_check.h"
 

@@ -6,7 +6,7 @@
 // a SUB to its PUB, and a REQ to its REP. A SUB subscribes as ZMTP 3.0 has it, by a message whose first byte is 1. A
 // peer that uses 3.1 takes that from a 3.0 peer as well
 #include "zmtp.h"
-#include "../../text/messages/messages.h"
+#include "text/messages/messages.h"
 
 #define ZMTP_MORE 0x01u
 

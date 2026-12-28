@@ -4,8 +4,8 @@
 // folder of a path
 #include "../../../compute/transpiler/transpiler_precept_value/transpiler_precept_value_calls.h"
 #include "../../../compute/transpiler/transpiler_precepts/transpiler_precepts_calls.h"
-#include "../../../platform/platform.h"
-#include "../../../text/parsers/line_read.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "fixed.h"
 #include "krs_write_internal.h"

@@ -8,7 +8,7 @@
 // A move to the next room ends each instance with no destroy event, and the next room comes with its own objects. A
 // layer moves by its speed in each step, and a new room puts each layer back. Last, the begin refuses a map with an
 // object of no type that the game knows, and a map too large for a room
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/world.h"
 #include "../../../ui/cli/cli_check.h"
 

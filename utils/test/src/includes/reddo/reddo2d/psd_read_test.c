@@ -3,9 +3,9 @@
 // psd_read_test.c: the check of the read of a PSD file. A file of the writer of psd.h reads back in each encoding. A
 // file that the check makes has guides, a group, a mask and each encoding of a plane. One of its layers starts outside
 // of the image. It goes out as a PSD and as a PSB. A file that ends early, or with a changed byte, gives an answer
-#include "../../../../../../includes/formats/psd/psd.h"
-#include "../../../../../../includes/formats/psd/psd_read.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "formats/psd/psd.h"
+#include "formats/psd/psd_read.h"
+#include "platform/platform_pool.h"
 #include "../../../ui/cli/cli_check.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

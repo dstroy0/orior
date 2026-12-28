@@ -10,8 +10,8 @@
 // as a GET and not where the request specifies; an answer without a length is read to its end and one that is not text
 // stored as its bytes; and https goes through the system's TLS, a certificate no root signs refused
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/network/tls/tls.h"
-#include "includes/text/text.h"
+#include "network/tls/tls.h"
+#include "text/text.h"
 #include "ui/cli/src/editor/archive.h"
 #include "ui/cli/src/requests/requests_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

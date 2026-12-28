@@ -3,8 +3,8 @@
 // pairs_modes.c: each mode of the identity run. That is every identity between texts in `Lstar.klq`, each side a kernel
 // of a stick of its own. Also the modes over the stick's questions and the host's answers. Each goes to the part
 // through the airlock, and the decoder reads a pair run's log back. Last, the stick's questions sliced into identities
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "pairs_internal.h"
 
 // `folder`/`name` into `path`

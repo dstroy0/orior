@@ -66,7 +66,7 @@
  * @note The statement of Fefferman quotes the criterion of Beale, Kato and Majda. The workbook beside this file
  *       names it, and this file does not use it. Nothing in this file is new mathematics.
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "torus_fields.h"
 

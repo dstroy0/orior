@@ -4,8 +4,8 @@
 // state (skeleton_graph_store.c)
 #ifndef R2D_SKELETON_GRAPH_STORE_H
 #define R2D_SKELETON_GRAPH_STORE_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../includes/platform/platform_pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "platform/platform_pool.h"
 #include "skeleton_curves.h"
 
 // The curves of a store: the row of each curve, sorted by the name of its record, its timeline and its curve, with

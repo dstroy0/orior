@@ -7,11 +7,11 @@
 //
 // Each read of a model takes its texts as cells of its own call. It does not read a POM larger than
 // CLI_MAVEN_POM_TEXT as a parent, and leaves out properties past what the model contains
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "maven_internal.h"
 
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 
 // the first words of the properties that Maven, Java and the system give a POM
 static const char *const s_input_heads[16] = {"project", "pom",     "env",      "settings",  "java", "os",

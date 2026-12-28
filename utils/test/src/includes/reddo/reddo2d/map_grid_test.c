@@ -6,7 +6,7 @@
 // Then each grid runs at 4 sizes with both stagger indexes. The lines hold each cell one time, at the place that the
 // grid gives for it. The middle of a cell finds the cell. A side of a cell is the side of the cell past it, the other
 // way round. Last are the cut corners of a cell, for a place and for a box
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/map_grid.h"
 #include "../../../ui/cli/cli_check.h"
 

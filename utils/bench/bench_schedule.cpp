@@ -19,7 +19,7 @@
  *       of sixteen input words are literal constants. How much of the expansion is then free?
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../src/cu/transpiler/lstar/protocol/table/table_draw.h"
 #include "bench_bound.h"
 #include "memoria_operor/memoria_operor.h"

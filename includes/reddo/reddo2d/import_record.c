@@ -5,7 +5,7 @@
 // path, and each find is a binary search. The text of the new record grows on the movable tier, as a text of a run
 // does. A file on the disk goes into its digest in pieces through one temporary cell
 #include "import_record.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "statement.h"

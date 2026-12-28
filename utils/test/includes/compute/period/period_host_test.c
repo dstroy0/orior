@@ -7,8 +7,8 @@
 // those lines with the lines of the device test, and they must be equal. A request with no lanes must fail.
 //
 //     utils/test/includes/compute/period/period_host_test.sh
-#include "../../../../../includes/compute/period/period_internal.h"
-#include "../../../../../includes/platform/platform.h"
+#include "compute/period/period_internal.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 unsigned long long program_pool_bytes(int count, char **words)

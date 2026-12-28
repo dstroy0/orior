@@ -25,12 +25,12 @@
 // It gives the file back a piece at a time in the grid's own order. A tile one off must not pass.
 //
 //     utils/test/includes/formats/fits/fits_read_check.sh
-#include "../../../../../includes/codecs/hcompress/hcompress.h"
-#include "../../../../../includes/codecs/plio/plio.h"
-#include "../../../../../includes/codecs/rice/rice.h"
-#include "../../../../../includes/codecs/zip/zip.h"
-#include "../../../../../includes/formats/fits/fits.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/hcompress/hcompress.h"
+#include "codecs/plio/plio.h"
+#include "codecs/rice/rice.h"
+#include "codecs/zip/zip.h"
+#include "formats/fits/fits.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

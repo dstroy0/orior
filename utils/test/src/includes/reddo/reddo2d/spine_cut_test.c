@@ -12,7 +12,7 @@
 //
 // Each page and each region that does not cut gives one line of the refusals. A cut with a record writes over the
 // images of the last import, and an image that a person changed stays
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/art.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../../includes/reddo/reddo2d/spine.h"

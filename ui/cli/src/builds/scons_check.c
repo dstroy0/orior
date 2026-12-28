@@ -8,14 +8,14 @@
 // The call does not store more imports than CLI_SCONS_IMPORTS. It does not match the names exported past
 // CLI_SCONS_EXPORTS of them, or CLI_SCONS_EXPORTS_TEXT of their bytes. Each call takes its capacities as cells of the
 // cellblock, counted to the checks' own mark, and gives them back before it returns
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/json_tree/json_tree.h"
 #include "../editor/files.h"
 #include "scons_internal.h"
 
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the names that SCons gives an SConstruct and an SConscript
 static const char *const s_globals[76] = {"Environment",

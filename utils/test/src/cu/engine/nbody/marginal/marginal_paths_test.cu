@@ -3,8 +3,8 @@
 // marginal_paths_test.cu: the path of the marginals on the device, with the engine linked into the program. The test
 // draws seeded questions of sources and options, and runs them through marginal_run and through marginal_run_host. The
 // sums of the device must equal the sums of the host, and their signum must equal the signum of the device path
-#include "../../../../../../../includes/codecs/obsignatio/obsignatio.h"
-#include "../../../../../../../includes/platform/platform.h"
+#include "codecs/obsignatio/obsignatio.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/marginal/marginal.h"
 

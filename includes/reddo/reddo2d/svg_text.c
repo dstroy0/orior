@@ -9,7 +9,7 @@
 // blanks at the start and at the end of a text draw nothing, and nor does a blank after a space. A character comes from
 // the first program that the font-family names and that holds it, then from the code face (svg_glyph.c). A program
 // steps half an em for each cell of its character, and the face steps by the advance of its glyph
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "svg_internal.h"
 
 // the most families of a font-family that name a program

@@ -8,9 +8,9 @@
 // that assembles, the lift's low band must equal the rule's level, and the lower must give the values back.
 //
 //     utils/test/includes/codecs/tower/tower_level_check.sh
-#include "../../../../../includes/file_defs/kcr/tower_format.h"
-#include "../../../../../includes/file_defs/kcr/tower_level.h"
-#include "../../../../../includes/platform/platform.h"
+#include "file_defs/kcr/tower_format.h"
+#include "file_defs/kcr/tower_level.h"
+#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define CHECK_SIDE 64u

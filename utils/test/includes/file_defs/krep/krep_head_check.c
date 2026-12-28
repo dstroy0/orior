@@ -6,7 +6,7 @@
 // basis. The functions are static there, and so this file takes krep_io.c whole.
 //
 //     utils/test/includes/file_defs/krep/krep_head_check.sh
-#include "../../../../../includes/file_defs/krep/krep_io.c"
+#include "file_defs/krep/krep_io.c"
 
 #define CHECK_ROUNDS 65536u
 #define CHECK_ROOM 256u

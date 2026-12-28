@@ -3,7 +3,7 @@
 // export_note.c: the warnings of the data export that do not come from its version. A mesh with an internal vertex
 // outside of its hull gives one, as Spine gives it. The hull is the first vertices of the mesh, and their places are
 // those on the image, as a weight does not move them
-#include "../../platform/platform.h"
+#include "platform/platform.h"
 #include "box_select.h"
 #include "export_internal.h"
 

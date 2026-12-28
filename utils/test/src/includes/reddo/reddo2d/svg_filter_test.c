@@ -8,7 +8,7 @@
 // blend mixes by its mode. A drop shadow goes under its input. A subregion bounds the result of its primitive, and the
 // units of the box take the lengths of a primitive. A filter with no primitive hides its shape, and a primitive that
 // the paint does not hold is a refusal
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/svg.h"
 #include "../../../ui/cli/cli_check.h"
 #include "svg_reach_check.h"

@@ -6,9 +6,9 @@
 // After the step the frame of the room stands in the middle of the view, at the largest whole scale that fits. The
 // red square of the hero stands at the middle of the frame, and the well stays round the frame. A change of the text
 // begins the game again. A text that the read refuses shows its refusal with its path and its line, and no frame
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/tree_rows.h"
+#include "window/block.h"
+#include "window/icons.h"
+#include "window/tree_rows.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/game/game_hierarchy.h"

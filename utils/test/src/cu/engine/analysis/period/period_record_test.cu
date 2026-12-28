@@ -11,9 +11,9 @@
 // - a lattice of more than 2^31 voxels is refused before a lane is read.
 // On a lattice of 30 x 640 x 640 it prints the microseconds of the reading and of one draw on each route. The test is
 // one job on the device's tessera daemon.
-#include "../../../../../../../includes/compute/period/period_internal.h"
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../includes/platform/platform_device.h"
+#include "compute/period/period_internal.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/period/period_record.h"
 #include "sim.h"
 

@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "language",
   "each": {
-    "folder": "includes/file_defs",
+    "folder": ["includes/file_defs", "deps/base/includes/file_defs"],
     "table": "{name}/{name}.oracle.tsv",
     "unless": {"column": "where", "match": "^head \\d"},
     "except": ["g", "gsm"]
@@ -25,11 +25,13 @@
   "grammar": {
     "perLine": true,
     "keywords": {
-      "table": "includes/file_defs/{name}/{name}.oracle.tsv", "columns": ["form"],
+      "table": ["includes/file_defs/{name}/{name}.oracle.tsv", "deps/base/includes/file_defs/{name}/{name}.oracle.tsv"],
+      "columns": ["form"],
       "match": "^\\s*([A-Za-z_][\\w-]*)"
     },
     "commentMarks": {
-      "table": "includes/file_defs/{name}/{name}.oracle.tsv", "columns": ["form"],
+      "table": ["includes/file_defs/{name}/{name}.oracle.tsv", "deps/base/includes/file_defs/{name}/{name}.oracle.tsv"],
+      "columns": ["form"],
       "rows": {"column": "type", "match": "^comment$"}, "match": "^#"
     },
     "tokenizer": {

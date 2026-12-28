@@ -18,13 +18,13 @@
  *       that is not the inverse would make every number below meaningless. One kernel rules it out.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
 #include "bench_depth_score.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #ifdef _MSC_VER
 #include <intrin.h>
 #endif

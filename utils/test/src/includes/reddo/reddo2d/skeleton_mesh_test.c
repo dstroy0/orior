@@ -8,7 +8,7 @@
 // Each refusal names its line. The refusals are lists of a mesh that do not agree, a triangle past the vertices, and
 // a list that another list comes between. Then come a linked mesh with no parent, a deform past its mesh, and offsets
 // with no deform key
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../ui/cli/cli_check.h"
 

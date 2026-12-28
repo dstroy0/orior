@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 # Builds x11_wire_test and the two references of Xlib. Then it holds the X11 client of
-# includes/platform/posix/linux/x11_wire.c to a headless Xvfb of its own and to Xlib through x11_wire_test.py.
+# deps/window/includes/platform/posix/linux/x11_wire.c to a headless Xvfb of its own and to Xlib through x11_wire_test.py.
 #
 #     utils/test/src/platform/x11_wire_test.sh
 #
@@ -17,7 +17,7 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../../../.." && pwd)"
 OUT="$TOP/build/x11_wire_test"
-LINUX="$TOP/includes/platform/posix/linux"
+LINUX="$TOP/deps/window/includes/platform/posix/linux"
 if [ "$(uname -s)" != "Linux" ]; then
     echo "x11_wire_test: the X11 client is Linux's, and this system is $(uname -s)"
     exit 1
@@ -33,8 +33,7 @@ COMMIT="$(sed -n 's/^KEYSYMS_COMMIT = "\([0-9a-f]*\)"$/\1/p' "$TOP/utils/maint/e
 KEYSYMS="$TOP/build/xorgproto/$COMMIT/keysymdef.h"
 
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra \
     "${FILE_DEFS_MMGR_FLAGS[@]}" -o "$OUT/x11_wire_test" "$HERE/x11_wire_test.c" "$LINUX/x11_wire.c" \
     "$LINUX/x11_wire_requests.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1

@@ -20,10 +20,10 @@ The fault did not come in 10 runs of the program alone, nor in 8 under gdb. The 
 
 ### Every Linux build of the CLI fails to link
 
-Commit ee05ec5ac added `includes/platform/posix/linux/linux_runtime.c`, the entry of a static program with no C
+Commit ee05ec5ac added `deps/base/includes/platform/posix/linux/linux_runtime.c`, the entry of a static program with no C
 library, with its own `_start`. The platform's `find` in `ui/cli/build.sh:146-149` takes every posix source but the
 probes, `tessera_run` and the window. Thus the file goes into the library. The same commit took
-`includes/platform/platform_process.c`, which defines `linux_program_run`, out of the sources, and the link still uses
+`deps/base/includes/platform/platform_process.c`, which defines `linux_program_run`, out of the sources, and the link still uses
 the C library's start files. The bundler's link then stops with `multiple definition of '_start'` and
 `undefined reference to 'linux_program_run'`. The sonarcloud workflow and `harness.py cli coverage build` on the Pi
 stop there, and no coverage comes out.

@@ -4,10 +4,10 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/command_line/command_line_tools.c
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/program/command_line/command_line_internal.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "program/command_line/command_line_internal.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what the command printed on its output and on its errors, each line ended by a newline

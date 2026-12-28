@@ -3,7 +3,7 @@
 // git_work.c: the workers that wait for git, and the ring of their works (git_work.h)
 #include "git_work.h"
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 // The workers. The second one reads a list while the first one waits for a remote. Then the works in flight as a shift.
 // Each module has at most one work of a type in flight, and thus the ring holds them all

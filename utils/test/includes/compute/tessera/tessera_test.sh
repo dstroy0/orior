@@ -7,13 +7,12 @@
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="$(cd "$TEST/../../../.." && pwd)"
-DAEMON="$TOP/includes/compute/tessera"
-DAEMON_CU="$TOP/includes/compute/tessera"
-NO_ROUNDING="$TOP/includes/base/exact_types/integers"
+TOP="$(cd "$TEST/../../../../.." && pwd)"
+DAEMON="$TOP/deps/tessera/includes/compute/tessera"
+DAEMON_CU="$TOP/deps/tessera/includes/compute/tessera"
+NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/utils/maint/engine/tessera_build.sh"
 # it measures the device, and a host run leaves it out

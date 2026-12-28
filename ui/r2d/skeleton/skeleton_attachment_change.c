@@ -3,7 +3,7 @@
 // skeleton_attachment_change.c: Set Parent and Mesh of an attachment, each one as a run of the text
 #include "skeleton_attachment_change.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit_mesh.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 #include "skeleton_change.h"

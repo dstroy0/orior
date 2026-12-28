@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_arith.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/arith/arith.c
+// deps/base/includes/base/arith/arith.c
 //
 // Its cases come from the first suite test_arith.
 //
@@ -13,7 +13,7 @@
 // The floor and the ceiling as integers, the whole root at each square, and the clamp. The cube root, the tangent and
 // the arc sine, two to a power and the logarithm of base ten. The logarithm and the root of a subnormal value. The
 // scale of a value into the subnormal range, which rounds once
-#include "includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 void setUp(void)

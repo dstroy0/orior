@@ -5,7 +5,7 @@
 #include "debug.h"
 
 #include "../../../includes/develop/debug/debug_pane.h"
-#include "../../../includes/window/icons.h"
+#include "window/icons.h"
 
 typedef struct
 {

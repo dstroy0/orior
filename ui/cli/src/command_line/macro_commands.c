@@ -5,16 +5,16 @@
 // its keys are a second one
 #include "macro_commands.h"
 
-#include "../../../../includes/program/command_line/saved_setting.h"
+#include "program/command_line/saved_setting.h"
 #include "column_input.h"
 
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/base/system_calls/system_calls.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/system_calls.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
-#include "../../../../includes/window/input_lines.h"
+#include "program/command_line/command_line.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
+#include "window/input_lines.h"
 
 // the setting of a retained macro and the setting of its keys, each with the name of the macro after it
 #define MACRO_KEY "macro."

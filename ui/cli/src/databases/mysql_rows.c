@@ -3,9 +3,9 @@
 // mysql_rows.c: a MySQL statement sent by COM_QUERY, and how it began, read from its first packet. Also its rows read a
 // packet at a time, and a binary value written as MySQL writes a binary literal. Then the results after a procedure's
 // first, read past. Last, a running statement stopped by KILL QUERY on a connection of its own
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "mysql_internal.h"
 
 typedef struct

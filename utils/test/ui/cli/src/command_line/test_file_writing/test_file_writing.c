@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_file_writing.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/system_calls/file_writing.c
+// deps/base/includes/base/system_calls/file_writing.c
 //
 // Its cases come from the first suite test_file_writing.
 //

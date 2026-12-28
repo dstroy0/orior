@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // ka_psi_sprecher.cu: Sprecher's construction and the scales
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ka_psi_internal.h"
 
 void psi_digits(unsigned long long index, unsigned long long base, unsigned int levels, unsigned char *digit)

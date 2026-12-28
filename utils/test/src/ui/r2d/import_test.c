@@ -10,7 +10,7 @@
 // Import PSD takes a file of the writer of psd.h, with its options.
 //
 // The import starts its own program on the new skeleton. That program is this check, and with a word it ends at once
-#include "../../../../../includes/formats/psd/psd.h"
+#include "formats/psd/psd.h"
 #include "../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../../../ui/r2d/console.h"
 #include "../../../../../ui/r2d/r2d.c"

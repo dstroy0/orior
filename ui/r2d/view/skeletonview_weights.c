@@ -20,9 +20,9 @@
 // Strength, Size and Feather. The slider Influence limit gives the most bones of a vertex with no problem
 #include "skeletonview_internal.h"
 
-#include "../../../includes/base/arith/arith.h"
+#include "base/arith/arith.h"
 #include "../../../includes/reddo/reddo2d/edit_weights.h"
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the width of the pane at the scale 1, the actions in one row, and the colors of the bones
 #define WEIGHTS_WIDTH 288

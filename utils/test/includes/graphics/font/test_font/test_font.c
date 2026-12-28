@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_font.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/graphics/font/font.c
+// deps/base/includes/graphics/font/font.c
 //
 // Its cases come from the first suite test_font.
 //
 // test_font.c: the rasterizer covers a square fully inside and by half on its edge, and a system monospace font draws
 // its glyphs
 #include "includes/develop/coverage/coverage.h"
-#include "includes/graphics/font/font.h"
-#include "includes/graphics/font/font_families.h"
+#include "graphics/font/font.h"
+#include "graphics/font/font_families.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static FontContours s_contours;

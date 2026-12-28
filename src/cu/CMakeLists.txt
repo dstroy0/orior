@@ -27,11 +27,15 @@ add_compile_definitions(MMGR_CARCER_OWNERS=1024u MMGR_CARCER_REGIONS=16u MMGR_CA
 set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${ORIOR_ROOT}/deps/embedded_types")
 add_subdirectory("${ORIOR_ROOT}/deps/mmgr" deps/mmgr)
 
-# The platform of a program (includes/platform) holds the pool, the owners and the calls into the system. The exact
+# An include names a header of orior or of a dep by its path under the folder includes
+include_directories(${ORIOR_ROOT}/includes ${ORIOR_ROOT}/deps/base/includes ${ORIOR_ROOT}/deps/window/includes
+    ${ORIOR_ROOT}/deps/arto/includes ${ORIOR_ROOT}/deps/tessera/includes)
+
+# The platform of a program (deps/base/includes/platform) holds the pool, the owners and the calls into the system. The exact
 # types and the engine take their cells from that pool. The target orior_platform_library is that platform with no main,
 # for a library. The target orior_platform adds main and the process stage. Every executable links it and defines
 # program_main
-set(ORIOR_PLATFORM_TOP ${ORIOR_ROOT}/includes/platform)
+set(ORIOR_PLATFORM_TOP ${ORIOR_ROOT}/deps/base/includes/platform)
 set(ORIOR_PLATFORM_LIBRARY_SOURCES ${ORIOR_PLATFORM_TOP}/platform_pool.c ${ORIOR_PLATFORM_TOP}/platform_file.c
     ${ORIOR_PLATFORM_TOP}/windows/platform_windows.c ${ORIOR_PLATFORM_TOP}/posix/platform_posix.c
     ${ORIOR_PLATFORM_TOP}/posix/linux/platform_linux.c ${ORIOR_PLATFORM_TOP}/posix/macos/platform_macos.c
@@ -49,21 +53,21 @@ endif()
 add_library(orior_platform STATIC ${ORIOR_PLATFORM_TOP}/platform_process.c)
 target_link_libraries(orior_platform PUBLIC orior_platform_library)
 
-# The member of a run (includes/file_defs/qry/writer/qry_member.h). A target compiles it where it writes a file through
+# The member of a run (deps/base/includes/file_defs/qry/writer/qry_member.h). A target compiles it where it writes a file through
 # the run's writer. It holds the calls, the run's shared memory and file for each system, and the reader of a query
 # file
-set(ORIOR_QRY_MEMBER_SOURCES ${ORIOR_ROOT}/includes/file_defs/qry/writer/qry_member.c ${ORIOR_ROOT}/includes/file_defs/qry/writer/qry_member_latest.c ${ORIOR_ROOT}/includes/file_defs/qry/writer/qry_member_files.c
-    ${ORIOR_ROOT}/includes/file_defs/ksg/ksg_seal.c ${ORIOR_ROOT}/includes/file_defs/ksg/ksg_writing.c
+set(ORIOR_QRY_MEMBER_SOURCES ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/writer/qry_member.c ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/writer/qry_member_latest.c ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/writer/qry_member_files.c
+    ${ORIOR_ROOT}/deps/base/includes/file_defs/ksg/ksg_seal.c ${ORIOR_ROOT}/deps/base/includes/file_defs/ksg/ksg_writing.c
     ${ORIOR_PLATFORM_TOP}/windows/windows_qry_run.c ${ORIOR_PLATFORM_TOP}/posix/posix_qry_run.c
-    ${ORIOR_ROOT}/includes/file_defs/qry/qry_read.c)
+    ${ORIOR_ROOT}/deps/base/includes/file_defs/qry/qry_read.c)
 
-set(ORIOR_EXACT_PORTABLE_SOURCES ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_add.c
-    ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_limbs.c ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_multiply.c
-    ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_divide.c ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_gcd.c
-    ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_decimal.c ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_hash.c
-    ${ORIOR_ROOT}/includes/base/exact_types/integers/exact_integer_line.c ${ORIOR_ROOT}/includes/base/exact_types/integers/arm.c)
+set(ORIOR_EXACT_PORTABLE_SOURCES ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_add.c
+    ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_limbs.c ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_multiply.c
+    ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_divide.c ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_gcd.c
+    ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_decimal.c ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_hash.c
+    ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/exact_integer_line.c ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/arm.c)
 add_library(orior_exact_portable STATIC ${ORIOR_EXACT_PORTABLE_SOURCES})
-target_include_directories(orior_exact_portable PUBLIC ${ORIOR_ROOT}/includes/base/exact_types/integers)
+target_include_directories(orior_exact_portable PUBLIC ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers)
 target_link_libraries(orior_exact_portable PUBLIC orior_platform_library)
 target_compile_options(orior_exact_portable PRIVATE ${SIFT_WARNINGS})
 
@@ -129,13 +133,13 @@ endif()
 
 
 add_library(orior_kernel STATIC ${ORIOR_SOURCES})
-target_include_directories(orior_kernel PUBLIC ${ORIOR_ROOT}/includes/compute/instrument/orior ${ORIOR_ROOT}/includes/base/exact_types/integers)
+target_include_directories(orior_kernel PUBLIC ${ORIOR_ROOT}/includes/compute/instrument/orior ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers)
 target_compile_definitions(orior_kernel PUBLIC ${ORIOR_DEFINES})
 target_link_libraries(orior_kernel PUBLIC orior_exact_portable)
 target_compile_options(orior_kernel PRIVATE $<$<COMPILE_LANGUAGE:C>:${SIFT_WARNINGS}>)
 
 add_library(orior_kernel_counted STATIC ${ORIOR_SOURCES})
-target_include_directories(orior_kernel_counted PUBLIC ${ORIOR_ROOT}/includes/compute/instrument/orior ${ORIOR_ROOT}/includes/base/exact_types/integers)
+target_include_directories(orior_kernel_counted PUBLIC ${ORIOR_ROOT}/includes/compute/instrument/orior ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers)
 target_compile_definitions(orior_kernel_counted PUBLIC ${ORIOR_DEFINES}
     ORIOR_COUNT_READS=1)
 target_link_libraries(orior_kernel_counted PUBLIC orior_exact_portable)
@@ -146,7 +150,7 @@ target_compile_options(orior_kernel_counted PRIVATE $<$<COMPILE_LANGUAGE:C>:${SI
 # position independent. On Windows utils/test/includes/compute/instrument/orior/orior_probe.def names its exports.
 # shift_agreement_host is shift_agreement.c alone.
 add_library(orior_host SHARED ${ORIOR_SOURCES} ${ORIOR_EXACT_PORTABLE_SOURCES})
-target_include_directories(orior_host PRIVATE ${ORIOR_ROOT}/includes/compute/instrument/orior ${ORIOR_ROOT}/includes/base/exact_types/integers)
+target_include_directories(orior_host PRIVATE ${ORIOR_ROOT}/includes/compute/instrument/orior ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers)
 target_link_libraries(orior_host PRIVATE orior_platform_library)
 target_compile_definitions(orior_host PRIVATE ${ORIOR_DEFINES} ORIOR_COUNT_READS=1)
 if(ORIOR_EXACT_LIMBS)
@@ -205,7 +209,7 @@ endif()
 
 add_library(orior_raster STATIC ${ORIOR_RASTER_SOURCES})
 target_include_directories(orior_raster PUBLIC engine/render)
-# The seal of a run's files (includes/file_defs/ksg) writes its words through MMgr's endian module
+# The seal of a run's files (deps/base/includes/file_defs/ksg) writes its words through MMgr's endian module
 target_link_libraries(orior_raster PUBLIC orior_platform_library mmgr_endian_host)
 target_compile_definitions(orior_raster PUBLIC ${ORIOR_RASTER_DEFINES})
 target_compile_options(orior_raster PRIVATE $<$<COMPILE_LANGUAGE:C>:${SIFT_WARNINGS}>)
@@ -232,7 +236,7 @@ set(ORIOR_ARM_INCLUDES "")
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
     # One AVX2 arm for every x86 build. It carries both detection paths, MSVC's cpuid and the
     # builtin GCC and Clang share. There is no per operating system copy to disagree with it.
-    list(APPEND ORIOR_ARM_SOURCES ${ORIOR_ROOT}/includes/base/exact_types/integers/arm_avx2.c)
+    list(APPEND ORIOR_ARM_SOURCES ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/arm_avx2.c)
     list(APPEND ORIOR_ARM_DEFINES ORIOR_EXACT_HAVE_AVX2=1)
     # -mavx2 permits the intrinsics in this translation unit. It does not permit the compiler to
     # assume AVX2 anywhere else, because the build gives the flag to no other translation unit.
@@ -242,7 +246,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$")
         list(APPEND ORIOR_ARM_OPTIONS /arch:AVX2)
     endif()
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64|armv[78].*)$")
-    list(APPEND ORIOR_ARM_SOURCES ${ORIOR_ROOT}/includes/base/exact_types/integers/arm_neon.c)
+    list(APPEND ORIOR_ARM_SOURCES ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/arm_neon.c)
     list(APPEND ORIOR_ARM_DEFINES ORIOR_EXACT_HAVE_NEON=1)
     # NEON is part of the base aarch64 architecture and needs no flag there. A 32 bit ARM build
     # does need one, and asks for the softfp ABI's NEON.
@@ -256,7 +260,7 @@ include(CheckCCompilerFlag)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$" AND NOT MSVC)
     check_c_compiler_flag("-mavx512f -mavx512bw -mavx512vl" ORIOR_CC_TAKES_AVX512)
     if(ORIOR_CC_TAKES_AVX512)
-        add_library(orior_exact_avx512 STATIC ${ORIOR_ROOT}/includes/base/exact_types/integers/arm_avx512.c)
+        add_library(orior_exact_avx512 STATIC ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/arm_avx512.c)
         target_link_libraries(orior_exact_avx512 PUBLIC orior_exact_portable)
         target_compile_definitions(orior_exact_avx512 PUBLIC ORIOR_EXACT_HAVE_AVX512=1)
         target_compile_options(orior_exact_avx512
@@ -266,7 +270,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)$" AND NOT MSVC)
 elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
     check_c_compiler_flag("-march=armv8.2-a+sve" ORIOR_CC_TAKES_SVE)
     if(ORIOR_CC_TAKES_SVE)
-        add_library(orior_exact_sve STATIC ${ORIOR_ROOT}/includes/base/exact_types/integers/arm_sve.c)
+        add_library(orior_exact_sve STATIC ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/arm_sve.c)
         target_link_libraries(orior_exact_sve PUBLIC orior_exact_portable)
         target_compile_definitions(orior_exact_sve PUBLIC ORIOR_EXACT_HAVE_SVE=1)
         target_compile_options(orior_exact_sve PRIVATE ${SIFT_WARNINGS} -march=armv8.2-a+sve)
@@ -275,7 +279,7 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$")
 endif()
 
 if(CMAKE_CUDA_COMPILER)
-    list(APPEND ORIOR_ARM_SOURCES ${ORIOR_ROOT}/includes/base/exact_types/integers/arm.cu)
+    list(APPEND ORIOR_ARM_SOURCES ${ORIOR_ROOT}/deps/base/includes/base/exact_types/integers/arm.cu)
     list(APPEND ORIOR_ARM_DEFINES ORIOR_EXACT_HAVE_CUDA=1)
 endif()
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_choose_test.c: the check of the press that gives a constraint its target or a bone, with no editor. Each
 // check makes the run of one press and compares the bytes of the run
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_choose.h"
 #include "../cli/cli_check.h"

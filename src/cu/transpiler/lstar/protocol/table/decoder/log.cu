@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // log.cu: the log read off the run into the pairs, puts, case sets, metas, categories and choices. Also each pair's
 // set, product and identity decoded off its puts.
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "decoder_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../../../../../includes/file_defs/qry/qry_read.h"
+#include "file_defs/qry/qry_read.h"
 
 // the log, every record of it joined in the writer's order
 static unsigned char s_log[QRY_WRITER_RING_BYTES / 2ULL];

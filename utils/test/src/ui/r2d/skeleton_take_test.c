@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // skeleton_take_test.c: the check of the take of the keys of an animation, with no editor. Each check fills the take
 // from one text, edits its keys, and compares the body that a write makes
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_run.h"
 #include "../../../../../ui/r2d/skeleton/skeleton_take.h"

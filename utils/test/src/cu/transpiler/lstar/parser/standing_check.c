@@ -22,7 +22,7 @@
 // the turns read, and it takes the place of nothing.
 //
 //     standing_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

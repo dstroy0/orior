@@ -11,7 +11,7 @@
 // (viewpanels.c)
 #ifndef R2D_VIEWPANELS_H
 #define R2D_VIEWPANELS_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 
 // The panels, and the bit of each in a set of panels
 #define R2D_PANEL_HIERARCHY 0u

@@ -3,8 +3,8 @@
 // psd_import_test.c: the check of the import of a PSD file. The check makes each file with layers of one color, imports
 // it, and reads the text and the PNG files that come out. The bake then draws the skeleton, and its setup pose has the
 // pixels of the PSD
-#include "../../../../../../includes/formats/psd/psd_read.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "formats/psd/psd_read.h"
+#include "platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../../includes/reddo/reddo2d/png_art.h"
 #include "../../../../../../includes/reddo/reddo2d/psd_import.h"

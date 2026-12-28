@@ -3,7 +3,7 @@
 // edit_parent_test.c: the check of Set Parent of an attachment. Each case gives the attachment, its new `slot`, skin
 // and name, and the whole text that the move must give. The new text must read, with the attachment at the line of the
 // call
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit.h"
 #include "../../../ui/cli/cli_check.h"
 #include "edit_tree_pieces_check.h"

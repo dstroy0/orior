@@ -1,11 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // core_radius_weights.cu: the orders, their rule and the carry on the device (core_radius_weights.h)
-#include "../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "core_radius_weights.h"
 #include "embed_types.h"
 
-#include "../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 
 SimRational core_radius_number(long long numerator, long long denominator)
 {

@@ -7,7 +7,7 @@
 // with the commands that its rows run
 #ifndef NOTEBOOK_EDIT_H
 #define NOTEBOOK_EDIT_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/editor/view.h"
 #include "embed_dispatch_layout.h"
 

@@ -3,9 +3,9 @@
 // test_debug_session.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/debug/debug_session.c
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/debug/dap_internal.h"
-#include "includes/text/messages/messages.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/debug/debug_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

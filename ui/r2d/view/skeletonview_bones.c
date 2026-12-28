@@ -25,7 +25,7 @@
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // The row of the record at the line `line`, or the count of the rows. The bones stand before the skins, and so the
 // first row of the line is the record itself

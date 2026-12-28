@@ -3,9 +3,9 @@
 #ifndef NOISE_DETECTOR_H
 #define NOISE_DETECTOR_H
 
-#include "../../../base/error_frame/error_frame.h"
-#include "../../../base/exact_types/integers/exact_integer.h"
-#include "../../../base/ingest/ingest.h"
+#include "base/error_frame/error_frame.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "base/ingest/ingest.h"
 
 #ifdef __cplusplus
 extern "C"

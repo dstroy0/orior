@@ -9,7 +9,7 @@
 // ui/r2d/game/game_editor.h (gameview_tool.c)
 #ifndef R2D_GAMEVIEW_TOOL_H
 #define R2D_GAMEVIEW_TOOL_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 #include "../game/game_scene.h"
 

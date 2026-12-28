@@ -4,7 +4,7 @@
 // (skeleton_play.c)
 #ifndef R2D_SKELETON_PLAY_H
 #define R2D_SKELETON_PLAY_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 
 typedef struct R2dSkeletonPlayCfg R2dSkeletonPlayCfg;
 

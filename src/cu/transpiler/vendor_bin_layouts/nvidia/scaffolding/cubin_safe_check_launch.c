@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // cubin_safe_check_launch.c: rules 7 and 8 of cubin_safe, checked against what each reports of one launch. The cases
 // need no machine file, and nothing here touches a device.
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cubin_safe_check.h"
 
 // The verdict `verdict` on the launch `name` against `wanted`, added to `counts` and written as one line

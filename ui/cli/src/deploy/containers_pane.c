@@ -6,11 +6,11 @@
 // Profile pane's sink does, and wakes the view's thread. The step pops the cell, waits for the job's ticket, and takes
 // the cell in place of the last one
 #include "containers_pane.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "../../../../includes/develop/runner/runner.h"
-#include "../../../../includes/program/command_line/commands.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "program/command_line/commands.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
 #include "containers.h"
 #include "containers_internal.h"
 

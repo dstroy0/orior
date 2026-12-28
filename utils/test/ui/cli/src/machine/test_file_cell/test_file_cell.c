@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_file_cell.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/program/machine/file_cell.c
+// deps/base/includes/program/machine/file_cell.c
 //
 // Its cases come from the first suites test_pool and test_file_cell.
 //
@@ -11,11 +11,11 @@
 // pages in a cell is measured and searched past its end, and a movable cell moves at a quiet time with its bytes. The
 // cases run in source order: the mover's is last, the pool not being made anew once the option is assigned
 #include "embed_types.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/pool/pool.h"
 #include "includes/develop/code/symbols.h"
-#include "includes/program/plugins/plugins.h"
-#include "includes/text/text.h"
+#include "program/plugins/plugins.h"
+#include "text/text.h"
 #include "ui/cli/src/code/symbols_internal.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/editor/files_internal.h"

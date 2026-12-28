@@ -5,7 +5,7 @@
 //
 // A turned box fits where an upright one does not. Boxes past one page go on the next page. A grid puts each box in a
 // cell of one size. A box past the most size and a size out of its range are refusals
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/pack_rects.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"
 #include "../../../ui/cli/cli_check.h"

@@ -10,7 +10,7 @@
 // lit while the filters are on. A press outside the menu closes it, and the press then goes on
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the words of the menu, as Spine names its filters, in the order of R2D_SKELETON_FILTER_*. Filter and Reset follow
 static const char *const s_filter_words[R2D_SKELETONVIEW_FILTER_WORDS] = {

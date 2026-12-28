@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/file_defs/qry/writer/qry_writer_internal.h"
+#include "file_defs/qry/writer/qry_writer_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

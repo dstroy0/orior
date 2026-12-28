@@ -2,11 +2,11 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
+#include "base/pool/pool.h"
 #include "includes/develop/jupyter/zmtp.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/base/system_calls/command_line_base_calls.h"
-#include "includes/text/messages/messages.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

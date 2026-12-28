@@ -4,10 +4,10 @@
 #ifndef SHIFT_AGREEMENT_INTERNAL_H
 #define SHIFT_AGREEMENT_INTERNAL_H
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "shift_agreement.h"
 
-#include "../../../../../includes/compute/tessera/tessera_job.h"
+#include "compute/tessera/tessera_job.h"
 #include "../../engine_config.h"
 
 #define SHIFT_AGREEMENT_BLOCK 256u

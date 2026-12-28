@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_tool.c: the tool plugins, those that come with orior and the reader's, each read from its plugin.json as
 // serde reads a Tool. The call passes over a plugin of type "tool" that is not one. Of two of one id, the later stays
-#include "../../../../includes/program/plugins/plugins.h"
+#include "program/plugins/plugins.h"
 #include "embed_types.h"
 #include "validate_internal.h"
 
-#include "../../../../includes/text/text.h"
+#include "text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the max tool plugins looked over

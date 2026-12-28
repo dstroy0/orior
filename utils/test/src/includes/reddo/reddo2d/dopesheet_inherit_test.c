@@ -3,7 +3,7 @@
 // dopesheet_inherit_test.c: the check of the `inherit` keys of a bone. A key goes in at a frame with no key. A key
 // takes the place of the key at its frame. The text of the keys reads whole, and a pose of the animation has the
 // inherit of the last key. A code past the last one changes nothing
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/dopesheet.h"
 #include "../../../../../../includes/reddo/reddo2d/pose.h"
 #include "../../../ui/cli/cli_check.h"

@@ -8,13 +8,13 @@
 #include "latex_pdf.h"
 #include "preview.h"
 
-#include "../../../../includes/base/system_calls/query_internal.h"
-#include "../../../../includes/base/system_calls/system_calls.h"
+#include "base/system_calls/query_internal.h"
+#include "base/system_calls/system_calls.h"
 #include "../../../../includes/develop/editor/view.h"
-#include "../../../../includes/program/command_line/command_line.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/messages/messages.h"
-#include "../../../../includes/text/text.h"
+#include "program/command_line/command_line.h"
+#include "program/plugins/plugins.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the command, as the menus name it
 #define EXPORT_COMMAND "export-as-pdf"

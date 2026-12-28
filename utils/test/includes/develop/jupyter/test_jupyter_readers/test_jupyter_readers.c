@@ -3,7 +3,7 @@
 // test_jupyter_readers.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // includes/develop/jupyter/jupyter_readers.c
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/jupyter/jupyter_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

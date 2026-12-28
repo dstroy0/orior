@@ -8,13 +8,13 @@
 // lines and the time since it began. The thread of the errors' stream waits until the call that carries the streams
 // waits on it, and then runs. The pool's temporary cells refuse the one that a case names. The run's sink records each
 // line it gets
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/command_line_base.h"
-#include "includes/base/system_calls/command_line_base_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base_calls.h"
 #include "includes/develop/runner/runner.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #if !defined(_WIN32)
-#include "includes/platform/posix/posix_kernel.h"
+#include "platform/posix/posix_kernel.h"
 #endif
 
 // ---- the stand-ins ----

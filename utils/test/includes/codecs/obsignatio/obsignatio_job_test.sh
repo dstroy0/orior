@@ -7,7 +7,7 @@ set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../.." && pwd)"
-OBSIGNATIO="$TOP/includes/codecs/obsignatio"
+OBSIGNATIO="$TOP/deps/base/includes/codecs/obsignatio"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp obsignatio_job_test
 
@@ -39,14 +39,14 @@ for one in $ARCHES; do
 done
 
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 # the program is a program of the platform, and links what exact_types_platform_link compiles
 exact_types_device_platform_link || exit 1
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/src/c/engine" -I "$OBSIGNATIO" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST/obsignatio_job_test.cu" "$OBSIGNATIO/obsignatio_hash.cu" \
-    "$OBSIGNATIO"/obsignatio_{seal,job}.cu "${PLATFORM_LINK[@]}"
+    "${TESSERA_SEAL_SOURCES[@]}" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

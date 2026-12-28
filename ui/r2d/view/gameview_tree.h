@@ -5,7 +5,7 @@
 // lines and the arrows of the explorer of tabvla (gameview_tree.c)
 #ifndef R2D_GAMEVIEW_TREE_H
 #define R2D_GAMEVIEW_TREE_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 // What a hit of the game view answers on a row of the Hierarchy, on its arrow and on its hand. The answer adds the

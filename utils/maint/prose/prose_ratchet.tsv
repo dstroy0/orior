@@ -401,8 +401,6 @@ examples/source/1_represent/bracket_pairs.py	4
 examples/source/4_measure/asm_idiom.py	4
 examples/source/4_measure/formal_layer.py	5
 examples/source/4_measure/layout_grid.py	3
-includes/compute/tessera/service/tessera.service	4
-includes/compute/tessera/service/tessera.socket	1
 includes/file_defs/krs/ruleset_flat/files.cu	1
 includes/file_defs/krs/ruleset_flat/flat.cu	2
 includes/text/parsers/target_parse.cu	2
@@ -769,6 +767,7 @@ utils/test/includes/compute/tessera/tessera_run_test.sh	2
 utils/test/includes/compute/tessera/tessera_socket_probe.c	2
 utils/test/includes/compute/tessera/tessera_test.sh	1
 utils/test/includes/develop/coverage/test_coverage/test_coverage.c	1
+utils/test/includes/develop/jupyter/test_jupyter_wire/test_jupyter_wire.c	4
 utils/test/includes/file_defs/ksg/ksg_check.c	2
 utils/test/includes/file_defs/ksg/ksg_check.sh	2
 utils/test/includes/file_defs/ksg/test_ksg_seal/test_ksg_seal.c	2
@@ -777,6 +776,10 @@ utils/test/includes/platform/posix/test_posix_compile_db/test_posix_compile_db.c
 utils/test/includes/platform/posix/test_posix_qry_run/test_posix_qry_run.c	2
 utils/test/includes/platform/posix/test_posix_transfer/test_posix_transfer.c	6
 utils/test/includes/platform/windows/test_windows_transfer/test_windows_transfer.c	6
+utils/test/includes/program/machine/test_overseer/test_overseer.c	2
+utils/test/includes/text/test_diff/test_diff.c	7
+utils/test/includes/text/test_digest/test_digest.c	1
+utils/test/includes/text/test_keyed/test_keyed.c	2
 utils/test/maint/test_strip_comments.py	5
 utils/test/motion_read.py	26
 utils/test/motion_report.py	5
@@ -834,13 +837,6 @@ utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_internal.h	2
 utils/test/src/cu/engine/nbody/max_tree/max_tree_objects_test.cu	1
 utils/test/src/cu/engine/render/orior_raster_reduce_test.c	1
 utils/test/src/cu/engine/render/raster_device_test.cu	2
-utils/test/src/cu/transpiler/rmc/codegen_test.cu	8
-utils/test/src/cu/transpiler/rmc/codegen_test.sh	2
-utils/test/src/cu/transpiler/rmc/ruleset_read_test.cu	18
-utils/test/src/cu/transpiler/rmc/rulesets/flagless/c.krs	4
-utils/test/src/cu/transpiler/rmc/rulesets/flagless/ptx.krs	11
-utils/test/src/cu/transpiler/rmc/web_check.c	13
-utils/test/src/cu/transpiler/rmc/web_check.sh	3
 utils/test/src/cu/transpiler/lstar/interface/interface_probe.c	4
 utils/test/src/cu/transpiler/lstar/interface/interface_test.c	10
 utils/test/src/cu/transpiler/lstar/interface/interface_test.sh	4
@@ -856,6 +852,13 @@ utils/test/src/cu/transpiler/lstar/protocol/query_order_check.c	20
 utils/test/src/cu/transpiler/lstar/protocol/query_put_check.c	12
 utils/test/src/cu/transpiler/lstar/protocol/stem_group_check.c	3
 utils/test/src/cu/transpiler/lstar/protocol/survivors_check.c	1
+utils/test/src/cu/transpiler/rmc/codegen_test.cu	8
+utils/test/src/cu/transpiler/rmc/codegen_test.sh	2
+utils/test/src/cu/transpiler/rmc/ruleset_read_test.cu	18
+utils/test/src/cu/transpiler/rmc/rulesets/flagless/c.krs	4
+utils/test/src/cu/transpiler/rmc/rulesets/flagless/ptx.krs	11
+utils/test/src/cu/transpiler/rmc/web_check.c	13
+utils/test/src/cu/transpiler/rmc/web_check.sh	3
 utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing_check.c	6
 utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_funnel_check.c	4
 utils/test/src/cu/types/file_defs/kdecode_check.sh	1
@@ -885,7 +888,6 @@ utils/test/src/ui/cli/unit/validate/test_validate/test_validate.c	1
 utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c	3
 utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/pointer_test.c	4
-utils/test/src/ui/gui/scrollbar_test.c	5
 utils/test/src/ui/gui/suggest_test.c	1
 utils/test/src/ui/gui/xsettings_test.c	1
 utils/test/src/ui/sanitized.sh	6
@@ -968,7 +970,6 @@ utils/test/ui/cli/src/machine/test_cores/test_cores.c	2
 utils/test/ui/cli/src/machine/test_file_cell/test_file_cell.c	7
 utils/test/ui/cli/src/machine/test_home/test_home.c	1
 utils/test/ui/cli/src/machine/test_net/test_net.c	2
-utils/test/includes/program/machine/test_overseer/test_overseer.c	2
 utils/test/ui/cli/src/machine/test_recent/test_recent.c	1
 utils/test/ui/cli/src/machine/test_root/test_root.c	2
 utils/test/ui/cli/src/machine/test_settings_sync/test_settings_sync.c	4
@@ -977,7 +978,6 @@ utils/test/ui/cli/src/machine/test_settings_sync_import/test_settings_sync_impor
 utils/test/ui/cli/src/machine/test_state/test_state.c	3
 utils/test/ui/cli/src/machine/test_trust/test_trust.c	2
 utils/test/ui/cli/src/machine/test_trust_code/test_trust_code.c	3
-utils/test/includes/develop/jupyter/test_jupyter_wire/test_jupyter_wire.c	4
 utils/test/ui/cli/src/notebooks/test_notebook_merge/test_notebook_merge.c	1
 utils/test/ui/cli/src/notebooks/test_notebook_write/test_notebook_write.c	1
 utils/test/ui/cli/src/plugins/test_plugin_catalog/test_plugin_catalog.c	5
@@ -1020,10 +1020,7 @@ utils/test/ui/cli/src/tests/test_testing/test_testing.c	2
 utils/test/ui/cli/src/tests/test_testing_found/test_testing_found.c	2
 utils/test/ui/cli/src/tests/test_tests_pane/test_tests_pane.c	2
 utils/test/ui/cli/src/text/test_base64/test_base64.c	1
-utils/test/includes/text/test_diff/test_diff.c	7
-utils/test/includes/text/test_digest/test_digest.c	1
 utils/test/ui/cli/src/text/test_edits/test_edits.c	9
-utils/test/includes/text/test_keyed/test_keyed.c	2
 utils/test/ui/cli/src/text/test_patterns/test_patterns.c	3
 utils/test/ui/cli/src/text/test_reply/test_reply.c	1
 utils/test/ui/cli/src/text/test_sift/test_sift.c	7

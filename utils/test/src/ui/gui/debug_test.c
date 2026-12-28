@@ -9,7 +9,7 @@
 // variable, and a press beside it does not. The field takes the keys. Text and Enter add a watch, and Escape lets the
 // keys go. A step that the pointer presses reaches its request, and the console's lines scroll under the wheel
 #include "../../../../../includes/develop/debug/debug_pane.h"
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/gui/src/debug.h"
 #include "../cli/cli_check.h"
 

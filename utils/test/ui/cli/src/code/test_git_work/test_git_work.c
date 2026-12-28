@@ -3,7 +3,7 @@
 // test_git_work.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/git_work.c
-#include "includes/platform/platform.h"
+#include "platform/platform.h"
 #include "ui/cli/src/code/git_work.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

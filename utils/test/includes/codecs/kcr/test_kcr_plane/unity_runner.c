@@ -2,7 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/codecs/kcr/kcr_internal.h"
+#include "codecs/kcr/kcr_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -29,7 +29,7 @@
  *       2 l^(2L + 1) / ((2L + 1) D^(2L - 1) (D^2 - l^2)). The check holds the bracket of each lane against the exact
  *       2 artanh(l / D).
  */
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "zeta_riemann_siegel.h"
 

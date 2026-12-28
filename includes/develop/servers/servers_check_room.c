@@ -6,8 +6,9 @@
 // It also holds the files that wait. Each is one movable cell whose token goes on one of the check's two ticket rings,
 // under a ticket of its own. The ring's proofs hold the checkers' pops in ticket order. Every call runs in a job of
 // the queue ring.
-#include "../../base/pool/pool.h"
-#include "../../base/rings/rings.h"
+#include "base/pool/pool.h"
+#include "../rings/rings_own.h"
+#include "base/rings/rings.h"
 #include "servers_internal.h"
 
 // the files that a capacity holds past those of the tree it is for

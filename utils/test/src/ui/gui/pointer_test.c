@@ -4,8 +4,8 @@
 // the hot point, the glass drawn over the ground with the ground seen through its body, its shadow below it, the
 // picture the pointer's surface is given, a clip that stops the writes outside it, and the sheet baked once and baked
 // again only for a new scale or color, each bake counted
-#include "../../../../../includes/window/palette.h"
-#include "../../../../../includes/window/pointer.h"
+#include "window/palette.h"
+#include "window/pointer.h"
 #include "../cli/cli_check.h"
 
 #define POINTER_SIDE 96u

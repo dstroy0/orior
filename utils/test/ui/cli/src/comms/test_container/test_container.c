@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_container.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/base/container/container.c
+// deps/base/includes/base/container/container.c
 //
 // Its cases come from the first suite test_container.
 //
@@ -12,11 +12,11 @@
 // variable and the program ends as the head before any case runs
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/container/container.h"
+#include "base/container/container.h"
 #include "includes/develop/runner/runner.h"
-#include "includes/platform/platform.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/text.h"
+#include "platform/platform.h"
+#include "program/command_line/command_line.h"
+#include "text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const Process s_tree[6] = {{2u, 1u}, {3u, 2u}, {4u, 3u}, {5u, 1u}, {6u, 9u}, {7u, 6u}};

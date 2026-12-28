@@ -28,8 +28,8 @@
 // S. Then comes "host 1" where the records of the host for the first sweep equal those of the device over K lanes.
 // Else it is "host 0". The last line is "steps P out_limbs O compiled C".
 
-#include "../../includes/base/error_frame/error_note.h"
-#include "../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "../../src/cu/engine/analysis/cycle/cycle.h"
 #include "../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../src/cu/engine/analysis/keymath/keymath.h"
@@ -37,7 +37,7 @@
 #include "sim.h"
 #include "verba_scribo/verba_linea.h"
 
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 #define ARRIVAL_SCALE_BITS 62u
 #define ARRIVAL_WIDTH 64u

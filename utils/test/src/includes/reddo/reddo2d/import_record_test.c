@@ -10,7 +10,7 @@
 //
 // A file that already has the new bytes is no changed file, and it gets its line. The files of a set go out together
 // under their `.new` names, and the lines of the files that stay keep their digests
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/import_record.h"
 #include "../../../ui/cli/cli_check.h"
 

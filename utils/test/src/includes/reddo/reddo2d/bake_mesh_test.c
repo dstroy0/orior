@@ -4,7 +4,7 @@
 // UVs. A deform key moves a vertex, and the frame grows with it. A mesh of a group of the SVG art draws the covered box
 // of the group. A linked mesh draws its own image on the triangles of its parent. A mesh whose image no art has refuses
 // the bake at its line
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/bake.h"
 #include "../../../../../../includes/reddo/reddo2d/svg_file.h"
 #include "../../../ui/cli/cli_check.h"

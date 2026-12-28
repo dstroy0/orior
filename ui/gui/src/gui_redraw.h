@@ -5,7 +5,7 @@
 // it after each step and pays it (gui_redraw.c)
 #ifndef GUI_REDRAW_H
 #define GUI_REDRAW_H
-#include "../../../includes/graphics/raster/raster.h"
+#include "graphics/raster/raster.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiRedrawCfg GuiRedrawCfg;

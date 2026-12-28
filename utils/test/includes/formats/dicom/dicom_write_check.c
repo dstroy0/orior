@@ -15,9 +15,9 @@
 // pixel data element states its length in place of the sequence delimiter of A.4.
 //
 //     utils/test/includes/formats/dicom/dicom_write_check.sh
-#include "../../../../../includes/codecs/zip/zip.h"
-#include "../../../../../includes/formats/dicom/dicom.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/zip/zip.h"
+#include "formats/dicom/dicom.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 

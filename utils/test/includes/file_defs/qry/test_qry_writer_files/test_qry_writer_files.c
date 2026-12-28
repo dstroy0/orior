@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_qry_writer_files.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/file_defs/qry/qry_writer_files.c
+// deps/base/includes/file_defs/qry/qry_writer_files.c
 //
 // Each case puts the records of a run in a region of its own, then places the files of the run. The top of the tree is
 // the working directory. The writer notes each name that it wrote, and each case writes a name of its own
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-#include "includes/file_defs/qry/writer/qry_writer_internal.h"
+#include "file_defs/qry/writer/qry_writer_internal.h"
 
 #define REGION_PLACES 64u
 

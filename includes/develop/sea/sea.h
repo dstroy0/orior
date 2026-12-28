@@ -12,9 +12,9 @@
 // Thus, before the build, the call tells the reader about a script that requires one.
 #ifndef SEA_H
 #define SEA_H
-#include "../../base/pool/pool.h"
-#include "../../base/system_calls/query_calls.h"
-#include "../../base/system_calls/system_calls.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/query_calls.h"
+#include "base/system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct SeaNodeCfg SeaNodeCfg;

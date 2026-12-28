@@ -9,10 +9,10 @@
 // The rest start a run's workers. The cargo program, its start and the lines that it prints are the case's. The case
 // writes the files of what each worker saw and of its errors, and the run's own counts and reports are the tree's own.
 // Its sink keeps each event that the run reports
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/executables/executables.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/tests/cargo_report.h"
 #include "ui/cli/src/tests/cargo_scan.c"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

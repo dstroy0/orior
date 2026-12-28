@@ -7,8 +7,8 @@
 // Then the check bakes a glyph into the compositor's atlas at each place across a pixel. At the first place its
 // coverage is the glyph's own mask byte for byte, and at the others it moves right. Last, a font program as the pen
 // face draws a character that no face of the system holds
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/glyphs.h"
+#include "window/block.h"
+#include "window/glyphs.h"
 #include "../cli/cli_check.h"
 
 static unsigned char s_atlas_block[1u << 21u];

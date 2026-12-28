@@ -4,7 +4,7 @@
 // slots under it. Each call reads the rows that its caller gives and holds no state (skeleton_drawn_row.c)
 #ifndef R2D_SKELETON_DRAWN_ROW_H
 #define R2D_SKELETON_DRAWN_ROW_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "skeleton_tree_row.h"
 
 typedef struct R2dSkeletonDrawnRowCfg R2dSkeletonDrawnRowCfg;

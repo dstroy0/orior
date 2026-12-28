@@ -54,8 +54,8 @@
  *       of integers, or on sets.
  */
 #include "../../../../examples/0_experimental/exact_navier_stokes/torus_fields.h"
-#include "../../../../includes/base/error_frame/error_note.h"
-#include "../../../../includes/platform/platform.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

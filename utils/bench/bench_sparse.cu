@@ -18,8 +18,8 @@
  *       exclusive-or. Thus what a flip produces depends on the nonce of the flip.
  */
 
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "verba_scribo/verba_linea.h"

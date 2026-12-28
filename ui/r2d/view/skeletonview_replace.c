@@ -11,7 +11,7 @@
 #include "skeletonview_internal.h"
 
 #include "../../../includes/reddo/reddo2d/edit_tree.h"
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 // the words of the parts, as Spine names them. The ground, the fields and the matches have none

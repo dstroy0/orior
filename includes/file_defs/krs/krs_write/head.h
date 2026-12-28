@@ -4,7 +4,7 @@
 #ifndef KRS_HEAD_H
 #define KRS_HEAD_H
 
-#include "../../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 #include "embed_types.h"
 

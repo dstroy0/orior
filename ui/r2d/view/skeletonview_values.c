@@ -7,7 +7,7 @@
 // toolbar with no room for the fields at their least width shows none
 #include "skeletonview_internal.h"
 
-#include "../../../includes/window/input_event.h"
+#include "window/input_event.h"
 
 // the most width and the least width of a field, and the room between the two fields of a tool
 #define VALUES_WIDE 52

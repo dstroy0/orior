@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/text/file_paging/file_saving.h"
-#include "includes/platform/owners.h"
+#include "text/file_paging/file_saving.h"
+#include "platform/owners.h"
 #include "memoria_operor/memoria_operor.h"
 
 /*=======External Functions This Runner Calls=====*/

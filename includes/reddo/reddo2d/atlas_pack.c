@@ -7,10 +7,10 @@
 // The box that a mesh keeps is that of its UVs, on whole pixels round them (texture_pack.h). With Auto scale, a job
 // whose images take more than one page goes to a lower scale
 #include "atlas_pack.h"
-#include "../../base/arith/arith.h"
-#include "../../formats/jpeg/jpeg_write.h"
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "formats/jpeg/jpeg_write.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "art.h"
 #include "atlas.h"
 #include "cellularum_laboro/cellularum_laboro.h"

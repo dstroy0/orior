@@ -7,12 +7,12 @@
 // layer then gets its alpha back. Thus each blend mode mixes with the whole color, as in Photoshop
 #include "psd_import_internal.h"
 
-#include "../../base/arith/arith.h"
-#include "../../formats/psd/psd.h"
-#include "../../graphics/compositor/compositor.h"
-#include "../../graphics/raster/raster_resampled.h"
-#include "../../graphics/raster/raster_straight.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "formats/psd/psd.h"
+#include "graphics/compositor/compositor.h"
+#include "graphics/raster/raster_resampled.h"
+#include "graphics/raster/raster_straight.h"
+#include "platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 #include "png_art.h"
 

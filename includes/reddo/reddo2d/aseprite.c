@@ -6,7 +6,7 @@
 //
 // The cels sort twice after the fill. The order of frame and layer finds the cel at the end of each link, by a binary
 // search. The order of the draw comes last, and the cels of a frame then stand side by side
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "aseprite_internal.h"
 #include "endian/endian.h"
 #include "memoria_operor/memoria_operor.h"

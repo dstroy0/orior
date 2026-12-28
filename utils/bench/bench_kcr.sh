@@ -11,12 +11,12 @@ set -u
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/bench"
 mkdir -p "$OUT"
 
 cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra \
-    "${EXACT_TYPES_FLAGS[@]}" -I "$TOP" -o "$OUT/kcr" "$HERE/bench_kcr.c" "$TOP/includes/codecs/kcr"/kcr_*.c \
-    "$TOP/includes/codecs/tower/tower_host.c" "$TOP/includes/codecs/deflate/deflate_tokens.c" \
+    "${EXACT_TYPES_FLAGS[@]}" -I "$TOP" -o "$OUT/kcr" "$HERE/bench_kcr.c" "$TOP/deps/base/includes/codecs/kcr"/kcr_*.c \
+    "$TOP/deps/base/includes/codecs/tower/tower_host.c" "$TOP/deps/base/includes/codecs/deflate/deflate_tokens.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 "$OUT/kcr" "$@"

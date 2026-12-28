@@ -5,8 +5,8 @@
 // (gui_preferences.c)
 #ifndef GUI_PREFERENCES_H
 #define GUI_PREFERENCES_H
-#include "../../../includes/window/pointer.h"
-#include "../../../includes/window/preferences_view.h"
+#include "window/pointer.h"
+#include "window/preferences_view.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPreferencesCfg GuiPreferencesCfg;

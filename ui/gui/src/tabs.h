@@ -10,11 +10,11 @@
 #ifndef GUI_WINDOW_TABS_H
 #define GUI_WINDOW_TABS_H
 #include "../../../includes/develop/editor/view.h"
-#include "../../../includes/window/button.h"
-#include "../../../includes/window/frame.h"
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/palette.h"
-#include "../../../includes/window/tab_sizes.h"
+#include "window/button.h"
+#include "window/frame.h"
+#include "window/glyphs.h"
+#include "window/palette.h"
+#include "window/tab_sizes.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiTabsGlyphsFrameCountCfg GuiTabsGlyphsFrameCountCfg;

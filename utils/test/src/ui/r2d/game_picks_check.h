@@ -5,9 +5,9 @@
 // of the Hierarchy as the window does
 #ifndef GAME_PICKS_CHECK_H
 #define GAME_PICKS_CHECK_H
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/tree_rows.h"
+#include "window/block.h"
+#include "window/icons.h"
+#include "window/tree_rows.h"
 #include "../../../../../ui/r2d/game/game_editor.h"
 #include "../../../../../ui/r2d/r2d.h"
 #include "../../../../../ui/r2d/r2d_icons.h"

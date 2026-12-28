@@ -11,9 +11,9 @@
 // under the top of the tree, a failed loop still stops its writer, a step joins the run left open, carried reads a name
 // from the latest run that contains it or else the disk, and a file read is written under its path and recorded as a
 // leaf
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/query_internal.h"
-#include "includes/base/system_calls/query_loops.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_internal.h"
+#include "base/system_calls/query_loops.h"
 #include "includes/compute/learn/tables_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

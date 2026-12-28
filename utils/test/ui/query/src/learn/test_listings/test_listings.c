@@ -6,8 +6,8 @@
 //
 // Stand-ins take the run's writer, the vendor's listing tool, the disassembler and the pool. The run's table of the
 // engine is a text of the case. The writer gives it for the path `<folder>/engine.tsv` alone
-#include "includes/base/system_calls/query_loops.h"
-#include "includes/text/messages/messages.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // the folder of the engine's codes, as the stick gives it

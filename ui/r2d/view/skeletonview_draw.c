@@ -8,8 +8,8 @@
 #include "skeletonview_internal.h"
 #include "skeletonview_slides.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/window/image.h"
+#include "base/arith/arith.h"
+#include "window/image.h"
 
 // the square of the length in the pose under which a bone has none, and the reach of the crosshair of such a bone
 #define BONE_MARK_SMALL 0.0001f

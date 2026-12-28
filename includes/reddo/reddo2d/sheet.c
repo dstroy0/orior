@@ -6,7 +6,7 @@
 //
 // A pose bake outlasts its call, and so its skeleton, its art and its bake take the persistent tier
 #include "sheet.h"
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 
 void reddo2d_sheet_ended(const Reddo2dSheetCfg *args)

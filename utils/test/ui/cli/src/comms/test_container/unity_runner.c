@@ -4,11 +4,11 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
-#include "includes/base/container/container.h"
+#include "base/container/container.h"
 #include "includes/develop/runner/runner.h"
-#include "includes/platform/platform.h"
-#include "includes/program/command_line/command_line.h"
-#include "includes/text/text.h"
+#include "platform/platform.h"
+#include "program/command_line/command_line.h"
+#include "text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

@@ -16,7 +16,7 @@
 //
 // A file with no change shows the sentence of the CLI and no row. Escape closes the view through the host. The CLI
 // gives each sentence
-#include "../../../../../includes/window/block.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/code/diff_view.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/code/review_comments.h"

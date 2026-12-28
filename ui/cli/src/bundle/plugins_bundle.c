@@ -7,13 +7,13 @@
 // scripts/host.js as bundled_scripts_host. library_bundle.c of includes writes what the code of includes reads.
 //
 // Run it as `plugins_bundle <plugins> <host.js> <out.c>`. The program writes the file a piece at a time (bundle.h)
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/sort/sort.h"
-#include "../../../../includes/base/system_calls/command_line_base.h"
-#include "../../../../includes/program/bundle/bundle.h"
-#include "../../../../includes/program/plugins/plugins.h"
-#include "../../../../includes/text/json_tree/json_tree.h"
-#include "../../../../includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/sort/sort.h"
+#include "base/system_calls/command_line_base.h"
+#include "program/bundle/bundle.h"
+#include "program/plugins/plugins.h"
+#include "text/json_tree/json_tree.h"
+#include "text/text.h"
 
 // the plugins of the bundler itself, which runs before plugins_bundled.c exists: none
 static const Bundled s_bundled[1] = {{EMBED_NULL, EMBED_NULL, 0ULL, EMBED_NULL, 0ULL}};
@@ -370,7 +370,7 @@ int program_main(int count, char **words)
         "LicenseRef-Educational\n"
         "// plugins_bundled.c: the plugins that come with orior, each one's id and the bytes of its plugin.json, and "
         "the\n// bytes of scripts/host.js. bundle/plugins_bundle.c writes it as the program is built\n"
-        "#include \"../../../includes/program/plugins/plugins.h\"\n#include \"scripts/scripts.h\"\n\n";
+        "#include \"program/plugins/plugins.h\"\n#include \"scripts/scripts.h\"\n\n";
     (void)pool_made(POOL_BYTES);
     if (count != 4)
     {

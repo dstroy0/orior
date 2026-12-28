@@ -4,7 +4,7 @@
 // alone, each in the place of its lines, must give the text that the whole run gives
 #ifndef EDIT_TREE_PIECES_CHECK_H
 #define EDIT_TREE_PIECES_CHECK_H
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../ui/cli/cli_check.h"
 #include "skeleton_same_check.h"

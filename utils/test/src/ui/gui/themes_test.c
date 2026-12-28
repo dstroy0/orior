@@ -4,8 +4,8 @@
 // free name, adds one theme from another, renames it and takes it out. It sets the colors and puts them back, and it
 // sets the icons, takes them off and matches them to a file's name. It shares one theme as text and reads it back, with
 // its image and the image's share. A share past its max reads as the default, and a share set past its max is the max
-#include "../../../../../includes/platform/owners.h"
-#include "../../../../../includes/window/block.h"
+#include "platform/owners.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/command_line/themes.h"
 #include "../cli/cli_check.h"
 

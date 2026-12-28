@@ -5,7 +5,7 @@
 // (cli_containers.c)
 #ifndef CONTAINERS_H
 #define CONTAINERS_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliContainersOutCfg CliContainersOutCfg;

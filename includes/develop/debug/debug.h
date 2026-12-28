@@ -24,8 +24,8 @@
 // writes what a call gives as JSON, as the window reads it. The sources are these (debug_session.c)
 #ifndef DEBUG_H
 #define DEBUG_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../text/json_tree/json_tree.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "text/json_tree/json_tree.h"
 #include "dap.h"
 #include "embed_dispatch_layout.h"
 

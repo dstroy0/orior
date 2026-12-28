@@ -2,10 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/code/symbols.h"
 #include "includes/develop/servers/servers_internal.h"
-#include "includes/text/edits.h"
+#include "text/edits.h"
 #include "ui/cli/src/builds/builds.h"
 #include "ui/cli/src/code/schema.h"
 

@@ -13,7 +13,7 @@
 //             read prints in its place
 //
 //     cubin_listing_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_listing.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"

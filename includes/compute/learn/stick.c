@@ -10,10 +10,10 @@
 // The read: nvcc's listing read kernel by kernel, and against `sass.krs`, into `measuring_stick.md`
 // (measuring_stick_read.c). Nothing goes to a device. The listing and each kernel's read go to the run's writer under
 // their paths, the files that a run writes.
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/system_calls/query_loops.h"
-#include "../../text/messages/messages.h"
-#include "../../text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/query_loops.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the stick's folder, the vendor's reading of it: the generator's text and manifest, nvcc's container and listing
 #define QUERY_STICK "build/measuring_stick"

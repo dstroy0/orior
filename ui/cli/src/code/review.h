@@ -21,7 +21,7 @@
 // review_text.c)
 #ifndef REVIEW_H
 #define REVIEW_H
-#include "../../../../includes/base/system_calls/command_line_base.h"
+#include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct CliReviewOpenCfg CliReviewOpenCfg;

@@ -3,7 +3,7 @@
 // skeleton_choose.c: the press that gives a constraint its target or a bone
 #include "skeleton_choose.h"
 
-#include "../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "../../../includes/reddo/reddo2d/skeleton_line.h"
 

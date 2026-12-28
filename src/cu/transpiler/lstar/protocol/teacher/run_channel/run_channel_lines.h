@@ -6,9 +6,9 @@
 #define CU_TRANSPILER_LSTAR_PROTOCOL_TEACHER_RUN_CHANNEL_RUN_CHANNEL_LINES_H
 #include "../../../../../../../includes/file_defs/kqr/kqr_record.h"
 #include "../../../../../../../includes/file_defs/ksc/ksc.h"
-#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../../includes/platform/platform.h"
-#include "../../../../../../../includes/text/parsers/line_read.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
 #include "../../../../vendor_bin_layouts/nvidia/cubin_safe.h"
 #include "../../../../vendor_bin_layouts/nvidia/sass_machine.h"
 #include "../../../interface/interface.h"

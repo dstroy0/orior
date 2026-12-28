@@ -13,8 +13,8 @@
 //
 // The first draw also draws the normals and the masks of the art, as the digest of a frame takes them. The second draw
 // fills a page of each after the page of the colors
-#include "../../base/arith/arith.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "platform/platform_pool.h"
 #include "bake_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

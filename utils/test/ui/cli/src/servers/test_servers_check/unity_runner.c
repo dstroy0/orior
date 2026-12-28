@@ -3,11 +3,11 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/base/pool/pool.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "base/pool/pool.h"
 #include "includes/develop/servers/servers_internal.h"
-#include "includes/platform/platform_internal.h"
+#include "platform/platform_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -126,19 +126,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_check/test_servers_check.c");
-  run_test(test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done, "test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done", 235);
-  run_test(test_every_file_is_listing_in_order, "test_every_file_is_listing_in_order", 322);
-  run_test(test_another_tree_lists_no_files, "test_another_tree_lists_no_files", 340);
-  run_test(test_the_checks_memory_is_sized_to_its_files, "test_the_checks_memory_is_sized_to_its_files", 348);
-  run_test(test_stopping_the_check_releases_its_memory, "test_stopping_the_check_releases_its_memory", 353);
-  run_test(test_a_check_whose_cells_the_pool_refuses_does_not_begin, "test_a_check_whose_cells_the_pool_refuses_does_not_begin", 468);
-  run_test(test_the_checkers_check_each_file_pushed_once_and_report_how_far, "test_the_checkers_check_each_file_pushed_once_and_report_how_far", 477);
-  run_test(test_files_that_wait_while_the_check_stops_are_not_checked, "test_files_that_wait_while_the_check_stops_are_not_checked", 516);
-  run_test(test_a_file_the_editor_changes_goes_first_while_the_check_is_on, "test_a_file_the_editor_changes_goes_first_while_the_check_is_on", 541);
-  run_test(test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added, "test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added", 558);
-  run_test(test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing, "test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing", 588);
-  run_test(test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing, "test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing", 622);
-  run_test(test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers, "test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers", 643);
+  run_test(test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done, "test_a_check_stopped_releases_its_files_waiting_and_stays_on_and_reports_done", 237);
+  run_test(test_every_file_is_listing_in_order, "test_every_file_is_listing_in_order", 325);
+  run_test(test_another_tree_lists_no_files, "test_another_tree_lists_no_files", 343);
+  run_test(test_the_checks_memory_is_sized_to_its_files, "test_the_checks_memory_is_sized_to_its_files", 351);
+  run_test(test_stopping_the_check_releases_its_memory, "test_stopping_the_check_releases_its_memory", 356);
+  run_test(test_a_check_whose_cells_the_pool_refuses_does_not_begin, "test_a_check_whose_cells_the_pool_refuses_does_not_begin", 471);
+  run_test(test_the_checkers_check_each_file_pushed_once_and_report_how_far, "test_the_checkers_check_each_file_pushed_once_and_report_how_far", 480);
+  run_test(test_files_that_wait_while_the_check_stops_are_not_checked, "test_files_that_wait_while_the_check_stops_are_not_checked", 520);
+  run_test(test_a_file_the_editor_changes_goes_first_while_the_check_is_on, "test_a_file_the_editor_changes_goes_first_while_the_check_is_on", 546);
+  run_test(test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added, "test_the_trees_files_change_to_those_the_disk_still_holds_and_those_added", 563);
+  run_test(test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing, "test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing", 593);
+  run_test(test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing, "test_a_check_whose_report_goes_nowhere_by_its_end_reports_nothing", 628);
+  run_test(test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers, "test_a_push_the_queue_refuses_or_while_files_run_wakes_the_checkers", 649);
 
   return UNITY_END();
 }

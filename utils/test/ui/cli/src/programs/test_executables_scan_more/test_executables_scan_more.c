@@ -6,9 +6,9 @@
 //
 // Zig's names of both forms of its calls, and a spec's program by whether it collects a folder. A
 // package's bins by name, and the program of a .NET project of an exe
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/program/command_line/catalog.h"
+#include "program/command_line/catalog.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_dotnet_project[] = "app/Hello.csproj";

@@ -4,7 +4,7 @@
 // random to some lines of a text, and puts those lines into the skeleton in memory. That skeleton then equals a fresh
 // read of the whole text. More rounds put in records that come new, go, or change their names. A run that the tables do
 // not take leaves them as they were
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/skeleton.h"
 #include "../../../ui/cli/cli_check.h"
 #include "skeleton_same_check.h"

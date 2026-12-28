@@ -5,7 +5,7 @@
 #ifndef KRS_FIXED_H
 #define KRS_FIXED_H
 
-#include "../../qry/writer/qry_member.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 #include "embed_types.h"
 

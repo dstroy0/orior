@@ -3,9 +3,9 @@
 // deploy_standing.c: what a place has, against what the call last sent there and what goes now. That is the files
 // changed there since the call sent them, each shown with its differences where both copies are text. Also the files
 // there that the tree no longer has. Last, the record of the hashes last sent to a place, written after a send
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/messages/messages.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"

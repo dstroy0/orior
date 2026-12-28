@@ -16,10 +16,10 @@
 // It reads every file as the run stores it (qry_member_file_blob), and gives the record to the run's writer.
 //
 //     orior_measuring_stick_read <nvcc listing> <manifest> <sass.krs> <record> [<engine.tsv> <engine directory>]
-#include "../../../../../includes/base/error_frame/error_note.h"
+#include "base/error_frame/error_note.h"
 #include "../../../../../includes/file_defs/klang/klang.h"
-#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"

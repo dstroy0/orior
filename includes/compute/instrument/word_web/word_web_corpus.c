@@ -6,8 +6,8 @@
 //
 // The temporary cells go back last first, the order that the temporary tier of the pool keeps
 #include "word_web_corpus.h"
-#include "../../../platform/platform.h"
-#include "../../../text/utf8/utf8.h"
+#include "platform/platform.h"
+#include "text/utf8/utf8.h"
 #include "memoria_operor/memoria_operor.h"
 
 // a row's form and its place, which a sort by the bytes lays out

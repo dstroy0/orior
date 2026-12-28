@@ -15,8 +15,8 @@
 //
 // `turns` is how many reads ADVANCES puts at an address after its first, before the address reads as one that does not
 // advance. A counter that steps once for each clock interrupt is still between two reads far more often than not.
-#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "query_put.h"

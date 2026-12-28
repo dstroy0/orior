@@ -15,17 +15,16 @@ build_stamp casmi_check
 SOURCE="$TOP/src/cu"
 CYCLE="$SOURCE/engine/analysis/cycle"
 CODEGEN="$SOURCE/transpiler/rmc"
-PARSER="$TOP/includes/text/parsers"
+PARSER="$TOP/deps/base/includes/text/parsers"
 KEYMATH="$SOURCE/engine/analysis/keymath"
 KEY_SCHEDULE="$SOURCE/engine/analysis/key_schedule"
 TOWER="$SOURCE/engine/analysis/tower"
-COMPRESSION="$TOP/includes/codecs/kcr"
+COMPRESSION="$TOP/deps/base/includes/codecs/kcr"
 source "$TOP/ui/cli/toolchain_where.sh"
-source "$TOP/includes/file_defs/file_defs.sh"
-source "$TOP/includes/base/exact_types/exact_types.sh"
-INTEGERS="$TOP/includes/base/exact_types/integers"
-SNAPPY="$TOP/includes/codecs/snappy"
-ZSTD="$TOP/includes/codecs/zstd"
+source "$TOP/includes/build_sources.sh"
+INTEGERS="$TOP/deps/base/includes/base/exact_types/integers"
+SNAPPY="$TOP/deps/base/includes/codecs/snappy"
+ZSTD="$TOP/deps/base/includes/codecs/zstd"
 
 HOST_FLAGS=()
 case "$(uname -s)" in
@@ -71,9 +70,9 @@ exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 # the formats with the line: the ruleset reader reads a ruleset's .ksc as the run stores it (qry_member.h)
 shared_objects_built SHARED_WORDS "${FILE_DEFS_FORMATS[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
-    "$INTEGERS/exact_record/exact_record.c" "$TOP/includes/base/exact_types/integerfloats/edouble/edouble_record.c" "$CYCLE/cycle.c" "$SNAPPY"/*.c "$ZSTD"/*.c \
-    "$ROOT/src/parquet/parquet.c" "$TOP/includes/codecs/tower/tower_host.c" "$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c \
-    "$TOP/includes/codecs/deflate/deflate_tokens.c" || exit 1
+    "$INTEGERS/exact_record/exact_record.c" "$TOP/deps/base/includes/base/exact_types/integerfloats/edouble/edouble_record.c" "$CYCLE/cycle.c" "$SNAPPY"/*.c "$ZSTD"/*.c \
+    "$ROOT/src/parquet/parquet.c" "$TOP/deps/base/includes/codecs/tower/tower_host.c" "$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c \
+    "$TOP/deps/base/includes/codecs/deflate/deflate_tokens.c" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 

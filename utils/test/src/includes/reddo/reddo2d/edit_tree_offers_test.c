@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // edit_tree_offers_test.c: the check of the options that the nodes of the tree have a use for, and of the names that
 // Rename takes
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/edit_tree.h"
 #include "../../../ui/cli/cli_check.h"
 

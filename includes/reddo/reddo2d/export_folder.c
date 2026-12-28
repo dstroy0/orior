@@ -3,9 +3,9 @@
 // export_folder.c: the pack of a folder of images with no export, as Texture Packer of Spine runs it. The skeletons of
 // the call give the boxes that their meshes keep. An image is that of a mesh where the two paths have the same end. The
 // folder of the pack can be above or below the images of the skeleton
-#include "../../base/arith/arith.h"
-#include "../../platform/platform.h"
-#include "../../platform/platform_pool.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "export_internal.h"
 #include "memoria_operor/memoria_operor.h"

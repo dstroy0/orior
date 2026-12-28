@@ -3,10 +3,10 @@
 // wordmark_test.c: the wordmark's check. The wordmark starts with no eye home, and the eye then lands home. The
 // wordmark tells that it read the tree. The eye's square in the bar has a size once the eye is home, and the eye draws
 // on it. TABVLA's way down and its opacity stay in their ranges
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/frame.h"
-#include "../../../../../includes/window/icons.h"
-#include "../../../../../includes/window/palette.h"
+#include "window/block.h"
+#include "window/frame.h"
+#include "window/icons.h"
+#include "window/palette.h"
 #include "../../../../../ui/gui/src/gui_icons.h"
 #include "../../../../../ui/gui/src/wordmark.h"
 #include "../cli/cli_check.h"

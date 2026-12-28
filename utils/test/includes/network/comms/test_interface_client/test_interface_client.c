@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later WITH AdditionRef-Game-exception OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_interface_client.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// includes/network/comms/interface_client.c
+// deps/base/includes/network/comms/interface_client.c
 //
 // Its cases come from the first suite test_interface.
 //
@@ -12,12 +12,12 @@
 //
 // A body past the max of a frame goes through the transfer layer each way. The interface does not read a frame past
 // the max. When a process ends, the cellblock gets back every place that the process joined
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/job_ring/job_ring.h"
-#include "includes/network/comms/comms.h"
-#include "includes/network/comms/interface.h"
-#include "includes/network/comms/interface_internal.h"
-#include "includes/network/comms/interface_serve.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/job_ring/job_ring.h"
+#include "network/comms/comms.h"
+#include "network/comms/interface.h"
+#include "network/comms/interface_internal.h"
+#include "network/comms/interface_serve.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what a part's listener received: the last channel, speaker and body, and the last body's size

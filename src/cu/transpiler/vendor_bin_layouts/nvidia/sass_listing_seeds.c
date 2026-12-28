@@ -31,8 +31,8 @@
 //
 // Exit 0 with the seeds on the standard output. Exit 1 where the listing or the instruction set did not read, or where
 // the set gives no seed. Exit 2 where the words are not these
-#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
-#include "../../../../../includes/platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "sass_listing_seeds/sass_listing_seeds_internal.h"

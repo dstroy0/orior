@@ -4,10 +4,10 @@
 // module of the command line includes it too
 #ifndef RUNNER_CALLS_H
 #define RUNNER_CALLS_H
-#include "../../base/callback_cfg/callback_cfg.h"
-#include "../../base/rings/rings_calls.h"
-#include "../../base/system_calls/system_calls.h"
-#include "../../program/catalog/catalog_calls.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/rings/rings_calls.h"
+#include "base/system_calls/system_calls.h"
+#include "program/catalog/catalog_calls.h"
 #include "embed_dispatch_layout.h"
 #include "memoria_anularis/memoria_anularis.h"
 

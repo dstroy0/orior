@@ -5,7 +5,7 @@
 // whose matched output is 1, and its sort orders them after the others. Only those lanes' numbers and records come back
 #include "rank_internal.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define RANK_MATCH_THREADS 256u

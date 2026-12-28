@@ -7,7 +7,7 @@
 // A damaged text is a refusal at its line. The check cuts the scene at each length, and the bytes past the cut have no
 // effect. It also sets each byte of the scene to each byte of the form. Each text file of the projects under
 // build/unity_samples reads whole. A project that is not there has no check
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/unity_yaml.h"
 #include "../../../ui/cli/cli_check.h"
 

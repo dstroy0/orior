@@ -40,9 +40,9 @@
  *       time. Thus the reader can see that launch overhead dominates it.
  */
 
-#include "../../includes/base/arith/arith.h"
-#include "../../includes/platform/platform.h"
-#include "../../includes/platform/platform_device.h"
+#include "base/arith/arith.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "verba_scribo/verba_linea.h"
 /* The placement, ceiling and rotations that `examples/proofing/precision_floor.py` runs. Thus the
  * numbers printed here sit on the same axis as the arbitrary-precision ladder of that tool. */

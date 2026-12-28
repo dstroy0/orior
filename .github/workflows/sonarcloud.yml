@@ -40,7 +40,7 @@ jobs:
     # A pull request from a fork has no secrets, and its scan would fail with no token.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      # The whole history: a shallow clone breaks blame-based new-code detection. MMgr and embedded_types are submodules
+      # The whole history: a shallow clone breaks blame-based new-code detection. MMgr, embedded_types and base are submodules
       # every C source includes.
       - uses: actions/checkout@v4
         with:

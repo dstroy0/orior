@@ -9,12 +9,12 @@
 // how far it bends. Thus a frame of the flight is integers along the rows where the name has ink
 #include "wordmark.h"
 
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/window/bar_mark.h"
-#include "../../../includes/window/block.h"
+#include "base/arith/arith.h"
+#include "window/bar_mark.h"
+#include "window/block.h"
 #include "memoria_operor/memoria_operor.h"
 
-#include "../../../includes/window/claim.h"
+#include "window/claim.h"
 
 // the em's clamp(3rem, 7vw, 5.5rem) in the page's pixels and hundredths of the window's width
 #define WORDMARK_EM_MIN 48

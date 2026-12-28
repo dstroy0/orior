@@ -39,7 +39,7 @@
  *       right tree.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "sha256_core.h"
 

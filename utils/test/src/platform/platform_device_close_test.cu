@@ -6,9 +6,9 @@
 // The close must wait for that thread before the pool of the host frees its pages. The hook of this program goes in
 // before the device opens. The last hook runs first, and thus this hook runs after the hook of the device. It checks
 // that the thread had its full time. It then opens the device again and crosses bytes through the new staging region.
-#include "../../../../includes/platform/platform.h"
-#include "../../../../includes/platform/platform_device.h"
-#include "../../../../includes/platform/platform_places.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
+#include "platform/platform_places.h"
 
 #include "memoria_operor/memoria_operor.h"
 

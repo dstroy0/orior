@@ -6,7 +6,7 @@
 // The bank finds a file with and without the end of its name, and two events share a sound. It keeps the refusal of a
 // file that is not there. The track starts each sound at the sample of its key, at the volume and the balance of the
 // key, in each play. The videos of an export have the sound in turn with their frames
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/export.h"
 #include "../../../../../../includes/reddo/reddo2d/soundtrack.h"
 #include "../../../ui/cli/cli_check.h"

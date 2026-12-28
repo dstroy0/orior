@@ -48,7 +48,7 @@
  */
 
 #include "../../../../../../includes/compute/instrument/orior/orior.h"
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 
 #include "memoria_operor/memoria_operor.h"

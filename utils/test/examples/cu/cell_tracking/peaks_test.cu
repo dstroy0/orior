@@ -8,12 +8,12 @@
 // capacity too small writes nothing and returns the count), a flat positive field gives the one first voxel, a field
 // with no positive voxel gives none, and a malformed request, a width of no limbs among them, errors. The test is one
 // job on the device's tessera daemon, submitted before its first device work.
-#include "../../../../../includes/base/exact_types/integers/exact_integer.h"
-#include "../../../../../includes/platform/platform.h"
+#include "base/exact_types/integers/exact_integer.h"
+#include "platform/platform.h"
 #include "peaks.h"
 #include "sim.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 
 #define PEAKS_TEST_EXTENTS 4u

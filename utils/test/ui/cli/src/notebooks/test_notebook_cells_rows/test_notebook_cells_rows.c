@@ -16,8 +16,8 @@
 // The checks also read the out of date marks and their sentence, the sentences of the rows, the save and the changed
 // mark. The frame takes its place and the step releases it, with the bytes of the owner back at their start. The top
 // moves and stops at the last row
-#include "includes/text/document/document.h"
-#include "includes/text/json_tree/json_tree.h"
+#include "text/document/document.h"
+#include "text/json_tree/json_tree.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_edit.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"

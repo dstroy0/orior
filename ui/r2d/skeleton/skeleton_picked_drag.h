@@ -4,7 +4,7 @@
 // each of them. The caller holds the record of the drags, and the calls hold no state (skeleton_picked_drag.c)
 #ifndef R2D_SKELETON_PICKED_DRAG_H
 #define R2D_SKELETON_PICKED_DRAG_H
-#include "../../../includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "../../../includes/reddo/reddo2d/edit.h"
 #include "skeleton_change.h"
 

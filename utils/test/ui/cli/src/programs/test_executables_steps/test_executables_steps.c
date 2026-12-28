@@ -6,10 +6,10 @@
 //
 // Each case puts a program of one build type in a catalog of its own, its job and then its steps. The case reads the
 // steps back as one line. Whether Meson sets up Visual Studio's environment is a stand-in, which a case names
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/executables/executables_internal.h"
-#include "includes/program/command_line/catalog.h"
-#include "includes/text/messages/messages.h"
+#include "program/command_line/catalog.h"
+#include "text/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // ---- the stand-ins ----

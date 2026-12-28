@@ -5,9 +5,9 @@
  * @brief The certified zeros, each placed, as zeta_tension.h states them.
  */
 #include "zeta_tension.h"
-#include "../../../includes/base/arith/arith.h"
-#include "../../../includes/base/error_frame/error_note.h"
-#include "../../../includes/platform/platform.h"
+#include "base/arith/arith.h"
+#include "base/error_frame/error_note.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 

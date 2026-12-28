@@ -3,8 +3,8 @@
 // test_deploy_run.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/deploy/deploy_run.c
-#include "includes/base/pool/pool.h"
-#include "includes/text/messages/messages.h"
+#include "base/pool/pool.h"
+#include "text/messages/messages.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"

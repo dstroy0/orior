@@ -2,12 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "includes/base/pool/pool.h"
-#include "includes/base/system_calls/query_internal.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/query_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
-#include "includes/text/json_tree/json_tree.h"
-#include "includes/text/messages/messages.h"
-#include "includes/text/text.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 #include "ui/cli/src/runs/run_file.h"
 
 /*=======External Functions This Runner Calls=====*/

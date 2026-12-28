@@ -3,10 +3,10 @@
 // test_entry.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/comms/entry.c
-#include "includes/base/callback_cfg/callback_cfg.h"
+#include "base/callback_cfg/callback_cfg.h"
 #include "includes/develop/editor/view.h"
-#include "includes/network/comms/comms.h"
-#include "includes/text/document/document.h"
+#include "network/comms/comms.h"
+#include "text/document/document.h"
 #include "ui/cli/src/comms/entry.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

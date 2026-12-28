@@ -52,8 +52,8 @@
 // undo takes back a drag. Open As Text gives the text back (skeletonview.c, skeletonview_draw.c)
 #ifndef R2D_SKELETONVIEW_H
 #define R2D_SKELETONVIEW_H
-#include "../../../includes/window/input_event.h"
-#include "../../../includes/window/work.h"
+#include "window/input_event.h"
+#include "window/work.h"
 #include "../skeleton/skeleton_shown.h"
 #include "viewpanels.h"
 

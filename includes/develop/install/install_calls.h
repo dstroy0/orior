@@ -4,7 +4,7 @@
 // includes/ use. The module of the command line includes it too
 #ifndef INSTALL_CALLS_H
 #define INSTALL_CALLS_H
-#include "../../base/system_calls/system_calls.h"
+#include "base/system_calls/system_calls.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct InstallCfg InstallCfg;

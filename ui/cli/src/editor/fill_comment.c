@@ -7,8 +7,8 @@
 //
 // A description that runs past the margin goes on under its own first word. The call joins a run's tags from their
 // lines into a work state sized to the bytes of the comment that the run left out
-#include "../../../../includes/base/pool/pool.h"
-#include "../../../../includes/text/text.h"
+#include "base/pool/pool.h"
+#include "text/text.h"
 #include "fill_internal.h"
 
 // A tag of a run: the tag, its type in braces, its name, and its description

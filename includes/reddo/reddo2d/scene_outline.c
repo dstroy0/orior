@@ -13,7 +13,7 @@
 //
 // Each frame of each sprite of pixels has an outline at each cutoff of the scene. A first pass counts the points, and
 // the cell of the outlines then takes their count. A second pass writes them
-#include "../../platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "memoria_operor/memoria_operor.h"
 #include "scene.h"
 

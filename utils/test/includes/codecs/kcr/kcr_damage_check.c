@@ -5,8 +5,8 @@
 // each decision, over bytes that no encoder wrote. Bytes past the last place that a decode takes must change nothing.
 //
 //     utils/test/includes/codecs/kcr/kcr_damage_check.sh
-#include "../../../../../includes/codecs/kcr/kcr_internal.h"
-#include "../../../../../includes/platform/platform.h"
+#include "codecs/kcr/kcr_internal.h"
+#include "platform/platform.h"
 
 #define CHECK_DECISIONS 4096u
 #define CHECK_BYTES 8192u

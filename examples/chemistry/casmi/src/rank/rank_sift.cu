@@ -15,12 +15,12 @@
 //   the piece's mass is inside that peak's range. The device sums each formula's explained intensity and compares it
 //   with the answer's. The answer's place counts the formulas whose sum is not below its own.
 
-#include "../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "embed_types.h"
 #include "rank_internal.h"
 #include "rank_mass.h"
 
-#include "../../../../../includes/platform/platform_device.h"
+#include "platform/platform_device.h"
 
 #include "../../../../../src/cu/engine/engine.h"
 #include "../mass/mass.h"

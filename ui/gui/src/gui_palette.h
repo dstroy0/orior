@@ -5,7 +5,7 @@
 // caller lays the window out for the new colors, and draws (gui_palette.c)
 #ifndef GUI_PALETTE_H
 #define GUI_PALETTE_H
-#include "../../../includes/window/palette.h"
+#include "window/palette.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiPaletteCfg GuiPaletteCfg;

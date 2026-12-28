@@ -5,7 +5,7 @@
 // head. While the light batches or the 2D profiler are open, it draws their rows with no head (gameview_inspector.c)
 #ifndef R2D_GAMEVIEW_INSPECTOR_H
 #define R2D_GAMEVIEW_INSPECTOR_H
-#include "../../../includes/window/work.h"
+#include "window/work.h"
 #include "../game/game_editor.h"
 
 // What a hit of the game view answers on the head of a section, with the place of the section added. It is past each

@@ -6,7 +6,7 @@
 //
 // A file's values come from the schema's reader, and a schema's values from the tree's JSON. The pool's temporary cells
 // refuse the one that a case names
-#include "includes/text/text.h"
+#include "text/text.h"
 #include "ui/cli/src/code/schema_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

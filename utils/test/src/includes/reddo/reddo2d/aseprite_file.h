@@ -5,7 +5,7 @@
 // of this header
 #ifndef ASEPRITE_FILE_H
 #define ASEPRITE_FILE_H
-#include "../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../includes/reddo/reddo2d/aseprite_internal.h"
 #include "../../../ui/cli/cli_check.h"
 #include "endian/endian.h"

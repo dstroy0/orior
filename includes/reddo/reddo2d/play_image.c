@@ -11,7 +11,7 @@
 //
 // The outline of a sprite caster comes from its page at the scale 1. Thus an SVG page of a sprite caster also paints
 // once at the scale 1, as the play reads its images. At the scale 1 that paint is also the drawn page
-#include "../../formats/png/png.h"
+#include "formats/png/png.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "play_internal.h"

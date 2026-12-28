@@ -13,9 +13,9 @@
 // file's row closes or opens its results (reference_peek.c)
 #ifndef GUI_WINDOW_REFERENCE_PEEK_H
 #define GUI_WINDOW_REFERENCE_PEEK_H
-#include "../../../includes/window/glyphs.h"
-#include "../../../includes/window/icons.h"
-#include "../../../includes/window/palette.h"
+#include "window/glyphs.h"
+#include "window/icons.h"
+#include "window/palette.h"
 #include "../../cli/src/code/references.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"

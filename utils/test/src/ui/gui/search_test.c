@@ -8,8 +8,8 @@
 //
 // The table of the pane draws the field, the choices and the rows. A press on the field gives it the keys, and Escape
 // lets them go. A choice runs its command by its ID. A press on the row of a line opens the file at the match
-#include "../../../../../includes/text/text.h"
-#include "../../../../../includes/window/block.h"
+#include "text/text.h"
+#include "window/block.h"
 #include "../../../../../ui/cli/src/command_line/pane_commands.h"
 #include "../../../../../ui/cli/src/editor/files.h"
 #include "../../../../../ui/gui/src/search.h"

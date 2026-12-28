@@ -13,7 +13,7 @@
  *       rate. A device arm that is fast and wrong is worth less than no device arm.
  */
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "bench_hex.h"
 #include "bench_tally.h"
 #include "cuda_miner.h"

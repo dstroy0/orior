@@ -6,8 +6,8 @@
 //
 // A path that names nothing is a refusal. Each read gives back each cell that it took. The stamp of an SVG is its time
 // of change. The stamp of a folder is the count and the newest time of its PNG files
-#include "../../../../../../includes/platform/platform.h"
-#include "../../../../../../includes/platform/platform_pool.h"
+#include "platform/platform.h"
+#include "platform/platform_pool.h"
 #include "../../../../../../includes/reddo/reddo2d/answer.h"
 #include "../../../../../../includes/reddo/reddo2d/art.h"
 #include "../../../../../../includes/reddo/reddo2d/png_write.h"

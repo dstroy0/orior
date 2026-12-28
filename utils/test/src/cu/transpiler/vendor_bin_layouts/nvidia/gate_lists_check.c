@@ -19,7 +19,7 @@
 //              each list as often as a pass of 4861 questions of 31 instructions does, and prints the time.
 //
 //     gate_lists_check
-#include "../../../../../../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h"
 
 // the lines of the timed lists, and the asks of the time: 4861 questions of 31 instructions

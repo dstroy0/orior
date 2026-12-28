@@ -3,7 +3,7 @@
 // skeleton_key_type.c: the type of a key, which gives the key its color in the Dopesheet and the Graph
 #include "skeleton_key_type.h"
 
-#include "../../../includes/platform/platform_pool.h"
+#include "platform/platform_pool.h"
 #include "skeleton_sorted.h"
 
 // the type of each timeline. A mix key has that of its constraint

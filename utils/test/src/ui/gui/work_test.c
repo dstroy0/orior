@@ -8,8 +8,8 @@
 // it. A press and each move while the press holds give the answer of the view, and the release reaches it. Escape
 // closes the view where the view passes Escape, and a view that takes Escape stays. A second table that opens closes
 // the first
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/work.h"
+#include "window/block.h"
+#include "window/work.h"
 #include "../cli/cli_check.h"
 
 // What the host asked of the tables of the check: how many draws, wheels and closes, and the rows of the last wheel.

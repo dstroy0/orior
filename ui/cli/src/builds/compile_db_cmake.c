@@ -4,9 +4,9 @@
 // target in the configuration that the build's folder names. Each is as the build's own compiler gets it, C and C++
 // alone. Each reply file stays mapped, and the call walks it by key in one pass. The call makes the entries straight
 // into the gathered tree
-#include "../../../../includes/base/callback_cfg/callback_cfg.h"
-#include "../../../../includes/base/system_calls/command_line_base_calls.h"
-#include "../../../../includes/text/text.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "text/text.h"
 #include "compile_db_internal.h"
 
 typedef struct

@@ -6,8 +6,8 @@
 //
 // The source compiles here under a stand-in of the pool's guard, which refuses the cell that a case names
 #include "embed_atomic.h"
-#include "includes/base/callback_cfg/callback_cfg.h"
-#include "includes/base/system_calls/command_line_base.h"
+#include "base/callback_cfg/callback_cfg.h"
+#include "base/system_calls/command_line_base.h"
 #include "includes/develop/servers/servers_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 

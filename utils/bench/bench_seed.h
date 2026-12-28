@@ -19,7 +19,7 @@
 #ifndef BENCH_SEED_H
 #define BENCH_SEED_H
 
-#include "../../includes/platform/platform.h"
+#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 
 /**

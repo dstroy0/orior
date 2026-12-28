@@ -4,10 +4,10 @@
 // menu too long for the window is no taller than the window less 3.5rem, and it scrolls. The wheel over it moves its
 // rows a hundred pixels a notch, no further than its last. The menu scrolls a row marked anew into view, and a menu
 // opened anew is at its first row
-#include "../../../../../includes/program/command_line/commands.h"
-#include "../../../../../includes/window/block.h"
-#include "../../../../../includes/window/menubar.h"
-#include "../../../../../includes/window/top_menu.h"
+#include "program/command_line/commands.h"
+#include "window/block.h"
+#include "window/menubar.h"
+#include "window/top_menu.h"
 #include "../cli/cli_check.h"
 
 // The row `at` of the part's own rows: its label, command and args in `text`, and the three pointers into it. The text
