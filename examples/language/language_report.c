@@ -198,6 +198,7 @@ void language_report_share(VerbaLinea *line, unsigned int found, unsigned int to
 
 // the most pairs of a wrong language that a report prints
 #define LANGUAGE_CONFUSED_MOST 8u
+#define LANGUAGE_CONFUSED_COLUMNS 14u
 
 // a text of the language `was` that went to `went`, and how many did
 typedef struct
@@ -254,13 +255,15 @@ int language_report_confused(const LanguageConfusedCfg *args)
     (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = confused, .bytes = EMBED_SIZEOF(LanguageConfused),
                      .scratch = &confused[args->row_count], .count = (embed_word)kept,
                      .order = language_confused_order);
+    const unsigned int most = (args->most != 0u) ? args->most : LANGUAGE_CONFUSED_MOST;
+    const unsigned int columns = (args->columns != 0u) ? args->columns : LANGUAGE_CONFUSED_COLUMNS;
     mmgr_line_put(args->line, (kept != 0u) ? args->title : "");
-    for (unsigned int at = 0u; (at < kept) && (at < LANGUAGE_CONFUSED_MOST); at += 1u)
+    for (unsigned int at = 0u; (at < kept) && (at < most); at += 1u)
     {
         mmgr_line_put(args->line, "    ");
-        language_report_name(args->line, args->corpus->languages[confused[at].was].name, 14u);
+        language_report_name(args->line, args->corpus->languages[confused[at].was].name, columns);
         mmgr_line_put(args->line, "taken for ");
-        language_report_name(args->line, args->corpus->languages[confused[at].went].name, 14u);
+        language_report_name(args->line, args->corpus->languages[confused[at].went].name, columns);
         mmgr_line_decimal(args->line, confused[at].count, 1u);
         mmgr_line_ch(args->line, '\n');
     }

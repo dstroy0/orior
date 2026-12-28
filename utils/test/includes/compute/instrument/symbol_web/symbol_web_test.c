@@ -11,6 +11,7 @@
 #include "../../../../../../includes/compute/instrument/text_corpus/text_corpus.h"
 #include "../../../../../../includes/compute/instrument/unicode_class/unicode_class.h"
 #include "../../../../../../includes/compute/instrument/word_length/word_length.h"
+#include "../../../../../../includes/compute/instrument/word_profile/word_profile.h"
 #include "platform/platform.h"
 
 #define TEST_PLACE platform_place_g_program_owner
@@ -327,6 +328,37 @@ static void test_words(void)
     test_check(word_length_marked("zulu") && !word_length_marked("thai"), "a script that marks no end of a word");
 }
 
+static void test_bytes(void)
+{
+    unsigned int symbols[TEST_SYMBOLS];
+    // the cap counts bytes, and so CR LF takes two of them and gives one space
+    const unsigned int count = text_corpus_byte_symbols((const unsigned char *)"a\r\n\xE9\rbc", 7u, symbols, 6u);
+    test_check((count == 5u) && (symbols[0] == 'a') && (symbols[1] == ' ') && (symbols[2] == 0xE9u) &&
+                   (symbols[3] == ' ') && (symbols[4] == 'b'),
+               "a file of bytes has a symbol for each, and one space for a line end");
+}
+
+static void test_profiles(void)
+{
+    // "The cat's the" and "a cat THE", with a digit that ends a word and a dotted capital I that is an i alone
+    static const unsigned int one[] = {'T', 'h', 'e', ' ', 'c', 'a', 't', '\'', 's', '9', 't', 'h', 'e'};
+    static const unsigned int two[] = {'a', ' ', 'c', 'a', 't', ' ', 'T', 'H', 'E', ' ', 0x0130u, 'b'};
+    const WordProfileText texts[] = {{.symbols = one, .count = 13u}, {.symbols = two, .count = 12u}};
+    double profiles[6];
+    unsigned int words[2];
+    const int made = word_profile_made(&(WordProfileCfg){.texts = texts,
+                                                         .text_count = 2u,
+                                                         .vocabulary = 3u,
+                                                         .profiles = profiles,
+                                                         .words = words,
+                                                         .place = TEST_PLACE});
+    test_check(made && (words[0] == 3u) && (words[1] == 5u), "the words of each text");
+    // "the" leads with three, then "cat's" and "a" with one each, in the order of the texts
+    test_check(made && (profiles[0] == (2.0 / 3.0)) && (profiles[1] == (1.0 / 3.0)) && (profiles[2] == 0.0) &&
+                   (profiles[3] == (1.0 / 5.0)) && (profiles[4] == 0.0) && (profiles[5] == (1.0 / 5.0)),
+               "the shares of one shared vocabulary");
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -342,6 +374,8 @@ int program_main(int argc, char **argv)
     test_labels();
     test_families();
     test_words();
+    test_bytes();
+    test_profiles();
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  symbol web: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

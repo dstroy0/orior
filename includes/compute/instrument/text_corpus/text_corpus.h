@@ -51,12 +51,13 @@ typedef struct
 } TextCorpus;
 
 // The folder, the prefix of its files, and 1 in `numbered` where the names carry a number. `skip` is the label of a
-// text to leave out, or EMBED_NULL
+// text to leave out, or EMBED_NULL. With 1 in `bytes` the files end in ".sym", and each byte of them is a symbol
 typedef struct
 {
     const char *folder;
     const char *prefix;
     int numbered;
+    int bytes;
     unsigned int cap;
     unsigned int least;
     const char *skip;
@@ -73,6 +74,10 @@ void text_corpus_released(TextCorpus *corpus);
 // The bytes of a text into symbols, at max `cap` of them, into `symbols`. The count of the symbols
 unsigned int text_corpus_symbols(const unsigned char *bytes, unsigned long long size, unsigned int *symbols,
                                  unsigned int cap);
+
+// The first `cap` bytes of a file of bytes into symbols, a byte for each. A line end is one space, as in a text
+unsigned int text_corpus_byte_symbols(const unsigned char *bytes, unsigned long long size, unsigned int *symbols,
+                                      unsigned int cap);
 
 // One file, and the most symbols to read from it, or 0 for all
 typedef struct

@@ -9,6 +9,8 @@
 #include "text/utf8/utf8.h"
 
 #define TEXT_CORPUS_SUFFIX ".txt"
+#define TEXT_CORPUS_SUFFIX_OF_BYTES ".sym"
+// the bytes of either suffix
 #define TEXT_CORPUS_SUFFIX_BYTES 4u
 // the character that takes the place of bytes that are no character
 #define TEXT_CORPUS_REPLACED 0xFFFDu
@@ -37,6 +39,11 @@ static int text_corpus_same(const char *left, const char *right)
                : 0;
 }
 
+static const char *text_corpus_suffix(const TextCorpusCfg *args)
+{
+    return args->bytes ? TEXT_CORPUS_SUFFIX_OF_BYTES : TEXT_CORPUS_SUFFIX;
+}
+
 static void text_corpus_entry(void *context, const char *name, int folder)
 {
     TextCorpusWalk *const walk = (TextCorpusWalk *)context;
@@ -49,7 +56,8 @@ static void text_corpus_entry(void *context, const char *name, int folder)
     const embed_iword prefix_differs = EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = walk->args->prefix,
                                                   .bytes = walk->prefix_bytes);
     const embed_iword suffix_differs = EMBED_CALL(memor.cmp, MemoriaCfg, .src = &name[kept],
-                                                  .other = TEXT_CORPUS_SUFFIX, .bytes = TEXT_CORPUS_SUFFIX_BYTES);
+                                                  .other = text_corpus_suffix(walk->args),
+                                                  .bytes = TEXT_CORPUS_SUFFIX_BYTES);
     if ((prefix_differs != 0) || (suffix_differs != 0))
     {
         return;
@@ -159,6 +167,21 @@ unsigned int text_corpus_symbols(const unsigned char *bytes, unsigned long long 
     return count;
 }
 
+unsigned int text_corpus_byte_symbols(const unsigned char *bytes, unsigned long long size, unsigned int *symbols,
+                                      unsigned int cap)
+{
+    const unsigned long long most = (size < cap) ? size : cap;
+    unsigned int count = 0u;
+    for (unsigned long long at = 0ULL; at < most; at += 1ULL)
+    {
+        const unsigned char byte = bytes[at];
+        at += ((byte == '\r') && ((at + 1ULL) < most) && (bytes[at + 1ULL] == '\n')) ? 1ULL : 0ULL;
+        symbols[count] = ((byte == '\r') || (byte == '\n')) ? (unsigned int)' ' : byte;
+        count += 1u;
+    }
+    return count;
+}
+
 // The file of `label` into the next text of the corpus. A text below the least takes no place. 1, or 0 where the system
 // does not map the file or the pool cannot meet the symbols
 static int text_corpus_text_read(const TextCorpusCfg *args, const TextCorpusLanguage *label, unsigned int *symbols)
@@ -168,7 +191,7 @@ static int text_corpus_text_read(const TextCorpusCfg *args, const TextCorpusLang
     mmgr_line_put(&line, args->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, label->name);
-    mmgr_line_put(&line, TEXT_CORPUS_SUFFIX);
+    mmgr_line_put(&line, text_corpus_suffix(args));
     const int formed = mmgr_line_ok(&line);
     (void)mmgr_line_finish(&line);
     unsigned long long size = 0ULL;
@@ -177,7 +200,8 @@ static int text_corpus_text_read(const TextCorpusCfg *args, const TextCorpusLang
     {
         return 0;
     }
-    const unsigned int count = text_corpus_symbols(bytes, size, symbols, args->cap);
+    const unsigned int count = args->bytes ? text_corpus_byte_symbols(bytes, size, symbols, args->cap)
+                                           : text_corpus_symbols(bytes, size, symbols, args->cap);
     platform_file_unmapped(bytes, size);
     if (count < args->least)
     {

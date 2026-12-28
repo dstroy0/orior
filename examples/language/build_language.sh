@@ -40,6 +40,7 @@ fi
     "$TOP/includes/compute/instrument/indic_text/indic_text.c" \
     "$TOP/includes/compute/instrument/unicode_class/unicode_class.c" \
     "$TOP/includes/compute/instrument/word_length/word_length.c" \
+    "$TOP/includes/compute/instrument/word_profile/word_profile.c" \
     "$TOP/includes/compute/instrument/symbol_web/symbol_web.c" \
     "$TOP/includes/compute/instrument/text_corpus/text_corpus.c" \
     "$TOP/deps/export/includes/base/arith/arith.c" "$TOP/deps/export/includes/text/utf8/utf8.c" \

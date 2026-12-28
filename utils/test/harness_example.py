@@ -73,7 +73,7 @@ def corpora_ready(texts, names, least):
     made = 0
     for name in names:
         size = 0
-        path = os.path.join(corpora, name + ".txt")
+        path = os.path.join(corpora, name if "." in name else name + ".txt")
         with io.open(path, "wb") as handle:
             while size < least and (one := next(files, None)) is not None:
                 with io.open(os.path.join(texts, one), "rb") as source:
@@ -119,7 +119,8 @@ def register(sub):
     p = group.add_parser("compare", help="both examples run on one corpus folder, and their lines compared")
     p.add_argument("name", metavar="FOLDER/STAGE/NAME")
     p.add_argument("--texts", metavar="FOLDER", help="a folder of .txt files to read as the corpora")
-    p.add_argument("--as", dest="names", metavar="NAME,...", help="the corpus name of each text, with no suffix")
+    p.add_argument("--as", dest="names", metavar="NAME,...",
+                   help="the corpus name of each text, .txt where it has no suffix")
     p.add_argument("--script", default=SCRIPTS, metavar="COMMIT",
                    help="the commit of the Python example (%s)" % SCRIPTS)
     p.add_argument("--least", type=int, default=90000, metavar="BYTES", help="the least size of a text (90000)")

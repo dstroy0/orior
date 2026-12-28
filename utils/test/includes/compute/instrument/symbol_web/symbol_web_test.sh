@@ -16,6 +16,7 @@ mkdir -p "$OUT"
     "$TOP/includes/compute/instrument/corpus_gate/corpus_gate.c" \
     "$TOP/includes/compute/instrument/language_family/language_family.c" \
     "$TOP/includes/compute/instrument/word_length/word_length.c" \
+    "$TOP/includes/compute/instrument/word_profile/word_profile.c" \
     "$TOP/includes/compute/instrument/indic_text/indic_text.c" \
     "$TOP/includes/compute/instrument/unicode_class/unicode_class.c" \
     "$TOP/includes/compute/instrument/text_corpus/text_corpus.c" \

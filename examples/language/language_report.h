@@ -46,7 +46,8 @@ void language_report_symbol(VerbaLinea *line, unsigned int symbol);
 // the Dravidian order and its distances in the languages, under `label`
 void language_report_dravidian(VerbaLinea *line, const LanguageFamilyCfg *family, const char *label);
 
-// the texts that a leave-one-out put in a wrong language, and the title that comes before them
+// The texts that a leave-one-out put in a wrong language, and the title that comes before them. `most` is how many
+// pairs go out, 8 where it is 0, and `columns` is the width of a name, 14 where it is 0
 typedef struct
 {
     VerbaLinea *line;
@@ -55,10 +56,12 @@ typedef struct
     const SymbolWebRow *rows;
     const unsigned int *found;
     unsigned int row_count;
+    unsigned int most;
+    unsigned int columns;
     unsigned int place;
 } LanguageConfusedCfg;
 
-// The title and the eight most common pairs of a language and the wrong one, in a line for each. Nothing goes out where
+// The title and the most common pairs of a language and the wrong one, in a line for each. Nothing goes out where
 // no text is wrong. The answer is the count of the pairs, or -1 where the pool cannot meet a cell
 int language_report_confused(const LanguageConfusedCfg *args);
 
