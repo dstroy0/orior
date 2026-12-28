@@ -699,7 +699,6 @@ utils/maint/tree/reorganize_src.ps1	2
 utils/maint/tree/reorganize_tools.ps1	7
 utils/maint/tree/write_survey.py	17
 utils/maint/who/who_table.py	4
-utils/maint/who/who_table.sh	1
 utils/test/deps/embedded_types/atomic_device_test.cu	10
 utils/test/examples/c/cell_tracking/check_test.c	47
 utils/test/examples/c/cell_tracking/check_test.sh	3
