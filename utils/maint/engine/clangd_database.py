@@ -35,6 +35,7 @@ sys.path.insert(0, ROOT)
 
 from utils.tools import toolchain_where  # noqa: E402
 TREES = ("src", "includes", "deps", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples", "ui", "evidence")
+DEP_TREES = ("include", "includes", "src")
 SKIPPED = {"python", "build", "node_modules", ".git"}
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.MULTILINE)
 OUT = os.path.join(ROOT, "build", "compile_commands.json")
@@ -56,6 +57,9 @@ def sources():
     for tree in TREES:
         for top, directories, files in os.walk(os.path.join(ROOT, tree)):
             directories[:] = sorted(name for name in directories if name not in SKIPPED)
+            # a dep gives its sources alone. Its tests, its examples and its own deps are for its own builds
+            if os.path.dirname(top) == os.path.join(ROOT, "deps"):
+                directories[:] = [name for name in directories if name in DEP_TREES]
             for name in sorted(files):
                 if name.endswith((".c", ".cu", ".cpp", ".h")):
                     found.append(slashed(os.path.join(top, name)))

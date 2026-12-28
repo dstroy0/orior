@@ -398,7 +398,7 @@ examples/source/4_measure/asm_idiom.py	4
 examples/source/4_measure/formal_layer.py	5
 examples/source/4_measure/layout_grid.py	3
 repotools.toml	4
-sonar-project.properties	7
+sonar-project.properties	5
 src/sims/cu/engine/analysis/noise_root/noise_root.cu	1
 theory/theory/Salishan/generate.sh	3
 utils/bench/bench_cycles.sh	2

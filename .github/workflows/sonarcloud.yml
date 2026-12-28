@@ -1,15 +1,11 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# SonarQube Cloud analysis plus coverage, on each push to main and each pull request. Settings are in
+# SonarQube Cloud analysis. A person starts it by hand. Settings are in
 # sonar-project.properties.
 #
-# The scanner reads C through a compile database: the build wrapper wraps the real build and records every compiler
-# invocation. Without it the scanner skips the C files.
-#
-# Coverage comes from gcov. `cli coverage build` compiles with --coverage. Each object writes .gcno as it compiles and
-# .gcda when a program that links it ends. `cli coverage test` runs every Unity suite and the window's checks to write
-# the .gcda, and `cli coverage report` merges them through gcovr. No .gcda exists until the tests run.
+# The scanner reads C through a compile database, which clangd_database.py writes. Without it the scanner skips
+# the C files.
 #
 # A person sets three settings by hand once. The project at sonarcloud.io comes from this repository in the organization
 # dstroy0 with the key dstroy0_orior. Its Automatic Analysis is off, since it and this workflow cannot both run. Its token
@@ -63,52 +59,12 @@ jobs:
           sudo apt-get install -y cuda-nvcc-12-6 cuda-cudart-dev-12-6 cuda-cccl-12-6
           echo "CUDA_PATH=/usr/local/cuda-12.6" >> "$GITHUB_ENV"
 
-      - name: Install gcovr
-        run: pip install --upgrade gcovr
-
-      # the language servers that the server suites start in their boxes, as the ui workflow installs them
-      - name: The language servers
-        run: |
-          rustup component add rust-analyzer
-          npm install -g pyright
-
-      - name: Install build wrapper
-        uses: SonarSource/sonarqube-scan-action/install-build-wrapper@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8
-
-      - name: Build (wrapped)
-        run: |
-          mkdir -p build/sonarqube
-          build-wrapper-linux-x86-64 --out-dir build/sonarqube/bw-output python utils/test/harness.py cli coverage build
-
-      # The build of this job compiles the CLI and its suites alone. Each .c, .cu and .cpp of the folders of sources
-      # that the build does not compile gets an entry as clang compiles it. Then the analyzer reads it, and its lines
-      # count. MMgr and embedded_types get no entry.
-      - name: Sources the build does not compile
-        run: python -I utils/maint/engine/clangd_database.py --under src --under includes --under ui --under examples --under evidence --merge build/sonarqube/bw-output/compile_commands.json --out build/sonarqube/compile_commands.json
-
-      # The servers that the database and tunnel suites sign in to, as containers of the runner's Docker: PostgreSQL,
-      # MySQL, MariaDB and an ssh hop (harness_services.py). `cli coverage test` names each one that answers to the
-      # suites. Where one does not start, its suites ignore their live cases, as they do with none, and the scan goes on.
-      - name: Services
-        continue-on-error: true
-        run: python utils/test/harness.py services up
-
-      # The suites and the window's checks write the .gcda. A test that fails still lets the scan report, and fails this
-      # job at its last step. The window's checks run on a virtual display, as in ui.yml.
-      - name: Test
-        id: suites
-        continue-on-error: true
-        run: xvfb-run -a -s '-screen 0 1920x1080x24 -dpi 96' python utils/test/harness.py cli coverage test
-
-      - name: Coverage report
-        continue-on-error: true
-        run: python utils/test/harness.py cli coverage report
+      # Each .c, .cu and .cpp of the folders of sources gets an entry as clang compiles it, and the analyzer
+      # reads it. MMgr and embedded_types get no entry.
+      - name: The compile database
+        run: python -I utils/maint/engine/clangd_database.py --under src --under includes --under examples --under evidence --out build/sonarqube/compile_commands.json
 
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
-      - name: Suites passed
-        if: steps.suites.outcome == 'failure'
-        run: exit 1
