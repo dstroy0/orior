@@ -9,8 +9,10 @@
 # BUILD_ONLY=1 builds the example and runs nothing
 set -u
 
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TOP="$(cd "$HERE/../.." && pwd)"
+# The path as the shell writes it. A program of Windows can hand over D:/ for /d/, and an object cannot have a colon in
+# its name
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+TOP="$(cd "$HERE/../.." && pwd -P)"
 source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 # One folder per platform. A Linux shell and a Windows shell can share this tree, and neither runs the
