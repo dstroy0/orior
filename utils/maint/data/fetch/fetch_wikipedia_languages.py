@@ -39,7 +39,9 @@ AGENT = {"User-Agent": "orior-research/1.0 (linguistic invariance study)"}
 WANTED_CHARACTERS = 220000
 # The interface gives the whole text of one article in a request, whatever limit a request asks for
 PER_REQUEST = 1
-MAX_REQUESTS = 150
+MAX_REQUESTS = 60
+# the size in bytes from which an article is long prose and not a stub
+LEAST_BYTES = 40000
 # One language at a time with a pause between requests. Six at once with no pacing errored outright
 # for every language, and a public interface that answers 429 is asking to be asked more slowly. The
 # waits are retained short: quadrupling four times means a language whose requests are all errored takes
@@ -62,18 +64,20 @@ NAMES = {
 
 
 def pull(code, seen, offset):
-    """A batch of article texts from one language's encyclopedia, longest first.
+    """The text of the next long article of one encyclopedia, and where its list goes on.
 
-    Random articles are almost all stubs in a smaller encyclopedia: eight of them returned 178 characters
-    in Vietnamese. Reaching a usable length that way would take thousands of requests. Searching
-    instead for articles and taking them by size gets real prose in a few.
+    The list holds the articles of at least LEAST_BYTES, in the order of their names. A search finds the articles that
+    have its word, and one letter of Latin finds almost none in a script that is not Latin. `offset` is the place in the
+    list, empty at its start, and the place that comes back is empty at its end.
     """
     query = {
-        "action": "query", "format": "json", "generator": "search",
-        "gsrsearch": "a", "gsrlimit": str(PER_REQUEST), "gsroffset": str(offset),
-        "gsrsort": "just_match", "gsrnamespace": "0",
+        "action": "query", "format": "json", "generator": "allpages",
+        "gaplimit": str(PER_REQUEST), "gapminsize": str(LEAST_BYTES), "gapnamespace": "0",
+        "gapfilterredir": "nonredirects",
         "prop": "extracts", "explaintext": "1", "exlimit": "max",
     }
+    if offset:
+        query["gapcontinue"] = offset
     url = "https://%s.wikipedia.org/w/api.php?%s" % (code, urllib.parse.urlencode(query))
     request = urllib.request.Request(url, headers=AGENT)
 
@@ -101,7 +105,7 @@ def pull(code, seen, offset):
         if (len(text) > 600) and (title not in seen):
             seen.add(title)
             found.append(text)
-    return found, bool(pages)
+    return found, payload.get("continue", {}).get("gapcontinue", "")
 
 
 def gather(code):
@@ -115,21 +119,20 @@ def gather(code):
     total = 0
     seen = set()
     trouble = ""
-    offset = 0
+    offset = ""
     for _ in range(MAX_REQUESTS):
         if total >= WANTED_CHARACTERS:
             break
         try:
-            found, more = pull(code, seen, offset)
+            found, offset = pull(code, seen, offset)
         except Exception as failure:
             trouble = str(failure)
-            break
-        offset += PER_REQUEST
-        if not more:
             break
         for text in found:
             pieces.append(text)
             total += len(text)
+        if not offset:
+            break
     if total < 40000:
         return name, total, trouble or "too little text"
 

@@ -212,34 +212,77 @@ static unsigned int symbol_web_mean(const SymbolWebLeaveCfg *args, unsigned int 
     return held;
 }
 
+// how many labels come before the own one of the row by the distances `apart`. A label with no other row has a negative
+// one. Two labels as near come in their order. It is the count of the labels where the own one has no other row
+static unsigned int symbol_web_before(const double *apart, unsigned int label_count, unsigned int own)
+{
+    if (apart[own] < 0.0)
+    {
+        return label_count;
+    }
+    unsigned int before = 0u;
+    for (unsigned int label = 0u; label < label_count; label += 1u)
+    {
+        const int nearer = (apart[label] < apart[own]) || ((apart[label] == apart[own]) && (label < own));
+        before += ((apart[label] >= 0.0) && nearer) ? 1u : 0u;
+    }
+    return before;
+}
+
 int symbol_web_leave_one_out(const SymbolWebLeaveCfg *args)
 {
-    double *const mean = (double *)platform_cell_taken((unsigned long long)args->width * EMBED_SIZEOF(double),
-                                                       args->place, PLATFORM_TIER_TEMPORARY);
+    // the mean of a label, then the distance to each label
+    double *const mean = (double *)platform_cell_taken(
+        ((unsigned long long)args->width + args->label_count) * EMBED_SIZEOF(double), args->place,
+        PLATFORM_TIER_TEMPORARY);
     if (mean == EMBED_NULL)
     {
         return 0;
     }
+    double *const apart = &mean[args->width];
     for (unsigned int row = 0u; row < args->row_count; row += 1u)
     {
-        double best = 0.0;
-        args->found[row] = SYMBOL_WEB_UNPLACED;
+        unsigned int found = SYMBOL_WEB_UNPLACED;
         for (unsigned int label = 0u; label < args->label_count; label += 1u)
         {
-            if (symbol_web_mean(args, label, row, mean) == 0u)
-            {
-                continue;
-            }
-            const double apart = symbol_web_distance(args->rows[row].values, mean, args->width);
-            if ((args->found[row] == SYMBOL_WEB_UNPLACED) || (apart < best))
-            {
-                best = apart;
-                args->found[row] = label;
-            }
+            const int held = symbol_web_mean(args, label, row, mean) != 0u;
+            apart[label] = held ? symbol_web_distance(args->rows[row].values, mean, args->width) : -1.0;
+            found = (held && ((found == SYMBOL_WEB_UNPLACED) || (apart[label] < apart[found]))) ? label : found;
+        }
+        args->found[row] = found;
+        if (args->before != EMBED_NULL)
+        {
+            args->before[row] = symbol_web_before(apart, args->label_count, args->rows[row].label);
         }
     }
     platform_cell_released(mean, args->place);
     return 1;
+}
+
+void symbol_web_means(const SymbolWebMeansCfg *args)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->means,
+               .bytes = (embed_word)args->label_count * args->width * EMBED_SIZEOF(double), .val = 0u);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = args->held,
+               .bytes = (embed_word)args->label_count * EMBED_SIZEOF(unsigned int), .val = 0u);
+    for (unsigned int row = 0u; row < args->row_count; row += 1u)
+    {
+        const unsigned int label = args->rows[row].label;
+        double *const mean = &args->means[(unsigned long long)label * args->width];
+        for (unsigned int at = 0u; at < args->width; at += 1u)
+        {
+            mean[at] += args->rows[row].values[at];
+        }
+        args->held[label] += 1u;
+    }
+    for (unsigned int label = 0u; label < args->label_count; label += 1u)
+    {
+        double *const mean = &args->means[(unsigned long long)label * args->width];
+        for (unsigned int at = 0u; (args->held[label] != 0u) && (at < args->width); at += 1u)
+        {
+            mean[at] /= (double)args->held[label];
+        }
+    }
 }
 
 static unsigned long long symbol_web_order_width(const SymbolWebOrder *order)
@@ -324,4 +367,46 @@ void symbol_web_structural(const SymbolRanking *ranking, unsigned int ranks, dou
     {
         web[at] = arith_log2((web[at] * total) / (down[at / ranks] * across[at % ranks]));
     }
+}
+
+// the code of a rank among `distinct`, in an alphabet of `width` codes
+static unsigned int symbol_web_code(unsigned int rank, unsigned int width, unsigned int distinct)
+{
+    // Explicit cast back to the width of a code, which the rank below `distinct` keeps under `width`
+    return (unsigned int)(((unsigned long long)rank * width) / distinct);
+}
+
+int symbol_web_codes(const SymbolRanking *ranking, unsigned int bits, double *square)
+{
+    const unsigned int width = 1u << bits;
+    const unsigned long long cells = (unsigned long long)width * width;
+    if (ranking->count < (4ULL * cells))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = square, .bytes = (embed_word)cells * EMBED_SIZEOF(double), .val = 0u);
+    unsigned int before = symbol_web_code(ranking->ranks[0], width, ranking->distinct);
+    for (unsigned int at = 1u; at < ranking->count; at += 1u)
+    {
+        const unsigned int code = symbol_web_code(ranking->ranks[at], width, ranking->distinct);
+        square[((unsigned long long)before * width) + code] += 1.0;
+        before = code;
+    }
+    for (unsigned long long at = 0ULL; at < cells; at += 1ULL)
+    {
+        square[at] /= (double)(ranking->count - 1u);
+    }
+    return 1;
+}
+
+int symbol_web_squashed(const SymbolRanking *ranking, double *squares)
+{
+    double *square = squares;
+    int made = 1;
+    for (unsigned int bits = SYMBOL_WEB_BITS_LEAST; made && (bits <= SYMBOL_WEB_BITS_MOST); bits += 1u)
+    {
+        made = symbol_web_codes(ranking, bits, square);
+        square = &square[1u << (2u * bits)];
+    }
+    return made;
 }

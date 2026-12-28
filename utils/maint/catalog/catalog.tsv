@@ -104,7 +104,7 @@ GAM-6-004	live	examples/game_theory/6_oracle/krk_both_sides.py
 GAM-6-005	live	examples/game_theory/6_oracle/bouton_and_wythoff.cu
 GAM-6-006	live	examples/game_theory/6_oracle/sturmian_convergents.cu
 LNG-1-001	live	examples/language/1_represent/akshara_web.c
-LNG-1-002	live	examples/language/1_represent/binary_web.py
+LNG-1-002	live	examples/language/1_represent/binary_web.c
 LNG-1-003	live	examples/language/1_represent/case_channel.py
 LNG-1-004	live	examples/language/1_represent/encode_percussive.py
 LNG-1-005	live	examples/language/1_represent/seating_invariance.py
@@ -112,7 +112,7 @@ LNG-1-006	live	examples/language/1_represent/to_phonemes.py
 LNG-2-001	live	examples/language/2_partition/mine_ngram_orders.py
 LNG-2-002	live	examples/language/2_partition/minimum_alphabet.py
 LNG-2-003	live	examples/language/2_partition/morpheme_convergence.py
-LNG-3-001	live	examples/language/3_reference/parallel_web.py
+LNG-3-001	live	examples/language/3_reference/parallel_web.c
 LNG-3-002	live	examples/language/3_reference/signature_control.py
 LNG-4-001	live	examples/language/4_measure/author_test.py
 LNG-4-002	live	examples/language/4_measure/byte_signature.py
@@ -124,7 +124,7 @@ LNG-4-007	live	examples/language/4_measure/clean_dravidian.c
 LNG-4-008	live	examples/language/4_measure/click_letters.c
 LNG-4-009	live	examples/language/4_measure/cluster_branch.py
 LNG-4-010	live	examples/language/4_measure/cluster_profiles.py
-LNG-4-011	live	examples/language/4_measure/cross_corpus.py
+LNG-4-011	live	examples/language/4_measure/cross_corpus.c
 LNG-4-012	live	examples/language/4_measure/deeper_web.c
 LNG-4-013	live	examples/language/4_measure/descriptor_bakeoff.py
 LNG-4-014	live	examples/language/4_measure/drav_inventory.py
@@ -159,7 +159,7 @@ LNG-4-042	live	examples/language/4_measure/top_words.py
 LNG-4-043	live	examples/language/4_measure/uralic_test.c
 LNG-4-044	live	examples/language/4_measure/what_carries_it.c
 LNG-4-045	live	examples/language/4_measure/word_burstiness.py
-LNG-4-046	live	examples/language/4_measure/word_length_families.py
+LNG-4-046	live	examples/language/4_measure/word_length_families.c
 LNG-6-001	live	examples/language/6_oracle/control_values.py
 LNG-6-002	live	examples/language/6_oracle/gloss_harvest.py
 LNG-6-003	live	examples/language/6_oracle/language_families.py

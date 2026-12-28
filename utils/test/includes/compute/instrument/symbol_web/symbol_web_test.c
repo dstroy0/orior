@@ -6,9 +6,11 @@
 // classes of Unicode and the gate of a corpus
 #include "../../../../../../includes/compute/instrument/corpus_gate/corpus_gate.h"
 #include "../../../../../../includes/compute/instrument/indic_text/indic_text.h"
+#include "../../../../../../includes/compute/instrument/language_family/language_family.h"
 #include "../../../../../../includes/compute/instrument/symbol_web/symbol_web.h"
 #include "../../../../../../includes/compute/instrument/text_corpus/text_corpus.h"
 #include "../../../../../../includes/compute/instrument/unicode_class/unicode_class.h"
+#include "../../../../../../includes/compute/instrument/word_length/word_length.h"
 #include "platform/platform.h"
 
 #define TEST_PLACE platform_place_g_program_owner
@@ -234,6 +236,97 @@ static void test_indic(void)
                "a virama binds two consonants, and equal clusters have one number");
 }
 
+static void test_codes(void)
+{
+    // 256 symbols of 16 ranks in turn: at 3 bits two ranks share a code, and each code follows itself or the next
+    static unsigned int ranks[256];
+    static unsigned int counts[16];
+    for (unsigned int at = 0u; at < 256u; at += 1u)
+    {
+        ranks[at] = at % 16u;
+        counts[at % 16u] += 1u;
+    }
+    SymbolRanking ranking = {.ranks = ranks, .count = 256u, .counts = counts, .distinct = 16u};
+    double square[64];
+    const int made = symbol_web_codes(&ranking, 3u, square);
+    test_check(made && (square[0] == (16.0 / 255.0)) && (square[1] == (16.0 / 255.0)) &&
+                   (square[56] == (15.0 / 255.0)) && (square[2] == 0.0),
+               "two ranks of sixteen share a code of eight");
+    ranking.count = 255u;
+    test_check(!symbol_web_codes(&ranking, 3u, square), "255 symbols are too few for 64 pairs");
+}
+
+static void test_labels(void)
+{
+    static const double zero[] = {0.0};
+    static const double one[] = {1.0};
+    static const double three[] = {3.0};
+    static const double nine[] = {9.0};
+    const SymbolWebRow rows[] = {{.values = zero, .label = 0u},
+                                 {.values = nine, .label = 0u},
+                                 {.values = one, .label = 1u},
+                                 {.values = three, .label = 2u}};
+    unsigned int found[4];
+    unsigned int before[4];
+    const int left = symbol_web_leave_one_out(&(SymbolWebLeaveCfg){.rows = rows,
+                                                                   .row_count = 4u,
+                                                                   .label_count = 3u,
+                                                                   .width = 1u,
+                                                                   .found = found,
+                                                                   .before = before,
+                                                                   .place = TEST_PLACE});
+    test_check(left && (found[0] == 1u) && (before[0] == 2u) && (before[1] == 2u),
+               "two labels are nearer than the row's own one");
+    test_check(left && (before[2] == 3u), "a label with no other row comes after every label");
+    double means[3];
+    unsigned int held[3];
+    symbol_web_means(&(SymbolWebMeansCfg){
+        .rows = rows, .row_count = 4u, .label_count = 3u, .width = 1u, .means = means, .held = held});
+    test_check((means[0] == 4.5) && (means[1] == 1.0) && (held[0] == 2u) && (held[2] == 1u), "the mean of each label");
+}
+
+static void test_families(void)
+{
+    static const double at_zero[] = {0.0};
+    static const double at_one[] = {1.0};
+    static const double at_five[] = {5.0};
+    static const double at_six[] = {6.5};
+    // german is nearest to dutch, french to german, and finnish has no relative there
+    const LanguageFamilyRow rows[] = {{.name = "dutch", .values = at_zero},
+                                      {.name = "finnish", .values = at_six},
+                                      {.name = "french", .values = at_five},
+                                      {.name = "german", .values = at_one},
+                                      {.name = "spanish", .values = at_one}};
+    const LanguageFamilyCfg field = {.rows = rows, .row_count = 5u, .width = 1u};
+    unsigned int misses[5];
+    const LanguageFamilyScore score = language_family_score(&field, LANGUAGE_FAMILY_BOOKS, misses);
+    test_check((score.scored == 4u) && (score.right == 1u) && (score.miss_count == 3u) && (misses[0] == 2u) &&
+                   (misses[1] == 3u) && (misses[2] == 4u),
+               "a language alone in its family has no score");
+    test_check((language_family_of("tamil", LANGUAGE_FAMILY_BOOKS) == EMBED_NULL) &&
+                   (language_family_of("tamil", LANGUAGE_FAMILY_EVERY) ==
+                    language_family_of("telugu", LANGUAGE_FAMILY_EVERY)),
+               "the translated works add their languages");
+}
+
+static void test_words(void)
+{
+    // "ab  c" over and over: a word of two and a word of one, with a run of spaces that is no word
+    static unsigned int text[15000];
+    static const unsigned int turn[] = {'a', 'b', ' ', 0x3000u, 'c', ' '};
+    for (unsigned int at = 0u; at < 15000u; at += 1u)
+    {
+        text[at] = turn[at % 6u];
+    }
+    WordLength lengths;
+    const int read = word_length_read(text, 15000u, &lengths);
+    test_check(read && (lengths.shares[0] == 0.0) && (lengths.shares[1] == 0.5) && (lengths.shares[2] == 0.5) &&
+                   (lengths.mean_and_deviation[0] == 1.5) && (lengths.mean_and_deviation[1] == 0.5),
+               "the lengths of 5,000 words, and their mean and deviation");
+    test_check(!word_length_read(text, 14998u, &lengths), "4,999 words are too few");
+    test_check(word_length_marked("zulu") && !word_length_marked("thai"), "a script that marks no end of a word");
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -245,6 +338,10 @@ int program_main(int argc, char **argv)
     test_gate();
     test_deep();
     test_indic();
+    test_codes();
+    test_labels();
+    test_families();
+    test_words();
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  symbol web: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

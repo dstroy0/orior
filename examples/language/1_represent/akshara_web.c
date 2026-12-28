@@ -14,8 +14,8 @@
 // there. Letters join into morphemes, and the counts of pairs carry that. An abugida keeps its context in another
 // place. A consonant carries a vowel already, a sign changes that vowel, and a virama binds one consonant to the next.
 //
-// The unit that carries sense is the whole cluster, and a code point is a piece of one. A count of the pieces counts how a
-// script comes apart, and two close languages come apart in different ways.
+// The unit that carries sense is the whole cluster, and a code point is a piece of one. A count of the pieces counts
+// how a script comes apart, and two close languages come apart in different ways.
 //
 // This program cuts the text into clusters (indic_text.h), the akshara of that type of script. A text of an alphabet
 // stays as it was, as its letters carry no marks.

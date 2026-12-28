@@ -4,6 +4,8 @@
 #ifndef LANGUAGE_REPORT_H
 #define LANGUAGE_REPORT_H
 #include "compute/instrument/language_family/language_family.h"
+#include "compute/instrument/symbol_web/symbol_web.h"
+#include "compute/instrument/text_corpus/text_corpus.h"
 #include "platform/platform.h"
 
 // the answers of language_report_web
@@ -21,6 +23,9 @@ int language_report_path(char *path, unsigned int room, const char *folder, cons
 
 // `value` to `decimals` digits, with spaces after it up to `columns`
 void language_report_number(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns);
+
+// "`found` of `total`" with spaces after it up to `columns`, then the share in percent and the end of the line
+void language_report_share(VerbaLinea *line, unsigned int found, unsigned int total, unsigned int columns);
 
 // `count` with spaces after it up to `columns`, and one space more
 void language_report_count(VerbaLinea *line, unsigned int count, unsigned int columns);
@@ -40,6 +45,22 @@ void language_report_symbol(VerbaLinea *line, unsigned int symbol);
 
 // the Dravidian order and its distances in the languages, under `label`
 void language_report_dravidian(VerbaLinea *line, const LanguageFamilyCfg *family, const char *label);
+
+// the texts that a leave-one-out put in a wrong language, and the title that comes before them
+typedef struct
+{
+    VerbaLinea *line;
+    const char *title;
+    const TextCorpus *corpus;
+    const SymbolWebRow *rows;
+    const unsigned int *found;
+    unsigned int row_count;
+    unsigned int place;
+} LanguageConfusedCfg;
+
+// The title and the eight most common pairs of a language and the wrong one, in a line for each. Nothing goes out where
+// no text is wrong. The answer is the count of the pairs, or -1 where the pool cannot meet a cell
+int language_report_confused(const LanguageConfusedCfg *args);
 
 // the distance between two rows of the languages
 double language_report_apart(const LanguageFamilyCfg *family, unsigned int one, unsigned int other);

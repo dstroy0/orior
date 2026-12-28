@@ -63,5 +63,31 @@ LanguageFamilyDravidian language_family_dravidian(const LanguageFamilyCfg *args)
 // The row nearest to `row`, the lower one where two are as near. It is `row_count` where the row is alone
 unsigned int language_family_nearest(const LanguageFamilyCfg *args, unsigned int row);
 
+// the tables of families: the languages of the books, and those with the languages that the translated works add
+typedef enum
+{
+    LANGUAGE_FAMILY_BOOKS,
+    LANGUAGE_FAMILY_EVERY
+} LanguageFamilyTable;
+
+// the family of a language in a table, one pointer for each family, or EMBED_NULL where the table has none
+const char *language_family_of(const char *language, LanguageFamilyTable table);
+
+// The families scored by the nearest row. A family with one language in the rows has no neighbor inside it, and no
+// score. `scored` counts the languages with a relative there, and `right` the ones that are nearest to a relative.
+// `misses` takes the rows of the others in their order, and has room for every row
+typedef struct
+{
+    unsigned int right;
+    unsigned int scored;
+    unsigned int miss_count;
+} LanguageFamilyScore;
+
+LanguageFamilyScore language_family_score(const LanguageFamilyCfg *args, LanguageFamilyTable table,
+                                          unsigned int *misses);
+
+// how many rows are of the family `family`
+unsigned int language_family_members(const LanguageFamilyCfg *args, LanguageFamilyTable table, const char *family);
+
 EMBED_END_DECLS
 #endif

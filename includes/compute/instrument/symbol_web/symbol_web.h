@@ -49,6 +49,21 @@ int symbol_web(const SymbolRanking *ranking, unsigned int ranks, double *web);
 // the text does not reach is 0. 1, or 0 where the text has no symbol
 int symbol_web_marginal(const SymbolRanking *ranking, unsigned int ranks, double *shares);
 
+// One alphabet for every script. A symbol takes the code of how far its rank is through the alphabet of its text, in
+// `bits` bits. Thus a script of three thousand symbols and one of eighty have the same codes. The share of each pair
+// of codes goes into the values of `square`, 2 to the 2 `bits` of them. 1, or 0 where the text holds fewer than four
+// symbols for each of those values
+int symbol_web_codes(const SymbolRanking *ranking, unsigned int bits, double *square);
+
+// the widths that the square of every width has, and the count of its values
+#define SYMBOL_WEB_BITS_LEAST 3u
+#define SYMBOL_WEB_BITS_MOST 7u
+#define SYMBOL_WEB_SQUASHED 21824u
+
+// The squares of 3 to 7 bits, one after another, into the SYMBOL_WEB_SQUASHED values of `squares`. 1, or 0 where one of
+// them has no square
+int symbol_web_squashed(const SymbolRanking *ranking, double *squares);
+
 // An order of a run and the ranks that it keeps
 typedef struct
 {
@@ -89,12 +104,28 @@ typedef struct
     unsigned int label_count;
     unsigned int width;
     unsigned int *found;
+    unsigned int *before; // or EMBED_NULL, where the caller asks for the nearest label alone
     unsigned int place;
 } SymbolWebLeaveCfg;
 
 // Each row against the mean of the other rows of each label. The label of the nearest mean goes into `found`, and the
-// lower label where two are as near. A row never counts in its own mean. 1, or 0 where the pool cannot meet the mean
+// lower label where two are as near. A row never counts in its own mean. `before` takes how many labels are nearer than
+// the row's own one, or the count of the labels where that one has no other row. 1, or 0 where the pool cannot meet the
+// mean
 int symbol_web_leave_one_out(const SymbolWebLeaveCfg *args);
+
+typedef struct
+{
+    const SymbolWebRow *rows;
+    unsigned int row_count;
+    unsigned int label_count;
+    unsigned int width;
+    double *means;
+    unsigned int *held;
+} SymbolWebMeansCfg;
+
+// The mean of the rows of each label, `width` values of `means` for each, and the count of its rows into `held`
+void symbol_web_means(const SymbolWebMeansCfg *args);
 
 // the distance between two measurements of `width` values: the root of the sum of the squares of their differences
 double symbol_web_distance(const double *left, const double *right, unsigned int width);

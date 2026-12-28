@@ -14,25 +14,16 @@
 // alphabet, and nothing says that one width is right.
 #include "compute/instrument/symbol_web/symbol_web.h"
 #include "compute/instrument/text_corpus/text_corpus.h"
-#include "memoria_operor/memoria_operor.h"
 #include "platform/platform.h"
+
+#include "../language_report.h"
 
 #define IDENTITY_PLACE platform_place_g_program_owner
 // the least texts that leave a field after one is out
 #define IDENTITY_TEXTS_LEAST 8u
-// the most confusions that the report prints
-#define IDENTITY_CONFUSED_MOST 8u
 #define IDENTITY_SWEEPS 4u
 
 static const unsigned int s_ranks[IDENTITY_SWEEPS] = {8u, 16u, 32u, 64u};
-
-// a text of the language `was` that went to `went`, and how many did
-typedef struct
-{
-    unsigned int was;
-    unsigned int went;
-    unsigned int count;
-} IdentityConfused;
 
 // the texts at 4 bytes a symbol, their ranks at as much, and a square of 64 ranks for each
 unsigned long long program_pool_bytes(int count, char **words)
@@ -40,60 +31,6 @@ unsigned long long program_pool_bytes(int count, char **words)
     (void)count;
     (void)words;
     return 1ULL << 30u;
-}
-
-static int identity_confused_order(const void *left, const void *right)
-{
-    const unsigned int one = ((const IdentityConfused *)left)->count;
-    const unsigned int other = ((const IdentityConfused *)right)->count;
-    return (one == other) ? 0 : ((one > other) ? -1 : 1);
-}
-
-// Each pair of a language and the wrong one that took a text of it, counted, into `confused`. The count of the pairs
-static unsigned int identity_confused(const SymbolWebRow *rows, const unsigned int *found, unsigned int row_count,
-                                      IdentityConfused *confused)
-{
-    unsigned int kept = 0u;
-    for (unsigned int row = 0u; row < row_count; row += 1u)
-    {
-        if ((found[row] == rows[row].label) || (found[row] == SYMBOL_WEB_UNPLACED))
-        {
-            continue;
-        }
-        unsigned int at = 0u;
-        while ((at < kept) && ((confused[at].was != rows[row].label) || (confused[at].went != found[row])))
-        {
-            at += 1u;
-        }
-        if (at == kept)
-        {
-            confused[kept] = (IdentityConfused){.was = rows[row].label, .went = found[row]};
-            kept += 1u;
-        }
-        confused[at].count += 1u;
-    }
-    return kept;
-}
-
-static void identity_confused_put(VerbaLinea *line, const TextCorpus *corpus, const IdentityConfused *confused,
-                                  unsigned int kept)
-{
-    if (kept == 0u)
-    {
-        mmgr_line_put(line, "\n  no text was placed in the wrong language at the widest square\n");
-        return;
-    }
-    mmgr_line_put(line, "\n  where a text still goes wrong, at the widest square\n");
-    for (unsigned int at = 0u; (at < kept) && (at < IDENTITY_CONFUSED_MOST); at += 1u)
-    {
-        mmgr_line_put(line, "    ");
-        mmgr_line_put_columns(line, corpus->languages[confused[at].was].name, 14u);
-        mmgr_line_put(line, " taken for ");
-        mmgr_line_put_columns(line, corpus->languages[confused[at].went].name, 14u);
-        mmgr_line_ch(line, ' ');
-        mmgr_line_decimal(line, confused[at].count, 1u);
-        mmgr_line_ch(line, '\n');
-    }
 }
 
 // the line of one width: the ranks, how many of the rows went to their own label, and their share
@@ -112,17 +49,8 @@ static void identity_width_put(VerbaLinea *line, unsigned int ranks, const Symbo
     mmgr_line_put(&words, " symbols");
     (void)mmgr_line_finish(&words);
     mmgr_line_put(line, "  ");
-    mmgr_line_put_columns(line, cell, 22u);
-    words = mmgr_line_over(cell, EMBED_SIZEOF(cell));
-    mmgr_line_decimal(&words, correct, 1u);
-    mmgr_line_put(&words, " of ");
-    mmgr_line_decimal(&words, row_count, 1u);
-    (void)mmgr_line_finish(&words);
-    mmgr_line_ch(line, ' ');
-    mmgr_line_put_columns(line, cell, 14u);
-    mmgr_line_ch(line, ' ');
-    mmgr_line_fixed(line, (100.0 * (double)correct) / (double)row_count, 1u, 0u, EMBED_FALSE);
-    mmgr_line_put(line, " percent\n");
+    language_report_name(line, cell, 22u);
+    language_report_share(line, correct, row_count, 14u);
 }
 
 // The sweep over the widths. 1, or 0 where the pool cannot meet a cell
@@ -140,10 +68,7 @@ static int identity_swept(VerbaLinea *line, const TextCorpus *corpus)
                                                                      PLATFORM_TIER_PERSISTENT);
     unsigned int *const found = (unsigned int *)platform_cell_cleared(texts, EMBED_SIZEOF(unsigned int), IDENTITY_PLACE,
                                                                       PLATFORM_TIER_PERSISTENT);
-    IdentityConfused *const confused = (IdentityConfused *)platform_cell_cleared(
-        (unsigned long long)texts * 2ULL, EMBED_SIZEOF(IdentityConfused), IDENTITY_PLACE, PLATFORM_TIER_PERSISTENT);
-    int ok = (values != EMBED_NULL) && (rankings != EMBED_NULL) && (rows != EMBED_NULL) && (found != EMBED_NULL) &&
-             (confused != EMBED_NULL);
+    int ok = (values != EMBED_NULL) && (rankings != EMBED_NULL) && (rows != EMBED_NULL) && (found != EMBED_NULL);
     for (unsigned int text = 0u; ok && (text < texts); text += 1u)
     {
         ok = symbol_ranking_made(&(SymbolRankingCfg){.symbols = corpus->texts[text].symbols,
@@ -151,8 +76,8 @@ static int identity_swept(VerbaLinea *line, const TextCorpus *corpus)
                                                      .place = IDENTITY_PLACE,
                                                      .ranking = &rankings[text]});
     }
-    int swept = 0;
-    unsigned int kept = 0u;
+    // the rows of the last width that had enough of them
+    unsigned int swept = 0u;
     for (unsigned int sweep = 0u; ok && (sweep < IDENTITY_SWEEPS); sweep += 1u)
     {
         const unsigned int ranks = s_ranks[sweep];
@@ -180,18 +105,23 @@ static int identity_swept(VerbaLinea *line, const TextCorpus *corpus)
         if (ok)
         {
             identity_width_put(line, ranks, rows, found, row_count);
-            kept = identity_confused(rows, found, row_count, confused);
-            swept = 1;
+            swept = row_count;
         }
     }
-    if (ok && swept)
+    if (!ok || (swept == 0u))
     {
-        // the confusions take at max a half of their cell, and the other half is the room of the sort
-        (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = confused, .bytes = EMBED_SIZEOF(IdentityConfused),
-                         .scratch = &confused[texts], .count = (embed_word)kept, .order = identity_confused_order);
-        identity_confused_put(line, corpus, confused, kept);
+        return ok;
     }
-    return ok;
+    const int pairs = language_report_confused(
+        &(LanguageConfusedCfg){.line = line,
+                               .title = "\n  where a text still goes wrong, at the widest square\n",
+                               .corpus = corpus,
+                               .rows = rows,
+                               .found = found,
+                               .row_count = swept,
+                               .place = IDENTITY_PLACE});
+    mmgr_line_put(line, (pairs == 0) ? "\n  no text was placed in the wrong language at the widest square\n" : "");
+    return pairs >= 0;
 }
 
 int program_main(int argc, char **argv)

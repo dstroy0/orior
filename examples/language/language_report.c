@@ -182,3 +182,89 @@ void language_report_count(VerbaLinea *line, unsigned int count, unsigned int co
     (void)mmgr_line_finish(&number);
     language_report_name(line, cell, columns);
 }
+
+void language_report_share(VerbaLinea *line, unsigned int found, unsigned int total, unsigned int columns)
+{
+    char cell[LANGUAGE_REPORT_NUMBER];
+    VerbaLinea words = mmgr_line_over(cell, LANGUAGE_REPORT_NUMBER);
+    mmgr_line_decimal(&words, found, 1u);
+    mmgr_line_put(&words, " of ");
+    mmgr_line_decimal(&words, total, 1u);
+    (void)mmgr_line_finish(&words);
+    language_report_name(line, cell, columns);
+    mmgr_line_fixed(line, (100.0 * (double)found) / (double)total, 1u, 0u, EMBED_FALSE);
+    mmgr_line_put(line, " percent\n");
+}
+
+// the most pairs of a wrong language that a report prints
+#define LANGUAGE_CONFUSED_MOST 8u
+
+// a text of the language `was` that went to `went`, and how many did
+typedef struct
+{
+    unsigned int was;
+    unsigned int went;
+    unsigned int count;
+} LanguageConfused;
+
+static int language_confused_order(const void *left, const void *right)
+{
+    const unsigned int one = ((const LanguageConfused *)left)->count;
+    const unsigned int other = ((const LanguageConfused *)right)->count;
+    return (one == other) ? 0 : ((one > other) ? -1 : 1);
+}
+
+// each pair counted into `confused`, in the order of the rows. The count of the pairs
+static unsigned int language_confused_counted(const LanguageConfusedCfg *args, LanguageConfused *confused)
+{
+    unsigned int kept = 0u;
+    for (unsigned int row = 0u; row < args->row_count; row += 1u)
+    {
+        const unsigned int was = args->rows[row].label;
+        const unsigned int went = args->found[row];
+        if ((went == was) || (went == SYMBOL_WEB_UNPLACED))
+        {
+            continue;
+        }
+        unsigned int at = 0u;
+        while ((at < kept) && ((confused[at].was != was) || (confused[at].went != went)))
+        {
+            at += 1u;
+        }
+        if (at == kept)
+        {
+            confused[kept] = (LanguageConfused){.was = was, .went = went};
+            kept += 1u;
+        }
+        confused[at].count += 1u;
+    }
+    return kept;
+}
+
+int language_report_confused(const LanguageConfusedCfg *args)
+{
+    LanguageConfused *const confused = (LanguageConfused *)platform_cell_cleared(
+        (unsigned long long)args->row_count * 2ULL, EMBED_SIZEOF(LanguageConfused), args->place,
+        PLATFORM_TIER_TEMPORARY);
+    if (confused == EMBED_NULL)
+    {
+        return -1;
+    }
+    const unsigned int kept = language_confused_counted(args, confused);
+    (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = confused, .bytes = EMBED_SIZEOF(LanguageConfused),
+                     .scratch = &confused[args->row_count], .count = (embed_word)kept,
+                     .order = language_confused_order);
+    mmgr_line_put(args->line, (kept != 0u) ? args->title : "");
+    for (unsigned int at = 0u; (at < kept) && (at < LANGUAGE_CONFUSED_MOST); at += 1u)
+    {
+        mmgr_line_put(args->line, "    ");
+        language_report_name(args->line, args->corpus->languages[confused[at].was].name, 14u);
+        mmgr_line_put(args->line, "taken for ");
+        language_report_name(args->line, args->corpus->languages[confused[at].went].name, 14u);
+        mmgr_line_decimal(args->line, confused[at].count, 1u);
+        mmgr_line_ch(args->line, '\n');
+    }
+    platform_cell_released(confused, args->place);
+    // Explicit cast of a count that the rows keep under the range of an int
+    return (int)kept;
+}
