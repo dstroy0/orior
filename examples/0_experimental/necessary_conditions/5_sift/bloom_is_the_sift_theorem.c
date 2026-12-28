@@ -13,6 +13,13 @@
 //
 // The part of the other items that pass comes from a measurement and not from the formula alone. It comes from items
 // with one long prefix, and from items with nothing in common.
+//
+// The first hash and the step always differ in their lowest bit. The constant between them is odd, the prime is odd,
+// and both read the same bytes. Two records whose last digits differ only in the lowest bit thus have one middle place,
+// as the two changes cancel. The members with one prefix have few different middle places.
+//
+// The formula has the collisions among the members in it. Members with one long prefix put fewer different bits in the
+// table than it expects, and members with nothing in common put nearly as many. The program counts the bits of both.
 #include "base/arith/arith.h"
 #include "platform/platform.h"
 
@@ -24,6 +31,7 @@
 #define BLOOM_FAMILIES 3u
 #define BLOOM_ITEM 32u
 #define BLOOM_ITEMS_SEED 0xB100u
+#define BLOOM_MEMBERS_SEED 0x77u
 
 // the hash FNV-1a in 64 bits, and what turns one family of hashes into another
 #define BLOOM_OFFSET 0xCBF29CE484222325ULL
@@ -113,12 +121,14 @@ static BloomItem bloom_spread(unsigned int *state)
     return item;
 }
 
-static void bloom_made(unsigned long long seed, BloomTable *table)
+// the table of the members with one prefix, or of as many members with nothing in common where `spread` is 1
+static void bloom_made(unsigned long long seed, int spread, BloomTable *table)
 {
+    unsigned int state = BLOOM_MEMBERS_SEED;
     *table = (BloomTable){{0ULL}};
     for (unsigned int member = 0u; member < BLOOM_MEMBERS; member += 1u)
     {
-        const BloomItem item = bloom_record(member);
+        const BloomItem item = spread ? bloom_spread(&state) : bloom_record(member);
         unsigned int places[BLOOM_HASHES];
         bloom_places(&item, seed, places);
         for (unsigned int hash = 0u; hash < BLOOM_HASHES; hash += 1u)
@@ -126,6 +136,19 @@ static void bloom_made(unsigned long long seed, BloomTable *table)
             table->words[places[hash] / BLOOM_WORD_BITS] |= 1ULL << (places[hash] % BLOOM_WORD_BITS);
         }
     }
+}
+
+static unsigned int bloom_bits_set(const BloomTable *table)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = 0u; at < (BLOOM_BITS / BLOOM_WORD_BITS); at += 1u)
+    {
+        for (unsigned long long left = table->words[at]; left != 0ULL; left &= left - 1ULL)
+        {
+            count += 1u;
+        }
+    }
+    return count;
 }
 
 // the part of the items that are not members and that the filter lets through
@@ -152,11 +175,17 @@ static double bloom_spread_passed(const BloomTable *table, unsigned long long se
     return (double)passed / (double)BLOOM_ABSENT;
 }
 
+// the part of the bits that hashes with no pattern put in the table, with their collisions counted
+static double bloom_full(void)
+{
+    const double empty = arith_exp((double)(BLOOM_HASHES * BLOOM_MEMBERS) * arith_log1p(-1.0 / (double)BLOOM_BITS));
+    return 1.0 - empty;
+}
+
 // the formula of a textbook, for hashes that are even and independent
 static double bloom_formula(void)
 {
-    const double empty = arith_exp((double)(BLOOM_HASHES * BLOOM_MEMBERS) * arith_log1p(-1.0 / (double)BLOOM_BITS));
-    const double full = 1.0 - empty;
+    const double full = bloom_full();
     return full * full * full;
 }
 
@@ -178,6 +207,41 @@ static void bloom_count_put(VerbaLinea *line, unsigned int count, unsigned int c
     mmgr_line_put_columns(line, cell, columns);
 }
 
+// how many different middle places the members with one prefix have
+static unsigned int bloom_middles(unsigned long long seed)
+{
+    BloomTable middles = {{0ULL}};
+    for (unsigned int member = 0u; member < BLOOM_MEMBERS; member += 1u)
+    {
+        const BloomItem item = bloom_record(member);
+        unsigned int places[BLOOM_HASHES];
+        bloom_places(&item, seed, places);
+        middles.words[places[1] / BLOOM_WORD_BITS] |= 1ULL << (places[1] % BLOOM_WORD_BITS);
+    }
+    return bloom_bits_set(&middles);
+}
+
+// the bits of the two kinds of members beside the count that the formula expects, for each family of hashes
+static void bloom_fill_put(VerbaLinea *line)
+{
+    mmgr_line_put(line, "\n\n  distinct bits set in the table, and the count that the formula expects\n"
+                        "  hash seed  shared prefix  no shared prefix  expected  middle places (shared prefix)\n");
+    for (unsigned int family = 0u; family < BLOOM_FAMILIES; family += 1u)
+    {
+        BloomTable table;
+        mmgr_line_put(line, "  ");
+        bloom_count_put(line, family, 11u);
+        bloom_made(family, 0, &table);
+        bloom_count_put(line, bloom_bits_set(&table), 15u);
+        bloom_made(family, 1, &table);
+        bloom_count_put(line, bloom_bits_set(&table), 18u);
+        // Explicit cast of a count of bits, to the nearest one
+        bloom_count_put(line, (unsigned int)((bloom_full() * (double)BLOOM_BITS) + 0.5), 10u);
+        bloom_count_put(line, bloom_middles(family), 0u);
+        mmgr_line_ch(line, '\n');
+    }
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -186,6 +250,7 @@ int program_main(int argc, char **argv)
     BloomTable table;
     double records = 0.0;
     double spread = 0.0;
+    unsigned int above = 0u;
     mmgr_line_put(line, "  the Bloom filter is the sift theorem in the field of databases\n  declared inputs: bits=");
     mmgr_line_decimal(line, BLOOM_BITS, 1u);
     mmgr_line_put(line, " hashes=");
@@ -199,7 +264,7 @@ int program_main(int argc, char **argv)
     for (unsigned int family = 0u; family < BLOOM_FAMILIES; family += 1u)
     {
         unsigned int lost = 0u;
-        bloom_made(family, &table);
+        bloom_made(family, 0, &table);
         for (unsigned int member = 0u; member < BLOOM_MEMBERS; member += 1u)
         {
             const BloomItem item = bloom_record(member);
@@ -209,6 +274,7 @@ int program_main(int argc, char **argv)
         const double spread_here = bloom_spread_passed(&table, family);
         records = (family == 0u) ? records_here : records;
         spread = (family == 0u) ? spread_here : spread;
+        above += ((records_here > bloom_formula()) ? 1u : 0u) + ((spread_here > bloom_formula()) ? 1u : 0u);
         mmgr_line_put(line, "  ");
         bloom_count_put(line, family, 11u);
         bloom_count_put(line, lost, 17u);
@@ -227,12 +293,20 @@ int program_main(int argc, char **argv)
     bloom_cell_put(line, spread, 0u);
     mmgr_line_put(line, "\n  measured, structured items:        ");
     bloom_cell_put(line, records, 0u);
-    mmgr_line_put(line, "\n\n  both measured rates sit BELOW the formula above, and that gap is the finding. the\n"
-                        "  formula assumes k independent uniform hashes and no collision among the insertions\n"
-                        "  themselves; the real double hashing at this fill sets fewer distinct bits than kn, and\n"
-                        "  the measured rate runs under the prediction. structured and uniform items read alike,\n"
-                        "  which is its own finding: a shared prefix does not inflate the rate when the hash\n"
-                        "  decorrelates it. the floor is the rate itself -- a filter that saves space cannot\n"
-                        "  drive its false positives to zero.\n");
+    mmgr_line_put(line, "\n  rates of the table above the formula: ");
+    bloom_count_put(line, above, 0u);
+    mmgr_line_put(line, " of ");
+    bloom_count_put(line, 2u * BLOOM_FAMILIES, 0u);
+    bloom_fill_put(line);
+    mmgr_line_put(line, "\n  the two measured lines are those of seed 0. the formula has the collisions among the\n"
+                        "  insertions in it, and it expects items with no pattern. the first hash and the step\n"
+                        "  always differ in their lowest bit. two records whose last digits differ only in that\n"
+                        "  bit then share the middle place, as the two changes cancel. the members share few\n"
+                        "  middle places, and the table has fewer bits set than the formula expects. members\n"
+                        "  with no shared prefix set nearly as many as it expects. fewer bits set give the\n"
+                        "  uniform items a lower rate. structured items share middle places with the members\n"
+                        "  and with each other. they pass in groups, and their rate moves more from seed to\n"
+                        "  seed. the floor is the rate itself -- a filter that saves space cannot drive its\n"
+                        "  false positives to zero.\n");
     return 0;
 }
