@@ -3,10 +3,11 @@
 // runs.c: the Runs pane's rows as the runs listing lists them
 #include "runs.h"
 
+#include "../../cli/src/runs/qry.h"
 #include "base/system_calls/command_line_base.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "program/command_line/commands.h"
 #include "text/messages/messages.h"
-#include "../../cli/src/runs/qry.h"
 
 typedef struct
 {

@@ -3,11 +3,12 @@
 // machine.c: the machine file. The module holds a form of the machine, the exit encoding, the operations that
 // transfer control or wait, and the barrier. It takes the machine from text, writes and reads the runs, the types and
 // the answers, and writes and reads the file. The schedule is in schedule.c.
-#include "platform/platform.h"
-#include "text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 #include "sass_machine_internal.h"
+#include "text/parsers/line_read.h"
 #include "verba_scribo/verba_linea.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`

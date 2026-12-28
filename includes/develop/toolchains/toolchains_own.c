@@ -122,8 +122,8 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, ProfileLin
             continue;
         }
         unsigned long long size =
-            qry_member_file_read(path, (unsigned char *)cell->file, EMBED_SIZEOF(cell->file) - args->length - 4u);
-        size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
+            platform_file_sized_read(path, (unsigned char *)cell->file, EMBED_SIZEOF(cell->file) - args->length - 4u);
+        size = (size == PLATFORM_UNREAD) ? 0ULL : size;
         // every line of the file read, the one wanted found, and on removal every other line retained
         VerbaLinea retained = {cell->retained, EMBED_SIZEOF(cell->retained), 0ULL};
         int there = 0;

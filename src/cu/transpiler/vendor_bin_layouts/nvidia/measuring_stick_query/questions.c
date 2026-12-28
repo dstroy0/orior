@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // questions.c: the questions of the list, one to a line, each with its code from the run.
-#include "platform/platform.h"
-#include "text/parsers/line_read.h"
 #include "embed_types.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "memoria_operor/memoria_operor.h"
 #include "msq_internal.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
 
 // The questions of the list `list` of `list_size` bytes, in a cell that the process owns, and their count into
 // `*question_count`. A line that the call cannot read, or whose code the run does not hold, gives no question. The

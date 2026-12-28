@@ -6,6 +6,7 @@
 // process's ring, and a read is the record where the writer put it. A program's output goes to the run as it comes,
 // each piece a record of `<name>.console`, and to this process's own output
 #include "base/system_calls/query_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "text/messages/messages.h"
 
 typedef struct

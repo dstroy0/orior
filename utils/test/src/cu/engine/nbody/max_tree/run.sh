@@ -12,7 +12,8 @@ source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 build_stamp max_tree_test
 
-EXACT_ROOT="${ORIOR_EXACT_ROOT:-$TOP/deps/base/includes/base/exact_types/integers}"
+EXACT_ROOT_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
+EXACT_ROOT="$TOP/deps/base/includes/base/exact_types/integers"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$TOP/src/cu/engine"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
 FITTED_LIMBS=1
@@ -24,7 +25,7 @@ EXACT_DIGITS=$(( (EXACT_LIMBS * 32 * 1000 - 1) / 3322 ))
 if [ "$EXACT_DIGITS" -gt 1024 ]; then
     EXACT_DIGITS=1024
 fi
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$MODULE" -I "$MODULE_CU" -I "$EXACT_ROOT"
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$MODULE" -I "$MODULE_CU" -I "$EXACT_ROOT_EXPORT" -I "$EXACT_ROOT"
           "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u" "${EXACT_TYPES_FLAGS[@]}")
 
 case "$(uname -s)" in

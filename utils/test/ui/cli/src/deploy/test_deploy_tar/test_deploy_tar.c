@@ -58,8 +58,8 @@ static unsigned long long tar_written(void)
     s_run.sent = EMBED_NULL;
     s_run.sents = 0u;
     TEST_ASSERT_TRUE(written);
-    const unsigned long long size = qry_member_file_read(tar, s_stream, EMBED_SIZEOF(s_stream));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(tar, s_stream, EMBED_SIZEOF(s_stream));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(2048ULL, size);
     return size;
 }

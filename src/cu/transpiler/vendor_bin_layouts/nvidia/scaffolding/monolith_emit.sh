@@ -19,8 +19,11 @@ source "$TOP/includes/build_sources.sh"
 HERE="$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
+CODEGEN_CU_2_EXPORT="$TOP/deps/export/includes/text/parsers"
 CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
+CUBIN_EXPORT="$TOP/deps/export/includes/text/parsers"
 CUBIN="$TOP/deps/base/includes/text/parsers"
+KRS_C_EXPORT="$TOP/deps/export/includes/text/parsers"
 KRS_C="$TOP/deps/base/includes/text/parsers"
 OUT="$TOP/build/monolith/emit"
 # the objects, in a folder that the LTO flags name, so that an object of other flags is not current
@@ -69,7 +72,7 @@ stale()
 }
 
 OBJECTS=()
-for source in "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../../file_defs/krs/ruleset_flat/*.cu "$HERE/sass_target.cu"; do
+for source in "$CODEGEN_CU"/*.cu "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$HERE/sass_target.cu"; do
     case "$(basename "$source")" in
         asm_printer_*.cu | codegen*.cu) continue ;;
         *) ;;
@@ -77,18 +80,18 @@ for source in "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../../file_defs/krs/ruleset_fla
     object="$OBJECT_OUT/$(basename "$source").o"
     if stale "$source" "$object"; then
         "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O1 -w -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$CODEGEN" -I "$CODEGEN_CU" \
-            -I "$CODEGEN_CU_2" -I "$HERE" -MMD -MF "${object%.o}.d" -DPLATFORM_DEVICE_ABSENT -x c++ -c "$source" -o "$object" || exit 1
+            -I "$CODEGEN_CU_2_EXPORT" -I "$CODEGEN_CU_2" -I "$HERE" -MMD -MF "${object%.o}.d" -DPLATFORM_DEVICE_ABSENT -x c++ -c "$source" -o "$object" || exit 1
     fi
     OBJECTS+=("$object")
 done
 for source in "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c; do
     object="$OBJECT_OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_').o"
-    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O1 -w -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" -I "$CUBIN" -I "$KRS_C" \
+    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O1 -w -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" -I "$CUBIN_EXPORT" -I "$CUBIN" -I "$KRS_C_EXPORT" -I "$KRS_C" \
         "${FILE_DEFS_MMGR_FLAGS[@]}" -c "$source" -o "$object" || exit 1
     OBJECTS+=("$object")
 done
 "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O1 -Wall -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$CODEGEN" -I "$CODEGEN_CU" \
-    -I "$CODEGEN_CU_2" -I "$CUBIN" -c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_emit.cpp" -o "$OUT/monolith_emit.o" || exit 1
+    -I "$CODEGEN_CU_2_EXPORT" -I "$CODEGEN_CU_2" -I "$CUBIN_EXPORT" -I "$CUBIN" -c "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_emit.cpp" -o "$OUT/monolith_emit.o" || exit 1
 "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$OUT/monolith_emit" "$OUT/monolith_emit.o" "${OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 
 cd "$TOP" || exit 1

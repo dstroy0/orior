@@ -3,6 +3,7 @@
 // test_qry_member.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
 // deps/base/includes/file_defs/qry/writer/qry_member.c
+#include "file_defs/qry/writer/qry_member.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static char s_read[64];
@@ -26,7 +27,7 @@ void test_a_file_read_gives_its_bytes_and_their_count(void)
     char path[PATH_MAX_LEN];
     cli_unity_file(s_folder, "held.txt", "held");
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "held.txt", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
     CLI_TEST_ASSERT_TEXT("held", s_read, size);
 }
 
@@ -34,8 +35,8 @@ void test_a_file_that_is_not_there_reads_as_unread(void)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "absent.txt", .joined = path);
-    TEST_ASSERT_EQUAL_UINT64(QRY_MEMBER_UNREAD,
-                             qry_member_file_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read)));
+    TEST_ASSERT_EQUAL_UINT64(PLATFORM_UNREAD,
+                             platform_file_sized_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read)));
 }
 
 void test_with_no_run_the_member_has_no_run_and_no_path(void)

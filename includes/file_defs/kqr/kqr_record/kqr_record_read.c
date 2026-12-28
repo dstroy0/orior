@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kqr_record_read.c: the record read. It gives each line's type, reads a line as a query and reads the text form whole.
 // It keeps each query once, reads the record from its file, and views the record in a run's table of queries
-#include "platform/platform.h"
-#include "text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "kqr_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`
 // comes first, 0 where they are the same, above 0 where `right` does

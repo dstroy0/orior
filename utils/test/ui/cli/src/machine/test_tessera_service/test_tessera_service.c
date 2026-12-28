@@ -4,9 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // deps/tessera/includes/compute/tessera_service/tessera_service.c
 //
-// The programs that a job runs, the search for bash, orior's own program and the rights of the system are stand-ins. The
-// job that holds the rights is a stand-in too. The tree, the temp folder and the account's file are folders and files
-// of the case
+// The programs that a job runs, the search for bash, orior's own program and the rights of the system are stand-ins.
+// The job that holds the rights is a stand-in too. The tree, the temp folder and the account's file are folders and
+// files of the case
 #include "base/callback_cfg/callback_cfg.h"
 #include "compute/tessera_service/tessera_service.h"
 #include "text/messages/messages.h"
@@ -555,7 +555,7 @@ static int raised_program(const char *job, char *account)
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_temporary, .relative = "account.txt", .joined = path);
     const char *const words[4] = {"tessera-raised", job, s_root, path};
     const int code = tessera_service_program(words, 4u);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)account, 4095ULL);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)account, 4095ULL);
     account[(size < 4096ULL) ? size : 0ULL] = '\0';
     return code;
 }

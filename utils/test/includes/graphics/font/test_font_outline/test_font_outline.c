@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_font_outline.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/graphics/font/font_outline.c
+// deps/export/includes/graphics/font/font_outline.c
 //
 // Its cases come from the first suite test_font.
 //
@@ -62,8 +62,8 @@ static void system_font_read(void)
     {
         TEST_IGNORE_MESSAGE("the system has no monospace font");
     }
-    const unsigned long long size = qry_member_file_read(s_paths[0], s_bytes, EMBED_SIZEOF(s_bytes));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(s_paths[0], s_bytes, EMBED_SIZEOF(s_bytes));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     TEST_ASSERT_TRUE(EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_font, .data = s_bytes, .size = size,
                                 .ranges = s_ranges));
 }

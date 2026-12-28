@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_regexp_read.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/text/regexp/regexp_read.c
+// deps/export/includes/text/regexp/regexp_read.c
 //
 // The cases are characters, classes and quantifiers, anchors and boundaries, alternation, groups and their names. Then
 // come lookahead and lookbehind, laziness, backreferences, case, and the properties of Unicode under the u flag. The

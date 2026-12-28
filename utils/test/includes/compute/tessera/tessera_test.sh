@@ -10,6 +10,7 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../.." && pwd)"
 DAEMON="$TOP/deps/tessera/includes/compute/tessera"
 DAEMON_CU="$TOP/deps/tessera/includes/compute/tessera"
+NO_ROUNDING_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
@@ -50,7 +51,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of
 # MMgr, the cellblock and the device hooks compile as CUDA (exact_types_device_line), and the tessera daemon

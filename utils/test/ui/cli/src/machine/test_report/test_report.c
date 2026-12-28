@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_report.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/report.c
+// deps/export/includes/program/machine/report.c
 //
 // The scrub of a path takes any case. The recent list has the newest twenty, and a fingerprint ignores numbers
 #include "program/machine/report.h"

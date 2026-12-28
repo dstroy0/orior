@@ -132,8 +132,8 @@ void test_no_password_is_stored_in_the_file(void)
     char path[PATH_MAX_LEN];
     connections_stored();
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "databases.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text) - 1u);
-    text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)text, EMBED_SIZEOF(text) - 1u);
+    text[(size == PLATFORM_UNREAD) ? 0u : size] = '\0';
     CLI_TEST_ASSERT_NOT_CONTAINS("password", text);
 }
 

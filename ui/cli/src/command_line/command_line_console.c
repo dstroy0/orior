@@ -326,7 +326,7 @@ static int console_install_asked(void *context, const char *question)
     char answer[64];
     const unsigned long long read = EMBED_CALL(query_capacity_line_internal.terminal_line_read, QueryCapacityLineCtx,
                                                .line = answer, .capacity = EMBED_SIZEOF(answer));
-    return (read != QRY_MEMBER_UNREAD) && ((answer[0] == 'y') || (answer[0] == 'Y'));
+    return (read != PLATFORM_UNREAD) && ((answer[0] == 'y') || (answer[0] == 'Y'));
 }
 
 // The programs that the install places. The install needs imp, and it goes on without the window

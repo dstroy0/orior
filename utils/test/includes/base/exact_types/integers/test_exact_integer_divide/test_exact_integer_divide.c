@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_exact_integer_divide.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/base/exact_types/integers/exact_integer_divide.c
+// deps/export/includes/base/exact_types/integers/exact_integer_divide.c
 //
 // A division is right where quotient . bottom + rest = top and rest < bottom. The cases check that definition with the
 // product of the same library, limb for limb.

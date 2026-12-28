@@ -4,6 +4,7 @@
 // it. Also the bridge passed back to the run's writer, and the decoding printed.
 #include "platform/platform.h"
 #include "decoder_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // 1 where a line of the bridge is a set's name alone, `<set>_coherence`
 static int set_line(CarrierPiece entry)

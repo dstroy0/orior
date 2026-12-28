@@ -14,13 +14,14 @@ KEYMATH="$TOP/src/cu/engine/analysis/keymath"
 KEYMATH_CU="$TOP/src/cu/engine/analysis/keymath"
 KEY_SCHEDULE="$TOP/src/cu/engine/analysis/key_schedule"
 KEY_SCHEDULE_CU="$TOP/src/cu/engine/analysis/key_schedule"
+NO_ROUNDING_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 build_stamp record_test
 
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}")
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}")
 # The words of the C and of the C++, and the link. On Windows nvcc compiles the .cu sources with -x c++, as host C++
 # with no device pass, as the C++ compiler compiles them elsewhere
 case "$(uname -s)" in

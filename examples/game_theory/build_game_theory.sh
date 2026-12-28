@@ -21,9 +21,11 @@ fi
 ENGINE="$TOP/src/cu/engine"
 CYCLE="$ENGINE/analysis/cycle"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
+PARSERS_EXPORT="$TOP/deps/export/includes/text/parsers"
 PARSERS="$TOP/deps/base/includes/text/parsers"
 KEYMATH="$ENGINE/analysis/keymath"
 KEY_SCHEDULE="$ENGINE/analysis/key_schedule"
+NO_ROUNDING_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 EXACT_RECORD="$NO_ROUNDING/exact_record"
 SHUFFLE="$TOP/examples/0_experimental/exact_zeta"
@@ -63,7 +65,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$ENGINE" -I "$CYCLE" -I "$CODEGEN" -I "$PARSERS" -I "$KEYMATH" -I "$KEY_SCHEDULE" -I "$NO_ROUNDING"
+INCLUDES=(-I "$ENGINE" -I "$CYCLE" -I "$CODEGEN" -I "$PARSERS_EXPORT" -I "$PARSERS" -I "$KEYMATH" -I "$KEY_SCHEDULE" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING"
           -I "$EXACT_RECORD" -I "$SHUFFLE" -I "$SIMS_CU" "${EXACT_TYPES_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of

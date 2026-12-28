@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_posix_query.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/platform/posix/posix_query.c
+// deps/export/includes/platform/posix/posix_query.c
 //
 // The cases make a path full within the caller's room. The path is there, or is whole and not there yet, or runs from
 // the process's folder. Other cases remove a path. A tree goes whole at any depth, past the 45 levels where a call for

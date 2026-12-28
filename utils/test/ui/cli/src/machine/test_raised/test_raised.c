@@ -67,7 +67,7 @@ void test_copy_over_replaces_the_target_with_the_staged_file(void)
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_raised_from.copy_over, CliRaisedFromCfg, .from = staged, .to = target, .err_msg = &err_msg));
     char text[64];
-    const unsigned long long size = qry_member_file_read(target, (unsigned char *)text, EMBED_SIZEOF(text));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(target, (unsigned char *)text, EMBED_SIZEOF(text));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     CLI_TEST_ASSERT_TEXT("new text", text, size);
 }

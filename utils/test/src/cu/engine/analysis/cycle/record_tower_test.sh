@@ -16,6 +16,7 @@ KEY_SCHEDULE="$TOP/src/cu/engine/analysis/key_schedule"
 KEY_SCHEDULE_CU="$TOP/src/cu/engine/analysis/key_schedule"
 TOWER="$TOP/src/cu/engine/analysis/tower"
 TOWER_CU="$TOP/src/cu/engine/analysis/tower"
+NO_ROUNDING_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
@@ -50,7 +51,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$TOWER" -I "$TOWER_CU" -I "$NO_ROUNDING"
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$TOWER" -I "$TOWER_CU" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING"
           "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of
@@ -71,7 +72,7 @@ OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
-exact_types_split_link "$BINARY" "$TEST"/record_tower_test_{oracle,ruleset}.cu "$TOP/src/sims/cu/sim_job.cu" "$CYCLE_CU"/cycle*.cu "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../../file_defs/krs/ruleset_flat/*.cu "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
+exact_types_split_link "$BINARY" "$TEST"/record_tower_test_{oracle,ruleset}.cu "$TOP/src/sims/cu/sim_job.cu" "$CYCLE_CU"/cycle*.cu "$CODEGEN_CU"/*.cu "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
 
 "$BINARY"

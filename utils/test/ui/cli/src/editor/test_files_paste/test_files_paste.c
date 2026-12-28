@@ -66,7 +66,7 @@ void test_a_free_name_is_numbered_a_file_is_written_in_parts_and_a_save_goes_bes
     TEST_ASSERT_TRUE(EMBED_CALL(files_root_path.write_part, FilesRootPathCfg, .root = s_root, .path = "p.txt",
                                 .at = 3ULL, .data = "lo", .size = 2ULL, .last = 1, .err_msg = &err_msg));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = "p.txt", .joined = full);
-    const unsigned long long size = qry_member_file_read(full, s_read, EMBED_SIZEOF(s_read) - 1u);
+    const unsigned long long size = platform_file_sized_read(full, s_read, EMBED_SIZEOF(s_read) - 1u);
     TEST_ASSERT_EQUAL_UINT64(5ULL, size);
     TEST_ASSERT_EQUAL_MEMORY("hello", s_read, 5u);
     char adjacent[PATH_MAX_LEN];

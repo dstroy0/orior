@@ -27,8 +27,8 @@ static const char *file_text(const char *root, const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
-    s_text[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
+    s_text[(size == PLATFORM_UNREAD) ? 0u : size] = '\0';
     return s_text;
 }
 

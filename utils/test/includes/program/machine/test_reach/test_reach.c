@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_reach.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/reach.c
+// deps/export/includes/program/machine/reach.c
 //
 // A command line finds the window on its tree, and the window answers. The first command line that finds the interface
 // of a window closed takes away the file of that window. On POSIX, only its owner can read the stored file

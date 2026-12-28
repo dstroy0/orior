@@ -10,6 +10,7 @@ QASM="$TOP/examples/qasm/src"
 QASM_CU="$TOP/examples/qasm/src"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
+NO_ROUNDING_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 CYCLE="$TOP/src/cu/engine/analysis/cycle"
 CYCLE_CU="$TOP/src/cu/engine/analysis/cycle"
@@ -23,7 +24,7 @@ KEY_SCHEDULE_CU="$TOP/src/cu/engine/analysis/key_schedule"
 OBSIGNATIO="$TOP/deps/base/includes/codecs/obsignatio"
 OBSIGNATIO_CU="$TOP/deps/base/includes/codecs/obsignatio"
 DAEMON_DIRECTORY="$TOP/deps/tessera/includes/compute/tessera"
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$QASM" -I "$QASM_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU"
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$QASM" -I "$QASM_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU"
           -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU" -I "$DAEMON_DIRECTORY")
 
 qasm_host_setup()
@@ -95,7 +96,7 @@ qasm_build()
     OBJECTS=("${LINEA_OBJECTS[@]}" "${PLATFORM_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
     exact_types_split_built cu_words "$QASM_CU/qasm.cu" "$QASM_CU/qasm_program.cu" "$QASM_CU/qasm_run.cu" \
         "$QASM_CU"/qasm_self_{program,run}.cu "$CYCLE_CU"/cycle*.cu \
-        "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../../file_defs/krs/ruleset_flat/*.cu \
+        "$CODEGEN_CU"/*.cu "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu \
         "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" || return 1
     OBJECTS+=("${SHARED_OBJECTS[@]}")
     # A run on the device is a job on the device's tessera daemon. The client goes into the program. The script builds

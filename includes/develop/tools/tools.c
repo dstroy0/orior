@@ -26,7 +26,7 @@ typedef struct QueryToolsCtx QueryToolsCtx;
 #define QUERY_SOURCES_MAX 2048u
 
 // the cellblock through the platform's unit, which a device link takes after MMgr's line (query_internal.h)
-static const char *const s_query_device_cellblock[] = {"deps/base/includes/platform/platform_carcer.c", EMBED_NULL};
+static const char *const s_query_device_cellblock[] = {"deps/export/includes/platform/platform_carcer.c", EMBED_NULL};
 
 // The words that the link of each program ends with, after the words of the tool. Then the link words of a static
 // program with threads, which the tool's own words hold
@@ -53,17 +53,17 @@ static const char *const s_threads_link[] = {"-static", "-lpthread", EMBED_NULL}
 static const char *const s_query_file_defs[] = {"deps/base/includes/file_defs/qry/writer/*.c",
                                                 "deps/base/includes/platform/windows/windows_qry_run.c",
                                                 "deps/base/includes/platform/posix/posix_qry_run.c",
-                                                "deps/base/includes/text/parsers/line_read.c",
+                                                "deps/export/includes/text/parsers/line_read.c",
                                                 "deps/base/includes/file_defs/qry/qry_read.c",
                                                 "deps/base/includes/file_defs/ksg/ksg_seal.c",
-                                                "deps/base/includes/file_defs/ksg/ksg_writing.c",
+                                                "deps/export/includes/base/whole_file/whole_file.c",
                                                 "deps/base/includes/text/parsers/who.c",
                                                 "deps/base/includes/file_defs/table_text/table_text.c",
                                                 "deps/base/includes/file_defs/krep/krep_records/*.c",
                                                 "includes/file_defs/kfile_lines/kfile_lines.c",
-                                                "deps/base/includes/text/file_paging/file_paging_edit.c",
-                                                "deps/base/includes/text/file_paging/file_paging_index.c",
-                                                "deps/base/includes/text/file_paging/file_paging_lines.c",
+                                                "deps/export/includes/text/file_paging/file_paging_edit.c",
+                                                "deps/export/includes/text/file_paging/file_paging_index.c",
+                                                "deps/export/includes/text/file_paging/file_paging_lines.c",
                                                 "includes/file_defs/kqr/kqr_record/*.c",
                                                 "includes/file_defs/ksc/ksc.c",
                                                 "includes/file_defs/kdm/kdm.c",
@@ -80,7 +80,7 @@ static const char *const s_query_mmgr[] = {
     // the cellblock through the platform's unit, which leaves out the weak table of no owners (platform_carcer.c)
     "deps/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
     "deps/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
-    "deps/base/includes/platform/platform_carcer.c", "deps/mmgr/src/memoria_anularis/*.c",
+    "deps/export/includes/platform/platform_carcer.c", "deps/mmgr/src/memoria_anularis/*.c",
     "deps/mmgr/src/memoria_externa/*.c", "deps/mmgr/src/memoria_operor/*.c", "deps/mmgr/src/memoria_vector/*.c",
     "deps/mmgr/src/memoriam_praetereo/*.c", "deps/mmgr/src/numeros_scribo/*.c",
     "deps/mmgr/src/octetus_introitus_exitus/*.c", "deps/mmgr/src/proximus_operor/*.c", "deps/mmgr/src/spatium/*.c",
@@ -88,19 +88,21 @@ static const char *const s_query_mmgr[] = {
     // the platform: main and the process stage, the pool, and the calls into the system. It defines the host's
     // address wait, wake and clock, which the turnstiles of LocusCarcerum sleep, wake and stamp through. Every program
     // defines program_main and no main
-    "deps/base/includes/platform/platform_process.c", "deps/base/includes/platform/platform_pool.c",
-    "deps/base/includes/platform/platform_file.c", "deps/base/includes/platform/windows/platform_windows.c",
-    "deps/base/includes/platform/posix/platform_posix.c", "deps/base/includes/platform/posix/linux/platform_linux.c",
-    "deps/base/includes/platform/posix/macos/platform_macos.c", "deps/base/includes/platform/platform_shared.c",
+    "deps/export/includes/platform/platform_process.c", "deps/export/includes/platform/platform_pool.c",
+    "deps/export/includes/platform/platform_file.c", "deps/export/includes/platform/windows/platform_windows.c",
+    "deps/export/includes/platform/posix/platform_posix.c",
+    "deps/export/includes/platform/posix/linux/platform_linux.c",
+    "deps/export/includes/platform/posix/macos/platform_macos.c", "deps/export/includes/platform/platform_shared.c",
     // The calls of the kernel with no C library. On Linux, also the entry of the image and its thread storage
     // (linux_runtime.c), as each program links. On macOS the same calls go through libSystem
     // (macos_calls.c). Each file compiles to nothing on the other system
-    "deps/base/includes/platform/posix/posix_kernel_shared.c", "deps/base/includes/platform/posix/posix_resolver.c",
-    "deps/base/includes/platform/posix/posix_zone.c", "deps/base/includes/platform/posix/linux/linux_calls.c",
-    "deps/base/includes/platform/posix/linux/linux_socket_calls.c",
-    "deps/base/includes/platform/posix/linux/linux_process_calls.c",
-    "deps/base/includes/platform/posix/linux/linux_terminal_calls.c",
-    "deps/base/includes/platform/posix/linux/linux_runtime.c", "deps/base/includes/platform/posix/macos/macos_calls.c",
+    "deps/export/includes/platform/posix/posix_kernel_shared.c", "deps/export/includes/platform/posix/posix_resolver.c",
+    "deps/export/includes/platform/posix/posix_zone.c", "deps/export/includes/platform/posix/linux/linux_calls.c",
+    "deps/export/includes/platform/posix/linux/linux_socket_calls.c",
+    "deps/export/includes/platform/posix/linux/linux_process_calls.c",
+    "deps/export/includes/platform/posix/linux/linux_terminal_calls.c",
+    "deps/export/includes/platform/posix/linux/linux_runtime.c",
+    "deps/export/includes/platform/posix/macos/macos_calls.c",
 #if defined(__linux__)
     // the four calls of memory that the compiler emits, from MMgr, since a program of Linux links no C library
     "deps/mmgr/src/config/mmgr_string_shim.c",
@@ -108,21 +110,27 @@ static const char *const s_query_mmgr[] = {
     EMBED_NULL};
 
 // the folders the file definitions' headers are in beyond their sources' own
-static const char *const s_query_file_defs_headers[] = {"includes/file_defs", "deps/base/includes/text/parsers",
+static const char *const s_query_file_defs_headers[] = {"includes/file_defs", "deps/export/includes/text/parsers",
+                                                        "deps/base/includes/text/parsers",
                                                         "src/cu/transpiler/lstar/protocol", EMBED_NULL};
 
 // the includes of orior and of each dep, from which an include names a header by its path
-static const char *const s_tree_includes[] = {"includes",           "deps/base/includes",    "deps/window/includes",
-                                              "deps/arto/includes", "deps/tessera/includes", EMBED_NULL};
+static const char *const s_tree_includes[] = {"includes",
+                                              "deps/export/includes",
+                                              "deps/base/includes",
+                                              "deps/window/includes",
+                                              "deps/arto/includes",
+                                              "deps/tessera/includes",
+                                              EMBED_NULL};
 
 // the interface every program that starts a probe links
 static const char *const s_interface[] = {"src/cu/transpiler/lstar/interface/lstar_interface.c",
                                           "includes/platform/windows/windows_probe.c",
                                           "includes/platform/posix/posix_probe.c",
-                                          "deps/base/includes/platform/windows/platform_windows_programs.c",
-                                          "deps/base/includes/platform/posix/platform_posix_programs.c",
-                                          "deps/base/includes/platform/posix/linux/platform_linux_programs.c",
-                                          "deps/base/includes/platform/posix/macos/platform_macos_programs.c",
+                                          "deps/export/includes/platform/windows/platform_windows_programs.c",
+                                          "deps/export/includes/platform/posix/platform_posix_programs.c",
+                                          "deps/export/includes/platform/posix/linux/platform_linux_programs.c",
+                                          "deps/export/includes/platform/posix/macos/platform_macos_programs.c",
                                           "src/cu/transpiler/lstar/interface/interface_names.c",
                                           EMBED_NULL};
 
@@ -166,7 +174,7 @@ static const char *const s_qry_writer[] = {"deps/base/includes/file_defs/qry/qry
                                            "deps/base/includes/platform/posix/posix_qry_run.c",
                                            "deps/base/includes/file_defs/qry/qry_read.c",
                                            "deps/base/includes/file_defs/ksg/ksg_seal.c",
-                                           "deps/base/includes/file_defs/ksg/ksg_writing.c",
+                                           "deps/export/includes/base/whole_file/whole_file.c",
                                            EMBED_NULL};
 
 static const char *const s_protocol[] = {"src/cu/transpiler/lstar/protocol", EMBED_NULL};
@@ -181,10 +189,10 @@ static const char *const s_tessera_client[] = {"deps/tessera/includes/compute/te
                                                "deps/tessera/includes/compute/tessera/tessera_self.c",
                                                "deps/tessera/includes/compute/tessera/windows_tessera_link.c",
                                                "deps/tessera/includes/compute/tessera/posix_tessera_link.c",
-                                               "deps/base/includes/platform/windows/platform_windows_programs.c",
-                                               "deps/base/includes/platform/posix/platform_posix_programs.c",
-                                               "deps/base/includes/platform/posix/linux/platform_linux_programs.c",
-                                               "deps/base/includes/platform/posix/macos/platform_macos_programs.c",
+                                               "deps/export/includes/platform/windows/platform_windows_programs.c",
+                                               "deps/export/includes/platform/posix/platform_posix_programs.c",
+                                               "deps/export/includes/platform/posix/linux/platform_linux_programs.c",
+                                               "deps/export/includes/platform/posix/macos/platform_macos_programs.c",
                                                EMBED_NULL};
 
 static const char *const s_tessera_seal[] = {"deps/base/includes/codecs/obsignatio/obsignatio_hash.cu",
@@ -269,7 +277,7 @@ static const char *const s_sass_listing_seeds[] = {"src/cu/transpiler/vendor_bin
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",
                                                    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/seed.c",
-                                                   "deps/base/includes/text/parsers/line_read.c",
+                                                   "deps/export/includes/text/parsers/line_read.c",
                                                    EMBED_NULL};
 
 static const char *const s_krs_write[] = {"includes/file_defs/krs/krs_write.c", "includes/file_defs/krs/krs_write/*.c",
@@ -286,52 +294,56 @@ static const char *const s_member_c[] = {"deps/base/includes/file_defs/qry/write
                                          "deps/base/includes/platform/posix/posix_qry_run.c",
                                          "deps/base/includes/file_defs/qry/qry_read.c",
                                          "deps/base/includes/file_defs/ksg/ksg_seal.c",
-                                         "deps/base/includes/file_defs/ksg/ksg_writing.c",
+                                         "deps/export/includes/base/whole_file/whole_file.c",
                                          EMBED_NULL};
 
 // The regular expressions that the table's tools read their texts by (table_regexp.h). The tools take their cells from
 // table_regexp_cells.c. The CLI has regexp_cells.c for its own pool, and that file is not in this list
-static const char *const s_regexp_c[] = {"deps/base/includes/text/regexp/regexp_atoms.c",
-                                         "deps/base/includes/text/regexp/regexp_characters.c",
-                                         "deps/base/includes/text/regexp/regexp_match.c",
-                                         "deps/base/includes/text/regexp/regexp_names.c",
-                                         "deps/base/includes/text/regexp/regexp_read.c",
-                                         "deps/base/includes/text/regexp/regexp_walk.c",
+static const char *const s_regexp_c[] = {"deps/export/includes/text/regexp/regexp_atoms.c",
+                                         "deps/export/includes/text/regexp/regexp_characters.c",
+                                         "deps/export/includes/text/regexp/regexp_match.c",
+                                         "deps/export/includes/text/regexp/regexp_names.c",
+                                         "deps/export/includes/text/regexp/regexp_read.c",
+                                         "deps/export/includes/text/regexp/regexp_walk.c",
                                          "src/cu/transpiler/lstar/protocol/table/table_regexp_cells.c",
                                          EMBED_NULL};
 
 static const char *const s_klq_write[] = {"includes/file_defs/klq/klq_write/klq_write.cu", EMBED_NULL};
 
-static const char *const s_klq_includes[] = {"src/cu/engine", "src/cu/transpiler/rmc",
-                                             "deps/base/includes/text/parsers", "src/cu/transpiler/lstar/protocol",
+static const char *const s_klq_includes[] = {"src/cu/engine",
+                                             "src/cu/transpiler/rmc",
+                                             "deps/export/includes/text/parsers",
+                                             "deps/base/includes/text/parsers",
+                                             "src/cu/transpiler/lstar/protocol",
                                              EMBED_NULL};
 
 static const char *const s_klq_write_headers[] = {"src/cu/transpiler/lstar/protocol",
                                                   "src/cu/transpiler/lstar/protocol/table", EMBED_NULL};
 
-static const char *const s_klq_identity_c[] = {"src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
-                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
-                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
-                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",
-                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
-                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/schedule.c",
-                                               "src/cu/transpiler/lstar/protocol/overseer/*.c",
-                                               "src/cu/transpiler/lstar/protocol/gate/chain_build.c",
-                                               "src/cu/transpiler/lstar/protocol/gate/descent_placed.c",
-                                               "includes/compute/instrument/orior/orior_core.c",
-                                               "includes/compute/instrument/orior/orior_field.c",
-                                               "includes/compute/instrument/orior/orior_steer.c",
-                                               "includes/compute/instrument/orior/orior_steer_count.c",
-                                               "includes/compute/instrument/orior/orior_steer_plan.c",
-                                               "includes/compute/instrument/orior/scan.c",
-                                               "deps/base/includes/base/exact_types/integers/exact_integer_add.c",
-                                               "deps/base/includes/base/exact_types/integers/exact_integer_limbs.c",
-                                               "deps/base/includes/base/exact_types/integers/exact_integer_multiply.c",
-                                               "deps/base/includes/base/exact_types/integers/exact_integer_divide.c",
-                                               "deps/base/includes/base/exact_types/integers/exact_integer_gcd.c",
-                                               "deps/base/includes/base/exact_types/integers/exact_integer_decimal.c",
-                                               "deps/base/includes/base/exact_types/integers/exact_integer_hash.c",
-                                               EMBED_NULL};
+static const char *const s_klq_identity_c[] = {
+    "src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
+    "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
+    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
+    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",
+    "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
+    "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/schedule.c",
+    "src/cu/transpiler/lstar/protocol/overseer/*.c",
+    "src/cu/transpiler/lstar/protocol/gate/chain_build.c",
+    "src/cu/transpiler/lstar/protocol/gate/descent_placed.c",
+    "includes/compute/instrument/orior/orior_core.c",
+    "includes/compute/instrument/orior/orior_field.c",
+    "includes/compute/instrument/orior/orior_steer.c",
+    "includes/compute/instrument/orior/orior_steer_count.c",
+    "includes/compute/instrument/orior/orior_steer_plan.c",
+    "includes/compute/instrument/orior/scan.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_add.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_limbs.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_multiply.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_divide.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_gcd.c",
+    "deps/base/includes/base/exact_types/integers/exact_integer_decimal.c",
+    "deps/base/includes/base/exact_types/integers/exact_integer_hash.c",
+    EMBED_NULL};
 
 static const char *const s_klq_identity_cxx[] = {"src/cu/transpiler/lstar/protocol/table/klq_identity.cu",
                                                  "src/cu/transpiler/lstar/protocol/table/identity/*.cu",
@@ -339,10 +351,12 @@ static const char *const s_klq_identity_cxx[] = {"src/cu/transpiler/lstar/protoc
 
 static const char *const s_klq_identity_includes[] = {"src/cu/engine",
                                                       "src/cu/transpiler/rmc",
+                                                      "deps/export/includes/text/parsers",
                                                       "deps/base/includes/text/parsers",
                                                       "src/cu/transpiler/lstar/protocol",
                                                       "src/cu/transpiler/lstar/protocol/table",
                                                       "includes/compute/instrument/orior",
+                                                      "deps/export/includes/base/exact_types/integers",
                                                       "deps/base/includes/base/exact_types/integers",
                                                       EMBED_NULL};
 
@@ -353,20 +367,20 @@ static const char *const s_klq_decoder_cxx[] = {"src/cu/transpiler/lstar/protoco
                                                 "src/cu/transpiler/lstar/protocol/table/decoder/*.cu",
                                                 "includes/file_defs/klq/query_trace.cu", EMBED_NULL};
 
-static const char *const s_klq_decoder_includes[] = {"src/cu/transpiler/lstar/protocol/table",
-                                                     "deps/base/includes/text/parsers",
-                                                     "src/cu/transpiler/lstar/protocol", EMBED_NULL};
+static const char *const s_klq_decoder_includes[] = {
+    "src/cu/transpiler/lstar/protocol/table", "deps/export/includes/text/parsers", "deps/base/includes/text/parsers",
+    "src/cu/transpiler/lstar/protocol", EMBED_NULL};
 
 static const char *const s_tables_funnel[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables/tables_funnel.c",
                                               "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/funnel.c",
-                                              "deps/base/includes/text/parsers/line_read.c", EMBED_NULL};
+                                              "deps/export/includes/text/parsers/line_read.c", EMBED_NULL};
 
 static const char *const s_tables_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables/tables_read.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/choices.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_print.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
-                                            "deps/base/includes/text/parsers/line_read.c",
+                                            "deps/export/includes/text/parsers/line_read.c",
                                             EMBED_NULL};
 
 static const char *const s_tables_read_headers[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables",
@@ -386,11 +400,11 @@ static const char *const s_stick_engine_c[] = {
     "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c",
     "src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c",
     "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_class.c",
-    "deps/base/includes/base/exact_types/integers/exact_integer_add.c",
-    "deps/base/includes/base/exact_types/integers/exact_integer_limbs.c",
-    "deps/base/includes/base/exact_types/integers/exact_integer_multiply.c",
-    "deps/base/includes/base/exact_types/integers/exact_integer_divide.c",
-    "deps/base/includes/base/exact_types/integers/exact_integer_gcd.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_add.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_limbs.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_multiply.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_divide.c",
+    "deps/export/includes/base/exact_types/integers/exact_integer_gcd.c",
     "deps/base/includes/base/exact_types/integers/exact_integer_decimal.c",
     "deps/base/includes/base/exact_types/integers/exact_integer_hash.c",
     EMBED_NULL};
@@ -409,9 +423,11 @@ static const char *const s_stick_engine_includes[] = {"src/cu/engine",
                                                       "deps/base/includes/codecs/crc",
                                                       "src/cu/engine/analysis/cycle",
                                                       "src/cu/transpiler/rmc",
+                                                      "deps/export/includes/text/parsers",
                                                       "deps/base/includes/text/parsers",
                                                       "src/cu/engine/analysis/keymath",
                                                       "src/cu/engine/analysis/key_schedule",
+                                                      "deps/export/includes/base/exact_types/integers",
                                                       "deps/base/includes/base/exact_types/integers",
                                                       "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding",
                                                       "utils/test/src/cu/engine/analysis/cycle",

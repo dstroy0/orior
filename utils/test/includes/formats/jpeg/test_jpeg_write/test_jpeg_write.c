@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_jpeg_write.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/formats/jpeg/jpeg_write.c
+// deps/export/includes/formats/jpeg/jpeg_write.c
 // The read of jpeg.h gives the pixels of each file back. That read has a photograph of another writer in its own suite
 #include "formats/jpeg/jpeg.h"
 #include "formats/jpeg/jpeg_write.h"

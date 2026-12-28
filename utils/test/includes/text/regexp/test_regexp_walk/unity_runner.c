@@ -345,7 +345,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_runaway_pattern_gives_up, "test_a_runaway_pattern_gives_up", 520);
   run_test(test_a_repeat_has_the_characters_that_its_rest_can_start_with, "test_a_repeat_has_the_characters_that_its_rest_can_start_with", 534);
   run_test(test_a_match_that_skips_the_lengths_of_a_repeat_is_the_match_of_a_walk_of_each, "test_a_match_that_skips_the_lengths_of_a_repeat_is_the_match_of_a_walk_of_each", 562);
-  run_test(test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way, "test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way", 633);
+  run_test(test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way, "test_a_patterns_first_characters_are_read_at_its_root_and_a_plain_run_takes_the_text_one_way", 634);
 
   return UNITY_END();
 }

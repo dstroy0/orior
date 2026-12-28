@@ -7,6 +7,7 @@
 #include "frame_walk.h"
 #include "identity_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 int frame_kernel_read(const unsigned char **code, unsigned int *places, unsigned int *registers)
 {

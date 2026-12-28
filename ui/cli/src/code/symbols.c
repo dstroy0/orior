@@ -7,21 +7,21 @@
 //
 // The code walks the files of each mount beside the tree as the tree's own, by their mounts' names
 #include "../../../../includes/develop/code/symbols.h"
+#include "../builds/compile_db.h"
+#include "../editor/files.h"
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/job_ring/job_ring.h"
 #include "base/job_ring/job_workers.h"
 #include "base/pool/pool.h"
 #include "base/sort/sort.h"
 #include "base/system_calls/command_line_base.h"
+#include "symbols_internal.h"
+#include "symbols_tree.h"
 #include "text/edits.h"
 #include "text/json_tree/json_tree.h"
 #include "text/messages/messages.h"
 #include "text/sift.h"
 #include "text/text.h"
-#include "../builds/compile_db.h"
-#include "../editor/files.h"
-#include "symbols_internal.h"
-#include "symbols_tree.h"
 
 #include "embed_dispatch_layout.h"
 #include "symbols_branch.h"
@@ -279,11 +279,11 @@ static int cli_branch_walk(const SymbolsCtx *args)
     const int mapped = (args->walk->file_bytes != EMBED_NULL) &&
                        EMBED_CALL(path_from_internal.file_read_at, PathFromCtx, .path = full, .from = 0ULL,
                                   .bytes_bytes = args->walk->file_bytes, .count_u64 = size, .got = &mapped_size);
-    const unsigned long long read = mapped ? mapped_size : QRY_MEMBER_UNREAD;
+    const unsigned long long read = mapped ? mapped_size : PLATFORM_UNREAD;
     args->walk->read_count = 0u;
     args->walk->read_used = 0u;
     args->walk->types = 0u;
-    if (read != QRY_MEMBER_UNREAD)
+    if (read != PLATFORM_UNREAD)
     {
         memor.set(&(MemoriaCfg){.dst = args->walk->file_bytes + read, .val = 0, .bytes = FILE_SLACK});
         // the code reads the file's bytes as its text
@@ -295,7 +295,7 @@ static int cli_branch_walk(const SymbolsCtx *args)
     {
         return 0;
     }
-    if (read != QRY_MEMBER_UNREAD)
+    if (read != PLATFORM_UNREAD)
     {
         EMBED_CALL(cli_branch_join, SymbolsCtx, .walk_read = args->walk, .path = path, .written = stamp);
     }

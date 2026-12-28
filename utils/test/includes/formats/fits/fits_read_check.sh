@@ -16,8 +16,8 @@ cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINU
     "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/fits_read_check" "$HERE/fits_read_check.c" "$TOP/deps/base/includes/formats/fits/fits.c" \
     "$TOP/deps/base/includes/formats/fits/fits_tiles.c" "$TOP/deps/base/includes/codecs/rice/rice.c" "$TOP/deps/base/includes/codecs/plio/plio.c" \
     "$TOP/deps/base/includes/codecs/hcompress/hcompress.c" \
-    "$TOP/deps/base/includes/codecs/inflate/inflate_blocks.c" "$TOP/deps/base/includes/codecs/inflate/inflate_huffman.c" \
-    "$TOP/deps/base/includes/codecs/zip/zip_crc.c" \
+    "$TOP/deps/export/includes/codecs/inflate/inflate_blocks.c" "$TOP/deps/export/includes/codecs/inflate/inflate_huffman.c" \
+    "$TOP/deps/export/includes/codecs/zip/zip_crc.c" \
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" ||
     { echo "  build failed: fits_read_check did not compile"; exit 2; }
 "$OUT/fits_read_check" "$OUT/files"

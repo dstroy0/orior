@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_sort.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/base/sort/sort.c
+// deps/export/includes/base/sort/sort.c
 //
 // Its cases come from the first suite test_sort.
 //

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_root.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/root.c
+// deps/export/includes/program/machine/root.c
 //
 // Its cases come from the first suite test_root.
 //
@@ -24,8 +24,8 @@ static char s_error[1024];
 static void assert_reads(const char *required, const char *path)
 {
     char text[256];
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)text, EMBED_SIZEOF(text));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     CLI_TEST_ASSERT_TEXT(required, text, size);
 }
 

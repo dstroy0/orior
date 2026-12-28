@@ -55,7 +55,7 @@ COVERAGE = "-coverage"
 # `ui/cli/build.sh window-library` builds it
 WINDOW_SUITES = os.path.join(SUITES_FOUND, "ui", "gui")
 # the includes of orior and of each dep, from which an include names a header
-INCLUDES_TOPS = ("includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
+INCLUDES_TOPS = ("includes", "deps/export/includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
 # The window block's parts of the program's own, as WINDOW_WORDS in ui/cli/build.sh gives them. Every suite takes them,
 # as the library does. Thus a suite sees the block that the library has
 WINDOW_WORDS = ["-DBLOCK_PARTS_OWN(part_)=part_(THEME_IMAGE,1u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)"]
@@ -165,7 +165,7 @@ def window_suite(root, suite_dir):
 
 
 def link_words(root):
-    """The thin LTO link flags matching deps/base/includes/program/build_parts/lto_words.sh. The library is bitcode, and a suite links it through lld."""
+    """The thin LTO link flags matching deps/export/includes/program/build_parts/lto_words.sh. The library is bitcode, and a suite links it through lld."""
     cache = os.path.join(root, "build", "lto_cache").replace("\\", "/")
     os.makedirs(cache, exist_ok=True)
     words = ["-flto=thin"]

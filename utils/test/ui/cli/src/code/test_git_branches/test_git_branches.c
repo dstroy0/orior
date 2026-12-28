@@ -56,8 +56,8 @@ static const char *file_read(const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out) - 1u);
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out) - 1u);
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     s_out[size] = '\0';
     return s_out;
 }
@@ -266,8 +266,8 @@ void test_a_stash_applied_restores_its_changes_and_new_files_and_stays(void)
     TEST_ASSERT_TRUE(stash_acted("apply", "stash@{0}", ""));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = git_history_s_root, .relative = "a.txt", .joined = path);
     const unsigned long long size =
-        qry_member_file_read(path, (unsigned char *)git_history_s_out, EMBED_SIZEOF(git_history_s_out) - 1u);
-    CLI_TEST_ASSERT_TEXT("changed\n", git_history_s_out, (size != QRY_MEMBER_UNREAD) ? size : 0ULL);
+        platform_file_sized_read(path, (unsigned char *)git_history_s_out, EMBED_SIZEOF(git_history_s_out) - 1u);
+    CLI_TEST_ASSERT_TEXT("changed\n", git_history_s_out, (size != PLATFORM_UNREAD) ? size : 0ULL);
     TEST_ASSERT_TRUE(file_there(git_history_s_root, "b.txt"));
     stashes_read();
     TEST_ASSERT_EQUAL_UINT(1u, s_stashes.count);

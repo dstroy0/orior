@@ -11,6 +11,7 @@ PEAKS="$TOP/cell_tracking/src/peaks"
 SCAN="$TOP/cell_tracking/src/scan"
 SHIFT="$ENGINE/analysis/shift_agreement"
 SHIFT_CU="$ENGINE/../../cu/engine/analysis/shift_agreement"
+NO_ROUNDING_EXPORT="$ENGINE/../../../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$ENGINE/../../../deps/base/includes/base/exact_types/integers"
 source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
@@ -43,7 +44,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$ENGINE" -I "$PEAKS" -I "$SCAN" -I "$SHIFT" -I "$SHIFT_CU" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}"
+INCLUDES=(-I "$ENGINE" -I "$PEAKS" -I "$SCAN" -I "$SHIFT" -I "$SHIFT_CU" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}"
           "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of

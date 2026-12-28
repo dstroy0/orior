@@ -19,7 +19,7 @@ mkdir -p "$OUT"
 
 cc "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" \
     -o "$OUT/word_web_corpus_check" "$HERE/word_web_corpus_check.c" "$TOP/includes/compute/instrument/word_web/word_web_corpus.c" \
-    "$TOP/deps/base/includes/text/utf8/utf8.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+    "$TOP/deps/export/includes/text/utf8/utf8.c" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 
 passed=0
 failed=0

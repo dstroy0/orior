@@ -4,9 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/programs/executables_compare.c
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "embed_types.h"
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/pool/pool.h"
+#include "embed_types.h"
 #include "includes/develop/executables/executables_internal.h"
 #include "includes/develop/toolchains/toolchains.h"
 #include "text/messages/messages.h"
@@ -209,7 +209,7 @@ void test_the_first_build_of_a_commit_is_kept_for_the_next(void)
     compared("executable/Cargo.toml:app", file);
     TEST_ASSERT_EQUAL_STRING("", s_printed);
     path_of(TEST_KEPT "/app", kept);
-    const unsigned long long size = qry_member_file_read(kept, (unsigned char *)read, EMBED_SIZEOF(read) - 1u);
+    const unsigned long long size = platform_file_sized_read(kept, (unsigned char *)read, EMBED_SIZEOF(read) - 1u);
     read[size] = '\0';
     TEST_ASSERT_EQUAL_STRING("program", read);
 }

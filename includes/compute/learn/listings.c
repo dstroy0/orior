@@ -7,6 +7,7 @@
 // The call files the listing of each code beside it as `<number>.dis`. The codes stay in the run until the run ends.
 // Thus the call reads the run, and never the disk
 #include "base/system_calls/query_loops.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "text/messages/messages.h"
 #include "text/text.h"
 

@@ -714,7 +714,7 @@ void test_format_writes_a_file_that_changes_and_names_it(void)
     const char *const words[1] = {file};
     TEST_ASSERT_EQUAL_INT(0, command_line_format_files(&(CommandLineWordsCountCtx){.words = words, .count = 1u}));
     CLI_TEST_ASSERT_CONTAINS("a.c", s_out_text);
-    const unsigned long long size = qry_member_file_read(file, (unsigned char *)read, EMBED_SIZEOF(read) - 1u);
+    const unsigned long long size = platform_file_sized_read(file, (unsigned char *)read, EMBED_SIZEOF(read) - 1u);
     read[size] = '\0';
     TEST_ASSERT_EQUAL_STRING("int x;\n", read);
 }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_net.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/net.c
+// deps/export/includes/program/machine/net.c
 //
 // Its cases come from the first suite test_net.
 //
@@ -86,10 +86,8 @@ void test_folders_and_files_on_this_machine_are_paths(void)
 
 void test_remote_addresses_are_not_paths(void)
 {
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(net_address.path, NetAddressCfg, .address = "git@github.com:dstroy0/orior.git"));
-    TEST_ASSERT_FALSE(
-        EMBED_CALL(net_address.path, NetAddressCfg, .address = "https://github.com/dstroy0/orior"));
+    TEST_ASSERT_FALSE(EMBED_CALL(net_address.path, NetAddressCfg, .address = "git@github.com:dstroy0/orior.git"));
+    TEST_ASSERT_FALSE(EMBED_CALL(net_address.path, NetAddressCfg, .address = "https://github.com/dstroy0/orior"));
 }
 
 void test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again(void)

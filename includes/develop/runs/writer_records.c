@@ -4,6 +4,8 @@
 // from the .qry after. Also every record of a name joined, and the file at a path as the run stores it. Last, the
 // latest record of names carried from a finished .qry into this run
 #include "base/system_calls/query_internal.h"
+#include "file_defs/qry/qry_read.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "text/messages/messages.h"
 #include "text/text.h"
 
@@ -76,7 +78,7 @@ int query_writer_read(const QueryCountNameCtx *args)
         const unsigned long long capacity = args->joined->capacity - args->joined->at;
         const unsigned long long gathered =
             qry_member_gathered(args->name, (unsigned char *)(args->joined->out + args->joined->at), capacity);
-        if ((gathered == QRY_MEMBER_UNREAD) || (gathered == 0ULL))
+        if ((gathered == PLATFORM_UNREAD) || (gathered == 0ULL))
         {
             return 0;
         }
@@ -137,7 +139,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
                 return EMBED_NULL;
             }
             const unsigned long long gathered = qry_member_gathered(args->name, (unsigned char *)joined, named);
-            if (gathered != QRY_MEMBER_UNREAD)
+            if (gathered != PLATFORM_UNREAD)
             {
                 joined[gathered] = '\0';
                 *size = gathered;

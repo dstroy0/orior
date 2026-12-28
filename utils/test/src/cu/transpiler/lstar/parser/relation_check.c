@@ -99,13 +99,14 @@
 //              short of a place of its tuple is void. A question of a wide form reads the wide kernel.
 //
 //     relation_check <the part's .khw>
-#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
 // the source of the program itself, whose main has a name of its own here
 #define program_main khw_learn_main
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn.c"
+#include "file_defs/qry/writer/qry_member.h"
 #undef program_main
 
 static unsigned int s_checks = 0u;

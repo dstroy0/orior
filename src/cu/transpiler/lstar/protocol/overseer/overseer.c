@@ -10,6 +10,7 @@
 #include "text/parsers/who.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 #include "verba_scribo/verba_scribo.h"
@@ -166,7 +167,7 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
     const unsigned char *const conference = s_conference;
     overseer_round_left();
     const unsigned long long gathered = qry_member_gathered(name, s_conference, EMBED_SIZEOF(s_conference));
-    const unsigned long long conference_size = (gathered == QRY_MEMBER_UNREAD) ? 0ULL : gathered;
+    const unsigned long long conference_size = (gathered == PLATFORM_UNREAD) ? 0ULL : gathered;
     // a question that no party called a conference of, one answered as blocked or halted by the line, goes to no one
     if ((run == EMBED_NULL) || (conference_size == 0ULL))
     {
@@ -181,7 +182,7 @@ int overseer_convened(const QryShared *run, const char *identity, int other_way_
     if (qry_member_panicked() != 0ULL)
     {
         const unsigned long long call_size = qry_member_gathered(QRY_PANIC_CALL, s_call, EMBED_SIZEOF(s_call));
-        if (call_size != QRY_MEMBER_UNREAD)
+        if (call_size != PLATFORM_UNREAD)
         {
             overseer_accounts_read(tally, s_call, call_size, conference, conference_size, question);
         }
@@ -373,7 +374,7 @@ static int overseer_admitted(const QryShared *run, const char *identity, const c
     const unsigned long long gathered = (overseer_round_conference(name, &kept_size) != EMBED_NULL)
                                             ? kept_size
                                             : qry_member_gathered(name, s_conference, EMBED_SIZEOF(s_conference));
-    const unsigned long long conference_size = (gathered == QRY_MEMBER_UNREAD) ? 0ULL : gathered;
+    const unsigned long long conference_size = (gathered == PLATFORM_UNREAD) ? 0ULL : gathered;
     if ((run == EMBED_NULL) || (conference_size == 0ULL))
     {
         return 0;

@@ -18,6 +18,8 @@
 #include "base/pool/pool.h"
 #include "base/system_calls/command_line_base.h"
 #include "embed_dispatch_layout.h"
+#include "file_defs/qry/qry_read.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 typedef struct CliQryPathCfg CliQryPathCfg;
 typedef struct CliQryPathNameCfg CliQryPathNameCfg;

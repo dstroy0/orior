@@ -125,7 +125,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_other_hosts_are_not_local, "test_other_hosts_are_not_local", 69);
   run_test(test_folders_and_files_on_this_machine_are_paths, "test_folders_and_files_on_this_machine_are_paths", 75);
   run_test(test_remote_addresses_are_not_paths, "test_remote_addresses_are_not_paths", 87);
-  run_test(test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again, "test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again", 95);
+  run_test(test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again, "test_impero_is_blocked_from_the_network_as_the_window_sets_it_and_let_on_again", 93);
 
   return UNITY_END();
 }

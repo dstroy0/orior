@@ -4,12 +4,12 @@
 // accepted, and the programs and the license texts copied. Also each name put on the PATH where no other program has
 // it, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform file,
 // windows_install.c and posix_install.c
-#include "program/machine/state.h"
-#include "text/messages/messages.h"
-#include "text/text.h"
 #include "../toolchains/toolchains.h"
 #include "../toolchains/toolchains_internal.h"
 #include "install_internal.h"
+#include "program/machine/state.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // the max bytes of a license text displayed, of the record read, and of a text the install builds to say
 #define INSTALL_LICENSE_BYTES (1u << 18u)
@@ -17,8 +17,7 @@
 #define INSTALL_LINE_BYTES (PATH_MAX_LEN * 3u)
 
 // the license the programs come under, said where no LICENSE is beside them
-#define INSTALL_LICENSE_LINE                                                                                           \
-    "AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational"
+#define INSTALL_LICENSE_LINE "AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational"
 
 static char s_license[INSTALL_LICENSE_BYTES];
 static char s_record[INSTALL_RECORD_BYTES];
@@ -246,10 +245,10 @@ EMBED_INLINE int install_license(const InstallCtx *args)
     VerbaLinea line = {path, EMBED_SIZEOF(path), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &line, .folder = args->folder, .name = "LICENSE");
     const unsigned long long size =
-        qry_member_file_read(path, (unsigned char *)s_license, EMBED_SIZEOF(s_license) - 1u);
-    // A read gives at most its room, one byte below the text's, or QRY_MEMBER_UNREAD (qry_member_file_read). The test
+        platform_file_sized_read(path, (unsigned char *)s_license, EMBED_SIZEOF(s_license) - 1u);
+    // A read gives at most its room, one byte below the text's, or PLATFORM_UNREAD (qry_member_file_read). The test
     // of the room never fails, and the coverage report drops it
-    if ((size != QRY_MEMBER_UNREAD) && (size != 0ULL) &&
+    if ((size != PLATFORM_UNREAD) && (size != 0ULL) &&
         (size < EMBED_SIZEOF(s_license))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         s_license[size] = '\0';
@@ -546,10 +545,10 @@ int install_install_run(const InstallCfg *args)
 EMBED_INLINE unsigned long long install_record_read(const InstallCtx *args)
 {
     const unsigned long long size =
-        qry_member_file_read(args->path, (unsigned char *)s_record, EMBED_SIZEOF(s_record) - 1u);
-    // A read gives at most its room, one byte below the record's, or QRY_MEMBER_UNREAD (qry_member_file_read). The test
+        platform_file_sized_read(args->path, (unsigned char *)s_record, EMBED_SIZEOF(s_record) - 1u);
+    // A read gives at most its room, one byte below the record's, or PLATFORM_UNREAD (qry_member_file_read). The test
     // of the room never passes, and the coverage report drops it
-    if ((size == QRY_MEMBER_UNREAD) || (size == 0ULL) ||
+    if ((size == PLATFORM_UNREAD) || (size == 0ULL) ||
         (size >= EMBED_SIZEOF(s_record))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         return 0ULL;

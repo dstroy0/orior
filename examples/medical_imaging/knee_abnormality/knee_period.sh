@@ -44,6 +44,7 @@ for one in $ARCHES; do
 done
 
 # the exact integer's width, fitted to the engine's widest question as the driver builds fit it
+EXACT_ROOT_EXPORT="$ENGINE/../../../deps/export/includes/base/exact_types/integers"
 EXACT_ROOT="$ENGINE/../../../deps/base/includes/base/exact_types/integers"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
 RECORD_LIMBS="$(sed -n 's/^#define ENGINE_RECORD_LIMBS_MAX \([0-9]*\)u.*/\1/p' "$ENGINE"/../../../deps/base/includes/base/exact_types/integers/record/record.h)"
@@ -56,13 +57,13 @@ while [ "$EXACT_LIMBS" -lt "$QUESTION_LIMBS" ]; do
 done
 EXACT_DIGITS=$(( (EXACT_LIMBS * 32 * 1000 - 1) / 3322 ))
 [ "$EXACT_DIGITS" -gt 1024 ] && EXACT_DIGITS=1024
-EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
+EXACT_FLAGS=(-I "$EXACT_ROOT_EXPORT" -I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
 
 MODULES=(../deps/base/includes/formats/stack ../deps/base/includes/file_defs/krep ../deps/base/includes/codecs/kcr ../deps/arto/includes/compute/entry
          cu/engine/analysis/tower
          ../includes/compute/instrument/entropy_history ../includes/compute/instrument/noise_detector
          cu/engine/runtime/schedule cu/engine/analysis/keymath cu/engine/analysis/key_schedule
-         cu/engine/analysis/cycle cu/transpiler/rmc ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
+         cu/engine/analysis/cycle cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys
          cu/engine/analysis/unit_sweep ../deps/base/includes/codecs/obsignatio cu/engine/analysis/residual
          cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
@@ -72,9 +73,9 @@ MODULES=(../deps/base/includes/formats/stack ../deps/base/includes/file_defs/kre
          cu/engine/nbody/contact_side cu/engine/nbody/box_history cu/engine/nbody/heaviest_matching
          ../deps/base/includes/base/exact_types/integerfloats/double_fields ../deps/base/includes/base/exact_types/integerfloats/decimal_double
          ../deps/arto/includes/compute/period cu/engine/analysis/period ../deps/base/includes/base/exact_types/integers/exact_record)
-INGEST=(../deps/base/includes/formats/cfg_json ../deps/base/includes/formats/zarr ../deps/base/includes/codecs/zstd ../deps/base/includes/codecs/inflate
-        ../deps/base/includes/codecs/deflate ../deps/base/includes/codecs/lz4 ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc
-        ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg
+INGEST=(../deps/export/includes/formats/cfg_json ../deps/base/includes/formats/zarr ../deps/export/includes/codecs/zstd ../deps/base/includes/codecs/zstd ../deps/export/includes/codecs/inflate
+        ../deps/export/includes/codecs/deflate ../deps/base/includes/codecs/lz4 ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc
+        ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/export/includes/codecs/zip ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg
         ../deps/base/includes/formats/npy ../deps/base/includes/formats/nrrd ../deps/base/includes/formats/nifti
         ../deps/base/includes/formats/parquet ../deps/base/includes/formats/fits
         ../deps/base/includes/codecs/rice ../deps/base/includes/codecs/plio ../deps/base/includes/codecs/hcompress)
@@ -114,7 +115,7 @@ done
 PORTABLE_SOURCES+=("$ENGINE/../../../deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/instrument/entropy_history/entropy_history.c")
 PORTABLE_SOURCES+=("$ENGINE/../../../deps/arto/includes/compute/period/period.c")
-PORTABLE_SOURCES+=("$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/base/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
+PORTABLE_SOURCES+=("$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/export/includes/base/whole_file/whole_file.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/deps/base/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
@@ -132,7 +133,7 @@ exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 shared_objects_built PORTABLE_WORDS "${PORTABLE_SOURCES[@]}" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
-shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
+shared_objects_built EXACT_WORDS "$EXACT_ROOT_EXPORT"/exact_integer_{add,limbs,multiply,divide,gcd}.c "$EXACT_ROOT"/exact_integer_{decimal,hash,line}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 # every load, draw and read is a job on the device's tessera daemon, built beside the binary
 tessera_build "${LINEA_OBJECTS[@]}" || exit 1

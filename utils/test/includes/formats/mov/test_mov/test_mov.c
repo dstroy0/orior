@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_mov.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/formats/mov/mov.c
+// deps/export/includes/formats/mov/mov.c
 // The suite writes whole files and finds their atoms by the sizes that they give. The files stay after the run, for
 // another reader
 #include "endian/endian.h"

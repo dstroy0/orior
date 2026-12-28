@@ -16,6 +16,7 @@
 // where it could not pass the record because the writer of no run was active. It is 2 where the words are not these
 #include "kqr_record.h"
 
+#include "file_defs/qry/writer/qry_member.h"
 #include "text/parsers/who.h"
 #include "verba_scribo/verba_scribo.h"
 

@@ -10,13 +10,14 @@ TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$TEST/../../../../../../../.." && pwd)"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
 CODEGEN_CU="$TOP/src/cu/transpiler/rmc"
+CODEGEN_CU_2_EXPORT="$TOP/deps/export/includes/text/parsers"
 CODEGEN_CU_2="$TOP/deps/base/includes/text/parsers"
 source "$TOP/utils/maint/engine/build_stamp.sh"
 source "$TOP/ui/cli/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 build_stamp concept_product_test
 
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$CODEGEN" -I "$CODEGEN_CU" -I "$CODEGEN_CU_2" -I "$TOP/src/cu/transpiler/lstar/protocol/table" "${FILE_DEFS_MMGR_FLAGS[@]}")
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$CODEGEN" -I "$CODEGEN_CU" -I "$CODEGEN_CU_2_EXPORT" -I "$CODEGEN_CU_2" -I "$TOP/src/cu/transpiler/lstar/protocol/table" "${FILE_DEFS_MMGR_FLAGS[@]}")
 BINARY="$OUT/concept_product_test"
 rm -f "$BINARY"
 OBJECTS=()
@@ -29,7 +30,7 @@ for source in "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_P
     [ -f "$object" ] || { echo "  build failed: $(basename "$source") did not compile"; exit 1; }
     OBJECTS+=("$object")
 done
-for source in "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/../../file_defs/krs/ruleset_flat/*.cu "$TEST/concept_product_test.cu"; do
+for source in "$CODEGEN_CU"/*.cu "$TOP/includes/file_defs/krs/ruleset_flat"/*.cu "$TEST/concept_product_test.cu"; do
     case "$(basename "$source")" in
         asm_printer_*.cu|codegen*.cu) continue ;;
     esac

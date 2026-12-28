@@ -4,6 +4,7 @@
 // the chains written
 #include "platform/platform.h"
 #include "identity_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // the names a window gives its registers, literals and targets: each key with its class and its count. The first keys
 // lie in the caller's own room, and the rest in a cell of the temporary tier

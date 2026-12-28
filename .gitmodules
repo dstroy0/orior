@@ -22,3 +22,7 @@
 	path = deps/tessera
 	url = https://github.com/dstroy0/tessera.git
 	branch = main
+[submodule "deps/export"]
+	path = deps/export
+	url = https://github.com/dstroy0/export.git
+	branch = main

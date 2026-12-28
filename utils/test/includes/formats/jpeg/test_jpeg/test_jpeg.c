@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_jpeg.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/formats/jpeg/jpeg.c
+// deps/export/includes/formats/jpeg/jpeg.c
 // The suite writes its own files from blocks of coefficients. Each Huffman code is nine bits that hold the symbol, thus
 // a code is the symbol itself. One writer gives the baseline form, and one gives the progressive form
 #include "formats/jpeg/jpeg.h"

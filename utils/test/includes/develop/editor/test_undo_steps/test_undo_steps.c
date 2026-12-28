@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_undo_steps.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/text/document/undo_steps.c
+// deps/export/includes/text/document/undo_steps.c
 //
 // The caller here has no view. Its edits are lines, and its write puts what an undo or a redo gives on a line of text
+#include "memoria_operor/memoria_operor.h"
 #include "platform/owners.h"
 #include "text/document/undo_steps.h"
-#include "memoria_operor/memoria_operor.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // a record with a member of the caller after the step

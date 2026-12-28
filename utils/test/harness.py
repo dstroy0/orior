@@ -26,10 +26,10 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
                                           build/tessera_host
                                           (harness_build.py).
 
-    `harness.py arith prove | match`      the Lean theory of deps/base/includes/base/arith built, and its model compared with the C
+    `harness.py arith prove | match`      the Lean theory of deps/export/includes/base/arith built, and its model compared with the C
                                           bit for bit (harness_arith.py).
 
-    `harness.py exact_types prove`        the Lean theory of deps/base/includes/base/exact_types built (harness_exact_types.py).
+    `harness.py exact_types prove`        the Lean theory of deps/export/includes/base/exact_types deps/base/includes/base/exact_types built (harness_exact_types.py).
 
     `harness.py cli build | test | coverage`  the CLI built, its Unity suites run, and their coverage merged (harness_cli.py).
     `harness.py cli run -- WORD...`       one command of the CLI as built (harness_cli.py).

@@ -249,7 +249,7 @@ static unsigned long long terminal_line_given(const QueryCapacityLineCtx *args)
 {
     if (s_typed == EMBED_NULL)
     {
-        return QRY_MEMBER_UNREAD;
+        return PLATFORM_UNREAD;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->line, .src = s_typed, .cap = args->capacity});
     return CLI_UNITY_LENGTH(s_typed);

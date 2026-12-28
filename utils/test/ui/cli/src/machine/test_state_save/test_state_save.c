@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_state_save.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/state_save.c
+// deps/export/includes/program/machine/state_save.c
 //
 // The saved entries of the window read back as they were, and settings go to settings.json. Each theme has its own
 // file, and a null entry removes it. A save does not go over a stored file with text that does not read. It goes over a
@@ -118,8 +118,8 @@ void test_settings_are_written_to_settings_json(void)
     entries_saved();
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     s_text[size] = '\0';
     CLI_TEST_ASSERT_CONTAINS("\"zoom\": 1.1", s_text);
     CLI_TEST_ASSERT_CONTAINS("\"theme.dark\": \"Night\"", s_text);
@@ -130,8 +130,8 @@ void test_the_windows_own_state_is_not_written_to_settings_json(void)
     entries_saved();
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "settings.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     s_text[size] = '\0';
     CLI_TEST_ASSERT_NOT_CONTAINS("panes", s_text);
 }
@@ -206,6 +206,6 @@ void test_a_refused_save_leaves_the_stored_file_unchanged(void)
                      .length = EMBED_SIZEOF(s_late) - 1u, .err_msg = &err_msg);
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "state.json", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text) - 1u);
     CLI_TEST_ASSERT_TEXT("not an object of entries", s_text, size);
 }

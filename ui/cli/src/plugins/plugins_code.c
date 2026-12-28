@@ -135,9 +135,9 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
         ((args->out != EMBED_NULL) && mmgr_line_ok(args->out)) ? (args->out->capacity - args->out->at) : 0ULL;
     const int found = sized && (capacity > file_size);
     const unsigned long long size =
-        found ? qry_member_file_read(file, (unsigned char *)(args->out->out + args->out->at), capacity)
-              : QRY_MEMBER_UNREAD;
-    if (size == QRY_MEMBER_UNREAD)
+        found ? platform_file_sized_read(file, (unsigned char *)(args->out->out + args->out->at), capacity)
+              : PLATFORM_UNREAD;
+    if (size == PLATFORM_UNREAD)
     {
         command_line_message_put(&(MessageCfg){.id = "devcontainer-plan.cannot-read",
                                                .out = args->err_msg,

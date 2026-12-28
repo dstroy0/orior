@@ -5,18 +5,18 @@
 // tool plugin for its language, with what it found and its verdict printed, or the whole report as JSON. Last,
 // `imp edit format`: each file formatted in place with its language's formatter. With --check, it names each that would
 // change
-#include "base/pool/pool.h"
-#include "base/system_calls/command_line_base_calls.h"
 #include "../../../../includes/develop/runner/runner.h"
 #include "../../../../includes/develop/toolchains/toolchains.h"
-#include "program/command_line/command_line_internal.h"
-#include "text/json_tree/json_tree.h"
-#include "text/messages/messages.h"
-#include "text/text.h"
 #include "../code/git.h"
 #include "../plugins/validate.h"
 #include "../runs/run_file.h"
 #include "../toolchains/format.h"
+#include "base/pool/pool.h"
+#include "base/system_calls/command_line_base_calls.h"
+#include "program/command_line/command_line_internal.h"
+#include "text/json_tree/json_tree.h"
+#include "text/messages/messages.h"
+#include "text/text.h"
 
 // A command's work state, a cell taken as the command starts and given back as it ends. That is the tree that the call
 // reads a text into, a printed line, a read file, and what the call makes of it
@@ -560,8 +560,8 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
         return NO_CODE;
     }
     const unsigned long long size =
-        qry_member_file_read(file, (unsigned char *)args->work_state->read, EMBED_SIZEOF(args->work_state->read));
-    if ((size == QRY_MEMBER_UNREAD) ||
+        platform_file_sized_read(file, (unsigned char *)args->work_state->read, EMBED_SIZEOF(args->work_state->read));
+    if ((size == PLATFORM_UNREAD) ||
         !EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = args->work_state->read, .size = size))
     {
         EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,

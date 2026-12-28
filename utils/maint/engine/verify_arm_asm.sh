@@ -77,25 +77,26 @@ echo
 echo "  Instruction selection, read off the object file. This grades emission, never behavior."
 echo
 
+ARMS_EXPORT="$ROOT/deps/export/includes/base/exact_types/integers"
 ARMS="$ROOT/deps/base/includes/base/exact_types/integers"
 
 
 # The two arms that also have hardware here. Checked the same way so the grade is comparable, and
 # separately run against portable by bench_exact_arms.
 check "avx2 x86-64" gcc \
-    "-O2 -mavx2 -I$ARMS -DORIOR_EXACT_HAVE_AVX2=1" \
+    "-O2 -mavx2 -I$ARMS_EXPORT -I$ARMS -DORIOR_EXACT_HAVE_AVX2=1" \
     "$ARMS/arm_avx2.c" objdump \
     vpcmpeqd ymm
 
 # AVX-512: no hardware here. Emission is the grade.
 check "avx512 xeon" gcc \
-    "-O2 -mavx512f -mavx512bw -mavx512vl -I$ARMS -DORIOR_EXACT_HAVE_AVX512=1" \
+    "-O2 -mavx512f -mavx512bw -mavx512vl -I$ARMS_EXPORT -I$ARMS -DORIOR_EXACT_HAVE_AVX512=1" \
     "$ARMS/arm_avx512.c" objdump \
     vpcmpeqd zmm
 
 # NEON on aarch64, cross compiled. The Pi runs this arm natively and it is separately run there.
 check "neon aarch64" aarch64-linux-gnu-gcc \
-    "-O2 -I$ARMS -DORIOR_EXACT_HAVE_NEON=1" \
+    "-O2 -I$ARMS_EXPORT -I$ARMS -DORIOR_EXACT_HAVE_NEON=1" \
     "$ARMS/arm_neon.c" aarch64-linux-gnu-objdump \
     cmeq uminv
 
@@ -107,7 +108,7 @@ check "neon aarch64" aarch64-linux-gnu-gcc \
 # caught a wrong expectation and not wrong code, the case it is least likely to be
 # trusted on and the one worth writing down.
 check "sve neoverse" aarch64-linux-gnu-gcc \
-    "-O2 -march=armv8.2-a+sve -I$ARMS -DORIOR_EXACT_HAVE_SVE=1" \
+    "-O2 -march=armv8.2-a+sve -I$ARMS_EXPORT -I$ARMS -DORIOR_EXACT_HAVE_SVE=1" \
     "$ARMS/arm_sve.c" aarch64-linux-gnu-objdump \
     whilelo cmpne ptest ld1w
 
@@ -119,7 +120,7 @@ ENGINE="$ROOT/includes/compute/instrument/orior"
 
 # A scan arm includes orior.h, which includes exact_integer.h. Both directories are on the
 # include path even though a scan arm reads no exact arithmetic.
-SCAN_INC="-I$ENGINE -I$ARMS"
+SCAN_INC="-I$ENGINE -I$ARMS_EXPORT -I$ARMS"
 
 # AVX2 and NEON have hardware here and are run against portable by bench_steer_arms. Graded for
 # emission too. The row is comparable with the arms that have no hardware.

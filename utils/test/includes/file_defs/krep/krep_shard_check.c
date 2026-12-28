@@ -96,7 +96,7 @@ int krep_store_sealed(const char *path)
     return 0;
 }
 
-int ksg_writing_put(void *context, const char *bytes, unsigned long long size)
+int whole_file_put(void *context, const char *bytes, unsigned long long size)
 {
     (void)context;
     (void)bytes;
@@ -104,13 +104,13 @@ int ksg_writing_put(void *context, const char *bytes, unsigned long long size)
     return 0;
 }
 
-KsgWriting *ksg_writing_opened(const char *path)
+WholeFile *whole_file_opened(const char *path)
 {
     (void)path;
     return EMBED_NULL;
 }
 
-int ksg_writing_closed(KsgWriting *writing, int whole)
+int whole_file_closed(WholeFile *writing, int whole)
 {
     (void)writing;
     (void)whole;

@@ -8,6 +8,7 @@ TOP="$(cd "$TEST/../../../../../examples" && pwd)"
 source "$TOP/cell_tracking/maint/build_stamp.sh"
 source "$TOP/cell_tracking/maint/tessera_build.sh"
 PEAKS="$TOP/cell_tracking/src/peaks"
+NO_ROUNDING_EXPORT="$ENGINE/../../../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$ENGINE/../../../deps/base/includes/base/exact_types/integers"
 source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
@@ -40,7 +41,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$PEAKS" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
+INCLUDES=(-I "$ENGINE" -I "$ENGINE/../../cu/engine" -I "$PEAKS" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of
 # MMgr, the cellblock and the device hooks compile as CUDA (exact_types_device_line), and the tessera daemon

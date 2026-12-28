@@ -38,8 +38,8 @@ static void root_of(const char *text, unsigned char *root)
 // the file at `path` holds exactly `text`
 static void assert_file(const char *path, const char *text)
 {
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     CLI_TEST_ASSERT_TEXT(text, s_read, size);
 }
 
@@ -51,8 +51,8 @@ static int seal_holds_root_of(const char *path, const char *text)
     mmgr_line_put(&line, path);
     mmgr_line_put(&line, KSG_SUFFIX);
     (void)mmgr_line_finish(&line);
-    const unsigned long long size = qry_member_file_read(sealed, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(sealed, (unsigned char *)s_read, EMBED_SIZEOF(s_read));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(KSG_SIGNUM_BYTES, size);
     unsigned char root[KSG_SIGNUM_BYTES];
     root_of(text, root);

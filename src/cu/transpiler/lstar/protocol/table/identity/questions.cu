@@ -4,6 +4,7 @@
 // manifest lists
 #include "platform/platform.h"
 #include "identity_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // the operations that transfer control or wait, which cubin_safe.h's rule 2 blocks from the part. No question that
 // holds one goes to the part as written

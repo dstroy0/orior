@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_container.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/base/container/container.c
+// deps/export/includes/base/container/container.c
 //
 // Its cases come from the first suite test_container.
 //
@@ -11,8 +11,8 @@
 // what it starts outside does not. The last two run this program again as the head of a container: setUp sees the
 // variable and the program ends as the head before any case runs
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "embed_types.h"
 #include "base/container/container.h"
+#include "embed_types.h"
 #include "includes/develop/runner/runner.h"
 #include "platform/platform.h"
 #include "program/command_line/command_line.h"

@@ -4,12 +4,13 @@
 // folder of a path
 #include "../../../compute/transpiler/transpiler_precept_value/transpiler_precept_value_calls.h"
 #include "../../../compute/transpiler/transpiler_precepts/transpiler_precepts_calls.h"
-#include "platform/platform.h"
-#include "text/parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "fixed.h"
 #include "krs_write_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
 
 // the parameters the ruleset at `path` names `name` with on its line `form`, `construct`, `nop` or `err`, into
 // `parameter`. The count, 0 where it names none of them

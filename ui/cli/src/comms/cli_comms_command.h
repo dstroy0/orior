@@ -1,16 +1,21 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cli_comms_command.h: the commands of tabvla for the comms layer, which keep no state. Each call reads its values from
-// its arguments alone. The state of the layer is in deps/base/includes/network/comms/comms.c.
+// its arguments alone. The state of the layer is in deps/export/includes/network/comms/comms.c.
 #ifndef COMMS_CLI_COMMS_COMMAND_H
 #define COMMS_CLI_COMMS_COMMAND_H
+#include "../../../../includes/develop/editor/view.h"
+#include "../requests/requests.h"
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/container/container.h"
 #include "base/job_ring/job_ring.h"
 #include "base/pool/pool.h"
 #include "base/rings/rings.h"
 #include "base/system_calls/command_line_base.h"
-#include "../../../../includes/develop/editor/view.h"
+#include "embed_atomic.h"
+#include "embed_dispatch_layout.h"
+#include "embed_ticket_ring.h"
+#include "memoria_anularis/memoria_anularis.h"
 #include "network/comms/comms.h"
 #include "network/comms/comms_internal.h"
 #include "network/comms/interface_internal.h"
@@ -21,11 +26,6 @@
 #include "text/json_tree/json_tree.h"
 #include "text/messages/messages.h"
 #include "text/text.h"
-#include "../requests/requests.h"
-#include "embed_atomic.h"
-#include "embed_dispatch_layout.h"
-#include "embed_ticket_ring.h"
-#include "memoria_anularis/memoria_anularis.h"
 
 // A step of the Comms pane: the tree open, the millisecond of the step, and 1 where the pane shows. `force` lists the
 // channels again where the layer did not move

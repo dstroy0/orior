@@ -34,7 +34,7 @@ needs_found() {
 # checkout does not have a submodule
 needs_submodules_met() {
     local name absent=()
-    for name in mmgr embedded_types base window arto tessera; do
+    for name in mmgr embedded_types export base window arto tessera; do
         [[ -n "$(ls -A "$TOP/deps/$name" 2> /dev/null)" ]] || absent+=("deps/$name")
     done
     if [[ "${#absent[@]}" -eq 0 ]]; then

@@ -67,7 +67,7 @@ for row in $ARCHES; do
 
     if ! nvcc -ccbin "$MSVC_BIN" -O2 -cubin \
         -gencode "arch=compute_${num},code=${arch}" \
-        -I "$ROOT/deps/base/includes/base/exact_types/integers" \
+        -I "$ROOT/deps/export/includes/base/exact_types/integers" -I "$ROOT/deps/base/includes/base/exact_types/integers" \
         -DORIOR_EXACT_HAVE_CUDA=1 \
         -o "$cubin" "$ROOT/deps/base/includes/base/exact_types/integers/arm.cu" >"$WORK/$arch.log" 2>&1; then
         echo "FAILED to compile"

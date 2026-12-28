@@ -272,7 +272,7 @@ def device_folders(source):
     period and tessera that holds a tracked header. An example gets its own folders too."""
     if not (source.endswith(".cu") or source.startswith(("src/cu/", "examples/"))):
         return []
-    tops = ["src/cu/engine", "src/sims/cu", "deps/base/includes/codecs", "deps/base/includes/formats/dicom", "deps/arto/includes/compute/period", "deps/tessera/includes/compute/tessera"]
+    tops = ["src/cu/engine", "src/sims/cu", "deps/export/includes/codecs", "deps/base/includes/codecs", "deps/base/includes/formats/dicom", "deps/arto/includes/compute/period", "deps/tessera/includes/compute/tessera"]
     parts = source.split("/")
     if parts[0] == "examples":
         tops.append("/".join(parts[:3]) if len(parts) > 3 else "/".join(parts[:2]))
@@ -877,9 +877,9 @@ def byte_loop_plain(text):
 
 # The catalogs of the messages. The first is that of the code of includes, which each program joins with its own. Each
 # other has the folders of its program. An empty text is a program with no catalog of its own
-MESSAGES_SHARED = "deps/base/includes/text/messages/catalogs"
+MESSAGES_SHARED = "deps/export/includes/text/messages/catalogs"
 # the includes of orior and of each dep
-INCLUDES_TOPS = ("includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
+INCLUDES_TOPS = ("includes", "deps/export/includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
 MESSAGES_PROGRAMS = (("ui/cli/messages", ("ui/cli", "ui/gui", "ui/query")),)
 # The ID of a command_line_message call, or the expression of the id of a MessageCfg. A choice between two IDs has each of
 # its literals read as an ID

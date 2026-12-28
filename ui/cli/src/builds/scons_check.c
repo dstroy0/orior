@@ -8,11 +8,11 @@
 // The call does not store more imports than CLI_SCONS_IMPORTS. It does not match the names exported past
 // CLI_SCONS_EXPORTS of them, or CLI_SCONS_EXPORTS_TEXT of their bytes. Each call takes its capacities as cells of the
 // cellblock, counted to the checks' own mark, and gives them back before it returns
+#include "../editor/files.h"
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/system_calls/command_line_base_calls.h"
-#include "text/json_tree/json_tree.h"
-#include "../editor/files.h"
 #include "scons_internal.h"
+#include "text/json_tree/json_tree.h"
 
 #include "text/messages/messages.h"
 #include "text/text.h"
@@ -381,10 +381,10 @@ static void check_others_each(const FilesEachCfg *view)
         }
         unsigned char *const text = g_platform_guard->temporary_buf_alloc(bytes + 1ULL, g_scons_work_states_owner);
         const unsigned long long size =
-            (text != EMBED_NULL) ? qry_member_file_read(other, text, bytes) : QRY_MEMBER_UNREAD;
+            (text != EMBED_NULL) ? platform_file_sized_read(other, text, bytes) : PLATFORM_UNREAD;
         SconsFile other_file = {EMBED_NULL, 0ULL, EMBED_NULL};
         unsigned char *const class_of =
-            ((size != QRY_MEMBER_UNREAD) &&
+            ((size != PLATFORM_UNREAD) &&
              EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = (const char *)text, .size = size))
                 ? EMBED_CALL(check_read, SconsCheckCtx, .text = (const char *)text, .size = size,
                              .file_out = &other_file)

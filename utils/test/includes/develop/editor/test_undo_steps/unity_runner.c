@@ -2,9 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "text/document/undo_steps.h"
-#include "platform/owners.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/owners.h"
+#include "text/document/undo_steps.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);

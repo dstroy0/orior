@@ -87,8 +87,8 @@ static unsigned long long body_read(const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_body, EMBED_SIZEOF(s_body));
-    return (size != QRY_MEMBER_UNREAD) ? size : 0ULL;
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_body, EMBED_SIZEOF(s_body));
+    return (size != PLATFORM_UNREAD) ? size : 0ULL;
 }
 
 void setUp(void)

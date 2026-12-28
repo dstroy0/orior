@@ -134,8 +134,8 @@ void test_a_project_has_its_name_substituted_everywhere(void)
     char path[PATH_MAX_LEN];
     char text[64];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_created, .relative = "counter/main.py", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)text, EMBED_SIZEOF(text));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     CLI_TEST_ASSERT_TEXT("\"\"\"counter.\"\"\"\ncounter()\n", text, size);
 }
 
@@ -145,7 +145,7 @@ void test_a_binary_file_copies_unchanged(void)
     char path[PATH_MAX_LEN];
     char text[64];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_created, .relative = "logo.bin", .joined = path);
-    TEST_ASSERT_EQUAL_UINT64(3ULL, qry_member_file_read(path, (unsigned char *)text, EMBED_SIZEOF(text)));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, platform_file_sized_read(path, (unsigned char *)text, EMBED_SIZEOF(text)));
     TEST_ASSERT_EQUAL_MEMORY("\xff\xfe\x00", text, 3u);
 }
 

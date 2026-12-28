@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_utf8.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/text/utf8/utf8.c
+// deps/export/includes/text/utf8/utf8.c
 //
 // The cases of utf8_whole hold it to the syntax of RFC 3629 section 4. They take each lead's second byte at both ends
 // of its range and one past each end. They take a character that the size cuts, and a byte that continues none.

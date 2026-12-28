@@ -348,8 +348,8 @@ void test_a_string_of_thousands_of_characters_runs_to_its_closing_quote(void)
     }
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = root, .relative = "ui/plugins/json/plugin.json",
                .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_plugin, EMBED_SIZEOF(s_plugin));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_plugin, EMBED_SIZEOF(s_plugin));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     TEST_ASSERT_TRUE(grammar_stored("json", s_plugin, size, "grammar"));
     VerbaLinea line = {s_line, EMBED_SIZEOF(s_line), 0ULL};
     mmgr_line_put(&line, "{\"body\": \"");

@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // history.c: a file's snapshots stored, listed and read back
 #include "history.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/pool/pool.h"
+#include "embed_types.h"
 #include "text/messages/messages.h"
 #include "text/regexp/regexp.h"
 #include "text/text.h"
-#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "embed_types.h"
 
 // the max snapshots a file retains
 #define CLI_HISTORY_RETAIN_MAX 100u
@@ -399,9 +399,9 @@ int cli_history_read(const CliHistoryCfg *args)
         EMBED_CALL(path_size_internal.file_size, PathSizeCtx, .path = snapshot, .size_pointer = &file_size) &&
         (capacity > file_size);
     const unsigned long long size =
-        found ? qry_member_file_read(snapshot, (unsigned char *)(args->out->out + args->out->at), capacity)
-              : QRY_MEMBER_UNREAD;
-    if (size == QRY_MEMBER_UNREAD)
+        found ? platform_file_sized_read(snapshot, (unsigned char *)(args->out->out + args->out->at), capacity)
+              : PLATFORM_UNREAD;
+    if (size == PLATFORM_UNREAD)
     {
         command_line_message_put(&(MessageCfg){.id = "history.no-snapshot",
                                                .out = args->err_msg,

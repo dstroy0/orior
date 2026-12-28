@@ -40,7 +40,8 @@ echo "  architectures: $ARCHES"
 
 rm -f "$LIBRARY"
 
-EXACT_ROOT="${ORIOR_EXACT_ROOT:-$TOP/deps/base/includes/base/exact_types/integers}"
+EXACT_ROOT_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
+EXACT_ROOT="$TOP/deps/base/includes/base/exact_types/integers"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$TOP/src/cu/engine"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
 QUESTION_LIMBS=$((RESIDUAL_LIMBS + 1))
@@ -56,8 +57,8 @@ EXACT_DIGITS=$(( (EXACT_LIMBS * 32 * 1000 - 1) / 3322 ))
 if [ "$EXACT_DIGITS" -gt 1024 ]; then
     EXACT_DIGITS=1024
 fi
-[ -f "$EXACT_ROOT/exact_integer.h" ] || { echo "  build failed: no exact_integer.h under $EXACT_ROOT"; exit 1; }
-EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
+[ -f "$EXACT_ROOT_EXPORT/exact_integer.h" ] || { echo "  build failed: no exact_integer.h under $EXACT_ROOT_EXPORT"; exit 1; }
+EXACT_FLAGS=(-I "$EXACT_ROOT_EXPORT" -I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
 
 DEFINES=(-DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
          -DSHIFT_AGREEMENT_BUILD_DLL=1)
@@ -68,7 +69,7 @@ MODULES=(engine/formats/stack ../deps/base/includes/formats/stack ../deps/base/i
          ../includes/compute/instrument/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
          engine/compiler/keymath cu/engine/analysis/keymath engine/compiler/key_schedule
          cu/engine/analysis/key_schedule engine/compiler/cycle cu/engine/analysis/cycle
-         engine/compiler/codegen cu/transpiler/rmc ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
+         engine/compiler/codegen cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq engine/runtime/radix_keys
          engine/analysis/unit_sweep cu/engine/analysis/unit_sweep engine/runtime/obsignatio
          ../deps/base/includes/codecs/obsignatio ../deps/arto/includes/compute/entry engine/analysis/residual
          cu/engine/analysis/residual
@@ -83,9 +84,9 @@ MODULES=(engine/formats/stack ../deps/base/includes/formats/stack ../deps/base/i
          cu/engine/nbody/contact_side engine/nbody/box_history cu/engine/nbody/box_history
          engine/nbody/heaviest_matching engine/arithmetic/double_fields ../deps/base/includes/base/exact_types/integerfloats/double_fields engine/arithmetic/decimal_double
          ../deps/arto/includes/compute/period cu/engine/analysis/period)
-INGEST=(../deps/base/includes/formats/cfg_json ../deps/base/includes/formats/zarr ../deps/base/includes/codecs/zstd ../deps/base/includes/codecs/inflate
-        ../deps/base/includes/codecs/deflate ../deps/base/includes/codecs/lz4 ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc
-        ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg
+INGEST=(../deps/export/includes/formats/cfg_json ../deps/base/includes/formats/zarr ../deps/export/includes/codecs/zstd ../deps/base/includes/codecs/zstd ../deps/export/includes/codecs/inflate
+        ../deps/export/includes/codecs/deflate ../deps/base/includes/codecs/lz4 ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc
+        ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/export/includes/codecs/zip ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg
         ../deps/base/includes/formats/npy ../deps/base/includes/formats/nrrd ../deps/base/includes/formats/nifti
         ../deps/base/includes/formats/parquet ../deps/base/includes/formats/fits ../deps/base/includes/codecs/rice ../deps/base/includes/codecs/plio
         ../deps/base/includes/codecs/hcompress)
@@ -153,12 +154,12 @@ C_SOURCES+=("$TOP/deps/arto/includes/compute/entry"/entry_{files,zarr,source,lis
 C_SOURCES+=("$TOP/includes/compute/instrument/entropy_history/entropy_history.c")
 # the period's shared C, for the same reason: its host body would collide with the device one
 C_SOURCES+=("$TOP/deps/arto/includes/compute/period/period.c")
-C_SOURCES+=("$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/base/includes/file_defs/ksg/ksg_writing.c" "${PLATFORM_QRY_RUN[@]}"
+C_SOURCES+=("$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/export/includes/base/whole_file/whole_file.c" "${PLATFORM_QRY_RUN[@]}"
     "$TOP/deps/base/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}" "${PLATFORM_PROGRAMS[@]}")
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
-shared_objects_built EXACT_WORDS "$EXACT_ROOT"/exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}.c || exit 1
+shared_objects_built EXACT_WORDS "$EXACT_ROOT_EXPORT"/exact_integer_{add,limbs,multiply,divide,gcd}.c "$EXACT_ROOT"/exact_integer_{decimal,hash,line}.c || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
 # The library gives the process that loads it the call that declares the bytes of the pool of the device

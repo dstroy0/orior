@@ -3,14 +3,15 @@
 // frame_forms.c: the frame forms of a part's ruleset. The module reads the table of names, writes a form's line as
 // the schema's form, and writes the lines. The ruleset's own line stays where the run passes none.
 #include "frame_forms.h"
-#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
-#include "text/parsers/line_read.h"
 #include "../../krf/krf.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "fixed.h"
 #include "krs_write_internal.h"
+#include "text/parsers/line_read.h"
 #include "verba_scribo/verba_scribo.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`

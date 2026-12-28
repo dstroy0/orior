@@ -3,10 +3,11 @@
 // composed.c: the forms of a ruleset filled from their arguments into the texts of a composed question. The vendor's
 // writer then assembles those texts
 #include "../../../../../../includes/file_defs/kernel_blob/assembled_blob.h"
-#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
 // The line of `text`, `size` bytes, that begins with `head`, `head_length` bytes, at the start of a line. The length
 // of the line, to its newline or the end of the text, goes in `*length`. The result is EMBED_NULL where no line begins

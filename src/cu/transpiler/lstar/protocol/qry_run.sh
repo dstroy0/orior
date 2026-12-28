@@ -27,7 +27,7 @@ qry_writer_built() {
     QRY_WRITER="$folder/orior_qry_writer"
     local binary="$QRY_WRITER" sources=("$QRY_TOP/deps/base/includes/file_defs/qry/qry_writer.c" "$QRY_TOP/deps/base/includes/file_defs/qry/qry_writer_files.c" "$QRY_TOP/deps/base/includes/file_defs/qry/writer"/*.c "${PLATFORM_QRY_RUN[@]}"
         "$QRY_TOP/deps/base/includes/file_defs/qry/qry_read.c" "$QRY_TOP/deps/base/includes/file_defs/ksg/ksg_seal.c"
-        "$QRY_TOP/deps/base/includes/file_defs/ksg/ksg_writing.c")
+        "$QRY_TOP/deps/export/includes/base/whole_file/whole_file.c")
     [ -f "$binary.exe" ] && binary="$binary.exe"
     local stale=0 source
     [ -f "$binary" ] || stale=1

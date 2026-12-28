@@ -43,7 +43,7 @@ static QueryAnswer query_terminal_prompt(const EachPathCfg *args)
         const unsigned long long read =
             EMBED_CALL(query_capacity_line_internal.terminal_line_read, QueryCapacityLineCtx, .line = answer,
                        .capacity = EMBED_SIZEOF(answer));
-        if ((read == QRY_MEMBER_UNREAD) || (read == 0ULL))
+        if ((read == PLATFORM_UNREAD) || (read == 0ULL))
         {
             return QUERY_ANSWER_NONE;
         }

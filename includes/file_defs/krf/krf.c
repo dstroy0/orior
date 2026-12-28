@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // krf.c: a part's .krf read, its rows read, a removal stored, and written back whole (krf.h)
 #include "krf.h"
-#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
+#include "file_defs/qry/writer/qry_member.h"
 #include "text/parsers/who.h"
 
 // the longest head line, `krf <part>`

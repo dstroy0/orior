@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_platform_pool.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/platform/platform_pool.c
+// deps/export/includes/platform/platform_pool.c
 //
 // Its cases come from the first suite test_pool.
 //
@@ -13,9 +13,9 @@
 // The cases measure a file of whole pages in a cell and search past its end. A movable cell moves at a quiet time
 // with its bytes. The cases run in source order. The case of the mover is last, because the
 // pool does not start again once the case sets the option
-#include "embed_types.h"
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/pool/pool.h"
+#include "embed_types.h"
 #include "includes/develop/code/symbols.h"
 #include "program/plugins/plugins.h"
 #include "text/text.h"

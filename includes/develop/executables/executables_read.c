@@ -6,8 +6,8 @@
 #include "base/callback_cfg/callback_cfg.h"
 #include "base/pool/pool.h"
 #include "base/system_calls/command_line_base_calls.h"
-#include "text/text.h"
 #include "executables_internal.h"
+#include "text/text.h"
 
 // folders a build writes into or a package manager fills, which contain no build scripts of the tree's
 static const char *const s_skipped[8] = {"target", "node_modules", "build", "out", "dist", "vendor", "bin", "obj"};
@@ -55,8 +55,8 @@ unsigned int executables_type_get(const ExecutablesNameOutFolderCtx *args)
 int executables_text_read(const ExecutablesCapacityCtx *args)
 {
     const unsigned long long size =
-        qry_member_file_read(args->path, (unsigned char *)args->bytes, args->capacity - 1ULL);
-    // QRY_MEMBER_UNREAD is above every size
+        platform_file_sized_read(args->path, (unsigned char *)args->bytes, args->capacity - 1ULL);
+    // PLATFORM_UNREAD is above every size
     if (size >= args->capacity)
     {
         args->bytes[0] = '\0';

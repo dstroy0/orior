@@ -26,9 +26,10 @@
 #include "../../../../../../../includes/file_defs/klang/klang.h"
 #include "platform/platform.h"
 
-#include "text/parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "memoria_operor/memoria_operor.h"
+#include "text/parsers/who.h"
 #include "verba_scribo/verba_scribo.h"
 
 static unsigned int s_checks = 0u;

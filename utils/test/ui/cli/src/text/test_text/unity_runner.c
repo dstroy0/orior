@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "embed_types.h"
-#include "ui/cli/src/text/measured.h"
 #include "text/text.h"
+#include "ui/cli/src/text/measured.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -174,20 +174,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_empty_line_has_no_characters, "test_an_empty_line_has_no_characters", 149);
   run_test(test_a_last_line_with_no_newline_stops_at_the_end, "test_a_last_line_with_no_newline_stops_at_the_end", 158);
   run_test(test_utf16_units_are_counted_across_words, "test_utf16_units_are_counted_across_words", 167);
-  run_test(test_characters_are_counted_across_words, "test_characters_are_counted_across_words", 179);
-  run_test(test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them, "test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them", 189);
-  run_test(test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped, "test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped", 199);
-  run_test(test_a_text_is_sorted_searched_trimmed_lowered_and_measured, "test_a_text_is_sorted_searched_trimmed_lowered_and_measured", 236);
-  run_test(test_the_byte_of_a_utf16_unit_is_found_across_words, "test_the_byte_of_a_utf16_unit_is_found_across_words", 274);
-  run_test(test_characters_are_raised_to_upper_case, "test_characters_are_raised_to_upper_case", 296);
-  run_test(test_a_number_reads_its_digits_and_reports_where_they_stop, "test_a_number_reads_its_digits_and_reports_where_they_stop", 303);
-  run_test(test_a_pair_is_found_where_it_is, "test_a_pair_is_found_where_it_is", 311);
-  run_test(test_a_pair_that_is_absent_reports_the_end, "test_a_pair_that_is_absent_reports_the_end", 317);
-  run_test(test_a_scan_end_classes_stops_at_the_first_byte_of_neither, "test_a_scan_end_classes_stops_at_the_first_byte_of_neither", 323);
-  run_test(test_a_control_byte_is_found_by_its_class, "test_a_control_byte_is_found_by_its_class", 330);
-  run_test(test_the_folded_compare_agrees_across_words, "test_the_folded_compare_agrees_across_words", 344);
-  run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 362);
-  run_test(test_paths_sort_in_byte_order_and_keep_each_path, "test_paths_sort_in_byte_order_and_keep_each_path", 375);
+  run_test(test_characters_are_counted_across_words, "test_characters_are_counted_across_words", 177);
+  run_test(test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them, "test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them", 187);
+  run_test(test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped, "test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped", 197);
+  run_test(test_a_text_is_sorted_searched_trimmed_lowered_and_measured, "test_a_text_is_sorted_searched_trimmed_lowered_and_measured", 233);
+  run_test(test_the_byte_of_a_utf16_unit_is_found_across_words, "test_the_byte_of_a_utf16_unit_is_found_across_words", 271);
+  run_test(test_characters_are_raised_to_upper_case, "test_characters_are_raised_to_upper_case", 293);
+  run_test(test_a_number_reads_its_digits_and_reports_where_they_stop, "test_a_number_reads_its_digits_and_reports_where_they_stop", 300);
+  run_test(test_a_pair_is_found_where_it_is, "test_a_pair_is_found_where_it_is", 308);
+  run_test(test_a_pair_that_is_absent_reports_the_end, "test_a_pair_that_is_absent_reports_the_end", 314);
+  run_test(test_a_scan_end_classes_stops_at_the_first_byte_of_neither, "test_a_scan_end_classes_stops_at_the_first_byte_of_neither", 320);
+  run_test(test_a_control_byte_is_found_by_its_class, "test_a_control_byte_is_found_by_its_class", 327);
+  run_test(test_the_folded_compare_agrees_across_words, "test_the_folded_compare_agrees_across_words", 340);
+  run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 358);
+  run_test(test_paths_sort_in_byte_order_and_keep_each_path, "test_paths_sort_in_byte_order_and_keep_each_path", 371);
 
   return UNITY_END();
 }

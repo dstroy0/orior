@@ -10,6 +10,7 @@ source "$TOP/cell_tracking/maint/tessera_build.sh"
 SORT="$TOP/cell_tracking/src/sort"
 SCAN="$TOP/cell_tracking/src/scan"
 HEAVIEST="$ENGINE/nbody/heaviest_matching"
+NO_ROUNDING_EXPORT="$ENGINE/../../../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$ENGINE/../../../deps/base/includes/base/exact_types/integers"
 source "$ENGINE/../../../ui/cli/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
@@ -42,7 +43,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$ENGINE" -I "$SORT" -I "$SCAN" -I "$HEAVIEST" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}"
+INCLUDES=(-I "$ENGINE" -I "$SORT" -I "$SCAN" -I "$HEAVIEST" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" "${FILE_DEFS_MMGR_FLAGS[@]}"
           "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of

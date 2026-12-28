@@ -22,7 +22,7 @@ CHECKS="$(cd "${ORIOR_CHECKS:-$HERE}" && pwd)" || exit 1
 CHECKS_RUN="${ORIOR_CHECKS_RUN:-gui_test}"
 CLI_CHECKS="$TOP/utils/test/src/ui/cli"
 WINDOW="$TOP/ui/gui/src"
-VIEW=("$TOP/deps/base/includes/base/arith" "$TOP/deps/base/includes/text/utf8" "$TOP/includes/develop/coverage" "$TOP/deps/base/includes/graphics/font" "$TOP/deps/base/includes/graphics/raster" "$TOP/deps/window/includes/graphics/frame_buffer" "$TOP/deps/window/includes/graphics/glass" "$TOP/deps/window/includes/window" "$TOP/deps/window/includes/graphics/compositor" "$TOP/deps/window/includes/graphics/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d")
+VIEW=("$TOP/deps/export/includes/base/arith" "$TOP/deps/export/includes/text/utf8" "$TOP/includes/develop/coverage" "$TOP/deps/base/includes/graphics/font" "$TOP/deps/export/includes/graphics/raster" "$TOP/deps/window/includes/graphics/frame_buffer" "$TOP/deps/window/includes/graphics/glass" "$TOP/deps/window/includes/window" "$TOP/deps/window/includes/graphics/compositor" "$TOP/deps/window/includes/graphics/vector" "$TOP/includes/reddo/physics" "$TOP/includes/reddo/audio" "$TOP/includes/reddo/reddo2d")
 CC="${CC:-clang}"
 
 # the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
@@ -63,8 +63,8 @@ MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/deps/embedded_types/inclu
 WINDOW_WORDS=('-DBLOCK_PARTS_OWN(part_)=part_(THEME_IMAGE,1u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,1u)part_(WORDMARK_FLIGHT,1u)part_(WORDMARK_WORK,1u)')
 
 source "$HERE/../sanitized.sh"
-source "$TOP/deps/base/includes/program/build_parts/lto_words.sh"
-source "$TOP/deps/base/includes/program/build_parts/compile_objects.sh"
+source "$TOP/deps/export/includes/program/build_parts/lto_words.sh"
+source "$TOP/deps/export/includes/program/build_parts/compile_objects.sh"
 # ORIOR_COVERAGE=1 builds the checks for the scan, as ui/cli/build.sh builds its own objects for it. Each module
 # compiles with the counters of gcov, into build/gui_test-coverage. Each check links the library that build.sh
 # builds for coverage, which holds the runtime of the counters, linux_gcov.c, on Linux. No object is bitcode, as gcov

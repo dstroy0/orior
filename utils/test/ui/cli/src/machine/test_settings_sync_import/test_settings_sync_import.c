@@ -58,8 +58,8 @@ static void file_read(const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_root, .relative = name, .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_now, EMBED_SIZEOF(s_now) - 1u);
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_now, EMBED_SIZEOF(s_now) - 1u);
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     s_now[size] = '\0';
 }
 

@@ -4,6 +4,7 @@
 // that the container declares
 #include "platform/platform.h"
 #include "identity_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // the chains the walk queries at max, and the first registers of a chain's sets at max
 #define PAST_CHAINS 3u

@@ -389,8 +389,8 @@ void test_a_csv_export_writes_every_row_with_its_head(void)
     s_json = cli_unity_parsed(s_out, out.at, &found);
     TEST_ASSERT_EQUAL_STRING("1000", node_written(EMBED_CALL(json_tree_object.json_member, JsonTreeObjectCfg,
                                                              .json_read = s_json, .object = found, .name = "written")));
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_csv, EMBED_SIZEOF(s_csv) - 1u);
-    s_csv[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_csv, EMBED_SIZEOF(s_csv) - 1u);
+    s_csv[(size == PLATFORM_UNREAD) ? 0u : size] = '\0';
     unsigned int lines = 0u;
     for (const char *at = s_csv; at[0] != '\0'; at += 1)
     {
@@ -410,8 +410,9 @@ void test_a_json_export_writes_each_row_an_object_of_its_columns(void)
     (void)statement_run(s_lite, "SELECT n, name FROM t ORDER BY n", 0, 10ULL);
     (void)EMBED_CALL(cli_db_out.export, CliDbOutCfg, .open = s_lite, .path = path, .format = "json",
                      .progress = EMBED_NULL, .context = EMBED_NULL, .out = &out, .failure = &s_failure);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_lines, EMBED_SIZEOF(s_lines) - 1u);
-    s_lines[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
+    const unsigned long long size =
+        platform_file_sized_read(path, (unsigned char *)s_lines, EMBED_SIZEOF(s_lines) - 1u);
+    s_lines[(size == PLATFORM_UNREAD) ? 0u : size] = '\0';
     TEST_ASSERT_TRUE(cellul.starts(
         &(CatenaFinitaCfg){.src = s_lines, .other = "{\"n\":\"1\",\"name\":\"n1\"}\n", .cap = POOL_BYTES}));
 }

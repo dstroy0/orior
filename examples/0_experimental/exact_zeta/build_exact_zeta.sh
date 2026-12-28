@@ -54,7 +54,7 @@ esac
 
 SOURCES=("$HERE/zeta_exact.c" "$HERE/zeta_gram_walk.c" "$HERE/zeta_riemann_siegel.c" "$HERE/zeta_search.c"
     "$HERE/zeta_shuffle.c" "$HERE/zeta_tension.c" "$HERE/zeta_theta.c" "$HERE/zeta_machine.c"
-    "$TOP/deps/base/includes/base/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}" "${PLATFORM_PROGRAMS[@]}")
+    "$TOP/deps/export/includes/base/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}" "${PLATFORM_PROGRAMS[@]}")
 for part in ${PARTS[@]+"${PARTS[@]}"}; do
     SOURCES=("$HERE/${PROGRAM}_$part.c" "${SOURCES[@]}")
 done

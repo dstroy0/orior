@@ -4,6 +4,7 @@
 #include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 int noise_table_open(const char *set, const char *file, const char *header, char path[ENGINE_PATH_CAPACITY],
                      PlatformText *table, unsigned int place, EngineError *error)

@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -96,11 +97,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/includes/file_defs/qry/writer/test_qry_member_latest/test_qry_member_latest.c");
-  run_test(test_with_no_run_a_name_has_no_latest_record, "test_with_no_run_a_name_has_no_latest_record", 22);
-  run_test(test_with_no_run_a_name_has_no_blob, "test_with_no_run_a_name_has_no_blob", 31);
-  run_test(test_with_no_run_nothing_is_gathered, "test_with_no_run_nothing_is_gathered", 39);
-  run_test(test_with_no_run_no_name_of_many_is_found, "test_with_no_run_no_name_of_many_is_found", 44);
-  run_test(test_with_no_run_many_names_count_no_bytes, "test_with_no_run_many_names_count_no_bytes", 55);
+  run_test(test_with_no_run_a_name_has_no_latest_record, "test_with_no_run_a_name_has_no_latest_record", 23);
+  run_test(test_with_no_run_a_name_has_no_blob, "test_with_no_run_a_name_has_no_blob", 32);
+  run_test(test_with_no_run_nothing_is_gathered, "test_with_no_run_nothing_is_gathered", 40);
+  run_test(test_with_no_run_no_name_of_many_is_found, "test_with_no_run_no_name_of_many_is_found", 45);
+  run_test(test_with_no_run_many_names_count_no_bytes, "test_with_no_run_many_names_count_no_bytes", 56);
 
   return UNITY_END();
 }

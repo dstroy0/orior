@@ -233,8 +233,8 @@ void test_a_cmake_reply_releases_each_source_the_debug_configurations_command(vo
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_cmake_dir, .relative = CLI_COMPILE_WRITTEN,
                .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_written, EMBED_SIZEOF(s_written));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_written, EMBED_SIZEOF(s_written));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     unsigned int written = JSON_NONE;
     const Json *const json = cli_unity_parsed(s_written, size, &written);
     TEST_ASSERT_TRUE(EMBED_CALL(json_tree_one.json_same, JsonTreeOneCfg, .json_read = json, .one = written,

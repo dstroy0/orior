@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_report_file.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/report_file.c
+// deps/export/includes/program/machine/report_file.c
 #include "base/job_ring/job_ring.h"
 #include "program/machine/net.h"
 #include "program/machine/report_internal.h"

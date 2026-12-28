@@ -5,6 +5,7 @@
 // run did and every file it ran against. It holds each file as the run read it, and as the run left each one that it
 // changed. As a run ends, its folder keeps only the newest QRY_RETAINED runs, 64 where QRY_RETAINED names none.
 #include "base/system_calls/query_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "text/messages/messages.h"
 #include "text/text.h"
 

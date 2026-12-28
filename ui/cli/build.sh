@@ -29,7 +29,7 @@ TOP="$(cd "$HERE/../.." && pwd)"
 
 source "$HERE/build_needs.sh"
 needs_submodules_met || exit 1
-source "$TOP/deps/base/includes/program/build_parts/library.sh"
+source "$TOP/deps/export/includes/program/build_parts/library.sh"
 source "$TOP/ui/program_sources.sh"
 CLI_NAME="$(bin_named cli)"
 BUNDLE_NAME="$(bin_named plugins_bundle)"
@@ -41,8 +41,8 @@ OBJCOPY="${OBJCOPY:-$(command -v llvm-objcopy > /dev/null 2>&1 && echo llvm-objc
 # the compiles that run at once, one for each processor
 JOBS="${JOBS:-$(nproc 2> /dev/null || echo 4)}"
 # every object bitcode and every program optimized whole at its link; the archive left is bitcode, for an LTO link
-source "$TOP/deps/base/includes/program/build_parts/lto_words.sh"
-source "$TOP/deps/base/includes/program/build_parts/compile_objects.sh"
+source "$TOP/deps/export/includes/program/build_parts/lto_words.sh"
+source "$TOP/deps/export/includes/program/build_parts/compile_objects.sh"
 # the folder a build's objects and programs go in, beside the target's name
 BUILD_SUFFIX=""
 # ORIOR_SANITIZE=address, thread, undefined, memory, leak or hwaddress builds every object and link under that
@@ -242,7 +242,7 @@ archived "$BUNDLE/library.a" "${HOST_OBJECTS[@]}" || { echo "  build failed: the
 # the bundler of what the code of includes reads, and the bundler of the plugins and of the host of their scripts
 LIBRARY_BUNDLER="$BUNDLE/$LIBRARY_BUNDLE_NAME$SUFFIX"
 BUNDLER="$BUNDLE/$BUNDLE_NAME$SUFFIX"
-bundler_linked "$LIBRARY_BUNDLER" "$BUNDLE/library.a" "$TOP/deps/base/includes/program/bundle/library_bundle.c" &&
+bundler_linked "$LIBRARY_BUNDLER" "$BUNDLE/library.a" "$TOP/deps/export/includes/program/bundle/library_bundle.c" &&
     bundler_linked "$BUNDLER" "$BUNDLE/library.a" "$HERE/src/bundle/plugins_bundle.c" ||
     { echo "  build failed: a bundler did not link"; exit 1; }
 library_bundled "$LIBRARY_BUNDLER" "$OUT/library_bundled.c" "$HERE/commands.json" "$TOP/ui/release_notes.md" "$HERE/messages" ||

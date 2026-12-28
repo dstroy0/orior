@@ -452,8 +452,9 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
                          EMBED_CALL(embed_atomic_usize_table.load, EmbedAtomicUsizeLoadCfg, .word = &s_received_size));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = "confinement.jsonl", .joined = log_path);
     char logged[1024];
-    const unsigned long long size = qry_member_file_read(log_path, (unsigned char *)logged, EMBED_SIZEOF(logged) - 1u);
-    TEST_ASSERT_TRUE(size != QRY_MEMBER_UNREAD);
+    const unsigned long long size =
+        platform_file_sized_read(log_path, (unsigned char *)logged, EMBED_SIZEOF(logged) - 1u);
+    TEST_ASSERT_TRUE(size != PLATFORM_UNREAD);
     logged[size] = '\0';
     CLI_TEST_ASSERT_CONTAINS("\"event\":\"dropped\"", logged);
     CLI_TEST_ASSERT_CONTAINS("\"detail\":\"orior/unlisted\"", logged);

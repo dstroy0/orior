@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_font.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/graphics/font/font.c
+// deps/export/includes/graphics/font/font.c
 //
 // Its cases come from the first suite test_font.
 //
 // test_font.c: the rasterizer covers a square fully inside and by half on its edge, and a system monospace font draws
 // its glyphs
-#include "includes/develop/coverage/coverage.h"
 #include "graphics/font/font.h"
 #include "graphics/font/font_families.h"
+#include "includes/develop/coverage/coverage.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static FontContours s_contours;
@@ -31,8 +31,8 @@ static void system_font_read(void)
     {
         TEST_IGNORE_MESSAGE("the system has no monospace font");
     }
-    const unsigned long long size = qry_member_file_read(s_paths[0], s_bytes, EMBED_SIZEOF(s_bytes));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(s_paths[0], s_bytes, EMBED_SIZEOF(s_bytes));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     TEST_ASSERT_TRUE(EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_font, .data = s_bytes, .size = size,
                                 .ranges = s_ranges));
 }
@@ -97,8 +97,8 @@ void test_the_math_font_reads_with_each_alphabet_and_symbol_drawn(void)
     TEST_ASSERT_TRUE(EMBED_CALL(tree_internal.tree_find, TreeCtx, .tree = tree));
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = tree, .err_msg = &err_msg,
                .relative = "ui/fonts/orior_math.ttf", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, s_bytes, EMBED_SIZEOF(s_bytes));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, s_bytes, EMBED_SIZEOF(s_bytes));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     TEST_ASSERT_TRUE(EMBED_CALL(font_data.read, FontDataCfg, .font_out = &s_font, .data = s_bytes, .size = size,
                                 .ranges = s_ranges));
     TEST_ASSERT_EQUAL_FLOAT(1000.0f, s_font.units);

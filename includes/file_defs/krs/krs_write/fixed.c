@@ -4,14 +4,15 @@
 // gave before, or absent. The module also puts a fixed register's placeholder into a form's text where the text holds
 // the register's numeric name.
 #include "fixed.h"
-#include "platform/platform.h"
-#include "text/parsers/line_read.h"
 #include "../../krf/krf.h"
 #include "../../ksc/ksc.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
+#include "text/parsers/line_read.h"
 #include "verba_scribo/verba_scribo.h"
 
 // the order of the texts `left` and `right`, each read to its terminator or to `cap`: below 0 where `left`

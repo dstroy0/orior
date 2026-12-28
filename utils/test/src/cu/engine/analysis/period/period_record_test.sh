@@ -9,9 +9,11 @@ MODULE="$TOP/src/cu/engine/analysis/period"
 PERIOD="$TOP/deps/arto/includes/compute/period"
 CYCLE="$TOP/src/cu/engine/analysis/cycle"
 CODEGEN="$TOP/src/cu/transpiler/rmc"
+LSTAR_PARSER_EXPORT="$TOP/deps/export/includes/text/parsers"
 LSTAR_PARSER="$TOP/deps/base/includes/text/parsers"
 KEYMATH="$TOP/src/cu/engine/analysis/keymath"
 KEY_SCHEDULE="$TOP/src/cu/engine/analysis/key_schedule"
+NO_ROUNDING_EXPORT="$TOP/deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/deps/base/includes/base/exact_types/integers"
 EXACT_RECORD="$TOP/deps/base/includes/base/exact_types/integers/exact_record"
 source "$TOP/ui/cli/toolchain_where.sh"
@@ -47,8 +49,8 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
-INCLUDES=(-I "$TOP/src/cu/engine" -I "$MODULE" -I "$PERIOD" -I "$CYCLE" -I "$CODEGEN" -I "$LSTAR_PARSER" -I "$KEYMATH"
-          -I "$KEY_SCHEDULE" -I "$NO_ROUNDING" -I "$EXACT_RECORD" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
+INCLUDES=(-I "$TOP/src/cu/engine" -I "$MODULE" -I "$PERIOD" -I "$CYCLE" -I "$CODEGEN" -I "$LSTAR_PARSER_EXPORT" -I "$LSTAR_PARSER" -I "$KEYMATH"
+          -I "$KEY_SCHEDULE" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" -I "$EXACT_RECORD" "${FILE_DEFS_MMGR_FLAGS[@]}" "${TESSERA_INCLUDES[@]}")
 rm -f "$BINARY"
 # The sources that the program links, each compiled one time for these words (shared_objects.sh). The line of
 # MMgr, the cellblock and the device hooks compile as CUDA (exact_types_device_line), and the tessera daemon
@@ -63,7 +65,7 @@ exact_types_device_line || exit 1
 LINEA_OBJECTS=("${EXACT_TYPES_DEVICE_LINE[@]}")
 # The ruleset reader reads the blob of a ruleset through the member reader of a query file, as the engine does
 shared_objects_built SHARED_WORDS "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
-    "$PERIOD/period.c" "$CYCLE/cycle.c" "$EXACT_RECORD/exact_record.c" "$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/base/includes/file_defs/ksg/ksg_writing.c" \
+    "$PERIOD/period.c" "$CYCLE/cycle.c" "$EXACT_RECORD/exact_record.c" "$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/export/includes/base/whole_file/whole_file.c" \
     "${PLATFORM_QRY_RUN[@]}" "$TOP/deps/base/includes/file_defs/qry/qry_read.c" || exit 1
 OBJECTS=("${LINEA_OBJECTS[@]}" "${SHARED_OBJECTS[@]}")
 # the test is a job on the device's tessera daemon, built beside it

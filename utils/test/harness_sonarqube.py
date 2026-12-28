@@ -191,7 +191,7 @@ def cmd_scan(a):
         "-Dsonar.coverageReportPaths=",
         # the C sources, read by the sonar-cxx plugin where the server holds it, and the reports `source tidy` wrote
         "-Dsonar.cxx.file.suffixes=.c,.h,.cu,.cuh",
-        "-Dsonar.cxx.includeDirectories=deps/mmgr/include,deps/mmgr/src,deps/embedded_types/include,includes,deps/base/includes,deps/window/includes,deps/arto/includes,deps/tessera/includes,ui/cli/src",
+        "-Dsonar.cxx.includeDirectories=deps/mmgr/include,deps/mmgr/src,deps/embedded_types/include,includes,deps/export/includes,deps/base/includes,deps/window/includes,deps/arto/includes,deps/tessera/includes,ui/cli/src",
         "-Dsonar.cxx.defines=MMGR_ENABLE_DMA 0\\nMMGR_ENABLE_EXTRAM 0\\nMMGR_ALIGN_BYTES 32\\nMMGR_ENABLE_HW_MEM_CAPACITY_CB 1\\nMMGR_CARCER_OWNERS 1024u",
         "-Dsonar.cxx.clangtidy.reportPaths=build/sonarqube/clang-tidy.txt",
         "-Dsonar.cxx.cppcheck.reportPaths=build/sonarqube/cppcheck.xml",

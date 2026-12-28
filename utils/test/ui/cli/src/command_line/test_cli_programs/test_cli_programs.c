@@ -2,15 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_cli_programs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/base/system_calls/programs.c
+// deps/export/includes/base/system_calls/programs.c
 //
 // Two cases run this program again as the head of a container. setUp reads the variable. The program then ends as the
 // head before a case runs
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "embed_types.h"
 #include "base/container/container.h"
 #include "codecs/chacha20/chacha20.h"
 #include "codecs/ed25519/x25519.h"
+#include "embed_types.h"
 #include "includes/develop/runner/runner.h"
 #include "includes/develop/servers/servers.h"
 #include "includes/develop/toolchains/toolchains.h"
@@ -73,8 +73,8 @@ static int process_alive(unsigned int id)
     mmgr_line_decimal(&line, id, 1u);
     mmgr_line_put(&line, "/stat");
     (void)mmgr_line_finish(&line);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)stat, EMBED_SIZEOF(stat) - 1u);
-    stat[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)stat, EMBED_SIZEOF(stat) - 1u);
+    stat[(size == PLATFORM_UNREAD) ? 0u : size] = '\0';
     const char *const close =
         EMBED_CALL(text_byte.last, TextByteCfg, .text = stat, .length_value = CLI_UNITY_LENGTH(stat), .byte = ')');
     list_entries &= (close != EMBED_NULL) && (close[1] == ' ') && (close[2] != 'Z');

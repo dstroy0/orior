@@ -8,11 +8,11 @@
 // The tree's Python files are its files with names as the rules name a test file. They are outside the folders that the
 // call does not search, and inside the rules' folders where they name any. They go in the order of their paths. Its
 // Rust tests follow them
-#include "base/pool/pool.h"
-#include "text/json_tree/json_tree.h"
 #include "../code/symbols_internal.h"
 #include "../editor/files.h"
+#include "base/pool/pool.h"
 #include "cargo_tests.h"
+#include "text/json_tree/json_tree.h"
 
 #include "text/text.h"
 
@@ -519,9 +519,9 @@ static void python_files_found(const FilesEachCfg *view)
         {
             continue;
         }
-        const unsigned long long read = qry_member_file_read(path, bytes, size + 1ULL);
+        const unsigned long long read = platform_file_sized_read(path, bytes, size + 1ULL);
         const char *const text = (const char *)bytes;
-        if ((read != QRY_MEMBER_UNREAD) &&
+        if ((read != PLATFORM_UNREAD) &&
             EMBED_CALL(json_tree_size.utf8_valid, JsonTreeSizeCfg, .bytes = text, .size = read))
         {
             EMBED_CALL(found_in, TestingFoundCtx, .work = args->work, .file = file, .text = text, .size = read,

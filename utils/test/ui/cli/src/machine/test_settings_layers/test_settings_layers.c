@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_settings_layers.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/settings_layers.c
+// deps/export/includes/program/machine/settings_layers.c
 //
 // Each case writes the reader's settings and the tree's into a folder of its own, reads both chains, and then the
 // layers over them. The pool's temporary cells refuse the one that a case names. The start of the layers' texts is a

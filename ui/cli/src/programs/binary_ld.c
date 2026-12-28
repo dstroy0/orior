@@ -3,8 +3,8 @@
 // binary_ld.c: the folders that the Linux loader looks in after a program's own run paths. That is those that
 // /etc/ld.so.conf names and the files it includes, then the system's own library folders
 #include "base/callback_cfg/callback_cfg.h"
-#include "text/text.h"
 #include "binary.h"
+#include "text/text.h"
 
 // the max bytes of a file of the loader's settings
 #define CLI_LD_CONF_BYTES (1u << 16u)
@@ -69,8 +69,8 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
 {
     unsigned int count = args->count;
     char *const text = cell->text[args->depth];
-    const unsigned long long size = qry_member_file_read(args->path, (unsigned char *)text, CLI_LD_CONF_BYTES - 1u);
-    // QRY_MEMBER_UNREAD is above every size
+    const unsigned long long size = platform_file_sized_read(args->path, (unsigned char *)text, CLI_LD_CONF_BYTES - 1u);
+    // PLATFORM_UNREAD is above every size
     if (size >= CLI_LD_CONF_BYTES)
     {
         return count;

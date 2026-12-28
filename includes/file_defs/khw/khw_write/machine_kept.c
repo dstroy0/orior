@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // machine_kept.c: the machine file as a pass finds it, kept before the file of the gate takes its place. Where no final
 // run arranged it, the pass files it again as the pass ends
-#include "platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "khw_write.h"
+#include "platform/platform.h"
 
 // The bytes of the machine file as the pass found it. They stay where the run holds them, or in a cell that lives as
 // long as the process (qry_member_file_blob). Thus the pass takes no cell for them

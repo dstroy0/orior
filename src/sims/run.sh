@@ -26,6 +26,7 @@ source "$TOP/../ui/cli/toolchain_where.sh"
 source "$TOP/../includes/build_sources.sh"
 
 source "$TOP/../includes/build_sources.sh"
+NO_ROUNDING_EXPORT="$TOP/../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$TOP/../deps/base/includes/base/exact_types/integers"
 PERIOD="$TOP/../deps/arto/includes/compute/period"
 PERIOD_CU="$TOP/../deps/arto/includes/compute/period"
@@ -33,7 +34,7 @@ TOWER="$TOP/cu/engine/analysis/tower"
 TOWER_CU="$TOP/cu/engine/analysis/tower"
 TOWER_HOST="$TOP/../deps/base/includes/codecs/tower"
 COMPRESSION="$TOP/../deps/base/includes/codecs/kcr"
-DEFLATE="$TOP/../deps/base/includes/codecs/deflate"
+DEFLATE="$TOP/../deps/export/includes/codecs/deflate"
 CYCLE="$TOP/cu/engine/analysis/cycle"
 CYCLE_CU="$TOP/cu/engine/analysis/cycle"
 CODEGEN="$TOP/cu/transpiler/rmc"
@@ -96,7 +97,7 @@ if [ "$SIM" = "knf_identity" ]; then
     HOST_SOURCES+=("$ENTROPY_HISTORY/entropy_history.c")
 fi
 if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
-    MODULE_SOURCES+=("$CYCLE_CU/cycle_compile_cache.cu" "$CYCLE_CU/cycle_compile.cu" "$CYCLE_CU/cycle_compile_route.cu" "$CYCLE_CU/cycle_compile_toolchain.cu" "$CYCLE_CU/cycle_launch.cu" "$CYCLE_CU/cycle_prelude.cu" "$CYCLE_CU/cycle_record.cu" "$CYCLE_CU/cycle_record_launch.cu" "$CYCLE_CU/cycle_sweep.cu" "$CODEGEN_CU/asm_printer_layout.cu" "$CODEGEN_CU/asm_printer_program.cu" "$CODEGEN_CU/code_generator.cu" "$CODEGEN_CU/code_generator_entries.cu" "$CODEGEN_CU/codegen.cu" "$CODEGEN_CU/codegen_lowering.cu" "$CODEGEN_CU/codegen_output.cu" "$CODEGEN_CU/codegen_reader.cu" "$CODEGEN_CU/codegen_rules.cu" "$CODEGEN_CU_2"/../../file_defs/krs/ruleset_flat/*.cu "$CODEGEN_CU/target_parse.cu" "$CODEGEN_CU/target_rulesets.cu" "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu")
+    MODULE_SOURCES+=("$CYCLE_CU/cycle_compile_cache.cu" "$CYCLE_CU/cycle_compile.cu" "$CYCLE_CU/cycle_compile_route.cu" "$CYCLE_CU/cycle_compile_toolchain.cu" "$CYCLE_CU/cycle_launch.cu" "$CYCLE_CU/cycle_prelude.cu" "$CYCLE_CU/cycle_record.cu" "$CYCLE_CU/cycle_record_launch.cu" "$CYCLE_CU/cycle_sweep.cu" "$CODEGEN_CU/asm_printer_layout.cu" "$CODEGEN_CU/asm_printer_program.cu" "$CODEGEN_CU/code_generator.cu" "$CODEGEN_CU/code_generator_entries.cu" "$CODEGEN_CU/codegen.cu" "$CODEGEN_CU/codegen_lowering.cu" "$CODEGEN_CU/codegen_output.cu" "$CODEGEN_CU/codegen_reader.cu" "$CODEGEN_CU/codegen_rules.cu" "$TOP/../includes/file_defs/krs/ruleset_flat"/*.cu "$CODEGEN_CU/target_parse.cu" "$CODEGEN_CU/target_rulesets.cu" "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu")
     HOST_SOURCES+=("$CYCLE/cycle.c")
 fi
 # The tower's plan of its floors is C (tower_host.c), and so are the crystal's code and its coder. The host compiles
@@ -145,7 +146,7 @@ done
 DAEMON_DIRECTORY="$TOP/../deps/tessera/includes/compute/tessera"
 OBSIGNATIO="$TOP/../deps/base/includes/codecs/obsignatio"
 OBSIGNATIO_CU="$TOP/../deps/base/includes/codecs/obsignatio"
-INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$PERIOD" -I "$PERIOD_CU" -I "$TOWER" -I "$TOWER_CU"
+INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" -I "$PERIOD" -I "$PERIOD_CU" -I "$TOWER" -I "$TOWER_CU"
           -I "$COMPRESSION" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$DAEMON_DIRECTORY" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
 if [ "$SIM" = "knf_identity" ]; then
     INCLUDES+=(-I "$TOP/../deps/base/includes/codecs/crc" -I "$TOP/../deps/base/includes/codecs/crc" -I "$ENTROPY_HISTORY")

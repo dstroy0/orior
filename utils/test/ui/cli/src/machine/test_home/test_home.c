@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_home.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/home.c
+// deps/export/includes/program/machine/home.c
 //
 // Its cases come from the first suite test_home.
 //
@@ -21,8 +21,8 @@ static const Json *menus_created(unsigned int *made)
     char path[PATH_MAX_LEN];
     TEST_ASSERT_TRUE(EMBED_CALL(path_err_msg_type_internal.home_ensure_menus, PathErrMsgTypeCtx, .path_out = path,
                                 .err_msg = &err_msg));
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text));
-    TEST_ASSERT_NOT_EQUAL(QRY_MEMBER_UNREAD, size);
+    const unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_text, EMBED_SIZEOF(s_text));
+    TEST_ASSERT_NOT_EQUAL(PLATFORM_UNREAD, size);
     return cli_unity_parsed(s_text, size, made);
 }
 

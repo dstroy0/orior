@@ -40,6 +40,7 @@ for one in $ARCHES; do
     GENCODE+=(-gencode "arch=compute_${one#sm_},code=${one}")
 done
 
+EXACT_ROOT_EXPORT="$ENGINE/../../../deps/export/includes/base/exact_types/integers"
 EXACT_ROOT="$ENGINE/../../../deps/base/includes/base/exact_types/integers"
 RESIDUAL_LIMBS="$(sed -n 's/^#define ENGINE_RESIDUAL_LIMBS \([0-9]*\)u.*/\1/p' "$ENGINE"/engine_config_*.h)"
 [ -n "$RESIDUAL_LIMBS" ] || { echo "  build failed: no ENGINE_RESIDUAL_LIMBS in engine_config_*.h"; exit 1; }
@@ -53,14 +54,14 @@ while [ "$FITTED_LIMBS" -lt "$QUESTION_LIMBS" ]; do
 done
 EXACT_DIGITS=$(( (FITTED_LIMBS * 32 * 1000 - 1) / 3322 ))
 [ "$EXACT_DIGITS" -gt 1024 ] && EXACT_DIGITS=1024
-EXACT_FLAGS=(-I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${FITTED_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
+EXACT_FLAGS=(-I "$EXACT_ROOT_EXPORT" -I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${FITTED_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
 
 # the engine's core reaches every module here; the reader formats are its sources
-MODULES=(../deps/base/includes/formats/cfg_json ../deps/base/includes/formats/stack ../deps/base/includes/file_defs/krep
+MODULES=(../deps/export/includes/formats/cfg_json ../deps/base/includes/formats/stack ../deps/base/includes/file_defs/krep
          ../deps/base/includes/codecs/kcr cu/engine/analysis/tower
          ../includes/compute/instrument/entropy_history ../includes/compute/instrument/noise_detector cu/engine/runtime/schedule
          cu/engine/analysis/keymath cu/engine/analysis/key_schedule cu/engine/analysis/cycle
-         cu/transpiler/rmc ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
+         cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../includes/file_defs/krs/ruleset_flat ../includes/file_defs/klq
          cu/engine/runtime/radix_keys cu/engine/analysis/unit_sweep
          ../deps/base/includes/codecs/obsignatio ../deps/arto/includes/compute/entry
          cu/engine/analysis/residual cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
@@ -70,9 +71,9 @@ MODULES=(../deps/base/includes/formats/cfg_json ../deps/base/includes/formats/st
          cu/engine/nbody/contact_side cu/engine/nbody/box_history cu/engine/nbody/heaviest_matching
          ../deps/base/includes/base/exact_types/integerfloats/double_fields ../deps/base/includes/base/exact_types/integerfloats/decimal_double ../deps/base/includes/base/exact_types/integerfloats/edouble
          ../deps/base/includes/base/exact_types/integers/exact_record)
-INGEST=(../deps/base/includes/formats/zarr ../deps/base/includes/codecs/zstd ../deps/base/includes/codecs/inflate ../deps/base/includes/codecs/deflate
+INGEST=(../deps/base/includes/formats/zarr ../deps/export/includes/codecs/zstd ../deps/base/includes/codecs/zstd ../deps/export/includes/codecs/inflate ../deps/export/includes/codecs/deflate
         ../deps/base/includes/codecs/lz4 ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc ../deps/base/includes/formats/tiff
-        ../deps/base/includes/formats/hdf5 ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg ../deps/base/includes/formats/npy
+        ../deps/base/includes/formats/hdf5 ../deps/export/includes/codecs/zip ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg ../deps/base/includes/formats/npy
         ../deps/base/includes/formats/nrrd ../deps/base/includes/formats/nifti ../deps/base/includes/formats/parquet ../deps/base/includes/formats/fits
         ../deps/base/includes/codecs/rice ../deps/base/includes/codecs/plio ../deps/base/includes/codecs/hcompress)
 MODULES+=("${INGEST[@]}")
@@ -99,7 +100,7 @@ EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 
 PORTABLE=()
-for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../deps/base/includes/formats/cfg_json \
+for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ../deps/export/includes/formats/cfg_json \
               cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/heaviest_matching cu/engine/nbody/marginal \
               ../includes/compute/instrument/noise_detector ../deps/base/includes/codecs/tower ../deps/base/includes/file_defs/kcr \
               ../deps/base/includes/codecs/kcr ../deps/base/includes/file_defs/krep ../deps/base/includes/formats/stack \
@@ -109,13 +110,11 @@ for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ..
         [ -f "$source" ] && PORTABLE+=("$source")
     done
 done
-for name in exact_integer_{add,limbs,multiply,divide,gcd,decimal,hash,line}; do
-    PORTABLE+=("$EXACT_ROOT/$name.c")
-done
+PORTABLE+=("${EXACT_TYPES_INTEGERS[@]}")
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
 PORTABLE+=("$ENGINE/../../../deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
 PORTABLE+=("$ENGINE/../../../includes/compute/instrument/entropy_history/entropy_history.c")
-PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/base/includes/file_defs/ksg/ksg_writing.c"
+PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/export/includes/base/whole_file/whole_file.c"
     "${PLATFORM_QRY_RUN[@]}" "$TOP/deps/base/includes/file_defs/qry/qry_read.c"
     "${EXACT_TYPES_PLATFORM[@]}")
 case "$(uname -s)" in

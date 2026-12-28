@@ -92,8 +92,9 @@ void test_a_plugin_created_has_a_sample_in_its_language(void)
     char path[PATH_MAX_LEN];
     toy_created();
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = s_folder, .relative = "sample.toy", .joined = path);
-    const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_sample, EMBED_SIZEOF(s_sample) - 1u);
-    s_sample[(size == QRY_MEMBER_UNREAD) ? 0u : size] = '\0';
+    const unsigned long long size =
+        platform_file_sized_read(path, (unsigned char *)s_sample, EMBED_SIZEOF(s_sample) - 1u);
+    s_sample[(size == PLATFORM_UNREAD) ? 0u : size] = '\0';
     TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_sample, .other = "-- Toy Lang", .cap = POOL_BYTES}));
 }
 

@@ -277,8 +277,8 @@ static unsigned int profile_lines(const char *home, const char *line)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = ".profile", .joined = path);
-    unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out));
-    size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
+    unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out));
+    size = (size == PLATFORM_UNREAD) ? 0ULL : size;
     const unsigned long long length = CLI_UNITY_LENGTH(line);
     unsigned int found = 0u;
     for (unsigned long long at = 0ULL; (at + length) <= size; at += 1ULL)
@@ -408,8 +408,8 @@ static const char *profile_text(const char *home, const char *name)
 {
     char path[PATH_MAX_LEN];
     EMBED_CALL(root_internal.full, JupyterRootCtx, .root = home, .relative = name, .joined = path);
-    unsigned long long size = qry_member_file_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out) - 1u);
-    size = (size == QRY_MEMBER_UNREAD) ? 0ULL : size;
+    unsigned long long size = platform_file_sized_read(path, (unsigned char *)s_out, EMBED_SIZEOF(s_out) - 1u);
+    size = (size == PLATFORM_UNREAD) ? 0ULL : size;
     s_out[size] = '\0';
     return s_out;
 }

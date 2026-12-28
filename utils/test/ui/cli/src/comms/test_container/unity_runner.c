@@ -3,8 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
-#include "embed_types.h"
 #include "base/container/container.h"
+#include "embed_types.h"
 #include "includes/develop/runner/runner.h"
 #include "platform/platform.h"
 #include "program/command_line/command_line.h"

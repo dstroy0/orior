@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // seeds_listed.c: the seeds of a listing (seeds_listed.h)
 #include "seeds_listed.h"
-#include "platform/platform.h"
-#include "text/parsers/line_read.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "forms_chosen.h"
 #include "frames_wide.h"
 #include "part_fields.h"
+#include "platform/platform.h"
 #include "runs_cases.h"
+#include "text/parsers/line_read.h"
 
 // `low` and `high` added to the seeds `seed_low` and `seed_high`, `*count` of them, where neither the working set nor
 // the seeds contain it already

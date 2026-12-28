@@ -24,8 +24,9 @@ build_stamp navier_stokes
 SIMS_CU="$SRC/sims/cu"
 source "$SRC/../ui/cli/toolchain_where.sh"
 source "$SRC/../includes/build_sources.sh"
+NO_ROUNDING_EXPORT="$SRC/../deps/export/includes/base/exact_types/integers"
 NO_ROUNDING="$SRC/../deps/base/includes/base/exact_types/integers"
-CFG_JSON="$SRC/../deps/base/includes/formats/cfg_json"
+CFG_JSON="$SRC/../deps/export/includes/formats/cfg_json"
 DAEMON_DIRECTORY="$SRC/../deps/tessera/includes/compute/tessera"
 OBSIGNATIO="$SRC/../deps/base/includes/codecs/obsignatio"
 OBSIGNATIO_CU="$SRC/../deps/base/includes/codecs/obsignatio"
@@ -54,7 +55,7 @@ WIDTH=()
 if [ -n "${SIM_EXACT_LIMBS:-}" ]; then
     WIDTH=(-DORIOR_EXACT_LIMBS="${SIM_EXACT_LIMBS}u")
 fi
-INCLUDES=(-I "$SRC/cu/engine" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$CFG_JSON"
+INCLUDES=(-I "$SRC/cu/engine" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING_EXPORT" -I "$NO_ROUNDING" -I "$CFG_JSON"
           -I "$DAEMON_DIRECTORY" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
 for module in "${MODULES[@]}"; do
     INCLUDES+=(-I "$ROOT/src/${module%/*}")

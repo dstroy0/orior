@@ -3,6 +3,7 @@
 // puts.cu: the puts of the log. They are the lines beneath the read of a put, and the operation stem of a link. Then
 // the operands that decide a put, and the set that the call reads a put into
 #include "decoder_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // the values of the words of `words` from `first` on, each in hex, up to a word `refused`: how many there are
 static unsigned long long values_counted(const DecoderWords *words, unsigned int first)

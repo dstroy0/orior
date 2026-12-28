@@ -4,6 +4,7 @@
 // They also give the paths of a part, the text of a ruleset, and the reports of the relations and the maps
 #include "text/parsers/tree_folder.h"
 #include "ruleset_flat_internal.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // the folder of the files of a part: src/cu/transpiler/lstar/protocol/table in the tree of the build of this file. The
 // machine file of the part, its .kdm and its .ksc are there

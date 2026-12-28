@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_exact_integer_limbs.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/base/exact_types/integers/exact_integer_limbs.c
+// deps/export/includes/base/exact_types/integers/exact_integer_limbs.c
 //
 // The cases compare the products with a frozen reference: the row by row long product, Karatsuba and the slices. The
 // source had them so before the column product and the one workspace a product. A product of two

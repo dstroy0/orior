@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_gif.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/formats/gif/gif.c
+// deps/export/includes/formats/gif/gif.c
 // The suite reads each file with a reader of its own. The reader walks the blocks as the format gives them, and it
 // builds the strings of LZW from the codes alone
 #include "formats/gif/gif.h"

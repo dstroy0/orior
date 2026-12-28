@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_report_page.c: the cases of one source, named below.
 // Each function of the source gets a case that shows what it does. The source:
-// deps/base/includes/program/machine/report_page.c
+// deps/export/includes/program/machine/report_page.c
 //
 // A page of a report stays within its limit, and it names the template, the category and the program
 #include "program/machine/report.h"

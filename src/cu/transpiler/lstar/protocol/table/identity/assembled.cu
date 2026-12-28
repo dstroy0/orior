@@ -5,6 +5,7 @@
 #include "platform/platform.h"
 #include "identity_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "file_defs/qry/writer/qry_member.h"
 
 // what the vendor's writer reported while it assembled, recorded for the reason where it did not
 static char s_writer_output[4096];
