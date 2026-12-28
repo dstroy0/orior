@@ -156,6 +156,14 @@
         "examples/game_theory"
       ]
     },
+    "particle_physics": {
+      "desc": "The particle physics programs, built.",
+      "script": "examples/particle_physics/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/particle_physics"
+      ]
+    },
     "language": {
       "desc": "The language programs, built.",
       "script": "examples/language/test/run.sh",
@@ -706,6 +714,16 @@
       ],
       "tests": [
         "includes/compute/instrument/exact_rational"
+      ]
+    },
+    "element_ledger": {
+      "desc": "The table of the elements on the host: the symbols both ways, the electrons of each neutral atom, and the signatures of the columns.",
+      "script": "utils/test/includes/compute/instrument/element_ledger/element_ledger_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/element_ledger/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/element_ledger"
       ]
     },
     "climb_machine_paths": {

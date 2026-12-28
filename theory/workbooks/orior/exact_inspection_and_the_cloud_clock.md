@@ -1,7 +1,7 @@
 # Exact inspection and the cloud as clock
 
 **Purpose:** State the model the engine's primitive now carries. A reader then takes the bit idiom, the atom, the valence and the cloud clock as one picture and knows which parts a proof already holds.
-**Scope:** `reference/bitfield.py`, `reference/atom.py`, `measure/invariance.py`, `examples/particle_physics/4_measure/atom_valence_by_presence.py`, and the posits `evidence/proofs/posits/proof_invariance_survives_null.py` and `evidence/proofs/posits/proof_pi_clears_the_term.py`.
+**Scope:** `reference/bitfield.py`, `measure/invariance.py`, `examples/particle_physics/4_measure/atom_valence_by_presence.c`, and the posits `evidence/proofs/posits/proof_invariance_survives_null.py` and `evidence/proofs/posits/proof_pi_clears_the_term.py`.
 
 The primitive is not a line of bits and it is not a rational. It is a field of exact presences over an atom, inspected at an instant, and the reading is a cardinality of the invariances that survive a drawn null.
 
@@ -21,7 +21,7 @@ The moment of inspection is exact. It takes exact bits at an instant and rounds 
 
 ## The atom
 
-The primitive takes the shape of an atom. A dense core sits at the center of an `n` by `n` field. Bands radiate outward from it, and every cell carries a vector from the core whose squared magnitude is an exact integer. The cells that share one squared magnitude form a band, which is a shell. The object writes a vector magnitude into each cell, a zero reads as nothing and falsy, and a nonzero reads as something and truthy. The engine stores nothing of what the object is. It measures the presence pattern over the bands and reports the outermost band that holds anything, and that band is the valence. This is the valence read of the molecules example carried down to the primitive, and `reference/atom.py` builds it through the position vector, the radial squared magnitude, the bands, the occupancy, the occupied and full bands, and the valence, with the reading exercised at `examples/particle_physics/4_measure/atom_valence_by_presence.py`.
+The primitive takes the shape of an atom. A dense core sits at the center of an `n` by `n` field. Bands radiate outward from it, and every cell carries a vector from the core whose squared magnitude is an exact integer. The cells that share one squared magnitude form a band, which is a shell. The object writes a vector magnitude into each cell, a zero reads as nothing and falsy, and a nonzero reads as something and truthy. The engine stores nothing of what the object is. It measures the presence pattern over the bands and reports the outermost band that holds anything, and that band is the valence. This is the valence read of the molecules example carried down to the primitive, and that example builds it through the position vector, the radial squared magnitude, the bands, the occupancy, the occupied and full bands, and the valence, at `examples/particle_physics/4_measure/atom_valence_by_presence.c`.
 
 The squared magnitude is the exact quantum the inspection holds. Its root is irrational, and the engine never takes the root. The atom's configuration space is `n * n^(n^n)`, hyper exponential, and the packed presence must therefore be a bignum and can never sit at a fixed width.
 

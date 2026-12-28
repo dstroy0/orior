@@ -22,8 +22,8 @@ source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 
 # The instruments of the examples, each a folder of includes/compute/instrument with one source of its name
-HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate dimension_count dispersion exact_rational fourier
-    indic_text interlinear_gloss language_family match_rate pcg64 shaped_field space_curve spectral_exponent
+HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate dimension_count dispersion element_ledger exact_rational
+    fourier indic_text interlinear_gloss language_family match_rate pcg64 shaped_field space_curve spectral_exponent
     symbol_entropy symbol_web symmetric_eigen text_archive text_corpus text_marks treebank unicode_class unicode_form
     word_length word_profile)
 
