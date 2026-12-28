@@ -5312,3 +5312,4 @@ number	source
 0x14c2	deps/base/utils/test/src/cu/types/file_defs/who/who_check.c
 0x14c3	deps/base/utils/bench/bench_exact.c
 0x14c4	deps/base/utils/bench/bench_exact_arms.c
+0x14c5	deps/export/includes/platform/posix/linux/linux_clipboard_window.c

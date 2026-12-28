@@ -25,7 +25,7 @@ _Every claim, what killed it, and what still is._ This is my workbook for the bu
 
 _The engine in math and in the machine._ Every claim, what supports it, and what it still needs.
 
-### [Lstar Protocol](https://github.com/dstroy0/orior/tree/main/theory/workbooks/Lstar_protocol)
+### [Lstar Protocol](https://github.com/dstroy0/LStar/tree/main/theory/workbooks/Lstar_protocol)
 
 _The query protocol step by step._ Every claim, what supports it, and what it still needs.
 
