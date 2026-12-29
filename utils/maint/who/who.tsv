@@ -5745,3 +5745,11 @@ number	source
 0x1673	deps/export/utils/test/includes/formats/flac/test_flac/unity_runner.c
 0x1674	deps/export/utils/test/includes/formats/mp4/test_mp4/test_mp4.c
 0x1675	deps/export/utils/test/includes/formats/mp4/test_mp4/unity_runner.c
+0x1676	deps/export/includes/formats/mpeg4/mpeg4.h
+0x1677	deps/export/includes/formats/mpeg4/mpeg4_blocks.c
+0x1678	deps/export/includes/formats/mpeg4/mpeg4_internal.h
+0x1679	deps/export/includes/formats/mpeg4/mpeg4_put.c
+0x167a	deps/export/includes/formats/mpeg4/mpeg4_tables.c
+0x167b	deps/export/includes/formats/mpeg4/mpeg4_video.c
+0x167c	deps/export/utils/test/includes/formats/mpeg4/test_mpeg4/test_mpeg4.c
+0x167d	deps/export/utils/test/includes/formats/mpeg4/test_mpeg4/unity_runner.c
