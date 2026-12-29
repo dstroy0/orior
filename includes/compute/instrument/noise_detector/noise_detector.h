@@ -6,6 +6,7 @@
 #include "base/error_frame/error_frame.h"
 #include "base/exact_types/integers/exact_integer.h"
 #include "base/ingest/ingest.h"
+#include "noise_detector_static.h"
 
 #ifdef __cplusplus
 extern "C"
@@ -19,12 +20,6 @@ extern "C"
 
 // the structure function's lags, frames apart: 1, 2, 4 and on to 64 (noise_vector_integration_table.md, row 7)
 #define NOISE_FLICKER_LAGS 7u
-
-// a pair's level bin is the sum of its two values shifted down 4, its mean in bins of 8 lane units. The last bin
-// contains every mean from 1024 up
-#define NOISE_LEVEL_BIN_SHIFT 4u
-
-#define NOISE_LEVEL_BINS 129u
 
 // the four sums each lag and level bin contains
 #define NOISE_FLICKER_PAIRS 0u
@@ -52,6 +47,8 @@ extern "C"
         NoiseLoad load;
         // the owner of every cell the call takes, the loaded volumes among them, which the call gives back
         unsigned int place;
+        // what the readings go by, which the caller gives
+        const NoiseSettings *settings;
     } NoiseSetRequest;
 
     // every sample's structure function, written to <set>/noise_flicker.tsv and summarized on stdout
@@ -144,10 +141,10 @@ extern "C"
     // NOISE_DETECTOR_ERROR with the error filled; a measurement the volume cannot give is 0. Each takes its cells for
     // the owner at `place`, and gives them back before it returns.
 
-    // each lag's mean square against lag 1's, per mille over means 40 to 199: the frame difference, then it less its x
-    // neighbor's
+    // each lag's mean square against lag 1's, per mille over the levels of the settings: the frame difference, then it
+    // less its x neighbor's
     long noise_flicker_volume(const unsigned short *volume, const unsigned long long extent[4],
-                              unsigned long long per_mille[NOISE_FLICKER_LAGS],
+                              const NoiseSettings *settings, unsigned long long per_mille[NOISE_FLICKER_LAGS],
                               unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS], unsigned int place,
                               EngineError *error);
 
@@ -174,23 +171,27 @@ extern "C"
 #define NOISE_PLANE_READINGS 8u
 
     long noise_lines_volume(const unsigned short *volume, const unsigned long long extent[4],
-                            long long readings[NOISE_PLANE_READINGS], unsigned int place, EngineError *error);
+                            const NoiseSettings *settings, long long readings[NOISE_PLANE_READINGS], unsigned int place,
+                            EngineError *error);
 
-    // the neighbor correlation at each radius over means 40 to 199, signed per mille
+    // the neighbor correlation at each radius over the levels of the settings, signed per mille
     long noise_neighbors_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                long long per_mille[NOISE_NEIGHBOR_RADII], unsigned int place, EngineError *error);
+                                const NoiseSettings *settings, long long per_mille[NOISE_NEIGHBOR_RADII],
+                                unsigned int place, EngineError *error);
 
-    // the clip pass's counts and box, and its triples, spikes and dips over means 40 to 199
+    // the clip pass's counts and box, and its triples, spikes and dips over the levels of the settings
     long noise_clips_volume(const unsigned short *volume, const unsigned long long extent[4],
-                            unsigned long long counts[NOISE_CLIPS_COUNTS], unsigned int box[NOISE_CLIPS_BOX],
-                            unsigned long long spikes[NOISE_SPIKE_SUMS], unsigned int place, EngineError *error);
+                            const NoiseSettings *settings, unsigned long long counts[NOISE_CLIPS_COUNTS],
+                            unsigned int box[NOISE_CLIPS_BOX], unsigned long long spikes[NOISE_SPIKE_SUMS],
+                            unsigned int place, EngineError *error);
 
 // the second, third and fourth k-statistics of the moment pass, pooled over every level bin. Each is in signed
 // thousandths of a lane unit to its power, rounded toward zero, and 0 where the pass kept no block
 #define NOISE_MOMENT_CUMULANTS 3u
 
     long noise_moments_volume(const unsigned short *volume, const unsigned long long extent[4],
-                              long long cumulants[NOISE_MOMENT_CUMULANTS], unsigned int place, EngineError *error);
+                              const NoiseSettings *settings, long long cumulants[NOISE_MOMENT_CUMULANTS],
+                              unsigned int place, EngineError *error);
 
 // The line over the level (build plan item 38) is exact_types' least-squares line, OriorExactLine of
 // orior_exact_line_fit. It runs through points that each carry a count, as three exact integers over one denominator.
@@ -221,7 +222,8 @@ extern "C"
 
     // errors on a volume with fewer than two whole blocks of frames, or whose blocks' levels do not span two values
     long noise_ladder_volume(const unsigned short *volume, const unsigned long long extent[4],
-                             NoiseLadderMeasurement *measurement, unsigned int place, EngineError *error);
+                             const NoiseSettings *settings, NoiseLadderMeasurement *measurement, unsigned int place,
+                             EngineError *error);
 
 // C20, crosstalk in the neighbor correlation (build plan item 38). The pass works along y and along x, over the same
 // voxels: those whose voxel three steps on is inside the view. For the difference d' of every frame pair, it sums the
@@ -276,10 +278,10 @@ extern "C"
                              NoiseChargeMeasurement *measurement, unsigned int place, EngineError *error);
 
     // C17, the structure function against the shared scale (build plan item 38). The pass reads each voxel and its x
-    // neighbor whose mean level over the frames lies in 40 to 199. At each lag k of the flicker pass, it takes for
-    // every frame pair `y = (d_k - d_{k,x})^2` against `q = (sum_t I - sum_t I_x)^2 = (T (L - L_x))^2`. The total of
-    // the pair is `M = sum_t I + sum_t I_x`. Per lag and level bin of 8, it sums the pairs N and the sums of
-    // `M, M^2, q, q^2, M q, y, M y, q y`.
+    // neighbor whose mean level over the frames lies in the levels of the settings. At each lag k of the flicker pass,
+    // it takes for every frame pair `y = (d_k - d_{k,x})^2` against `q = (sum_t I - sum_t I_x)^2 = (T (L - L_x))^2`.
+    // The total of the pair is `M = sum_t I + sum_t I_x`. Per lag and level bin of 8, it sums the pairs N and the sums
+    // of `M, M^2, q, q^2, M q, y, M y, q y`.
     //
     // A scale `1 + eps_t` that the whole volume shares moves `d_k - d_{k,x}` by `(eps_{t+k} - eps_t)` times the light
     // apart of the pair. Y rises over `(L - L_x)^2` with slope `D_a(k) = E[(eps_{t+k} - eps_t)^2]`, the structure
@@ -304,7 +306,8 @@ extern "C"
     // errors on a volume of fewer than two frames or two columns, of more than 65536 frames, or whose sums could pass
     // 128 bits
     long noise_structure_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                NoiseStructureMeasurement *measurement, unsigned int place, EngineError *error);
+                                const NoiseSettings *settings, NoiseStructureMeasurement *measurement,
+                                unsigned int place, EngineError *error);
 
     // Rows 18 and 19, what a camera pixel records in every plane. Over each pixel (y, x), the call takes its values in
     // the z planes below the middle and in the planes from the middle up. It sums each half over the frames: lo and hi,

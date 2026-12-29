@@ -11,8 +11,8 @@
 #include "../../engine_config.h"
 
 #define AGREEMENT_CHECK(condition_, evacaddr_, error_, type_)                                                          \
-    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
-                       (error_))
+    engine_error_check((condition_), (type_), ENGINE_MODULE_SHIFT_AGREEMENT, (unsigned int)__LINE__,                   \
+                       (const void *)(evacaddr_), (error_))
 
 #define SHIFT_AGREEMENT_BLOCK 256u
 

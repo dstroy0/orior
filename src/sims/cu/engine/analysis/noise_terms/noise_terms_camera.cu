@@ -54,7 +54,8 @@ void terms_lines(SimResults *results, const unsigned short *lanes, unsigned long
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long long readings[NOISE_PLANE_READINGS];
-    const int ok = noise_lines_volume(lanes, TERMS_EXTENT, readings, platform_place_g_program_owner, &error) == 0L;
+    const int ok = noise_lines_volume(lanes, TERMS_EXTENT, &TERMS_SETTINGS, readings, platform_place_g_program_owner,
+                                      &error) == 0L;
     sim_check(results, ok, "the lines read the volume");
     if (ok == 0)
     {
@@ -114,7 +115,7 @@ void terms_flicker(SimResults *results, const unsigned short *lanes, unsigned lo
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long per_mille[NOISE_FLICKER_LAGS];
     unsigned long long neighbor_per_mille[NOISE_FLICKER_LAGS];
-    const int ok = noise_flicker_volume(lanes, TERMS_EXTENT, per_mille, neighbor_per_mille,
+    const int ok = noise_flicker_volume(lanes, TERMS_EXTENT, &TERMS_SETTINGS, per_mille, neighbor_per_mille,
                                         platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the flicker pass read the volume");
     if (ok == 0)
@@ -153,7 +154,8 @@ void terms_neighbors(SimResults *results, const unsigned short *lanes, long long
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long long per_mille[NOISE_NEIGHBOR_RADII];
-    const int ok = noise_neighbors_volume(lanes, TERMS_EXTENT, per_mille, platform_place_g_program_owner, &error) == 0L;
+    const int ok = noise_neighbors_volume(lanes, TERMS_EXTENT, &TERMS_SETTINGS, per_mille,
+                                          platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the neighbor pass read the volume");
     if (ok == 0)
     {
@@ -180,7 +182,8 @@ void terms_shot_law(SimResults *results, const unsigned short *lanes, unsigned l
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     long long cumulants[NOISE_MOMENT_CUMULANTS];
-    const int ok = noise_moments_volume(lanes, TERMS_EXTENT, cumulants, platform_place_g_program_owner, &error) == 0L;
+    const int ok = noise_moments_volume(lanes, TERMS_EXTENT, &TERMS_SETTINGS, cumulants, platform_place_g_program_owner,
+                                        &error) == 0L;
     sim_check(results, ok, "the moment pass read the volume");
     if (ok == 0)
     {

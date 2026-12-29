@@ -36,14 +36,39 @@ static_assert((NOISE_FLICKER_CELLS * EMBED_SIZEOF(unsigned long long)) <= 49152u
 // the widest squared difference less its neighbor's: each frame difference lies in [-65535, 65535]
 #define NOISE_WIDEST_SQUARE (131070ULL * 131070ULL)
 
-// the summary reads means 40 to 199, the range compression_table.md fits the transfer curve over, bins 5 to 24
-#define NOISE_SUMMARY_FIRST_BIN 5u
+// the first level bin that a reading of the settings pools, and the bin past its last
+EMBED_HOST_DEVICE static inline unsigned int noise_first_bin(const NoiseSettings *settings)
+{
+    return settings->level_least / NOISE_LEVEL_GRAIN;
+}
 
-#define NOISE_SUMMARY_LAST_BIN 24u
+EMBED_HOST_DEVICE static inline unsigned int noise_past_bin(const NoiseSettings *settings)
+{
+    return settings->level_past / NOISE_LEVEL_GRAIN;
+}
 
-static_assert(((NOISE_SUMMARY_FIRST_BIN << (NOISE_LEVEL_BIN_SHIFT - 1u)) == 40u) &&
-                  (((NOISE_SUMMARY_LAST_BIN + 1u) << (NOISE_LEVEL_BIN_SHIFT - 1u)) == 200u),
-              "noise_detector: the summary's bins are the means 40 to 199");
+// the levels that a reading pools, as text. A set of no settings is an error of its call, and gets no text
+static inline void noise_levels_put(VerbaLinea *line, const NoiseSettings *settings)
+{
+    if (settings != EMBED_NULL)
+    {
+        mmgr_line_put(line, "means ");
+        mmgr_line_decimal(line, settings->level_least, 1u);
+        mmgr_line_put(line, " to ");
+        mmgr_line_decimal(line, settings->level_past - 1u, 1u);
+    }
+}
+
+// the share of the static voxels, as text
+static inline void noise_share_put(VerbaLinea *line, const NoiseSettings *settings)
+{
+    if (settings != EMBED_NULL)
+    {
+        mmgr_line_put(line, "the dimmest 1 / ");
+        mmgr_line_decimal(line, settings->static_share, 1u);
+        mmgr_line_put(line, " by mean of those that change");
+    }
+}
 
 long noise_flicker_sample(const unsigned short *volume, const unsigned long long extent[4],
                           unsigned long long sums[NOISE_FLICKER_CELLS], unsigned int place, EngineError *error);
@@ -60,7 +85,7 @@ void noise_exact_word(OriorExactInteger *value, unsigned long long word);
 int noise_per_mille(unsigned long long squares, unsigned long long pairs, unsigned long long first_squares,
                     unsigned long long first_pairs, unsigned long long *per_mille);
 
-void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS],
+void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS], const NoiseSettings *settings,
                           unsigned long long pooled[NOISE_FLICKER_LAGS][NOISE_FLICKER_SUMS]);
 
 static_assert(ORIOR_EXACT_LIMBS >= 8u, "noise_detector: a 128 bit sum times 1000 fits the exact integer");
@@ -140,7 +165,7 @@ typedef struct
     NoiseWide plane_squares;
 } NoiseStaticPool;
 
-long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4],
+long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4], const NoiseSettings *settings,
                         NoiseLineCell cells[NOISE_LINE_CELLS], NoisePlanePool *pool, NoiseStaticPool *still,
                         PlatformText *plane_table, const char *name, unsigned int place, EngineError *error);
 
@@ -220,9 +245,10 @@ typedef struct
 long noise_clips_sample(const unsigned short *volume, const unsigned long long extent[4], NoiseClips *clips,
                         unsigned int place, EngineError *error);
 
-void noise_spikes_pooled(const NoiseClips *clips, unsigned long long pooled[NOISE_SPIKE_SUMS]);
+void noise_spikes_pooled(const NoiseClips *clips, const NoiseSettings *settings,
+                         unsigned long long pooled[NOISE_SPIKE_SUMS]);
 
-void noise_clips_summary(const char *name, const NoiseClips *clips);
+void noise_clips_summary(const char *name, const NoiseSettings *settings, const NoiseClips *clips);
 
 int noise_clips_rows(PlatformText *tables, const char *name, const NoiseClips *clips);
 
@@ -338,8 +364,9 @@ typedef struct
 // the charge pass's sums over one series: sum I over the voxel-frames, then sum d^2 over the frame differences
 #define NOISE_CHARGE_SUMS 2u
 
-// the structure pass's level bins: the pair's mean level over the frames, in bins of 8, over the summary's 40 to 199
-#define NOISE_STRUCTURE_BINS (NOISE_SUMMARY_LAST_BIN - NOISE_SUMMARY_FIRST_BIN + 1u)
+// The level bins that one block of the structure pass holds in its shared memory, by the mean level of the pair over
+// the frames. Settings of more bins are a request error of the pass
+#define NOISE_STRUCTURE_BINS 20u
 
 // the words that each lag and bin holds: the pairs, then the sums of M, `M^2`, q, `q^2`, `M q`, y, `M y` and `q y`.
 // Each is 128 bits, as its low word then its high word

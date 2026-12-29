@@ -185,7 +185,7 @@ static void noise_static_line_add(NoiseWide *line_squares, unsigned long long *p
 
 // The sample's lines binned into cells, and every plane's sums written to the plane table under the sample's name and
 // pooled for the two-way layout. The static voxels' lines pooled apart.
-long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4],
+long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4], const NoiseSettings *settings,
                         NoiseLineCell cells[NOISE_LINE_CELLS], NoisePlanePool *pool, NoiseStaticPool *still,
                         PlatformText *plane_table, const char *name, unsigned int place, EngineError *error)
 {
@@ -235,13 +235,14 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
     const unsigned long long plane_count = frame_pairs * depth;
     NoisePlane *const planes = (NoisePlane *)platform_cell_taken((embed_word)plane_count * EMBED_SIZEOF(NoisePlane),
                                                                  place, PLATFORM_TIER_TEMPORARY);
-    int ok = NOISE_DETECTOR_CHECK((sums != EMBED_NULL) && (squares != EMBED_NULL) && (levels != EMBED_NULL) &&
-                                      (static_sums != EMBED_NULL) && (static_squares != EMBED_NULL) &&
-                                      (static_members != EMBED_NULL) && (static_levels != EMBED_NULL) &&
-                                      (mask != EMBED_NULL) && (planes != EMBED_NULL),
-                                  &sums, error, ENGINE_ERROR_RESOURCE) &&
-             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &still->ceiling, place) != 0,
-                                  mask, error, ENGINE_ERROR_RESOURCE);
+    int ok =
+        NOISE_DETECTOR_CHECK((sums != EMBED_NULL) && (squares != EMBED_NULL) && (levels != EMBED_NULL) &&
+                                 (static_sums != EMBED_NULL) && (static_squares != EMBED_NULL) &&
+                                 (static_members != EMBED_NULL) && (static_levels != EMBED_NULL) &&
+                                 (mask != EMBED_NULL) && (planes != EMBED_NULL),
+                             &sums, error, ENGINE_ERROR_RESOURCE) &&
+        NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, settings, 1u, mask, &still->ceiling, place) != 0,
+                             mask, error, ENGINE_ERROR_RESOURCE);
     // The lanes and the mask cross in, and the sums of the lines are temporary cells of the pool of the device. The
     // kernel writes each sum of each line. The call gives the cells back last first before it returns
     TesseraJobCells job_cells;

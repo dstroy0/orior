@@ -64,14 +64,12 @@ reads changes.
      - The engine and the transpiler include each other. `engine_internal.h` and `cycle_shared.h` include
        `codegen_device.h`, `asm_printer.h`, `c_target.h` and `ptx_target.h`; `asm_printer_internal.h` includes the
        engine's cycle, keymath and key_schedule; `EngineModule` names QASM and INTERFACE. No module reaches another.
-     - Numbers written into the machine: the noise detector's bins and windows from one data set's transfer curve in
-       `compression_table.md`; the Rice block, `k` width and escape; the tessera and qasm job times.
+     - Numbers written into the machine: the block, the `k` width and the escape of the Rice coder, and the job times of
+       tessera and qasm.
      - `tessera_core_wants` reserves the more of located plus declared and the retained peak, the rule the scheduler
        document says is not approved. `tessera_core_remember` retains the last run's peak and not the max: one light
        run lowers the next reservation.
-     - `EngineModule` of export has no number for `body_overlap`, `heaviest_matching`, `shift_agreement`,
-       `climb_machine` and `schedule`. Their errors carry the number of the engine, and the site is a line of the
-       source at `execaddr`. orior and render retain their own house style. `container_write`, `container_layout` and
+     - orior and render retain their own house style of errors. `container_write`, `container_layout` and
        `sass_assemble` give their reasons by `printf`.
      - Two files pass 900 lines: `max_tree.c` 958 and `code_generator.cu` 938.
    - Documents the tree contradicts.

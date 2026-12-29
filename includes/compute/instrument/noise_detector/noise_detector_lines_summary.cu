@@ -44,7 +44,8 @@ static int noise_line_per_mille(const NoiseWide *line_squares, unsigned long lon
     return ok;
 }
 
-static void noise_lines_summary(const char *name, const NoiseLineCell cells[NOISE_LINE_CELLS])
+static void noise_lines_summary(const char *name, const NoiseSettings *settings,
+                                const NoiseLineCell cells[NOISE_LINE_CELLS])
 {
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -57,7 +58,7 @@ static void noise_lines_summary(const char *name, const NoiseLineCell cells[NOIS
     {
         NoiseLineCell pooled;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &pooled, .bytes = EMBED_SIZEOF(pooled), .val = 0);
-        for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
+        for (unsigned int level_bin = noise_first_bin(settings); level_bin < noise_past_bin(settings); level_bin += 1u)
         {
             const NoiseLineCell *const cell = &cells[(type * NOISE_LEVEL_BINS) + level_bin];
             pooled.lines += cell->lines;
@@ -358,6 +359,7 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const NoiseSettings *const settings = request->settings;
     char path[ENGINE_PATH_CAPACITY];
     char plane_path[ENGINE_PATH_CAPACITY];
     path[0] = '\0';
@@ -366,7 +368,7 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
     PlatformText table = {};
     PlatformText plane_table = {};
     int ok = NOISE_DETECTOR_CHECK((request->set != EMBED_NULL) && (request->samples != EMBED_NULL) &&
-                                      (request->load != EMBED_NULL),
+                                      (request->load != EMBED_NULL) && noise_settings_valid(request->settings),
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(
                  request->set, "noise_lines.tsv",
@@ -385,9 +387,9 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
     }
     {
         VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line,
-                      "  the lines' squared sums against their members' squares summed, per mille, means 40 to 199 "
-                      "(independent noise gives 1000; an offset shared along the line raises it):");
+        mmgr_line_put(output_line, "  the lines' squared sums against their members' squares summed, per mille, ");
+        noise_levels_put(output_line, settings);
+        mmgr_line_put(output_line, " (independent noise gives 1000; an offset shared along the line raises it):");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -402,11 +404,18 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
     }
     {
         VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  then the static voxels alone (");
+        noise_share_put(output_line, settings);
         mmgr_line_put(output_line,
-                      "  then the static voxels alone (the dimmest quarter by mean of those that change, never touch "
-                      "either end of the lane, and have a mean square frame difference within 4 times their mean plus "
-                      "32) as an unbalanced layout: var_row, var_col and var_plane against s, per mille (0 where "
-                      "nothing is shared), and s in thousandths of a lane unit squared");
+                      ", never touch either end of the lane, and have a mean square frame difference within ");
+        if (settings != EMBED_NULL)
+        {
+            mmgr_line_decimal(output_line, settings->quiet_slope, 1u);
+            mmgr_line_put(output_line, " times their mean plus ");
+            mmgr_line_decimal(output_line, settings->quiet_floor, 1u);
+        }
+        mmgr_line_put(output_line, ") as an unbalanced layout: var_row, var_col and var_plane against s, per mille (0 "
+                                   "where nothing is shared), and s in thousandths of a lane unit squared");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -438,14 +447,15 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
         const char *const name = request->samples[sample];
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         unsigned short *volume = EMBED_NULL;
-        ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
-                                  ENGINE_ERROR_REQUEST) &&
-             (noise_lines_sample(volume, extent, cells, pool, &still, &plane_table, name, place, error) == 0L);
+        ok =
+            NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
+                                 ENGINE_ERROR_REQUEST) &&
+            (noise_lines_sample(volume, extent, settings, cells, pool, &still, &plane_table, name, place, error) == 0L);
         platform_cell_released(volume, place);
         ok = ok && NOISE_DETECTOR_IO(noise_lines_rows(&table, name, cells) != 0, path, error);
         if (ok != 0)
         {
-            noise_lines_summary(name, cells);
+            noise_lines_summary(name, settings, cells);
             noise_planes_summary(pool);
             noise_static_summary(&still);
         }

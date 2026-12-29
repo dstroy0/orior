@@ -77,6 +77,11 @@ static RunPart s_parts[RUN_PARTS];
 
 static unsigned int s_part_count = 0u;
 
+// What the noise of this set of data reads by (compression_table.md). Its transfer curves give a gain of at max 1.162 and
+// a read variance near 2.5. A still voxel then stays under 0.6 of the bound of a quiet one at every level. The curves
+// fit from the mean 40 to below 200
+static const NoiseSettings TRACK_NOISE_SETTINGS = {4ULL, 32ULL, 4ULL, 40u, 200u};
+
 // The loader of the noise detector: the crystal of a sample from the set, its root taken and set aside. The crystal
 // reader takes each volume for the owner of the program. Each set of the detector takes its cells for that owner, and
 // gives the volume back to it.
@@ -2541,8 +2546,13 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
-                                           &error,    track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory,
+                                           inputs.samples,
+                                           inputs.count,
+                                           &error,
+                                           track_noise_load,
+                                           platform_place_g_program_owner,
+                                           &TRACK_NOISE_SETTINGS};
             failures = (noise_flicker_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2553,8 +2563,13 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
-                                           &error,    track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory,
+                                           inputs.samples,
+                                           inputs.count,
+                                           &error,
+                                           track_noise_load,
+                                           platform_place_g_program_owner,
+                                           &TRACK_NOISE_SETTINGS};
             failures = (noise_lines_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2565,8 +2580,13 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
-                                           &error,    track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory,
+                                           inputs.samples,
+                                           inputs.count,
+                                           &error,
+                                           track_noise_load,
+                                           platform_place_g_program_owner,
+                                           &TRACK_NOISE_SETTINGS};
             failures = (noise_neighbors_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2577,8 +2597,13 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
-                                           &error,    track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory,
+                                           inputs.samples,
+                                           inputs.count,
+                                           &error,
+                                           track_noise_load,
+                                           platform_place_g_program_owner,
+                                           &TRACK_NOISE_SETTINGS};
             failures = (noise_clips_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2589,8 +2614,13 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
-                                           &error,    track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory,
+                                           inputs.samples,
+                                           inputs.count,
+                                           &error,
+                                           track_noise_load,
+                                           platform_place_g_program_owner,
+                                           &TRACK_NOISE_SETTINGS};
             failures = (noise_pixels_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {
@@ -2601,8 +2631,13 @@ int program_main(int argc, char **argv)
         {
             EngineError error;
             EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-            const NoiseSetRequest noise = {directory, inputs.samples,   inputs.count,
-                                           &error,    track_noise_load, platform_place_g_program_owner};
+            const NoiseSetRequest noise = {directory,
+                                           inputs.samples,
+                                           inputs.count,
+                                           &error,
+                                           track_noise_load,
+                                           platform_place_g_program_owner,
+                                           &TRACK_NOISE_SETTINGS};
             failures = (noise_moments_set(&noise) == 0L) ? 0 : 1;
             if (failures != 0)
             {

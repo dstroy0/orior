@@ -241,12 +241,13 @@ static void noise_clips_range(const NoiseClips *clips, unsigned int *least, unsi
     }
 }
 
-// the triples, spikes and dips pooled over the summary's level bins, means 40 to 199
-void noise_spikes_pooled(const NoiseClips *clips, unsigned long long pooled[NOISE_SPIKE_SUMS])
+// the triples, spikes and dips pooled over the levels of the settings
+void noise_spikes_pooled(const NoiseClips *clips, const NoiseSettings *settings,
+                         unsigned long long pooled[NOISE_SPIKE_SUMS])
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled,
                .bytes = (embed_word)NOISE_SPIKE_SUMS * EMBED_SIZEOF(unsigned long long), .val = 0);
-    for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
+    for (unsigned int level_bin = noise_first_bin(settings); level_bin < noise_past_bin(settings); level_bin += 1u)
     {
         for (unsigned int sum = 0u; sum < NOISE_SPIKE_SUMS; sum += 1u)
         {
@@ -255,7 +256,7 @@ void noise_spikes_pooled(const NoiseClips *clips, unsigned long long pooled[NOIS
     }
 }
 
-void noise_clips_summary(const char *name, const NoiseClips *clips)
+void noise_clips_summary(const char *name, const NoiseSettings *settings, const NoiseClips *clips)
 {
     unsigned int least = 0u;
     unsigned int max = 0u;
@@ -307,14 +308,16 @@ void noise_clips_summary(const char *name, const NoiseClips *clips)
         platform_line_out_ended();
     }
     unsigned long long pooled[NOISE_SPIKE_SUMS];
-    noise_spikes_pooled(clips, pooled);
+    noise_spikes_pooled(clips, settings, pooled);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
         mmgr_line_put_columns(output_line, "", 24u);
         mmgr_line_put(output_line, " ");
         mmgr_line_decimal(output_line, pooled[NOISE_SPIKE_TRIPLES], 1u);
-        mmgr_line_put(output_line, " triples at means 40 to 199; spikes against dips at");
+        mmgr_line_put(output_line, " triples at ");
+        noise_levels_put(output_line, settings);
+        mmgr_line_put(output_line, "; spikes against dips at");
         platform_line_out_ended();
     }
     for (unsigned int threshold = 0u; threshold < NOISE_SPIKE_THRESHOLDS; threshold += 1u)

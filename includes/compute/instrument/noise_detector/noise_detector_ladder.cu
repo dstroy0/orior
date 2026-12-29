@@ -7,8 +7,9 @@
 
 // The quiet static voxels of a sample, with their frames in blocks as the moment pass takes them. The call adds each
 // kept block to the sums of the ladder, at the level of its voxel over the other blocks
-static long noise_ladder_sample(const unsigned short *volume, const unsigned long long extent[4], NoiseLadderSums *sums,
-                                unsigned long long *left_out, unsigned int place, EngineError *error)
+static long noise_ladder_sample(const unsigned short *volume, const unsigned long long extent[4],
+                                const NoiseSettings *settings, NoiseLadderSums *sums, unsigned long long *left_out,
+                                unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long voxels = extent[1] * extent[2] * extent[3];
@@ -29,8 +30,8 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
     unsigned char *const mask =
         (unsigned char *)platform_cell_taken((unsigned long long)((embed_word)voxels), place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK(mask != EMBED_NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
-             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 1u, mask, &ceiling, place) != 0, mask,
-                                  error, ENGINE_ERROR_RESOURCE);
+             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, settings, 1u, mask, &ceiling, place) != 0,
+                                  mask, error, ENGINE_ERROR_RESOURCE);
     unsigned long long members = 0ULL;
     for (unsigned long long voxel = 0ULL; ok && (voxel < voxels); voxel += 1ULL)
     {
@@ -130,14 +131,16 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
 }
 
 extern "C" long noise_ladder_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                    NoiseLadderMeasurement *measurement, unsigned int place, EngineError *error)
+                                    const NoiseSettings *settings, NoiseLadderMeasurement *measurement,
+                                    unsigned int place, EngineError *error)
 {
     if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
-    if (!NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (measurement != EMBED_NULL), volume,
-                              error, ENGINE_ERROR_REQUEST))
+    if (!NOISE_DETECTOR_CHECK(noise_settings_valid(settings) && (volume != EMBED_NULL) && (extent != EMBED_NULL) &&
+                                  (measurement != EMBED_NULL),
+                              volume, error, ENGINE_ERROR_REQUEST))
     {
         return NOISE_DETECTOR_ERROR;
     }
@@ -145,7 +148,7 @@ extern "C" long noise_ladder_volume(const unsigned short *volume, const unsigned
         (unsigned long long)(EMBED_SIZEOF(NoiseLadderSums)), place, PLATFORM_TIER_TEMPORARY);
     unsigned long long left_out = 0ULL;
     int ok = NOISE_DETECTOR_CHECK(sums != EMBED_NULL, &sums, error, ENGINE_ERROR_RESOURCE) &&
-             (noise_ladder_sample(volume, extent, sums, &left_out, place, error) == 0L);
+             (noise_ladder_sample(volume, extent, settings, sums, &left_out, place, error) == 0L);
     // a block's level is its voxel's frames over the other blocks. The level scale is those frames' count
     const unsigned long long other_frames = ((extent[0] / NOISE_MOMENT_BLOCK) - 1ULL) * NOISE_MOMENT_BLOCK;
     NoiseLadderMeasurement read;

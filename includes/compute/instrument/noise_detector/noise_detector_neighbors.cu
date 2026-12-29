@@ -272,7 +272,7 @@ extern "C" long noise_neighbors_set(const NoiseSetRequest *request)
     // the table zero until it begins, which a text ends as it is
     PlatformText table = {};
     int ok = NOISE_DETECTOR_CHECK((request->set != EMBED_NULL) && (request->samples != EMBED_NULL) &&
-                                      (request->load != EMBED_NULL),
+                                      (request->load != EMBED_NULL) && noise_settings_valid(request->settings),
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(request->set, "noise_neighbors.tsv",
                               "sample\taxis\tlowest_mean\tpairs\tsquares\tnext_squares\traised\tlowered\n", path,

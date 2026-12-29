@@ -206,7 +206,8 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent, En
 {
     const int valid =
         (extent != EMBED_NULL) && (extent->depth != 0u) && (extent->height != 0u) && (extent->width != 0u);
-    if (!engine_error_check(valid, ENGINE_ERROR_REQUEST, ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, extent, error))
+    if (!engine_error_check(valid, ENGINE_ERROR_REQUEST, ENGINE_MODULE_CLIMB_MACHINE, (unsigned int)__LINE__, extent,
+                            error))
     {
         return EMBED_NULL;
     }
@@ -214,8 +215,8 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent, En
     // that life: the persistent tier
     ClimbMachine *const machine = (ClimbMachine *)platform_cell_cleared(
         1u, EMBED_SIZEOF(ClimbMachine), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    if (!engine_error_check(machine != EMBED_NULL, ENGINE_ERROR_RESOURCE, ENGINE_MODULE_ENGINE, (unsigned int)__LINE__,
-                            extent, error))
+    if (!engine_error_check(machine != EMBED_NULL, ENGINE_ERROR_RESOURCE, ENGINE_MODULE_CLIMB_MACHINE,
+                            (unsigned int)__LINE__, extent, error))
     {
         return EMBED_NULL;
     }
@@ -284,7 +285,8 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent, En
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     ok = ok && (machine->leaf_counts != EMBED_NULL);
     ok = ok && machine_cell_taken((void **)&machine->device_moved, 2ULL * EMBED_SIZEOF(unsigned int));
-    if (!engine_error_check(ok, ENGINE_ERROR_RESOURCE, ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, extent, error))
+    if (!engine_error_check(ok, ENGINE_ERROR_RESOURCE, ENGINE_MODULE_CLIMB_MACHINE, (unsigned int)__LINE__, extent,
+                            error))
     {
         climb_machine_close(machine);
         return EMBED_NULL;

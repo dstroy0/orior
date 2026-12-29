@@ -158,7 +158,8 @@ void terms_ladder(SimResults *results, const unsigned short *lanes)
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     NoiseLadderMeasurement measurement;
-    const int ok = noise_ladder_volume(lanes, TERMS_EXTENT, &measurement, platform_place_g_program_owner, &error) == 0L;
+    const int ok = noise_ladder_volume(lanes, TERMS_EXTENT, &TERMS_SETTINGS, &measurement,
+                                       platform_place_g_program_owner, &error) == 0L;
     sim_check(results, ok, "the ladder read the volume");
     if (ok == 0)
     {

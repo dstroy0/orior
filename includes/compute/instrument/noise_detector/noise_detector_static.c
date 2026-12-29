@@ -5,21 +5,18 @@
 
 #include "platform/platform.h"
 
-// the static voxels are the dimmest 1 / NOISE_STATIC_SHARE, by their mean over the frames, of those that change and
-// never touch either end of the lane
-#define NOISE_STATIC_SHARE 4ULL
-
-// A quiet voxel's frame differences have a mean square of at max NOISE_QUIET_SLOPE times its mean plus
-// NOISE_QUIET_FLOOR. A still voxel's is 2 (g L + R^2). The set's transfer curves (compression_table.md) give g at max
-// 1.162 and the read variance near 2.5, at max 0.6 of this bound at every level. A voxel that structure moves through
-// reads far past it.
-#define NOISE_QUIET_SLOPE 4ULL
-
-#define NOISE_QUIET_FLOOR 32ULL
+int noise_settings_valid(const NoiseSettings *settings)
+{
+    const unsigned int grain = NOISE_LEVEL_GRAIN;
+    return (settings != EMBED_NULL) && (settings->static_share != 0ULL) &&
+           (settings->level_least < settings->level_past) && ((settings->level_least % grain) == 0u) &&
+           ((settings->level_past % grain) == 0u) && ((settings->level_past / grain) <= NOISE_LEVEL_BINS);
+}
 
 // The pixel maps leave quiet unset: a hot pixel is loud and is what they seek
 int noise_static_mask(const unsigned short *volume, unsigned long long frames, unsigned long long voxels,
-                      unsigned int quiet, unsigned char *mask, unsigned long long *ceiling, unsigned int place)
+                      const NoiseSettings *settings, unsigned int quiet, unsigned char *mask,
+                      unsigned long long *ceiling, unsigned int place)
 {
     unsigned long long *const totals = (unsigned long long *)platform_cell_cleared(
         (embed_word)voxels, EMBED_SIZEOF(unsigned long long), place, PLATFORM_TIER_TEMPORARY);
@@ -64,7 +61,7 @@ int noise_static_mask(const unsigned short *volume, unsigned long long frames, u
         unsigned long long eligible = 0ULL;
         for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
         {
-            const unsigned long long bound = (NOISE_QUIET_SLOPE * totals[voxel]) + (NOISE_QUIET_FLOOR * frames);
+            const unsigned long long bound = (settings->quiet_slope * totals[voxel]) + (settings->quiet_floor * frames);
             const int still = (quiet == 0u) || ((squares[voxel] * frames) <= ((frames - 1ULL) * bound));
             mask[voxel] =
                 ((least[voxel] != 0u) && (max[voxel] != NOISE_LANE_TOP) && (least[voxel] != max[voxel]) && still) ? 1u
@@ -76,7 +73,7 @@ int noise_static_mask(const unsigned short *volume, unsigned long long frames, u
                 eligible += 1ULL;
             }
         }
-        const unsigned long long wanted = (eligible + NOISE_STATIC_SHARE - 1ULL) / NOISE_STATIC_SHARE;
+        const unsigned long long wanted = (eligible + settings->static_share - 1ULL) / settings->static_share;
         unsigned long long running = 0ULL;
         for (unsigned long long mean = 0ULL; (mean < NOISE_VALUES) && (running < wanted); mean += 1ULL)
         {

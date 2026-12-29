@@ -13,8 +13,8 @@
 #define SCHEDULE_PROGRAM_BYTES (1ULL << 28u)
 
 #define SCHEDULE_CHECK(condition_, evacaddr_, error_, type_)                                                           \
-    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
-                       (error_))
+    engine_error_check((condition_), (type_), ENGINE_MODULE_SCHEDULE, (unsigned int)__LINE__,                          \
+                       (const void *)(evacaddr_), (error_))
 
 long schedule_program(const ScheduleRequest *request)
 {

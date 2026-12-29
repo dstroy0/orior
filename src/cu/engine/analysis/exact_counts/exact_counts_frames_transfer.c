@@ -3,6 +3,10 @@
 // exact_counts_frames_transfer.c: the transfer of frames, each level with its exact sums and the fits over them
 #include "exact_counts_frames.h"
 
+// The quiet static pixels are those of the runs of the noise detector on the cell tracking set (track_driver.cu). The
+// transfer pools no level, and the range of the levels stays at that of those runs
+static const NoiseSettings EXACT_TRANSFER_SETTINGS = {4ULL, 32ULL, 4ULL, 40u, 200u};
+
 static void exact_frames_signed(long long number)
 {
     if (number < 0LL)
@@ -193,7 +197,8 @@ int exact_frames_transfer(char **argv)
         }
     }
     // the quiet static pixels, as the detector's line and ladder passes take them
-    if ((status == 0) && !noise_static_mask(volume, frames, pixels, 1u, mask, &ceiling, EXACT_FRAMES_PLACE))
+    if ((status == 0) &&
+        !noise_static_mask(volume, frames, pixels, &EXACT_TRANSFER_SETTINGS, 1u, mask, &ceiling, EXACT_FRAMES_PLACE))
     {
         exact_frames_say("exact_counts: the pool cannot hold the static mask\n");
         status = 2;

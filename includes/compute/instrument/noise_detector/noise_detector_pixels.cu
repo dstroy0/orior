@@ -39,6 +39,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const NoiseSettings *const settings = request->settings;
     static const char *const files[NOISE_CLIPS_TABLES] = {"noise_clips.tsv", "noise_values.tsv", "noise_spikes.tsv"};
     static const char *const headers[NOISE_CLIPS_TABLES] = {
         "sample\tleast\tmax\tnever_present_between\tat_zero\tat_top\tconstant\tconstant_zero\tconstant_top\tz_least"
@@ -50,7 +51,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
     // each table zero until it begins, which a text ends as it is
     PlatformText tables[NOISE_CLIPS_TABLES] = {};
     int ok = NOISE_DETECTOR_CHECK((request->set != EMBED_NULL) && (request->samples != EMBED_NULL) &&
-                                      (request->load != EMBED_NULL),
+                                      (request->load != EMBED_NULL) && noise_settings_valid(request->settings),
                                   request, error, ENGINE_ERROR_REQUEST);
     for (unsigned int type = 0u; ok && (type < NOISE_CLIPS_TABLES); type += 1u)
     {
@@ -86,7 +87,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
         ok = ok && NOISE_DETECTOR_IO(noise_clips_rows(tables, name, clips) != 0, paths[NOISE_TABLE_CLIPS], error);
         if (ok != 0)
         {
-            noise_clips_summary(name, clips);
+            noise_clips_summary(name, settings, clips);
         }
     }
     platform_cell_released(clips, place);
@@ -133,8 +134,8 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
 // stack is one exposure of the same pixels. A fixed pattern, a hot pixel or a dust shadow repeats in both halves, and
 // the cells, which differ between the halves, do not.
 static long noise_pixels_sample(const unsigned short *volume, const unsigned long long extent[4],
-                                unsigned long long *maps, unsigned long long *ceiling, unsigned int place,
-                                EngineError *error)
+                                const NoiseSettings *settings, unsigned long long *maps, unsigned long long *ceiling,
+                                unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
     const unsigned long long depth = extent[1];
@@ -150,8 +151,8 @@ static long noise_pixels_sample(const unsigned short *volume, const unsigned lon
     unsigned char *const mask =
         (unsigned char *)platform_cell_taken((embed_word)voxels, place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK(mask != EMBED_NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
-             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, 0u, mask, ceiling, place) != 0, mask, error,
-                                  ENGINE_ERROR_RESOURCE);
+             NOISE_DETECTOR_CHECK(noise_static_mask(volume, frames, voxels, settings, 0u, mask, ceiling, place) != 0,
+                                  mask, error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         EMBED_CALL(memor.set, MemoriaCfg, .dst = maps,
@@ -237,11 +238,12 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const NoiseSettings *const settings = request->settings;
     char path[ENGINE_PATH_CAPACITY];
     // the table zero until it begins, which a text ends as it is
     PlatformText table = {};
     int ok = NOISE_DETECTOR_CHECK((request->set != EMBED_NULL) && (request->samples != EMBED_NULL) &&
-                                      (request->load != EMBED_NULL),
+                                      (request->load != EMBED_NULL) && noise_settings_valid(request->settings),
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(request->set, "noise_pixels.tsv",
                               "sample\ty\tx\tlower_voxels\tlower_values\tlower_squares\tupper_voxels\tupper_values"
@@ -249,10 +251,10 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
                               path, &table, place, error);
     {
         VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line,
-                      "  pixels: every camera pixel's static voxels (the dimmest quarter by mean of those that change "
-                      "and never touch either end of the lane), counted, their values summed and their frame "
-                      "differences squared, in the z planes below the middle and from it up");
+        mmgr_line_put(output_line, "  pixels: every camera pixel's static voxels (");
+        noise_share_put(output_line, settings);
+        mmgr_line_put(output_line, " and never touch either end of the lane), counted, their values summed and their "
+                                   "frame differences squared, in the z planes below the middle and from it up");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -277,7 +279,7 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
             ok = NOISE_DETECTOR_CHECK(maps != EMBED_NULL, &maps, error, ENGINE_ERROR_RESOURCE);
         }
         unsigned long long ceiling = 0ULL;
-        ok = ok && (noise_pixels_sample(volume, extent, maps, &ceiling, place, error) == 0L);
+        ok = ok && (noise_pixels_sample(volume, extent, settings, maps, &ceiling, place, error) == 0L);
         platform_cell_released(volume, place);
         ok = ok && NOISE_DETECTOR_IO(noise_pixels_rows(&table, name, extent, maps) != 0, path, error);
         if (ok != 0)

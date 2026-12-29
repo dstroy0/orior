@@ -23,8 +23,8 @@
 
 // the condition, with the reason in the record of the machine where it is 0
 #define MACHINE_CHECK(condition_, machine_, type_)                                                                     \
-    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(machine_),  \
-                       &(machine_)->error)
+    engine_error_check((condition_), (type_), ENGINE_MODULE_CLIMB_MACHINE, (unsigned int)__LINE__,                     \
+                       (const void *)(machine_), &(machine_)->error)
 
 static_assert(EMBED_SIZEOF(unsigned int) == 4u, "climb_machine: unsigned int must be 32 bits, a label");
 static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "climb_machine: unsigned long long must be 64 bits, a sign word");

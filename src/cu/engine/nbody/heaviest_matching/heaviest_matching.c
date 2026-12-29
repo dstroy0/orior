@@ -9,8 +9,8 @@ _Static_assert(EMBED_SIZEOF(long long) == 8u, "heaviest_matching: long long must
 #define MATCHING_UNREACHED 0x7FFFFFFFFFFFFFFFLL
 
 #define MATCHING_CHECK(condition_, evacaddr_, error_, type_)                                                           \
-    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
-                       (error_))
+    engine_error_check((condition_), (type_), ENGINE_MODULE_HEAVIEST_MATCHING, (unsigned int)__LINE__,                 \
+                       (const void *)(evacaddr_), (error_))
 
 typedef struct
 {

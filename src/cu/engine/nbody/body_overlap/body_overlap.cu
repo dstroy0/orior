@@ -15,8 +15,8 @@ static_assert(EMBED_SIZEOF(unsigned int) == 4u, "body_overlap: unsigned int must
 static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "body_overlap: unsigned long long must be 64 bits, a pair");
 
 #define OVERLAP_CHECK(condition_, evacaddr_, error_, type_)                                                            \
-    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
-                       (error_))
+    engine_error_check((condition_), (type_), ENGINE_MODULE_BODY_OVERLAP, (unsigned int)__LINE__,                      \
+                       (const void *)(evacaddr_), (error_))
 
 struct OverlapView
 {

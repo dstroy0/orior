@@ -19,7 +19,8 @@ __device__ static void noise_wide_scaled(unsigned long long low, unsigned long l
 // Then at each lag, the kernel sums the frame pairs of the pair and their y. It adds the nine sums to the lag and bin
 // once.
 PLATFORM_DEVICE_KERNEL(noise_structure_kernel, const unsigned short *lanes, unsigned long long frames,
-                       unsigned long long voxels, unsigned long long width, unsigned long long *sums)
+                       unsigned long long voxels, unsigned long long width, unsigned int first_bin,
+                       unsigned int past_bin, unsigned long long *sums)
 #if defined(__CUDACC__)
 {
     __shared__ unsigned long long cells[NOISE_STRUCTURE_CELLS];
@@ -45,7 +46,7 @@ PLATFORM_DEVICE_KERNEL(noise_structure_kernel, const unsigned short *lanes, unsi
         }
         // the pair's mean level is (own + beside) / (2 T), and its bin that over 8
         const unsigned long long level_bin = (own + beside) / (16ULL * frames);
-        if ((level_bin < NOISE_SUMMARY_FIRST_BIN) || (level_bin > NOISE_SUMMARY_LAST_BIN))
+        if ((level_bin < first_bin) || (level_bin >= past_bin))
         {
             continue;
         }
@@ -76,8 +77,7 @@ PLATFORM_DEVICE_KERNEL(noise_structure_kernel, const unsigned short *lanes, unsi
                 continue;
             }
             unsigned long long *const cell =
-                &cells[((lag * NOISE_STRUCTURE_BINS) + (unsigned int)(level_bin - NOISE_SUMMARY_FIRST_BIN)) *
-                       NOISE_STRUCTURE_WORDS];
+                &cells[((lag * NOISE_STRUCTURE_BINS) + (unsigned int)(level_bin - first_bin)) * NOISE_STRUCTURE_WORDS];
             unsigned long long scaled[2];
             atomicAdd(&cell[NOISE_STRUCTURE_PAIRS], count);
             noise_wide_atomic_add(&cell[NOISE_STRUCTURE_LEVEL], count * level, __umul64hi(count, level));
@@ -131,14 +131,17 @@ static int noise_centerd_add(OriorExactInteger *pooled, const OriorExactInteger 
 }
 
 extern "C" long noise_structure_volume(const unsigned short *volume, const unsigned long long extent[4],
-                                       NoiseStructureMeasurement *measurement, unsigned int place, EngineError *error)
+                                       const NoiseSettings *settings, NoiseStructureMeasurement *measurement,
+                                       unsigned int place, EngineError *error)
 {
     if (error == EMBED_NULL)
     {
         return NOISE_DETECTOR_ERROR;
     }
-    if (!NOISE_DETECTOR_CHECK((volume != EMBED_NULL) && (extent != EMBED_NULL) && (measurement != EMBED_NULL), volume,
-                              error, ENGINE_ERROR_REQUEST))
+    if (!NOISE_DETECTOR_CHECK(noise_settings_valid(settings) &&
+                                  ((noise_past_bin(settings) - noise_first_bin(settings)) <= NOISE_STRUCTURE_BINS) &&
+                                  (volume != EMBED_NULL) && (extent != EMBED_NULL) && (measurement != EMBED_NULL),
+                              volume, error, ENGINE_ERROR_REQUEST))
     {
         return NOISE_DETECTOR_ERROR;
     }
@@ -180,7 +183,7 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
         const unsigned long long needed = (voxels + NOISE_DETECTOR_THREADS - 1ULL) / NOISE_DETECTOR_THREADS;
         const unsigned int blocks = (unsigned int)((needed < 65536ULL) ? needed : 65536ULL);
         PLATFORM_DEVICE_LAUNCH(noise_structure_kernel, blocks, NOISE_DETECTOR_THREADS, 0u, device_lanes, frames, voxels,
-                               width, device_sums);
+                               width, noise_first_bin(settings), noise_past_bin(settings), device_sums);
         ok = NOISE_DETECTOR_STATUS_CHECK(!platform_device_waited(), device_sums, error) &&
              NOISE_DETECTOR_CHECK(tessera_job_crossed_out(sums, device_sums, sum_bytes), sums, error,
                                   ENGINE_ERROR_RESOURCE);

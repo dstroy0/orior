@@ -167,18 +167,22 @@ static void noise_test_paths(const unsigned short *volume, const unsigned short 
 {
     static const unsigned long long EXTENT[4] = {NOISE_TEST_FRAMES, NOISE_TEST_DEPTH, NOISE_TEST_HEIGHT,
                                                  NOISE_TEST_WIDTH};
+    // the settings that the signums of the paths come from
+    static const NoiseSettings SETTINGS = {4ULL, 32ULL, 4ULL, 40u, 200u};
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = readings, .bytes = EMBED_SIZEOF(*readings), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-    long returned = noise_flicker_volume(volume, EXTENT, readings->flicker, &readings->flicker[NOISE_FLICKER_LAGS],
-                                         platform_place_g_program_owner, &error);
+    long returned =
+        noise_flicker_volume(volume, EXTENT, &SETTINGS, readings->flicker, &readings->flicker[NOISE_FLICKER_LAGS],
+                             platform_place_g_program_owner, &error);
     noise_test_put(&answers[0], returned, readings->flicker, EMBED_SIZEOF(readings->flicker));
-    returned = noise_lines_volume(volume, EXTENT, readings->lines, platform_place_g_program_owner, &error);
+    returned = noise_lines_volume(volume, EXTENT, &SETTINGS, readings->lines, platform_place_g_program_owner, &error);
     noise_test_put(&answers[1], returned, readings->lines, EMBED_SIZEOF(readings->lines));
-    returned = noise_neighbors_volume(volume, EXTENT, readings->neighbors, platform_place_g_program_owner, &error);
+    returned =
+        noise_neighbors_volume(volume, EXTENT, &SETTINGS, readings->neighbors, platform_place_g_program_owner, &error);
     noise_test_put(&answers[2], returned, readings->neighbors, EMBED_SIZEOF(readings->neighbors));
-    returned = noise_clips_volume(volume, EXTENT, readings->clips_counts, readings->clips_box, readings->clips_spikes,
-                                  platform_place_g_program_owner, &error);
+    returned = noise_clips_volume(volume, EXTENT, &SETTINGS, readings->clips_counts, readings->clips_box,
+                                  readings->clips_spikes, platform_place_g_program_owner, &error);
     noise_test_put(&answers[3], returned, readings->clips_counts,
                    EMBED_SIZEOF(readings->clips_counts) + EMBED_SIZEOF(readings->clips_box) +
                        EMBED_SIZEOF(readings->clips_spikes));
@@ -186,7 +190,8 @@ static void noise_test_paths(const unsigned short *volume, const unsigned short 
     noise_test_put(&answers[4], returned, &readings->crosstalk, EMBED_SIZEOF(readings->crosstalk));
     returned = noise_charge_series(volume, other, EXTENT, &readings->charge, platform_place_g_program_owner, &error);
     noise_test_put(&answers[5], returned, &readings->charge, EMBED_SIZEOF(readings->charge));
-    returned = noise_structure_volume(volume, EXTENT, &readings->structure, platform_place_g_program_owner, &error);
+    returned =
+        noise_structure_volume(volume, EXTENT, &SETTINGS, &readings->structure, platform_place_g_program_owner, &error);
     noise_test_put(&answers[6], returned, &readings->structure, EMBED_SIZEOF(readings->structure));
     returned = noise_halves_volume(volume, EXTENT, &readings->halves, platform_place_g_program_owner, &error);
     noise_test_put(&answers[7], returned, &readings->halves, EMBED_SIZEOF(readings->halves));

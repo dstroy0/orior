@@ -146,6 +146,10 @@
 
 static const unsigned long long TERMS_EXTENT[4] = {TERMS_FRAMES, TERMS_DEPTH, TERMS_HEIGHT, TERMS_WIDTH};
 
+// What the readings of the camera of the sim go by. Its gain is at max 2 and its read variance 4, and a still voxel
+// then stays under the bound of a quiet one. The readings pool the means from 40 to below 200
+static const NoiseSettings TERMS_SETTINGS = {4ULL, 32ULL, 4ULL, 40u, 200u};
+
 void terms_camera(SimCamera *camera);
 
 int terms_render(SimResults *results, const SimScene *scene, const SimCamera *camera, unsigned short *device_lanes,

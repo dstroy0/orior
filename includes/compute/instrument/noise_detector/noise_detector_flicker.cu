@@ -176,8 +176,8 @@ int noise_per_mille(unsigned long long squares, unsigned long long pairs, unsign
     return ok;
 }
 
-// every lag's sums pooled over the summary's level bins, means 40 to 199
-void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS],
+// every lag's sums pooled over the levels of the settings
+void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS], const NoiseSettings *settings,
                           unsigned long long pooled[NOISE_FLICKER_LAGS][NOISE_FLICKER_SUMS])
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled,
@@ -185,7 +185,7 @@ void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS],
                .val = 0);
     for (unsigned int lag = 0u; lag < NOISE_FLICKER_LAGS; lag += 1u)
     {
-        for (unsigned int level_bin = NOISE_SUMMARY_FIRST_BIN; level_bin <= NOISE_SUMMARY_LAST_BIN; level_bin += 1u)
+        for (unsigned int level_bin = noise_first_bin(settings); level_bin < noise_past_bin(settings); level_bin += 1u)
         {
             for (unsigned int sum = 0u; sum < NOISE_FLICKER_SUMS; sum += 1u)
             {
@@ -195,11 +195,11 @@ void noise_flicker_pooled(const unsigned long long sums[NOISE_FLICKER_CELLS],
     }
 }
 
-static void noise_flicker_summary(const char *name, const unsigned long long extent[4],
+static void noise_flicker_summary(const char *name, const unsigned long long extent[4], const NoiseSettings *settings,
                                   const unsigned long long sums[NOISE_FLICKER_CELLS])
 {
     unsigned long long pooled[NOISE_FLICKER_LAGS][NOISE_FLICKER_SUMS];
-    noise_flicker_pooled(sums, pooled);
+    noise_flicker_pooled(sums, settings, pooled);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -212,7 +212,9 @@ static void noise_flicker_summary(const char *name, const unsigned long long ext
         mmgr_line_decimal(output_line, extent[2], 1u);
         mmgr_line_put(output_line, "x");
         mmgr_line_decimal(output_line, extent[3], 1u);
-        mmgr_line_put(output_line, "; means 40 to 199, ");
+        mmgr_line_put(output_line, "; ");
+        noise_levels_put(output_line, settings);
+        mmgr_line_put(output_line, ", ");
         mmgr_line_decimal(output_line, pooled[0][NOISE_FLICKER_PAIRS], 1u);
         mmgr_line_put(output_line, " pairs at lag 1");
         mmgr_line_ch(output_line, '\n');
@@ -297,12 +299,13 @@ extern "C" long noise_flicker_set(const NoiseSetRequest *request)
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const NoiseSettings *const settings = request->settings;
     char path[ENGINE_PATH_CAPACITY];
     path[0] = '\0';
     // the table zero until it begins, which a text ends as it is
     PlatformText table = {};
     int ok = NOISE_DETECTOR_CHECK((request->set != EMBED_NULL) && (request->samples != EMBED_NULL) &&
-                                      (request->load != EMBED_NULL),
+                                      (request->load != EMBED_NULL) && noise_settings_valid(request->settings),
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(request->set, "noise_flicker.tsv",
                               "sample\tlag\tlowest_mean\tpairs\tsquares\tneighbor_pairs\tneighbor_squares\n", path,
@@ -355,7 +358,7 @@ extern "C" long noise_flicker_set(const NoiseSetRequest *request)
         ok = ok && NOISE_DETECTOR_IO(noise_flicker_rows(&table, name, sums) != 0, path, error);
         if (ok != 0)
         {
-            noise_flicker_summary(name, extent, sums);
+            noise_flicker_summary(name, extent, settings, sums);
         }
     }
     platform_cell_released(sums, place);
