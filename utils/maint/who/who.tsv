@@ -5753,3 +5753,12 @@ number	source
 0x167b	deps/export/includes/formats/mpeg4/mpeg4_video.c
 0x167c	deps/export/utils/test/includes/formats/mpeg4/test_mpeg4/test_mpeg4.c
 0x167d	deps/export/utils/test/includes/formats/mpeg4/test_mpeg4/unity_runner.c
+0x167e	src/cu/engine/analysis/exact_counts/exact_counts_dicom.c
+0x167f	src/cu/engine/analysis/exact_counts/exact_counts_dicom.h
+0x1680	src/cu/engine/analysis/exact_counts/exact_counts_dicom_series.c
+0x1681	src/cu/engine/analysis/exact_counts/exact_counts_frames.h
+0x1682	src/cu/engine/analysis/exact_counts/exact_counts_frames_arith.c
+0x1683	src/cu/engine/analysis/exact_counts/exact_counts_frames_code.c
+0x1684	src/cu/engine/analysis/exact_counts/exact_counts_frames_level.c
+0x1685	src/cu/engine/analysis/exact_counts/exact_counts_frames_transfer.c
+0x1686	src/cu/engine/analysis/exact_counts/exact_counts_tower.c
