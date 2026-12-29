@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// period_record.h: the period on the record machine of the engine. It takes the request of includes/compute/period and
+// period_record.h: the period on the record machine of the engine. It takes the request of deps/arto/includes/compute/period and
 // gives the same measurement. It stays in the engine, because the record machine (cycle, key_schedule, keymath) lives
 // there
 #ifndef PERIOD_RECORD_H

@@ -27,7 +27,7 @@ the definition that produced the relation.
 All three may be partly known. A known entry is information and is never thrown away; derivation fills the rest,
 and the agreement of the three is the coherence picture.
 
-**the query protocol** is the form of each ask, and it belongs to the transpiler. The query protocol table holds it, each step of it and its open work: [theory/workbooks/Lstar_protocol/query_protocol_table.md](https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/query_protocol_table.md).
+**the query protocol** is the form of each ask, and it belongs to the transpiler. The query protocol table holds it, each step of it and its open work: [LStar/theory/workbooks/Lstar_protocol/query_protocol_table.md](https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/query_protocol_table.md).
 
 Finished work lives in the engine table, `theory/workbooks/engine/engine_table.md`. What this page holds is open.
 
@@ -88,11 +88,11 @@ with no map yet.
 
 **All learning goes through the query protocol, and through nothing else.** An ask is
 `[ADDRESS] -> (QUALIFIER) -> [COST] -> BIT`, put with `host_put` and read with `host_read`
-(`src/cu/transpiler/lstar/protocol/query/host_entry.h`), with nothing between them and the part. No outside tool is in the loop: no
+(`LStar/src/cu/transpiler/lstar/protocol/query/host_entry.h`), with nothing between them and the part. No outside tool is in the loop: no
 compiler, assembler, disassembler, object reader, vendor runtime or driver library. A word that went through one is
 that tool's answer and not the part's.
 
-The SASS probe under `utils/test/src/cu/transpiler/lstar/interface/` and everything it calls
+The SASS probe under `LStar/utils/test/src/cu/transpiler/lstar/interface/` and everything it calls
 (`nvcc`, `nvdisasm`, `cuobjdump`, `interface_ptx_probe`, the vendor runtime) is scaffolding. It is an answer key in the
 sense of `precepts.h`. A reader may use it to form a question, and to check a derivation after the run. It is never a
 channel of a derivation, never the place where the work resumes, and never a source of protocol answers.
@@ -324,14 +324,14 @@ reads changes.
    that the harness sees for more than 1800 s, and the harness ends it.
 
    It alone puts on the part cubins that our own assembler wrote, and the host reads each one first. `cubin_safe`
-   (`src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.{h,c}`) holds each instruction that a kernel reaches:
+   (`verto/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.{h,c}`) holds each instruction that a kernel reaches:
    - to the safe scheduler word;
    - to no branch and no wait;
    - to one instruction at max that no form holds;
    - to an EXIT that each thread takes.
 
    Both `orior_cubin_run` and `interface_sass_probe` refuse a cubin that breaks a rule before the driver sees it.
-   `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check.sh` holds the gate to one case a rule,
+   `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check.sh` holds the gate to one case a rule,
    15 checks, 0 failed. `learn turns` puts each turned bit of a form to the part through the gate. It skips a bit
    whose key holds a branch or a wait before it reaches the part. A loop ask branches by its nature. The suite keeps
    it from the part until a rule says when a loop ends.

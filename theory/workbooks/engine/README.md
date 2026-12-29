@@ -1,7 +1,7 @@
 # The workbook is the ledger
 
 **Purpose:** One place where every idea the engine rests on is written down beside what is behind it. A reader can see at a glance which claims are proved, which are measured, which are built but unmeasured, and which are still only theory.
-**Scope:** `workbooks/engine/`. The thought experiments the engine's theory was carried from are in `thought_experiments/engine/`. The compression floor is its own workbook, `theory/workbooks/compression/` of arto, the query protocol is `workbooks/Lstar_protocol/`, and the cell program is `workbooks/cell_tracking/`.
+**Scope:** `workbooks/engine/`. The thought experiments the engine's theory was carried from are in `thought_experiments/engine/`. The compression floor is its own workbook, `deps/arto/theory/workbooks/compression/` of arto, the query protocol is `workbooks/Lstar_protocol/`, and the cell program is `workbooks/cell_tracking/`.
 
 ## How an entry is retained
 

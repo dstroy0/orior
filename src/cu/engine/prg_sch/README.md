@@ -346,7 +346,7 @@ errors at imprint, and an index past its member errors at the sweep. 12 checks, 
 |---|---|---|
 | `.cfg` | a run's configuration, JSON (`cfg/`, read by `run_cfg` through `formats/cfg_json`) | built for the tracking runs |
 | `.sch` | the schedule: `schedule_program` (`runtime/schedule`) measures the tower (the device's memory), plans against two thirds of what is free, and writes the stages, each with the bytes it needs, as JSON (`nbody_program/program.json`) | written for the tracking runs; nothing reads the stages back |
-| `.imp` | a math key: a program imprinted onto the impulse, carrying the program so it can be verified | the container type is reserved (`KREP_TYPE_KEY`, `includes/file_defs/krep`); no writer or reader yet |
+| `.imp` | a math key: a program imprinted onto the impulse, carrying the program so it can be verified | the container type is reserved (`KREP_TYPE_KEY`, `deps/base/includes/file_defs/krep`); no writer or reader yet |
 
 Until something writes and reads `.imp`, a program lives as its step list in the source that sweeps it, and each
 run imprints it.
