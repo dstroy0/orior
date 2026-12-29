@@ -84,7 +84,8 @@ static void test_code(void)
 {
     SoundCode code;
     SoundCode loud;
-    unsigned int dead = 0u;
+    unsigned int set[SOUND_CODE_SEGMENT] = {0u};
+    int even = 1;
     unsigned int same = 0u;
     unsigned int high = 0u;
     unsigned int low = 0u;
@@ -98,9 +99,9 @@ static void test_code(void)
     {
         const unsigned char *const bits = &code.segment[frame * SOUND_CODE_SEGMENT];
         const unsigned char *const sound = &code.prosody[frame * SOUND_CODE_PROSODY];
-        for (unsigned int bit = SOUND_CODE_TERMS - 1u; bit < SOUND_CODE_SEGMENT; bit += 1u)
+        for (unsigned int bit = 0u; bit < SOUND_CODE_SEGMENT; bit += 1u)
         {
-            dead += bits[bit];
+            set[bit] += bits[bit];
         }
         for (unsigned int bit = 0u; bit < SOUND_CODE_PROSODY; bit += 1u)
         {
@@ -113,7 +114,11 @@ static void test_code(void)
         high += ((frame >= 105u) && (frame < 145u)) ? sound[1] : 0u;
         quiet += (frame >= 152u) ? (unsigned int)(sound[0] + sound[3]) : 0u;
     }
-    test_check(dead == 0u, "the bits past the terms of the envelope are 0");
+    for (unsigned int bit = 0u; bit < SOUND_CODE_SEGMENT; bit += 1u)
+    {
+        even = even && (set[bit] == (code.frames / 2u));
+    }
+    test_check(even, "each segment bit is 1 on one half of the frames");
     test_check(same == (code.frames * SOUND_CODE_PROSODY), "a louder copy has the same prosody");
     test_check((high == 40u) && (low == 0u), "the pitch is above its median after the step up, and not before");
     test_check(quiet == 0u, "the frames with no voice are neither loud nor voiced");

@@ -139,7 +139,7 @@ static void sound_segment(const SoundFrames *frames, const double *power, double
     for (unsigned int at = 0u; at < SOUND_CODE_SEGMENT; at += 1u)
     {
         const FourierValue term = logs[at + 1u];
-        row[at] = ((at + 1u) < SOUND_CODE_TERMS) ? arith_hypot(term.real, term.imaginary) : 0.0;
+        row[at] = arith_hypot(term.real, term.imaginary);
     }
     row[SOUND_LEVEL] = arith_log(sum + SOUND_TINY);
 }
@@ -325,10 +325,7 @@ static void sound_cuts(const double *rows, double *room, SoundCode *code)
     static const unsigned int s_prosody[SOUND_CODE_PROSODY] = {SOUND_LEVEL, SOUND_PITCH, SOUND_VOICE + 1u, SOUND_VOICE};
     for (unsigned int at = 0u; at < SOUND_CODE_SEGMENT; at += 1u)
     {
-        if ((at + 1u) < SOUND_CODE_TERMS)
-        {
-            sound_cut(rows, code->frames, at, room, &code->segment[at], SOUND_CODE_SEGMENT);
-        }
+        sound_cut(rows, code->frames, at, room, &code->segment[at], SOUND_CODE_SEGMENT);
     }
     for (unsigned int at = 0u; at < SOUND_CODE_PROSODY; at += 1u)
     {
@@ -357,8 +354,7 @@ SoundCodeAnswer sound_code_made(const double *samples, unsigned int count, unsig
         (unsigned int *)platform_cell_taken(frames.width * EMBED_SIZEOF(unsigned int), place, PLATFORM_TIER_TEMPORARY);
     double *const rows = (double *)platform_cell_taken(numbers * SOUND_COLUMNS, place, PLATFORM_TIER_TEMPORARY);
     double *const room = (double *)platform_cell_taken(2ULL * numbers, place, PLATFORM_TIER_TEMPORARY);
-    // the fields outlast this call, and their caller gives them back: the persistent tier. The bits past the terms are
-    // 0
+    // the fields outlast this call, and their caller gives them back: the persistent tier
     code->segment = (unsigned char *)platform_cell_cleared(frames.frames, SOUND_CODE_SEGMENT + SOUND_CODE_PROSODY,
                                                            place, PLATFORM_TIER_PERSISTENT);
     int ok = planned && banded && (frames.line != EMBED_NULL) && (frames.window != EMBED_NULL) &&

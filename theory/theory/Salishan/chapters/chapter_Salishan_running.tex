@@ -76,11 +76,11 @@ a paper's glyph names back as the characters they name, and rejoining words brok
 
 \section{The sound representation}
 
-Each recording is reduced to one row per 10 ms frame: a 24 bit segment field and a 4 bit prosody
+Each recording is reduced to one row per 10 ms frame: a 19 bit segment field and a 4 bit prosody
 field. The segment field is the loudness heard in log spaced bands, made shift invariant and rotated
 onto the recording's own singular vectors; the prosody field is loudness, pitch against the
 speaker's median, pitch movement and voicing. The delta from a flat distribution is read at 6, 8,
-10, 12, 14 and 24 bits. The narrow widths are the ones to read: a 24 bit field has 16.8 million
+10, 12, 14 and 19 bits. The narrow widths are the ones to read: a 19 bit field has 524288
 states and the longest recording has 135 thousand frames.
 
 \section{Data and code availability}

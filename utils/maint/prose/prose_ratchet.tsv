@@ -590,7 +590,7 @@ utils/maint/data/salishan/orior_algorithmic_extraction/corpus_admit.py	10
 utils/maint/data/salishan/orior_algorithmic_extraction/corpus_growth.py	8
 utils/maint/data/salishan/orior_algorithmic_extraction/language_check.py	19
 utils/maint/data/salishan/orior_algorithmic_extraction/paper_language.py	10
-utils/maint/data/salishan/orior_algorithmic_extraction/sift_extract.py	18
+utils/maint/data/salishan/orior_algorithmic_extraction/sift_extract.py	17
 utils/maint/data/salishan/orior_algorithmic_extraction/symbol_sift.py	3
 utils/maint/data/salishan/paper_supervisor.py	23
 utils/maint/data/salishan/pdf2png.py	2

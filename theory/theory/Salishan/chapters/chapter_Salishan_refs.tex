@@ -348,7 +348,7 @@ Some sounds are the same sound at different frequencies. A phone said by a small
 
 And some sounds that differ only in frequency mean different things. Stress carries an acute in every orthography in this corpus, and a field made shift invariant would put a stressed form and an unstressed one at one address. The prosody field is separate for that reason and holds loudness, pitch against the speaker's own median, how that pitch is moving, and voicing.
 
-\textbf{Bringing the sample to max entropy makes the delta readable.} Each bit is cut at its own column's median over the recording and splits the frames in half, and the segment columns are rotated onto their principal axes first so that no bit restates another. All 24 segment bits come out set on 0.500 of frames on all three recordings, and all 64 of the six bit states and all 256 of the eight bit states are reached on all three. A recording that used those states evenly would be noise, and the distance from that flat reference is the structure in it.
+\textbf{Bringing the sample to max entropy makes the delta readable.} Each bit is cut at its own column's median over the recording and splits the frames in half, and the segment columns are rotated onto their principal axes first so that no bit restates another. All 19 segment bits come out set on 0.500 of frames on all three recordings, and all 64 of the six bit states and all 256 of the eight bit states are reached on all three. A recording that used those states evenly would be noise, and the distance from that flat reference is the structure in it.
 
 \tiny
 \setlength{\tabcolsep}{2pt}
@@ -356,14 +356,14 @@ And some sounds that differ only in frequency mean different things. Stress carr
 \toprule
 Recording & Frames & 8 bits & 10 bits & 12 bits & Prosody \\
 \midrule
-Givens and Hall, ICSNL 58 & 23489 & 0.2157 & 0.2538 & 0.3161 & 0.3708 \\
-Hall and Phillips, ICSNL 59 & 83249 & 0.2364 & 0.2863 & 0.3207 & 0.3498 \\
-Hall and Phillips, ICSNL 60 & 134997 & 0.1859 & 0.2200 & 0.2519 & 0.4594 \\
+Givens and Hall, ICSNL 58 & 23489 & 0.2158 & 0.2538 & 0.3161 & 0.3708 \\
+Hall and Phillips, ICSNL 59 & 83249 & 0.2365 & 0.2863 & 0.3207 & 0.3498 \\
+Hall and Phillips, ICSNL 60 & 134997 & 0.1859 & 0.2200 & 0.2518 & 0.4594 \\
 \bottomrule
 \end{longtable}
 \normalsize
 
-Each number is the total variation between the codes that width of field took and the flat distribution over its states. The width is part of the figure because the field has to be sampled to be read. At 12 bits the longest recording puts 33 frames in each of 4096 states; at 24 bits it puts 133820 codes in 16.8 million states, which measures the frame count and not the recording.
+Each number is the total variation between the codes that width of field took and the flat distribution over its states. The width is part of the figure because the field has to be sampled to be read. At 12 bits the longest recording puts 33 frames in each of 4096 states; at 19 bits it puts 107606 codes in 524288 states, which measures the frame count more than the recording.
 
 All three recordings came from the nɬeʔkepmxcín Lab and all three are Bev Phillips. These numbers are the method working and not a comparison of dialects. A second dialect's recording turns them into a reading.
 

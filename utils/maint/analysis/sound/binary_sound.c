@@ -14,9 +14,9 @@
 // another one. A recording that used all of the states evenly would be noise. What it has less than that is the
 // structure in it.
 //
-// A field of 24 bits has 16.8 million states, and a recording of twenty minutes has 120 thousand frames. Its distance
-// from an even use is thus near 1 for any recording. The report also takes the first bits of the segment field alone.
-// At 12 bits each state has many frames, and the distance there belongs to the recording.
+// A field of 19 bits has 524288 states, and a recording of twenty minutes has 120 thousand frames. Most of the states
+// thus have no frame, whatever the recording is. The report also takes the first bits of the segment field alone. At 12
+// bits each state has many frames, and the distance there belongs to the recording.
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "compute/instrument/sound_code/sound_code.h"
 #include "memoria_operor/memoria_operor.h"
@@ -108,7 +108,7 @@ static void binary_walked(const char *folder, unsigned int depth)
 }
 
 // The largest recording gives the bytes of the pool. Its samples are there one time as doubles, and one time as the
-// words of its reader
+// floats of its reader
 unsigned long long program_pool_bytes(int count, char **words)
 {
     unsigned long long most = 0ULL;
@@ -120,7 +120,7 @@ unsigned long long program_pool_bytes(int count, char **words)
         SoundFile sound;
         if (sound_file_sized(s_list.recordings[at].path, &sound) == SOUND_FILE_READ)
         {
-            const unsigned long long samples = (unsigned long long)sound.count * (8ULL + (2ULL * sound.channels));
+            const unsigned long long samples = (unsigned long long)sound.count * (8ULL + (4ULL * sound.channels));
             const unsigned long long frames = (unsigned long long)sound.count / ((sound.rate / 100ULL) + 1ULL);
             const unsigned long long here = samples + sound_code_bytes(sound.count, sound.rate) + (frames * 128ULL);
             most = (here > most) ? here : most;

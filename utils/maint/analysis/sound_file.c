@@ -15,7 +15,6 @@
 #define FILE_PCM 1u
 #define FILE_FLOAT 3u
 #define FILE_EXTENDED 0xFFFEu
-#define FILE_WORD 32768.0
 
 typedef enum
 {
@@ -178,26 +177,26 @@ SoundFileAnswer sound_file_sized(const char *path, SoundFile *sound)
     return answer;
 }
 
-// an MP3 or an Ogg through its reader into samples of 16 bits, and their means
+// an MP3 or an Ogg through its reader into its samples, and their means
 static SoundFileAnswer file_packed_read(FileKind kind, const unsigned char *bytes, unsigned int size,
                                         unsigned int place, const SoundFile *sound, double *samples)
 {
     const unsigned long long values = (unsigned long long)sound->count * sound->channels;
-    embed_i16 *const words =
-        (embed_i16 *)platform_cell_taken((values + 1ULL) * EMBED_SIZEOF(embed_i16), place, PLATFORM_TIER_TEMPORARY);
+    float *const reals =
+        (float *)platform_cell_taken((values + 1ULL) * EMBED_SIZEOF(float), place, PLATFORM_TIER_TEMPORARY);
     unsigned int cell_bytes = MP3_CELL_BYTES;
     if (kind == FILE_OGG)
     {
         cell_bytes = OGG_READ_BYTES;
     }
     void *const cell = platform_cell_taken(cell_bytes, place, PLATFORM_TIER_TEMPORARY);
-    SoundFileAnswer answer = ((words != EMBED_NULL) && (cell != EMBED_NULL)) ? SOUND_FILE_UNREAD : SOUND_FILE_NO_ROOM;
+    SoundFileAnswer answer = ((reals != EMBED_NULL) && (cell != EMBED_NULL)) ? SOUND_FILE_UNREAD : SOUND_FILE_NO_ROOM;
     if (answer == SOUND_FILE_UNREAD)
     {
-        const Mp3Cfg music = {.text = bytes, .length = size, .samples = words, .count = sound->count, .cell = cell};
+        const Mp3Cfg music = {.text = bytes, .length = size, .reals = reals, .count = sound->count, .cell = cell};
         const OggCfg vorbis = {.text = bytes,
                                .length = size,
-                               .samples = words,
+                               .reals = reals,
                                .count = sound->count,
                                .cell = cell,
                                .cell_bytes = cell_bytes};
@@ -209,12 +208,12 @@ static SoundFileAnswer file_packed_read(FileKind kind, const unsigned char *byte
         double sum = 0.0;
         for (unsigned int channel = 0u; channel < sound->channels; channel += 1u)
         {
-            sum += (double)words[((unsigned long long)at * sound->channels) + channel] / FILE_WORD;
+            sum += (double)reals[((unsigned long long)at * sound->channels) + channel];
         }
         samples[at] = sum / (double)sound->channels;
     }
     platform_cell_released(cell, place);
-    platform_cell_released(words, place);
+    platform_cell_released(reals, place);
     return answer;
 }
 

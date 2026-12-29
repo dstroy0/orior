@@ -25,11 +25,10 @@
 
 EMBED_BEGIN_DECLS
 
-// The bits of the two fields. The smooth envelope has SOUND_CODE_TERMS terms with its mean, and the bits of the segment
-// field from that number on are 0
-#define SOUND_CODE_SEGMENT 24u
+// The bits of the two fields. The smooth envelope is its mean and as many terms as the segment field has bits. A later
+// term is one of the harmonics, and the mean is the loudness
+#define SOUND_CODE_SEGMENT 19u
 #define SOUND_CODE_PROSODY 4u
-#define SOUND_CODE_TERMS 20u
 // the frequencies of an audiogram, from 250 Hz up by octaves
 #define SOUND_CODE_TEST 6u
 // the seconds from one frame to the next
