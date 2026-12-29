@@ -8,4 +8,8 @@ HOST_EXAMPLE_ALSO=(examples/sound/drawn_scene.c examples/any_corpus/byte_corpus.
     deps/base/includes/formats/tiff/tiff_bridge.c deps/base/includes/formats/tiff/tiff_derived.c
     deps/base/includes/formats/tiff/tiff_io.c deps/base/includes/formats/tiff/tiff_metadata.c
     deps/base/includes/formats/tiff/tiff_page.c deps/base/includes/formats/tiff/tiff_read.c
-    deps/base/includes/formats/tiff/tiff_shard.c deps/base/includes/codecs/ljpeg/ljpeg.c)
+    deps/base/includes/formats/tiff/tiff_replay.c deps/base/includes/formats/tiff/tiff_shard.c
+    deps/base/includes/codecs/ljpeg/ljpeg.c deps/base/includes/codecs/zstd/zstd_libzstd.c
+    deps/base/includes/codecs/zstd/zstd_libzstd_entropy.c deps/export/includes/codecs/zstd/zstd_bits.c
+    deps/export/includes/codecs/zstd/zstd_encode.c deps/export/includes/codecs/zstd/zstd_frame.c
+    deps/export/includes/codecs/zstd/zstd_literals.c)

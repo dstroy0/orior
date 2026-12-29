@@ -45,6 +45,27 @@ static unsigned int codec_test_check(int held, const char *what)
     return (held != 0) ? 0u : 1u;
 }
 
+// 1 where the files at `one` and `other` have the same bytes, and at least one byte
+static int codec_test_files_same(const char *one, const char *other)
+{
+    unsigned long long one_size = 0ULL;
+    unsigned long long other_size = 0ULL;
+    const unsigned char *const one_bytes = platform_file_mapped(one, &one_size);
+    const unsigned char *const other_bytes = platform_file_mapped(other, &other_size);
+    const int same =
+        (one_bytes != EMBED_NULL) && (other_bytes != EMBED_NULL) && (one_size == other_size) && (one_size != 0ULL) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one_bytes, .other = other_bytes, .bytes = (embed_word)one_size) == 0);
+    if (one_bytes != EMBED_NULL)
+    {
+        platform_file_unmapped(one_bytes, one_size);
+    }
+    if (other_bytes != EMBED_NULL)
+    {
+        platform_file_unmapped(other_bytes, other_size);
+    }
+    return same;
+}
+
 // `top`, then `name`, into `out`: 1, or 0 where the path passes the room
 static int codec_test_path(char *out, const char *top, const char *name)
 {
@@ -139,9 +160,12 @@ int program_main(int argc, char **argv)
     char source[CODEC_TEST_PATH];
     char set[CODEC_TEST_PATH];
     char npy[CODEC_TEST_PATH];
+    char back[CODEC_TEST_PATH];
+    char npy_back[CODEC_TEST_PATH];
     if (!codec_test_path(source, top, "/source") || !codec_test_path(set, top, "/set") ||
-        !codec_test_path(npy, top, "/source/sample_a.npy") || !engine_directories_make(source, 1) ||
-        !engine_directories_make(set, 1))
+        !codec_test_path(npy, top, "/source/sample_a.npy") || !codec_test_path(back, top, "/back") ||
+        !codec_test_path(npy_back, top, "/back/sample_a.npy") || !engine_directories_make(source, 1) ||
+        !engine_directories_make(set, 1) || !engine_directories_make(back, 1))
     {
         return 1;
     }
@@ -204,8 +228,7 @@ int program_main(int argc, char **argv)
     platform_cell_released(volume, place);
 
     // The view of the crystal gives back the array of the .npy. The four axes keep their order and the element is u2.
-    // Each sample has its little end first, and so the samples are the bytes of the lanes on the host. A .npy parent
-    // has no bridge yet, and its write errors
+    // Each sample has its little end first, and so the samples are the bytes of the lanes on the host
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     EngineView view;
     const int viewed = engine_view_open(set, sample_name, &view, &error) == 0L;
@@ -224,8 +247,9 @@ int program_main(int argc, char **argv)
         engine_view_release(&view);
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-    failed += codec_test_check(engine_parent_write(set, sample_name, source, &error) != 0L,
-                               "the write of a parent whose format has no bridge errors");
+    failed += codec_test_check((engine_parent_write(set, sample_name, back, &error) == 0L) &&
+                                   codec_test_files_same(npy, npy_back),
+                               "the write of the parent gives the .npy back, byte for byte");
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     unsigned long long bits = 0ULL;

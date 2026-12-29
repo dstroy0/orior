@@ -78,7 +78,7 @@ MODULES=(../deps/base/includes/formats/stack ../deps/base/includes/file_defs/kre
          cu/engine/analysis/period)
 INGEST=(../deps/export/includes/formats/cfg_json ../deps/base/includes/formats/zarr ../deps/export/includes/codecs/zstd ../deps/base/includes/codecs/zstd ../deps/export/includes/codecs/inflate
         ../deps/export/includes/codecs/deflate ../deps/base/includes/codecs/lz4 ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc
-        ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/export/includes/codecs/zip ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg
+        ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/base/includes/formats/splice ../deps/export/includes/codecs/zip ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg
         ../deps/base/includes/formats/npy ../deps/base/includes/formats/nrrd ../deps/base/includes/formats/nifti
         ../deps/base/includes/formats/parquet ../deps/base/includes/formats/fits ../deps/base/includes/codecs/rice ../deps/base/includes/codecs/plio
         ../deps/base/includes/codecs/hcompress)

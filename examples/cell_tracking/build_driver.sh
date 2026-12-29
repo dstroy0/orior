@@ -91,7 +91,7 @@ FUNCTIONALS=(cell_tracking/src/run_cfg ../deps/export/includes/formats/cfg_json 
              cell_tracking/src/output 00_blob_viz_tools/view/vis_png
              cell_tracking/src/track_driver)
 INGEST=(../deps/base/includes/formats/zarr ../deps/export/includes/codecs/zstd ../deps/base/includes/codecs/zstd ../deps/export/includes/codecs/inflate ../deps/export/includes/codecs/deflate ../deps/base/includes/codecs/lz4
-        ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/base/includes/codecs/zip
+        ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/base/includes/formats/splice ../deps/base/includes/codecs/zip
         ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg ../deps/base/includes/formats/npy ../deps/base/includes/formats/nrrd ../deps/base/includes/formats/nifti
         ../deps/base/includes/formats/parquet ../deps/base/includes/formats/fits
         ../deps/base/includes/codecs/rice ../deps/base/includes/codecs/plio ../deps/base/includes/codecs/hcompress)

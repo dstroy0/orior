@@ -33,6 +33,7 @@ for up to COMPILE_CACHE_WAIT seconds (900 where the caller sets none). After tha
 
 import concurrent.futures
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -191,6 +192,75 @@ def stale(source, target):
     return False
 
 
+def ccbin_of(arguments):
+    """The folder of the host compiler that the arguments name, or "" where they name none."""
+    for at, argument in enumerate(arguments):
+        name, _, value = argument.partition("=")
+        if name in ("-ccbin", "--compiler-bindir"):
+            return value or (arguments[at + 1] if at + 1 < len(arguments) else "")
+    return ""
+
+
+def msvc_environment(arguments, folder):
+    """The variables that vcvars64.bat of the named host compiler sets, or None where there is no such script.
+
+    nvcc runs that script for each source. The script takes seconds, and many runs of it at once fail. One run writes
+    the variables beside the objects, and each nvcc takes them with --use-local-env. The name of the file holds the
+    time of the script, the toolsets and the Windows kits. An update of one of them thus makes a new file.
+    """
+    ccbin = os.path.abspath(ccbin_of(arguments)) if ccbin_of(arguments) else ""
+    if os.name != "nt" or not folder or not ccbin or "VSCMD_VER" in os.environ:
+        return None
+    tools = os.path.normpath(os.path.join(ccbin, *[".."] * 6))
+    script = os.path.join(tools, "Auxiliary", "Build", "vcvars64.bat")
+    if not os.path.isfile(script):
+        return None
+    kits = os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Windows Kits", "10", "Include")
+    listed = [sorted(os.listdir(one)) for one in (os.path.join(tools, "Tools", "MSVC"), kits) if os.path.isdir(one)]
+    name = hashlib.sha256(repr((script, os.stat(script).st_mtime_ns, listed)).encode()).hexdigest()[:24]
+    written = os.path.join(folder, "msvc_" + name + ".json")
+    os.makedirs(folder, exist_ok=True)
+    lock = written + ".lock"
+    began = time.monotonic()
+    held = False
+    while not os.path.isfile(written) and time.monotonic() - began < 120.0:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            held = True
+            break
+        except FileExistsError:
+            time.sleep(0.2)
+    try:
+        if not os.path.isfile(written):
+            done = subprocess.run('cmd /d /c ""%s" >nul && set"' % script, capture_output=True, text=True,
+                                  stdin=subprocess.DEVNULL, check=False)
+            set_there = dict(line.split("=", 1) for line in done.stdout.splitlines() if "=" in line[1:])
+            paths = {key.upper(): value for key, value in set_there.items()}
+            if done.returncode != 0 or not all(paths.get(key) for key in ("INCLUDE", "LIB", "PATH")):
+                return None
+            here = {one.lower() for one in os.environ.get("PATH", "").split(os.pathsep)}
+            ahead = [one for one in paths["PATH"].split(os.pathsep) if one and one.lower() not in here]
+            partial = "%s.%d.part" % (written, os.getpid())
+            with open(partial, "w", encoding="utf-8", newline="\n") as handle:
+                json.dump({"INCLUDE": paths["INCLUDE"], "LIB": paths["LIB"], "LIBPATH": paths.get("LIBPATH", ""),
+                           "PATH": os.pathsep.join(ahead)}, handle)
+            os.replace(partial, written)
+        with open(written, encoding="utf-8") as handle:
+            return json.load(handle)
+    finally:
+        if held:
+            os.remove(lock)
+
+
+def nvcc_run(real, arguments, environment):
+    """The exit code of nvcc. With an environment, nvcc takes it and does not run the setup script."""
+    if environment is None:
+        return subprocess.run([real] + arguments, check=False).returncode
+    mine = dict(os.environ, INCLUDE=environment["INCLUDE"], LIB=environment["LIB"], LIBPATH=environment["LIBPATH"])
+    mine["PATH"] = environment["PATH"] + os.pathsep + os.environ.get("PATH", "")
+    return subprocess.run([real, "--use-local-env"] + arguments, env=mine, check=False).returncode
+
+
 def main():
     if sys.argv[1] == "key":
         print(key(sys.argv[2:]))
@@ -199,13 +269,14 @@ def main():
     arguments = sys.argv[3:]
     cache_key = os.environ.get("COMPILE_CACHE_KEY", "")
     folder = os.environ.get("COMPILE_CACHE_DIR", "")
+    environment = msvc_environment(arguments, folder)
     parts = split(arguments) if cache_key and folder else None
     if parts is None:
-        return subprocess.run([real] + arguments).returncode
+        return nvcc_run(real, arguments, environment)
     flags, output, sources = parts
     compile_only = "-c" in flags
     if compile_only and (len(sources) != 1 or output is None):
-        return subprocess.run([real] + arguments).returncode
+        return nvcc_run(real, arguments, environment)
     extension = ".obj" if os.name == "nt" or sys.platform in ("msys", "cygwin") or real.lower().endswith(".exe") \
         else ".o"
     compile_flags = [f for f in flags if f != "-c"]
@@ -238,8 +309,8 @@ def main():
             # The host compiler names the .gcno and the .gcda of an object after its -o. Under gcov's counters
             # (includes/build_sources.sh), -dumpbase names them after the target, which the partial object becomes
             counted = ["-Xcompiler", "-dumpbase", "-Xcompiler", target] if "--coverage" in compile_flags else []
-            status = subprocess.run([real, "-c"] + compile_flags + counted + ["-MD", "-MF", partial + ".d", source,
-                                                                              "-o", partial]).returncode
+            status = nvcc_run(real, ["-c"] + compile_flags + counted + ["-MD", "-MF", partial + ".d", source,
+                                                                       "-o", partial], environment)
             if status == 0 and os.path.isfile(partial) and os.path.isfile(partial + ".d"):
                 os.replace(partial + ".d", target + ".d")
                 os.replace(partial, target)
@@ -263,7 +334,7 @@ def main():
     linked = list(arguments)
     for index, source in sources:
         linked[index] = object_of(source)
-    return subprocess.run([real] + linked).returncode
+    return nvcc_run(real, linked, environment)
 
 
 sys.exit(main())
