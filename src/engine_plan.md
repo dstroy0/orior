@@ -324,7 +324,7 @@ reads changes.
    that the harness sees for more than 1800 s, and the harness ends it.
 
    It alone puts on the part cubins that our own assembler wrote, and the host reads each one first. `cubin_safe`
-   (`verto/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.{h,c}`) holds each instruction that a kernel reaches:
+   (`verto/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h`, `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/`) holds each instruction that a kernel reaches:
    - to the safe scheduler word;
    - to no branch and no wait;
    - to one instruction at max that no form holds;

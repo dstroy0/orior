@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // entropy_history.c: what both bodies of the entropy history share, in C of the host. Every program of the history
 // links it: the count of the windows, the check of a request, the close of a projection, and the report
-#include "platform/platform.h"
 #include "entropy_history_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
 #include "codecs/crc/crc.h"
 
@@ -25,8 +25,9 @@ long entropy_history_windows(const unsigned long long extent[4], EngineError *er
         return ENTROPY_HISTORY_ERROR;
     }
     const unsigned long long windows = ((frames - 1ULL) + ENGINE_HISTORY_WINDOW - 1ULL) / ENGINE_HISTORY_WINDOW;
+    // a volume of no voxel has no transition, and the report divides by the count of them
     const int bounded =
-        (windows <= ENGINE_HISTORY_WINDOWS_MAX) &&
+        (windows <= ENGINE_HISTORY_WINDOWS_MAX) && (voxels != 0ULL) &&
         (voxels <= (0xFFFFFFFFFFFFFFFFULL / (ENTROPY_HISTORY_DENSITY_MAX * ENTROPY_HISTORY_DENSITY_MAX)));
     return ENTROPY_HISTORY_CHECK(bounded, extent, error, ENGINE_ERROR_REQUEST) ? (long)windows : ENTROPY_HISTORY_ERROR;
 }

@@ -4,8 +4,8 @@
 files of the machine carry it today.
 
 **Scope:** the record machine behind `engine_record_encode`, `engine_record_sweep` and `engine_record_host`
-(`engine/engine.h`). It comes from `compiler/keymath` (the imprint), `compiler/key_schedule` (the layout) and
-`compiler/cycle` (the run). Each rule below comes from that code. The worked example is
+(`engine/engine.h`). It comes from `analysis/keymath` (the imprint), `analysis/key_schedule` (the layout) and
+`analysis/cycle` (the run). Each rule below comes from that code. The worked example is
 `utils/test/src/cu/engine/analysis/cycle/record_guide_test.cu`, which builds and runs it as written here.
 
 ## What a program is
@@ -141,7 +141,7 @@ The imprint and the layout are the serial work, and they run once. The sweep the
 
 ## How the device runs a program
 
-The load also builds the program for the device (`compiler/cycle/cycle_compile_*.cu`). It tries three ways in order:
+The load also builds the program for the device (`analysis/cycle/cycle_compile_*.cu`). It tries three ways in order:
 
 1. **PTX.** The lane is PTX, NVIDIA's assembly.
    The tool nvJitLink assembles it and links it against the **operator block**: each operation, compiled once. Each step unrolls at its widths into straight-line code over registers that the lane holds itself:
@@ -171,7 +171,7 @@ A cache keeps each build: `$CYCLE_CACHE`, else `%LOCALAPPDATA%\cycle` or `~/.cac
 its text, and uses it only where that text matches byte for byte.
 
 The text of the lane comes from a **ruleset**, one for each of the first two ways. They are
-`../../transpiler/lstar/protocol/table/ptx.krs` for PTX and `../../transpiler/lstar/protocol/table/c.krs` for C source. A
+`deps/base/includes/file_defs/table/ptx.krs` for PTX and `deps/base/includes/file_defs/table/c.krs` for C source. A
 process reads them once from that folder, or from the folder that `$CYCLE_RULESETS` names. The code generator decides what each step does, and the ruleset decides how the target writes it.
 
 Its base class, `Target` (`src/cu/transpiler/rmc/target.h`, `src/cu/transpiler/rmc/target_*.cu`), reads and writes rulesets and names no language. Each language
@@ -256,7 +256,7 @@ as the next sweep's members.
 ## The latch
 
 The latch is the first lane that meets a condition: min{ℓ : cond(ℓ)}, or none. A program makes its condition an
-output, such as the selector `[a > b]` above, 0 or 1. `cycle_record_latch` (`compiler/cycle/cycle.h`) reads the records of
+output, such as the selector `[a > b]` above, 0 or 1. `cycle_record_latch` (`analysis/cycle/cycle.h`) reads the records of
 a sweep where they lie on the device. It returns the least lane whose output at `offset`, `bits` wide, is not zero, or
 `CYCLE_LATCH_NONE` where no output of a lane is:
 - each thread scans its lanes from its lowest and stops at its first hit;
@@ -265,7 +265,7 @@ a sweep where they lie on the device. It returns the least lane whose output at 
 
 Only the lane comes back to the host. The minimum is associative, commutative and idempotent. This grouping
 returns the lane a serial scan from lane 0 returns. `cycle_record_latch_host` is that scan, over records on the host.
-The latch is a call on `compiler/cycle`. `engine_record_sweep` copies each record back to the host, and a latch through
+The latch is a call on `analysis/cycle`. `engine_record_sweep` copies each record back to the host, and a latch through
 the engine's own entry does not exist yet.
 
 `utils/test/src/cu/engine/analysis/cycle/record_lane_test.sh` enumerates x = base + ℓ over 65,536 lanes of one
@@ -279,7 +279,7 @@ device alone, the latch returns lane 428,243, which the host's arithmetic finds 
 ## The sum
 
 The sum takes one output of every record and adds it, exactly, over each run of consecutive lanes:
-Σ_{ℓ in run} out(ℓ), as two's complement. `cycle_record_sum` (`compiler/cycle/cycle.h`) reads a sweep's records where
+Σ_{ℓ in run} out(ℓ), as two's complement. `cycle_record_sum` (`analysis/cycle/cycle.h`) reads a sweep's records where
 they lie on the device and returns one sum a run to the host:
 - each thread takes a chunk of consecutive lanes. Limb by limb, it adds the 32-bit limb of the field into 64 bits
   while its lanes stay in one run. It then adds that to the column of the run by one atomic add. A run holds at max 2^32 lanes, and 2^32
@@ -344,8 +344,8 @@ errors at imprint, and an index past its member errors at the sweep. 12 checks, 
 
 | file | what it holds | state |
 |---|---|---|
-| `.cfg` | a run's configuration, JSON (`cfg/`, read by `run_cfg` through `formats/cfg_json`) | built for the tracking runs |
-| `.sch` | the schedule: `schedule_program` (`runtime/schedule`) measures the tower (the device's memory), plans against two thirds of what is free, and writes the stages, each with the bytes it needs, as JSON (`nbody_program/program.json`) | written for the tracking runs; nothing reads the stages back |
+| `.cfg` | a run's configuration, JSON (`examples/cell_tracking/cfg/`, read by `run_cfg` through `deps/export/includes/formats/cfg_json`) | built for the tracking runs |
+| `.sch` | the schedule: `schedule_program` (`runtime/schedule`) measures the tower (the device's memory), plans against two thirds of what is free, and writes the stages, each with the bytes it needs, as JSON (`examples/cell_tracking/nbody_program/program.json`) | written for the tracking runs; nothing reads the stages back |
 | `.imp` | a math key: a program imprinted onto the impulse, carrying the program so it can be verified | the container type is reserved (`KREP_TYPE_KEY`, `deps/base/includes/file_defs/krep`); no writer or reader yet |
 
 Until something writes and reads `.imp`, a program lives as its step list in the source that sweeps it, and each

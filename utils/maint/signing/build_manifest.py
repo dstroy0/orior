@@ -34,6 +34,7 @@
 
 import hashlib
 import os
+import subprocess
 import sys
 
 # Directories with nothing that needs a date. Build output comes from other files.
@@ -68,7 +69,23 @@ def digest_of(path):
     return accumulator.hexdigest()
 
 
-def walk(root, label, exclude=(), passed_over=None):
+def tracked_under(root):
+    """The path of each file that git tracks under the root, with the files of each dep.
+
+    The manifest is a public file, and it names paths. A file that git does not track is the state of
+    one machine, and its name must not go into the manifest. Returns None where git gives no list.
+    """
+    try:
+        done = subprocess.run(["git", "ls-files", "-z", "--recurse-submodules"], cwd=root,
+                              capture_output=True, check=False)
+    except OSError:
+        return None
+    if done.returncode != 0:
+        return None
+    return {one for one in done.stdout.decode("utf-8", "surrogateescape").split("\0") if one}
+
+
+def walk(root, label, exclude=(), passed_over=None, untracked=None):
     """Each authored file under one root, as (label, relative path, size, digest).
 
     The value `exclude` holds the absolute paths to leave out. The manifest and its signature belong
@@ -76,8 +93,10 @@ def walk(root, label, exclude=(), passed_over=None):
     run forever. That type of defect trains a reader to ignore the one line that the check exists for.
 
     The value `passed_over`, where the caller gives it, takes the path of each skipped dot-directory.
+    The value `untracked`, where the caller gives it, takes the path of each file that git does not track.
     """
     rows = []
+    tracked = tracked_under(root)
     excluded = {os.path.normcase(os.path.abspath(p)) for p in exclude}
     for dirpath, dirnames, filenames in os.walk(root):
         retained = []
@@ -95,6 +114,11 @@ def walk(root, label, exclude=(), passed_over=None):
                 continue
             full = os.path.join(dirpath, name)
             if os.path.normcase(os.path.abspath(full)) in excluded:
+                continue
+            relative = os.path.relpath(full, root).replace("\\", "/")
+            if tracked is not None and relative not in tracked:
+                if untracked is not None:
+                    untracked.append(relative)
                 continue
             # A directory lists a broken symlink, and nothing can read it. Record it as broken, and
             # do not stop.
@@ -143,9 +167,10 @@ def main(argv):
     itself = (out, out + ".ots", out + ".asc", out + ".asc.ots")
 
     passed_over = []
-    rows = walk(root, label_for(root), exclude=itself, passed_over=passed_over)
+    untracked = []
+    rows = walk(root, label_for(root), exclude=itself, passed_over=passed_over, untracked=untracked)
     if also:
-        rows += walk(also, label_for(also), exclude=itself, passed_over=passed_over)
+        rows += walk(also, label_for(also), exclude=itself, passed_over=passed_over, untracked=untracked)
 
     unreadable = [r for r in rows if r[3].startswith("UNREADABLE")]
     total = sum(r[2] for r in rows if r[2] >= 0)
@@ -174,6 +199,7 @@ def main(argv):
     print("  %d dot-directories passed over as a tool's own state:" % len(passed_over))
     for one in sorted(passed_over):
         print("      %s" % one)
+    print("  %d files passed over, which git does not track" % len(untracked))
     if unreadable:
         print("  %d UNREADABLE, listed in the manifest so they cannot pass silently:" % len(unreadable))
         for label, path, _, why in unreadable:

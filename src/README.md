@@ -22,13 +22,13 @@ itself depends on it.
 ## Where things live
 
 A module's place depends on whether its request carries a body count. The folders below `nbody/` never see a body.
-The engine's folders are under `c/engine/`, with the device code of each under the same name in `cu/engine/`:
+The engine's folders are under `cu/engine/`, with the device code of each in the same folder:
 
 - `analysis/` holds the measures of the lattice itself. They are the tower, the residual, the period, compression,
   the entropy history, shift agreement, the noise detector and the rest. It also holds the keymath, key_schedule and
   cycle machine of the record compiler.
-- `runtime/` holds the seal (`obsignatio/`), the scheduler, the radix keys, and tessera,
-  the one daemon per device that admits every process's device jobs
+- `runtime/` holds the scheduler and the radix keys. `deps/base/includes/codecs/obsignatio/` holds the seal, and
+  `deps/tessera/includes/compute/tessera/` tessera, the one daemon per device that admits every process's device jobs
   ([deps/tessera/includes/compute/tessera/README.md](https://github.com/dstroy0/tessera/blob/main/includes/compute/tessera/README.md)).
 - `nbody/` holds over n ≥ 1 bodies, and n = 1 is its base case. There is no single-body folder, because one body
   is the case n = 1 instead of a separate machine.
@@ -37,19 +37,22 @@ The engine's folders are under `c/engine/`, with the device code of each under t
   its answer key are cell tracking's own, in `examples/cell_tracking/src/` (`run_cfg`, `run_log`, `answer_key`).
 - `render/` draws any step's state as a sheet or a volume.
 
-What the engine reads, writes and computes with is outside `c/engine/`:
+What the engine reads, writes and computes with is outside `cu/engine/`:
 
-- `c/includes/formats/` reads and writes the source and stored formats: zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
-  fits, the stack and cfg_json. `c/includes/codecs/` holds their compressors and the CRC. krep, which
+- `deps/base/includes/formats/` reads and writes the source and stored formats: zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
+  fits and the stack, and `deps/export/includes/formats/` cfg_json. `deps/base/includes/codecs/` and
+  `deps/export/includes/codecs/` hold their compressors and the CRC. krep, which
   frames every file the engine writes, and the other file types are in `deps/base/includes/file_defs/`.
-- `c/types/integers/` holds exact arithmetic, and `c/types/integerfloats/` the exact decimal and double fields.
-- `cu/transpiler/` asks and writes down the rules it learns: the rulesets, each language's map and the bridge between
-  languages, in `lstar/`. `cu/transpiler/vendor_bin_layouts/` is the vendors' folder: each vendor's binary layouts.
+- `deps/export/includes/base/exact_types/integers/` and `deps/base/includes/base/exact_types/integers/` hold exact
+  arithmetic, and `deps/base/includes/base/exact_types/integerfloats/` the exact decimal and double fields.
+- `LStar/src/cu/transpiler/lstar/` asks and writes down the rules it learns: the rulesets, each language's map and the
+  bridge between languages, in `deps/base/includes/file_defs/table/`.
+  `verto/src/cu/transpiler/vendor_bin_layouts/` is the vendors' folder: each vendor's binary layouts.
 - `cu/transpiler/rmc/` reads the rulesets, on the host and the device (`target_parse.cu`, `codegen_reader.cu`).
 - `sims/` holds the simulations. Each builds a lattice with a known answer, and grades a measurement against it, on
   the device, in exact integers.
 
-`cu/engine/engine_*.cu`, `c/engine/engine.h` and `c/engine/engine_config.h` sit at the top. `engine_*.cu` is the entry
+`cu/engine/engine_*.cu`, `cu/engine/engine.h` and `cu/engine/engine_config.h` sit at the top. `engine_*.cu` is the entry
 layer, the only file that reaches every module. `engine.h` declares its calls, and `engine_config.h` the types every
 module shares.
 
@@ -126,8 +129,8 @@ The set, body, entropy and frame entries also retain the first error they raise 
 `engine_source_find(source, sample, …)` looks for `<source>/<sample>` with each suffix in turn: `.ome.zarr`, `.zarr`,
 `.n5`, `.ome.tiff`, `.ome.tif`, `.tiff`, `.tif`, `.hdf5`, `.h5`, `.ims`, `.npz`, `.npy`, `.nhdr`, `.nrrd`, `.nii.gz`,
 `.nii`, `.hdr`, `.stack`, `.fits`, `.fit`, `.fts`. When `source` is a file, it is an archive, and the sample names a
-member of it. The readers are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom`, `fits` and
-`stack`, and the codecs they call are `codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`, `rice`, `plio`,
+member of it. The readers are `deps/base/includes/formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom`, `fits` and
+`stack`, and the codecs they call are `deps/base/includes/codecs/blosc`, `zstd`, `lz4`, `snappy`, `inflate`, `rice`, `plio`,
 `hcompress`.
 
 A DICOM source is a file alone, or the folder of one series in a zip, which the member names. A file with "DICM"
@@ -138,7 +141,7 @@ In a FITS file the member is the place of a header and data unit, 0 the primary.
 first image unit, else the first unit of data, else the first header. It reads every BITPIX: 8, 16, 32 and 64-bit
 integers and 32 and 64-bit floats. A BZERO of half the range flips the sign, and any other BZERO or BSCALE leaves the
 stored integers as they are. It reads a tile-compressed image too (Sect. 10.1), a binary table of tiles in Rice,
-PLIO, H-compress, gzip or raw words, through `codecs/rice`, `codecs/plio`, `codecs/hcompress` and `codecs/inflate`.
+PLIO, H-compress, gzip or raw words, through `deps/base/includes/codecs/rice`, `deps/base/includes/codecs/plio`, `deps/base/includes/codecs/hcompress` and `deps/export/includes/codecs/inflate`.
 
 Every unit of a FITS file has a lattice. Random groups are a row per group, its parameters then its elements. A
 table, or any other unit of data, is its rows of bytes, and its heap stays in the side bytes. A unit of no data is
@@ -153,7 +156,7 @@ half the range. The crystal keeps the element's true width and type, and the bri
 Each plane is a tower of its own, and the coder codes the planes in turn, each with a new model. A lift across a
 high word and a low word would cost bytes, as the two are no neighbors.
 
-`codecs/ljpeg` decodes lossless JPEG (ITU-T T.81, process 14). Its record keeps what the samples do not fix, and its
+`deps/base/includes/codecs/ljpeg` decodes lossless JPEG (ITU-T T.81, process 14). Its record keeps what the samples do not fix, and its
 replay gives the stream back byte for byte. The DICOM reader reads a member of one lossless JPEG frame through it
 (transfer syntaxes 1.2.840.10008.1.2.4.57 and .70). Its bridge writes the member back byte for byte.
 
@@ -197,7 +200,7 @@ For each sample, in the order named, `engine_ingest_set`:
 2. lifts the lanes through the tower, on the device (`tower_lift_job`) or, with none, on the host
    (`tower_host_lift`). It then codes the coefficients on the host (`compression_context_encode`) into the stored
    stream;
-3. seals it (`../deps/base/includes/codecs/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
+3. seals it (`deps/base/includes/codecs/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
    and a leaf per stored chunk. Then the stream, the construction set's side bytes, and its members. Last, the
    root of the sample over all of them;
 4. writes the crystal (`krep_crystal_write`) and, where the parent has members, its construction set beside it
@@ -337,8 +340,8 @@ extent `[t, z, y, x]`.
 
 ## The residual
 
-The residual is a lattice program run on the key machine (`analysis/residual`, `compiler/keymath`, `compiler/key_schedule`,
-`compiler/cycle`). `residual_program` writes four steps:
+The residual is a lattice program run on the key machine (`analysis/residual`, `analysis/keymath`, `analysis/key_schedule`,
+`analysis/cycle`). `residual_program` writes four steps:
 
 1. `ENGINE_SMOOTH` by `smooth_orders`;
 2. `ENGINE_RETAIN`;
@@ -366,7 +369,7 @@ engine_residual(&residual, &device_residual);   // one frame: depth × height ×
 `unit_sweep` picks the route:
 
 - `ENGINE_RESIDUAL_BY_UNIT_SWEEP` (0): `analysis/unit_sweep` applies the unit steps directly.
-- `ENGINE_RESIDUAL_BY_KEY` (1): the imprinted key runs on `compiler/cycle`.
+- `ENGINE_RESIDUAL_BY_KEY` (1): the imprinted key runs on `analysis/cycle`.
 - `ENGINE_RESIDUAL_BOTH_PROVED` (2): both run, and the engine compares each lane. A frame whose lanes differ errors
   as a logic error.
 
@@ -467,14 +470,14 @@ the index, the tables, a worked example, and the machine's limits:
 The step count has no limit. Floors of steps stack in one program, and with register reuse a lane runs the whole
 stack in one launch.
 
-`compiler/keymath` imprints each step, `compiler/key_schedule` arranges it, and `compiler/cycle` runs it. The
+`analysis/keymath` imprints each step, `analysis/key_schedule` arranges it, and `analysis/cycle` runs it. The
 device arranges each program and writes each lane, from one source with the host's (`keymath_core.h`,
 `key_schedule_core.h`, `codegen_core.h`). The layout and lane of the host are the check. The load takes those of the
 device where they are the host's word for word. A program whose layout or lane differs is an error.
 
 ## The config (`.cfg`)
 
-One JSON object configures a run (the tracker's `run_cfg`, parsed by `formats/cfg_json`). Examples are in `prg_sch/cfg/`.
+One JSON object configures a run (the tracker's `run_cfg`, parsed by `deps/export/includes/formats/cfg_json`). Examples are in `examples/cell_tracking/cfg/`.
 `apply_cfg` errors on anything it does not know and names the line and column.
 
 | key | holds |
@@ -493,7 +496,7 @@ The tracker's `run_log` names the run log and records each run's rules. Its `ans
 and edges sorted for lookup. `runtime/schedule`'s `schedule_program` measures the device's free memory and plans against two
 thirds of it. It splits the frames of each sample into chunks that fit, and consecutive chunks share one frame. It then
 writes each chunk as a stage, with the bytes it needs, as JSON to the path that the caller gives it
-(`nbody_program/program.json` in [prg_sch/README.md](cu/engine/prg_sch/README.md)). Nothing reads that plan back yet.
+(`examples/cell_tracking/nbody_program/program.json` in [prg_sch/README.md](cu/engine/prg_sch/README.md)). Nothing reads that plan back yet.
 
 # The daemon and device sharing
 
@@ -523,7 +526,7 @@ the job test, Linux, and the service files. In short:
 - **The frame** between client and daemon is 128 bytes (`TESSERA_FRAME_BYTES`).
 
 **The reservation, as the code is.** The working tree reserves each job the larger of its declaration and its
-signum's kept peak (`tessera_ledger_wants`, `../deps/tessera/includes/compute/tessera/tessera_ledger.c`). Admission, the head's shadow, the backfill's
+signum's kept peak (`tessera_ledger_wants`, `deps/tessera/includes/compute/tessera/tessera_ledger.c`). Admission, the head's shadow, the backfill's
 spare and the reservation all use that figure. Doug's stated rule is different: "We reserve what they ask for and then
 if it cost less we remember that for next time". The max rule has no approval, and it waits on a decision.
 
@@ -534,7 +537,7 @@ if it cost less we remember that for next time". The max rule has no approval, a
 | endpoint | `\\.\pipe\tessera` | `/run/tessera/tessera.sock` | the same as Linux |
 | one daemon | `FILE_FLAG_FIRST_PIPE_INSTANCE` | a lock file, and a live endpoint answering | the same as Linux |
 | measures | each job's pid, through the PDH counter under WDDM | each job's pid, through NVML | each client reports its own bytes through dxcore (`tessera_self.c`), and the daemon runs in reported mode (`tessera_self_paravirtual` reads `/proc/sys/kernel/osrelease`) |
-| service | none yet: no daemon answers | systemd system units `../deps/tessera/includes/compute/tessera/service/tessera.socket` and `tessera.service`, the daemon as a user that systemd makes for it, with the socket passed over as fd 3 | the same as Linux |
+| service | none yet: no daemon answers | systemd system units `deps/tessera/includes/compute/tessera/service/tessera.socket` and `tessera.service`, the daemon as a user that systemd makes for it, with the socket passed over as fd 3 | the same as Linux |
 
 In a container, mount the host's `/run/tessera` at the same path. The daemon reads a client's pid and user with
 `SO_PEERCRED`, which gives them in the host's namespace. Native Linux (NVML by pid) has not run here, because this
@@ -553,29 +556,29 @@ never touch the device, and they submit nothing.
 |---|---|
 | `engine_*.cu`, `engine.h`, `engine_config.h` | 1–6: the entries and the shared types |
 | `CMakeLists.txt` | builds the exact integer, the sift, the renderer, their arms and the repository's `utils/bench/`; the CUDA arms join wherever a CUDA compiler is found, and `bench_lattice` wherever the C compiler has C99 `_Complex`, which MSVC's does not |
-| `formats/stack/stack.{cu,h}` | 1 |
-| `formats/zarr/zarr.h`, `formats/zarr/zarr_*.c`, `codecs/zip/zip.h`, `codecs/zip/zip_*.c`, `formats/dicom/dicom.h`, `formats/dicom/dicom_*.c`, `formats/npy/npy.h`, `formats/npy/npy_*.c`, `formats/nrrd/nrrd.h`, `formats/nrrd/nrrd_*.c`, `formats/nifti/nifti.{c,h}`, `formats/fits/fits.{c,h}`, `formats/fits/fits_internal.h`, `formats/fits/fits_tiles.c`, `formats/tiff/tiff.h`, `formats/tiff/tiff_*.c`, `formats/hdf5/hdf5.h`, `formats/hdf5/hdf5_*.c` | 1: the source readers |
-| `codecs/blosc/blosc.{c,h}`, `codecs/zstd/zstd.h`, `codecs/zstd/zstd_*.c`, `codecs/lz4/lz4.{c,h}`, `codecs/snappy/snappy.{c,h}`, `codecs/inflate/inflate.h`, `codecs/inflate/inflate_*.c`, `codecs/rice/rice.{c,h}`, `codecs/plio/plio.{c,h}`, `codecs/hcompress/hcompress.{c,h}` | 1: the codecs the readers call. Rice, PLIO and H-compress write the FITS tile streams as cfitsio writes them |
-| `codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM and TIFF (DNG) readers |
-| `codecs/deflate/deflate.h`, `codecs/deflate/deflate_zlib.c` | 1: zlib streams as zlib 1.3.1 writes them, for the TIFF reader's record and its bridge |
-| `formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
-| `arithmetic/double_fields/double_fields.{c,h}`, `arithmetic/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |
-| `deps/base/includes/codecs/obsignatio/obsignatio.h`, `deps/base/includes/codecs/obsignatio/obsignatio_hash.cu`, `deps/base/includes/codecs/obsignatio/obsignatio_{seal,job}.cu`, `../../deps/tessera/utils/test/includes/codecs/obsignatio/` | 2 |
-| `deps/base/includes/codecs/crc/crc.h`, `codecs/crc/crc_key.h` | 2, 3: the CRC-64 checks the seal is replacing (stage B) |
+| `deps/base/includes/formats/stack/stack.{cu,h}` | 1 |
+| `deps/base/includes/formats/zarr/zarr.h`, `deps/base/includes/formats/zarr/zarr_*.c`, `deps/export/includes/codecs/zip/zip.h`, `deps/export/includes/codecs/zip/zip_*.c`, `deps/base/includes/formats/dicom/dicom.h`, `deps/base/includes/formats/dicom/dicom_*.c`, `deps/base/includes/formats/npy/npy.h`, `deps/base/includes/formats/npy/npy_*.c`, `deps/base/includes/formats/nrrd/nrrd.h`, `deps/base/includes/formats/nrrd/nrrd_*.c`, `deps/base/includes/formats/nifti/nifti.{c,h}`, `deps/base/includes/formats/fits/fits.{c,h}`, `deps/base/includes/formats/fits/fits_internal.h`, `deps/base/includes/formats/fits/fits_tiles.c`, `deps/base/includes/formats/tiff/tiff.h`, `deps/base/includes/formats/tiff/tiff_*.c`, `deps/base/includes/formats/hdf5/hdf5.h`, `deps/base/includes/formats/hdf5/hdf5_*.c` | 1: the source readers |
+| `deps/base/includes/codecs/blosc/blosc.{c,h}`, `deps/export/includes/codecs/zstd/zstd.h`, `deps/export/includes/codecs/zstd/zstd_*.c`, `deps/base/includes/codecs/lz4/lz4.{c,h}`, `deps/base/includes/codecs/snappy/snappy.{c,h}`, `deps/export/includes/codecs/inflate/inflate.h`, `deps/export/includes/codecs/inflate/inflate_*.c`, `deps/base/includes/codecs/rice/rice.{c,h}`, `deps/base/includes/codecs/plio/plio.{c,h}`, `deps/base/includes/codecs/hcompress/hcompress.{c,h}` | 1: the codecs the readers call. Rice, PLIO and H-compress write the FITS tile streams as cfitsio writes them |
+| `deps/base/includes/codecs/ljpeg/ljpeg.{c,h}` | 1: lossless JPEG decode, record and replay, for the DICOM and TIFF (DNG) readers |
+| `deps/export/includes/codecs/deflate/deflate.h`, `deps/export/includes/codecs/deflate/deflate_zlib.c` | 1: zlib streams as zlib 1.3.1 writes them, for the TIFF reader's record and its bridge |
+| `deps/export/includes/formats/cfg_json/cfg_json.{c,h}` | 1, and the runs: JSON metadata and cfgs |
+| `deps/base/includes/base/exact_types/integerfloats/double_fields/double_fields.{c,h}`, `deps/base/includes/base/exact_types/integerfloats/decimal_double/decimal_double.{c,h}` | 1, 6: a source's floating and decimal fields made exact |
+| `deps/base/includes/codecs/obsignatio/obsignatio.h`, `deps/base/includes/codecs/obsignatio/obsignatio_hash.cu`, `deps/tessera/includes/compute/tessera/obsignatio_{seal,job}.cu`, `../../deps/tessera/utils/test/includes/codecs/obsignatio/` | 2 |
+| `deps/base/includes/codecs/crc/crc.h`, `deps/base/includes/codecs/crc/crc_key.h` | 2, 3: the CRC-64 checks the seal is replacing (stage B) |
 | `deps/base/includes/file_defs/krep/krep.h` | 2, 3: frames the crystal, its seal and the other engine files |
 | `deps/arto/includes/compute/entry/entry.h`, `deps/arto/includes/compute/entry/entry_crystal.h`, `deps/arto/includes/compute/entry/entry_*.c`, `deps/arto/includes/compute/entry/entry_device.cu` | 1, 2, 3: the bridges of the crystal. They read the source, code, seal and list the crystal, and write its parent again. The engine and arto link the same files |
 | `deps/base/includes/codecs/kcr/compression.h`, `deps/base/includes/codecs/kcr/compression_context.c`, `deps/base/includes/codecs/kcr/kcr_*.c`, `deps/base/includes/codecs/kcr/compression_floors.cu`, `analysis/tower/tower.h`, `deps/base/includes/codecs/tower/tower_device.h`, `deps/base/includes/codecs/tower/tower_host.c`, `analysis/tower/tower_*.cu` | 3: the crystal's code is the context coder, plain C on the host, and the tower lifts on the device or in `tower_host.c`, one step shared by both (`tower_lifting.h`). A part with no device compresses and rebuilds a lattice with no CUDA. The tower can position reversible lookup edges between its floors (`TowerEdge`, a permutation of a coefficient's low bits), which `tower_lower` undoes in reverse order. `tower_record_lift` and `tower_record_lower` emit T and T⁻¹ as record floors into a caller's program, one block to a lane, each floor focused from a ruleset of lifting steps (`TowerLiftingStep`); with none named, the ruleset is the kernels' 5/3. The coefficients, the scratch, the flag and the mismatch count are cells of the pool of the device. `tower_reserve_bytes` gives the bytes of those cells for a lattice before any device work, which the driver declares. The context code takes no device memory |
 | `analysis/residual/residual.{cu,h}`, `analysis/residual_survey/residual_survey.{cu,h}`, `analysis/unit_sweep/unit_sweep.{cu,h}` | 4 |
 | `../includes/compute/instrument/entropy_history/entropy_history{.c,.h,_internal.h,_device.cu,_host.c}` | 4: an instrument that arto also reads. Every program links `entropy_history.c`, and then one body: `_device.cu` with a device or `_host.c` with none |
 | `analysis/shift_agreement/shift_agreement.{c,h}`, `analysis/shift_agreement/shift_agreement_*.cu` | 4, 6: the lag at which two frames agree |
-| `../includes/compute/period/period{.c,.h,_internal.h,_device.cu,_host.c}` | 4: the period of each axis of one lattice, with the exact counts that decide it. An instrument that arto also reads. Every program links `period.c`, and then one body: `_device.cu` with a device or `_host.c` with none |
+| `deps/arto/includes/compute/period/period{.c,.h,_internal.h,_device.cu,_host.c}` | 4: the period of each axis of one lattice, with the exact counts that decide it. An instrument that arto also reads. Every program links `period.c`, and then one body: `_device.cu` with a device or `_host.c` with none |
 | `analysis/period/period_record.{h,cu}` | 4: the period on the record machine of the engine, from the same request to the same measurement |
 | `analysis/golden_bands/golden_bands.{cu,h}` | 5: the bands a value falls into |
-| `compiler/cycle/cycle.{c,h}`, `compiler/cycle/cycle_{sweep,launch}.cu` (the key sweep), `cycle_record_*.cu` (the record interpreter and calls), `cycle_prelude.cu` (the prelude a C lane opens with), `cycle_compile_*.cu` (a program compiled), `cycle_shared.h`; `engine/rmc/codegen_core.h` (the register lane's decisions, host and device), `engine/rmc/code_generator.{cu,h}` (the register lane), `ptx_target.{cu,h}`, `c_target.{cu,h}`, `vhdl_target.{cu,h}` and `sass_target.{cu,h}` (a language each), `asm_printer.h`, `asm_printer_*.cu` (the assembly printer, a record program that writes a lane's text), `asm_printer_core*.h` (the assembly printer's build, host and device), `codegen_device.h`, `codegen_device_*.cu` (the lane written on the device, and the program positioned there), `deps/base/includes/file_defs/krs/ruleset_reader.h`, `deps/base/includes/file_defs/krs/ruleset_core*.h` (the .krs reader, host and device), `deps/base/includes/file_defs/krs/ruleset_flat.{cu,h}`, `transpiler/lstar/protocol/table/{ptx,c,vhdl,yosys,sass}.krs`, `transpiler/vendor_bin_layouts/nvidia/sass_machine.{c,h}` (a part's instructions as the probes read them, and its machine file), `transpiler/vendor_bin_layouts/nvidia/sass_assemble.{c,h}` (a line of SASS turned into the sixteen bytes the part runs), `transpiler/vendor_bin_layouts/nvidia/cubin_write.{c,h}` (a cubin written from that code and one the toolchain made), `transpiler/vendor_bin_layouts/nvidia/cubin_safe.{c,h}` (every cubin our assembler wrote read on the host before the driver is passed it, and withheld from the part unless each instruction it reaches stalls the longest, waits on every barrier, neither branches nor waits, and ends at an EXIT every thread takes), `transpiler/lstar/protocol/table/sm_86.khw`, `compiler/keymath/keymath.{cu,h}`, `keymath_core.h` (the record imprint, host and device), `compiler/key_schedule/key_schedule.{cu,h}`, `key_schedule_core.h` (the record position, host and device), `runtime/radix_keys/radix_keys.h` | 4, 5, 6: the imprinted key machine every exact pass runs on |
-| `compiler/interface/cell.{c,h}` | none of the six: the cell, a probe runner, error module 23 (`ENGINE_MODULE_INTERFACE`). Each probe, a small program that asks the target one question, runs in a child process the cell can lose (a job object on Windows, a process group on POSIX), and the cell records how it ended: exited, signaled, faulted, out of time or not started, the code, the rule a signal or fault names (arithmetic, address, instruction, stack, trap, abort), its output and its time. `LStar/utils/test/src/cu/transpiler/lstar/interface/interface_test.sh` of LStar asks the host part (17 checks, 0 failed on Windows and on WSL); `LStar/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_ptx_test.sh` of LStar asks the device in `ptx.krs`'s own forms, written through `ruleset_opcode` (`src/cu/transpiler/rmc/target.h`): 55 arithmetic, test and conversion forms over 65,536 cases each against the host's integers, and the illegal operations, each from a fresh process (10 checks, 0 failed). Not in the engine library build |
-| `arithmetic/no_rounding/` | 4, 5, 6: the exact integer and its arms |
+| `analysis/cycle/cycle.{c,h}`, `analysis/cycle/cycle_{sweep,launch}.cu` (the key sweep), `cycle_record_*.cu` (the record interpreter and calls), `cycle_prelude.cu` (the prelude a C lane opens with), `cycle_compile_*.cu` (a program compiled), `cycle_shared.h`; `src/cu/transpiler/rmc/codegen_core.h` (the register lane's decisions, host and device), `src/cu/transpiler/rmc/code_generator.{cu,h}` (the register lane), `ptx_target.{cu,h}`, `c_target.{cu,h}`, `vhdl_target.{cu,h}` and `sass_target.{cu,h}` (a language each), `asm_printer.h`, `asm_printer_*.cu` (the assembly printer, a record program that writes a lane's text), `asm_printer_core*.h` (the assembly printer's build, host and device), `codegen_device.h`, `codegen_device_*.cu` (the lane written on the device, and the program positioned there), `deps/base/includes/file_defs/krs/ruleset_reader.h`, `deps/base/includes/file_defs/krs/ruleset_core*.h` (the .krs reader, host and device), `deps/base/includes/file_defs/krs/ruleset_flat.h`, `deps/base/includes/file_defs/krs/ruleset_flat/`, `deps/base/includes/file_defs/table/{ptx,c,vhdl,yosys,sass}.krs`, `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine.h`, `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/` (a part's instructions as the probes read them, and its machine file), `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble.h`, `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/` (a line of SASS turned into the sixteen bytes the part runs), `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.{c,h}` (a cubin written from that code and one the toolchain made), `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.h`, `verto/src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/` (every cubin our assembler wrote read on the host before the driver is passed it, and withheld from the part unless each instruction it reaches stalls the longest, waits on every barrier, neither branches nor waits, and ends at an EXIT every thread takes), `deps/base/includes/file_defs/table/sm_86.khw`, `analysis/keymath/keymath.{cu,h}`, `keymath_core.h` (the record imprint, host and device), `analysis/key_schedule/key_schedule.{cu,h}`, `key_schedule_core.h` (the record position, host and device), `runtime/radix_keys/radix_keys.h` | 4, 5, 6: the imprinted key machine every exact pass runs on |
+| `LStar/src/cu/transpiler/lstar/interface/` | none of the six: the cell, a probe runner, error module 23 (`ENGINE_MODULE_INTERFACE`). Each probe, a small program that asks the target one question, runs in a child process the cell can lose (a job object on Windows, a process group on POSIX), and the cell records how it ended: exited, signaled, faulted, out of time or not started, the code, the rule a signal or fault names (arithmetic, address, instruction, stack, trap, abort), its output and its time. `LStar/utils/test/src/cu/transpiler/lstar/interface/interface_test.sh` of LStar asks the host part (17 checks, 0 failed on Windows and on WSL); `LStar/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_ptx_test.sh` of LStar asks the device in `ptx.krs`'s own forms, written through `ruleset_opcode` (`src/cu/transpiler/rmc/target.h`): 55 arithmetic, test and conversion forms over 65,536 cases each against the host's integers, and the illegal operations, each from a fresh process (10 checks, 0 failed). Not in the engine library build |
+| `deps/base/includes/base/exact_types/integers/` | 4, 5, 6: the exact integer and its arms |
 | `runtime/schedule/schedule.{cu,h}` | 1–6: the program's stages against the device |
-| `../deps/tessera/includes/compute/tessera/tessera.h`, `../deps/tessera/includes/compute/tessera/tessera_frame.c`, `../includes/compute/tessera/tessera_ledger.{c,h}`, `../includes/compute/tessera/tessera_measure.{c,h}`, `../deps/tessera/includes/compute/tessera/tessera_self.c`, `../includes/compute/tessera/tessera_client_*.c`, `../deps/tessera/includes/compute/tessera/tessera_daemon_main.c`, `../deps/tessera/includes/compute/tessera/tessera_paths.c`, `../../utils/test/includes/compute/tessera/` | 1–6: the device scheduler every step's device work passes through. The daemon is built and run by `../../deps/tessera/utils/test/includes/compute/tessera/run.sh`, and `tessera_job_test` drives the client against it end to end (25 checks, 0 failed). The history and the lost tickets are sealed, and a damaged, cut or unsealed history errors. Every sim that uses the device submits a job (`src/sims/cu/sim_job.cu`). Under WSL 2 each client reports its own device bytes through dxcore (`tessera_self.c`), and the daemon runs in reported mode. [deps/tessera/includes/compute/tessera/README.md](https://github.com/dstroy0/tessera/blob/main/includes/compute/tessera/README.md) covers submitting jobs and starting the daemon |
+| `deps/tessera/includes/compute/tessera/tessera.h`, `deps/tessera/includes/compute/tessera/tessera_frame.c`, `deps/tessera/includes/compute/tessera/tessera_ledger.{c,h}`, `deps/tessera/includes/compute/tessera/tessera_measure.{c,h}`, `deps/tessera/includes/compute/tessera/tessera_self.c`, `deps/tessera/includes/compute/tessera/tessera_client_*.c`, `deps/tessera/includes/compute/tessera/tessera_daemon_main.c`, `deps/tessera/includes/compute/tessera/tessera_paths.c`, `../../utils/test/includes/compute/tessera/` | 1–6: the device scheduler every step's device work passes through. The daemon is built and run by `../../deps/tessera/utils/test/includes/compute/tessera/run.sh`, and `tessera_job_test` drives the client against it end to end (25 checks, 0 failed). The history and the lost tickets are sealed, and a damaged, cut or unsealed history errors. Every sim that uses the device submits a job (`src/sims/cu/sim_job.cu`). Under WSL 2 each client reports its own device bytes through dxcore (`tessera_self.c`), and the daemon runs in reported mode. [deps/tessera/includes/compute/tessera/README.md](https://github.com/dstroy0/tessera/blob/main/includes/compute/tessera/README.md) covers submitting jobs and starting the daemon |
 | `render/orior_raster.h`, `render/orior_raster_*.c`, `render/raster_cuda_*.cu` | 4–6: renders a step's state as a sheet or a volume |
 | `nbody/max_tree/max_tree.h`, `nbody/max_tree/max_tree_*.c`, `nbody/max_tree/max_tree_device_*.cu`, `nbody/grow/grow.{cu,h}` | 5 |
 | `nbody/flatten/flatten.{cu,h}` | 5: the bodies' magnitudes flattened and stored |
@@ -583,7 +586,7 @@ never touch the device, and they submit nothing.
 | `nbody/body_overlap/body_overlap.{c,cu,h}`, `nbody/heaviest_matching/heaviest_matching.{c,h}` | 6 |
 | `nbody/velocity/velocity.{cu,h}`, `nbody/division/division.{cu,h}`, `nbody/contact_side/contact_side.{cu,h}`, `nbody/box_history/box_history.{cu,h}`, `nbody/climb_machine/climb_machine.h`, `nbody/climb_machine/climb_machine_*.cu`, `nbody/climb_machine/spiral_table.h`, `nbody/marginal/marginal.{c,cu,h}` | 6 |
 | `../includes/compute/instrument/orior/` | 6: the sift, its scan arms per instruction set; an instrument that arto also reads |
-| `prg_sch/cfg/`, `prg_sch/nbody_program/` | the runs that compose steps 1–6 |
+| `examples/cell_tracking/cfg/`, `examples/cell_tracking/nbody_program/` | the runs that compose steps 1–6 |
 | `src/sims/run.sh`, `src/sims/cu/sim.h` | the sims' build, their checks and keyed draws, and exact rationals printed through the exact integer |
 | `src/sims/cu/sim_camera.h` | 1: the camera law on the device. Electrons are the background, a ramp, a planted period and moving ellipsoid bodies. Shot noise is `sim_poisson_four_cumulants`: each expected electron adds 0, 1, 2 or 4 with chances 9, 8, 6 and 1 in 24, and that makes the count's first four cumulants exactly Poisson's. Binomial(4S, ½) − S, symmetric with Poisson's mean and variance, stays as `SIM_SHOT_SYMMETRIC`. When their fields are set, a camera also plants an offset per row, column and plane each frame, flicker octaves lasting 2^o frames, and spikes at a rational rate. Read noise is Binomial(4r², ½) − 2r². A per-voxel fixed pattern and an integer gain are added. Each body's truth is its mass and coordinate sums a frame, proved against a host walk of its box |
 | `src/sims/cu/engine/nbody/nbody_lattice/` | 5, 6: moving and dividing bodies with their truth, the camera law's two moments against the planted law, and `--out <dir>` for `lattice.npy` and `truth.tsv` |
@@ -593,17 +596,17 @@ never touch the device, and they submit nothing.
 | `src/sims/cu/engine/analysis/period_power/` | 4: `period_read` on planted periods from no plant to a strong one, at 8 and 19 draws: its power, which multiple it reads, and the false-period rate on the unplanted axes |
 | `src/sims/cu/engine/analysis/root_universal/` | 3: the tower with reversible lookup edges between its floors, on camera-law volumes. Random edge programs rebuild every lane through lift, code, wipe, decode and lower. Two edges on one floor fold into the table that composes them, in order, and a floor between them blocks the fold. It also measures what an unfitted edge costs the coder, by table width and by floor |
 | `src/sims/cu/transpiler/povm_state/` | a qubit carried exactly as the answer distribution of a complete ask, in exact rationals on the exact integer. There are two asks: a rational tetrahedral one, and the true SIC in Q(√3), where the square root is carried by its relation (√3)² = 3. State to answers to state is exact, and the phase falls out of the ask. The valid set holds the pure states on its boundary. The crossing rule has negative weights. It also counts how many distributions of a grid are states |
-| `src/sims/cu/includes/types/integers/ka_psi/` | Kolmogorov's inner function ψ, exactly (Braun and Griebel 2009, section 2). Grid values are exact integers. Values at depth are sparse sums c·γ^−β(L), where the exponent β(L) is an integer that is never expanded. It reproduces Sprecher's counterexample (2.5) exactly. It checks Köppen's ψ in both readings of the carried midpoint, (2.9) and (2.7) as printed: on every point of D_1 to D_5, the scale step matches the level recursion, ψ is strictly increasing, the least gap is γ^−β(L), and the widest gap equals the gap recursion's prediction. The chained step is then checked symbolically to level 60 (n = 2) and level 38 (n = 3). The widest gap stays under 2^−(L−1)/γ, and ψ is therefore continuous. The sim then tests separation: ξ = Σα_pψ(x_p) on every point of D_k^n (up to 10^6 points), with the α tails bounded. Lemma 3.4 fails at k = 1: ξ(0.1, 0) − ξ(0, 0.9) = 1/10 − (9/10)α₂ < γ^−2, and the supports of Lemma 3.8 overlap there. The corrected bound |µ_k| ≥ γ^−nβ(k) − Σε_{k,p} retains the supports apart at every k, symbolically to depth, when the ramp is γ^−(β(k+1)+2). It also checks that the m + 1 shifts never share a gap |
-| `src/sims/cu/includes/types/integers/chaitin_omega/` | Chaitin's Ω for Tromp's binary lambda calculus, where a closed term halts when it has a normal form. Every closed term up to L bits is unranked from exact counts, checked against a parse of every code up to 22 bits, and run by normal-order reduction on the device, one term to a thread (or on 16 host threads with `cpu`). The device takes every decision the host's run takes, in the same order, under budgets of at max 256 steps and 256 tokens. A halt, loop or growth proof found inside those budgets is found at the same step inside larger ones, since a run is deterministic and its budgets only stop it. So every term that reaches a device budget, or outgrows the device's room, is passed back and run by the host under the full budgets. The host's own run of every term through 30 bits must give the same fates and busy beavers, record holders included. With `--ledger <path>` the run is planned as jobs, each length cut every 2^28 terms in rank order. Each finished job's exact tally is written as one flushed line. A rerun under the same budgets retains every whole line and runs only the jobs missing from it. A stopped run resumes, and a longer L runs only the new lengths. A line cut short by a stop, or one whose fates don't sum to its job's count, is run again. Reaching a normal form proves a halt. Brent's watcher proves a loop when a term returns to a state it was in before. A term is proven to grow forever when a part of it, reduced by head steps alone, returns at its own head as that part applied to new arguments. Such a part has no head normal form, and the term then has no normal form. Every other run exits either out of steps or out of the space it was given. With a million steps, no term through 30 bits ran out of steps. Every unresolved term had outgrown its space. An unresolved term is also checked for a simple type, found by Hindley's unification with an occurs check. A typable term is strongly normalizing (Tait). A type therefore proves the halt without running any step or writing the normal form. None of the 374 terms unresolved through 30 bits has one: they are self-applications. The same check runs as a cross-check: no term proven to loop or to grow forever may have a type, and none does. The mass past L is counted with directed rounding instead of run. Normal forms past L add to the lower bound, and the closed mass past L, bounded by the parse's tail, adds to the upper. At L = 30 (2,048 steps and tokens), 647,463 terms give 0.122543 ≤ Ω ≤ 0.125993, which proves 2 bits. With 200,000 steps and 16,384 tokens, 213 of the 587 unresolved terms are proven to grow forever: 47 run out of steps and 327 outgrow the space. At L = 40 (2,048 steps and tokens, before the growth proof), 283,817,255 terms (488,151 proven loops, 474,630 open) give 0.124071 ≤ Ω ≤ 0.125990. That is still 2 bits, with 1/8 inside the bracket. On the device at L = 44 (256 steps and 256 tokens; at 36 bits they move the upper bound by +2.18e-8, about 2^-25.5, against a gap of 0.00240, about 2^-8.7), 3,392,860,908 terms in 28 s give 0.124438573589 ≤ Ω ≤ 0.125987962504, with the first typed halt. The upper bound barely moves with L, since it falls only by proven non-halting mass. Bit 3 can settle only from below, and only if Ω ≥ 1/8. The busy beaver table (the max steps to halt, and BB λ, the largest normal form, each with the term that holds it) equals BusyBeaverWiki's BB λ (OEIS A333479) at every length through 33 bits under the default budgets. Under any budgets it is checked to be at max the published value, and equal to it at every length where every term halted |
+| `src/sims/cu/types/integers/ka_psi/` | Kolmogorov's inner function ψ, exactly (Braun and Griebel 2009, section 2). Grid values are exact integers. Values at depth are sparse sums c·γ^−β(L), where the exponent β(L) is an integer that is never expanded. It reproduces Sprecher's counterexample (2.5) exactly. It checks Köppen's ψ in both readings of the carried midpoint, (2.9) and (2.7) as printed: on every point of D_1 to D_5, the scale step matches the level recursion, ψ is strictly increasing, the least gap is γ^−β(L), and the widest gap equals the gap recursion's prediction. The chained step is then checked symbolically to level 60 (n = 2) and level 38 (n = 3). The widest gap stays under 2^−(L−1)/γ, and ψ is therefore continuous. The sim then tests separation: ξ = Σα_pψ(x_p) on every point of D_k^n (up to 10^6 points), with the α tails bounded. Lemma 3.4 fails at k = 1: ξ(0.1, 0) − ξ(0, 0.9) = 1/10 − (9/10)α₂ < γ^−2, and the supports of Lemma 3.8 overlap there. The corrected bound |µ_k| ≥ γ^−nβ(k) − Σε_{k,p} retains the supports apart at every k, symbolically to depth, when the ramp is γ^−(β(k+1)+2). It also checks that the m + 1 shifts never share a gap |
+| `src/sims/cu/types/integers/chaitin_omega/` | Chaitin's Ω for Tromp's binary lambda calculus, where a closed term halts when it has a normal form. Every closed term up to L bits is unranked from exact counts, checked against a parse of every code up to 22 bits, and run by normal-order reduction on the device, one term to a thread (or on 16 host threads with `cpu`). The device takes every decision the host's run takes, in the same order, under budgets of at max 256 steps and 256 tokens. A halt, loop or growth proof found inside those budgets is found at the same step inside larger ones, since a run is deterministic and its budgets only stop it. So every term that reaches a device budget, or outgrows the device's room, is passed back and run by the host under the full budgets. The host's own run of every term through 30 bits must give the same fates and busy beavers, record holders included. With `--ledger <path>` the run is planned as jobs, each length cut every 2^28 terms in rank order. Each finished job's exact tally is written as one flushed line. A rerun under the same budgets retains every whole line and runs only the jobs missing from it. A stopped run resumes, and a longer L runs only the new lengths. A line cut short by a stop, or one whose fates don't sum to its job's count, is run again. Reaching a normal form proves a halt. Brent's watcher proves a loop when a term returns to a state it was in before. A term is proven to grow forever when a part of it, reduced by head steps alone, returns at its own head as that part applied to new arguments. Such a part has no head normal form, and the term then has no normal form. Every other run exits either out of steps or out of the space it was given. With a million steps, no term through 30 bits ran out of steps. Every unresolved term had outgrown its space. An unresolved term is also checked for a simple type, found by Hindley's unification with an occurs check. A typable term is strongly normalizing (Tait). A type therefore proves the halt without running any step or writing the normal form. None of the 374 terms unresolved through 30 bits has one: they are self-applications. The same check runs as a cross-check: no term proven to loop or to grow forever may have a type, and none does. The mass past L is counted with directed rounding instead of run. Normal forms past L add to the lower bound, and the closed mass past L, bounded by the parse's tail, adds to the upper. At L = 30 (2,048 steps and tokens), 647,463 terms give 0.122543 ≤ Ω ≤ 0.125993, which proves 2 bits. With 200,000 steps and 16,384 tokens, 213 of the 587 unresolved terms are proven to grow forever: 47 run out of steps and 327 outgrow the space. At L = 40 (2,048 steps and tokens, before the growth proof), 283,817,255 terms (488,151 proven loops, 474,630 open) give 0.124071 ≤ Ω ≤ 0.125990. That is still 2 bits, with 1/8 inside the bracket. On the device at L = 44 (256 steps and 256 tokens; at 36 bits they move the upper bound by +2.18e-8, about 2^-25.5, against a gap of 0.00240, about 2^-8.7), 3,392,860,908 terms in 28 s give 0.124438573589 ≤ Ω ≤ 0.125987962504, with the first typed halt. The upper bound barely moves with L, since it falls only by proven non-halting mass. Bit 3 can settle only from below, and only if Ω ≥ 1/8. The busy beaver table (the max steps to halt, and BB λ, the largest normal form, each with the term that holds it) equals BusyBeaverWiki's BB λ (OEIS A333479) at every length through 33 bits under the default budgets. Under any budgets it is checked to be at max the published value, and equal to it at every length where every term halted |
 | `src/sims/cu/engine/analysis/art/periodic_energy.h`, `src/sims/cu/engine/analysis/art/fixed_pattern.cu`, `src/sims/cu/engine/analysis/art/classify_reject_recover.cu` | 4: orior's ART-4-005 and ART-4-007 on the device. The phase dispersion ratio is exact, against a drawn null band. The fixed pattern is removed to the bit by two routes (phase sums and a reduced-fraction Welford) beside a broken third. The repeat mode's consensus is by count and by median, with negative controls and the static-feature floor |
 
 ## The exact integer, and the arms that read it
 
-`arithmetic/no_rounding/exact_integer.h`, `arithmetic/no_rounding/exact_integer_*.c` holds an exact integer as a fixed width array of 32 bit limbs. The directory name states what the arithmetic is for. It removes rounding, and a comparison is then exact.
+`deps/export/includes/base/exact_types/integers/exact_integer.h`, `deps/export/includes/base/exact_types/integers/exact_integer_*.c` holds an exact integer as a fixed width array of 32 bit limbs. The directory name states what the arithmetic is for. It removes rounding, and a comparison is then exact.
 
 It is the same value that orior's [`src/python/types/integers/exact.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/types/integers/exact.py) ingests, in a different transform. Python carries the arbitrary precision form. This carries the fixed width form, and a GPU carries the same fixed width form one warp to a number. No arm gets its own arithmetic doctrine.
 
-Fixed width is the only bound of the representation, and a build declares it instead of a discovery. The default is 128 limbs, 4096 bits. That holds the 1024 decimal digits at which the Python side ingests (`arithmetic/no_rounding/exact_integer.h`, `ORIOR_EXACT_LIMBS`). The build of this tree fits it to 256 limbs, from `ENGINE_RECORD_LIMBS_MAX`.
+Fixed width is the only bound of the representation, and a build declares it instead of a discovery. The default is 128 limbs, 4096 bits. That holds the 1024 decimal digits at which the Python side ingests (`deps/export/includes/base/exact_types/integers/exact_integer.h`, `ORIOR_EXACT_LIMBS`). The build of this tree fits it to 256 limbs, from `ENGINE_RECORD_LIMBS_MAX`.
 
 A build selects any power of two from 1 limb up, given in limbs or in bits (`ORIOR_EXACT_BITS`), with no ceiling. The header errors on any other width at compile time. `check_exact_widths.sh` grades each arm from 1 limb to 32768. `deps/base/utils/test/src/cu/types/integers/exact_transform_test.sh` grades the portable reference to 4,194,304 bits.
 
@@ -658,15 +661,15 @@ The run shrinks as the width grows, from 4096 positions at 128 limbs and below t
 
 An **arm** is one implementation of the operations the measure asks for. Every arm answers the same counts, and the portable C11 one is the reference. Where two disagree, one of them has a defect and nothing about the difference is a tradeoff.
 
-Every arm is one file in `arithmetic/no_rounding/`, named for its instruction set. The set of arms is a directory listing.
+Every arm is one file in `deps/base/includes/base/exact_types/integers/`, named for its instruction set. The set of arms is a directory listing.
 
 | file                              | arm                        | instruction                                         |
 | --------------------------------- | -------------------------- | --------------------------------------------------- |
-| `arithmetic/no_rounding/arm_portable.c` | `portable`                 | none, C11 alone                                     |
-| `arithmetic/no_rounding/arm_avx2.c`     | `avx2-win` or `avx2-linux` | `vpcmpeqd` on `ymm`, eight limbs at once            |
-| `arithmetic/no_rounding/arm_avx512.c`   | `avx512-unrun`             | `vpcmpeqd` on `zmm` against a mask, sixteen at once |
-| `arithmetic/no_rounding/arm_neon.c`     | `neon`                     | `cmeq` and `uminv`, four limbs at once              |
-| `arithmetic/no_rounding/arm_sve.c`      | `sve-unrun`                | `whilelo`, `cmpne`, whatever length the part has    |
+| `deps/base/includes/base/exact_types/integers/arm.c` | `portable`                 | none, C11 alone                                     |
+| `deps/base/includes/base/exact_types/integers/arm_avx2.c`     | `avx2-win` or `avx2-linux` | `vpcmpeqd` on `ymm`, eight limbs at once            |
+| `deps/base/includes/base/exact_types/integers/arm_avx512.c`   | `avx512-unrun`             | `vpcmpeqd` on `zmm` against a mask, sixteen at once |
+| `deps/base/includes/base/exact_types/integers/arm_neon.c`     | `neon`                     | `cmeq` and `uminv`, four limbs at once              |
+| `deps/base/includes/base/exact_types/integers/arm_sve.c`      | `sve-unrun`                | `whilelo`, `cmpne`, whatever length the part has    |
 | `deps/base/includes/base/exact_types/integers/arm.cu`    | `cuda`                     | one position per thread, not one limb per lane      |
 
 The AVX2 arm is one file for each x86 build. It carries both detection paths: MSVC's `cpuid`, and the builtin that GCC and Clang share. It reports the operating system in its own name. Thus a row still tells apart two builds that run the same instructions. Each arm asks the processor at run time before its first use, because the build machine and the run machine are not the same machine.
@@ -727,7 +730,7 @@ The CUDA arm generates real SASS for ten architectures, Turing through every Bla
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `includes/compute/instrument/orior/orior.h`, `includes/compute/instrument/orior/orior_*.c`                           | the search, the steering and the portable scan, with no clock and no output       |
 | `includes/compute/instrument/orior/scan_<set>.c`                                  | one wide scan arm per instruction set                                             |
-| `arithmetic/no_rounding/`                                                 | the exact integer and every arm that reads it, one file per instruction set       |
+| `deps/base/includes/base/exact_types/integers/`                                                 | the exact integer and every arm that reads it, one file per instruction set       |
 | `render/orior_raster.h`, `render/orior_raster_*.c`, `render/raster_cuda_*.cu`               | the direct renderer, host and device                                              |
 | `utils/bench/bench_corpora.{c,h}`                                         | the generated corpora and the two statistics a dispatch decision reads            |
 | `utils/bench/bench_lattice.c`                                             | soundness, where the claim actually lives                                         |
@@ -737,7 +740,7 @@ The CUDA arm generates real SASS for ten architectures, Turing through every Bla
 | `utils/bench/bench_raster.c`                                              | renders every sheet and volume configuration and grades host against device       |
 | `utils/test/includes/compute/period/period_test_*.cu`, `utils/test/includes/compute/period/period_test.sh` | the period reading against a host reference, lag by lag and axis by axis          |
 | `deps/arto/utils/test/includes/compute/period/period_host_test.{c,sh}` | the host body of the period on three volumes of the device test, line for line against the device's measurement |
-| `../includes/compute/instrument/noise_catalog/noise_periodic.{c,h}` | the reader of periodic interference: the period of the rows and of the columns, and the profile of one period as a term |
+| `deps/arto/includes/compute/instrument/noise_catalog/noise_periodic.{c,h}` | the reader of periodic interference: the period of the rows and of the columns, and the profile of one period as a term |
 | `deps/arto/utils/test/includes/compute/instrument/noise_catalog/noise_periodic_test.{c,sh}` | the reader on a planted period of 12 columns: the period, the profile, the strip, the restore and three refusals |
 | `deps/arto/utils/bench/noise_periodic/noise_periodic_bench.{c,sh}` | the offer of the reader on each source, priced by kcr against the crystal of the source |
 | `utils/test/src/cu/engine/analysis/cycle/record_table_test_*.cu`, `utils/test/src/cu/engine/analysis/cycle/record_table_test.sh` | the record lookup table (`ENGINE_RECORD_TABLE`) against the ordinary ops as oracles: a table filled by an ops program reproduces it lane for lane on device and host, tables compose in order, and register reuse leaves the output unchanged |

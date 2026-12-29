@@ -37,6 +37,16 @@ if (-not (Test-Path $manifest))
     exit 1
 }
 
+# A signature and a proof name exact bytes. Those of the last manifest say nothing about this one, and gpg and ots
+# do not write over a file. The history keeps them with the manifest that they name.
+foreach ($old in "$manifest.asc", "$manifest.asc.ots", "$manifest.ots")
+{
+    if (Test-Path $old)
+    {
+        Remove-Item $old
+    }
+}
+
 # Error on a manifest that no longer describes the tree. A signature over a stale list is worse
 # than no signature: it is a deliberate attestation to bytes that have since moved.
 Write-Output "  checking the manifest still describes this tree"
@@ -79,8 +89,19 @@ if (-not $ots)
     exit 1
 }
 
-Write-Output "  anchoring the signature"
-ots stamp "$manifest.asc"
+# On Windows, ots loads OpenSSL by the name libeay32.dll, which no present OpenSSL has. The copy that git ships takes
+# that name in the build directory, and only this process sees it.
+$shim = Join-Path $repo "build\ots"
+$crypto = Join-Path (Split-Path -Parent (Split-Path -Parent (git --exec-path))) "bin\libcrypto-3-x64.dll"
+if (Test-Path $crypto)
+{
+    New-Item -ItemType Directory -Force $shim | Out-Null
+    Copy-Item $crypto (Join-Path $shim "libeay32.dll")
+    $env:PATH = "$shim;$env:PATH"
+}
+
+Write-Output "  anchoring the manifest and the signature"
+ots stamp "$manifest" "$manifest.asc"
 
 if ($LASTEXITCODE -ne 0)
 {
@@ -89,8 +110,9 @@ if ($LASTEXITCODE -ne 0)
 }
 
 Write-Output ""
-Write-Output "  done. Three files now carry the claim:"
+Write-Output "  done. Four files now carry the claim:"
 Write-Output "      manifest.tsv        the digests, retain private while the work is withheld"
+Write-Output "      manifest.tsv.ots    when, over the digests alone"
 Write-Output "      manifest.tsv.asc    who, verifiable against the published public key"
 Write-Output "      manifest.tsv.asc.ots  when, verifiable against any full node"
 Write-Output ""

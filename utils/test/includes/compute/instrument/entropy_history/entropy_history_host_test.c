@@ -7,9 +7,9 @@
 //
 //     utils/test/includes/compute/instrument/entropy_history/entropy_history_host_test.sh
 #include "../../../../../../includes/compute/instrument/entropy_history/entropy_history_internal.h"
-#include "platform/platform.h"
 #include "entropy_history_case.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
 static const unsigned long long s_pool_bytes = 1ULL << 26u;
 
@@ -121,6 +121,10 @@ int program_main(int argc, char **argv)
     entropy_host_check(entropy_history_project(&request, &broken) == ENTROPY_HISTORY_ERROR,
                        "a volume of one frame fails, since it has no transition");
     request.extent[0] = ENTROPY_TEST_FRAMES;
+    request.extent[2] = 0ULL;
+    entropy_host_check(entropy_history_project(&request, &broken) == ENTROPY_HISTORY_ERROR,
+                       "a volume of no voxel fails, since its report has no count to divide by");
+    request.extent[2] = 1ULL;
     entropy_host_check(entropy_history_ended(&request, ENTROPY_TEST_WINDOWS, 1, 1ULL) == ENTROPY_HISTORY_ERROR,
                        "a projection with a broken voxel fails at its close");
 
