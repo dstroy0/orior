@@ -17,7 +17,7 @@ in the closed corpus, and the tools read them there:
               where the experiments read them;
   SALISHAN    the public tree's utils/maint/data/salishan, for paper_config, repairs, oracle_check
               and word_web;
-  INSTRUMENT  the engine's instrument directory, for english_sift.
+  INSTRUMENT  the folder of the Python modules that call the engine.
 Without the closed corpus there is nothing to read, and importing this says so and stops.
 """
 import os
@@ -28,7 +28,7 @@ ROOT = HERE
 while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
     ROOT = os.path.dirname(ROOT)
 SALISHAN = os.path.dirname(HERE)
-INSTRUMENT = os.path.join(ROOT, "src", "python", "engine", "nbody", "orior", "instrument")
+INSTRUMENT = os.path.join(ROOT, "utils", "maint", "analysis", "sift")
 ORACLES = os.path.join(ROOT, "examples", "Salishan", "oracles")
 CORPUS = os.environ.get("ORIOR_ENGINE_PRIVATE") or os.path.dirname(
     os.path.realpath(os.path.join(ROOT, "build", "papers")))

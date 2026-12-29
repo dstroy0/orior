@@ -24,8 +24,8 @@ source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 
 # The instruments of the examples, each a folder of includes/compute/instrument with one source of its name
-HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate crystal_deposit crystal_grid crystal_symmetry
-    dimension_count dispersion element_ledger exact_decimal exact_period exact_rational fourier indic_text
+HOST_EXAMPLE_INSTRUMENTS=(bit_volume byte_pairs clustering corpus_gate crystal_deposit crystal_grid crystal_symmetry
+    dimension_count dispersion element_ledger english_sift exact_decimal exact_period exact_rational fourier indic_text
     interlinear_gloss language_family match_rate pcg64 phase_background phase_energy protein_model protein_shape
     sequence_period shaped_field sound_code space_curve spectral_exponent symbol_entropy symbol_web symmetric_eigen
     text_archive text_corpus text_marks treebank unicode_class unicode_form value_levels word_length word_profile)

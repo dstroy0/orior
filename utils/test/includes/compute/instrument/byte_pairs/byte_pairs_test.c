@@ -67,6 +67,12 @@ static void test_pairs(void)
     byte_pairs_cleared(&s_room[0]);
     test_check(test_near(byte_pairs_surprise(&s_room[0], first.bytes, 4u), 16.0), "an empty reference gives 16 bits");
     test_check(byte_pairs_surprise(&s_one, first.bytes, 1u) == 0.0, "one byte has no surprise");
+    // ab two times and ba one time, with ab, bc and cc twenty times each
+    test_check(byte_pairs_joined(&s_one, &s_other, 20u) && (s_one.total == 63ULL) &&
+                   (s_one.counts[((unsigned int)'a' << 8u) | 'b'] == 22u) && (byte_pairs_support(&s_one) == 4u),
+               "the counts of another body, with a weight");
+    test_check(!byte_pairs_joined(&s_one, &s_other, 0xFFFFFFFFu) && (s_one.total == 63ULL),
+               "a count past 32 bits changes nothing");
 }
 
 static void test_corpus(void)

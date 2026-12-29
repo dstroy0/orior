@@ -50,7 +50,7 @@ _at = HERE
 while (_at != os.path.dirname(_at)) and not os.path.isdir(os.path.join(_at, "src", "cu", "engine")):
     _at = os.path.dirname(_at)
 ROOT = _at
-sys.path.insert(0, os.path.join(ROOT, "src", "python", "engine", "nbody", "orior", "instrument"))
+sys.path.insert(0, os.path.join(ROOT, "utils", "maint", "analysis", "sift"))
 
 import boundary_check  # noqa: E402
 import corpus_admit  # noqa: E402

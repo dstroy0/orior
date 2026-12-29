@@ -36,12 +36,11 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 # every path in this tree the last time anything moved.
 while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
     ROOT = os.path.dirname(ROOT)
-sys.path.insert(0, os.path.join(ROOT, "src", "python"))
-import manifest  # noqa: E402,F401
+sys.path.insert(0, os.path.join(ROOT, "utils", "maint", "analysis", "sift"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from icsnl_probe import extract  # noqa: E402
-from oracle.language.glosses import harvest  # noqa: E402
+from orior import glosses_in  # noqa: E402
 
 PAPERS = os.path.join(ROOT, "build", "papers")
 AGENT = {"User-Agent": "orior-research/1.0 (linguistic invariance study)"}
@@ -126,8 +125,7 @@ def main():
             continue
 
         blank = sum(1 for text in pages if len(text.strip()) < 20)
-        numbered = [(number, text) for number, text in enumerate(pages, 1)]
-        glosses = len(harvest(numbered))
+        glosses = glosses_in(target)
         out.write("  %-40s %-6d %-6d %-7d %s\n"
                   % (stem[:40], len(pages), blank, glosses, label[:44]))
         landed += 1

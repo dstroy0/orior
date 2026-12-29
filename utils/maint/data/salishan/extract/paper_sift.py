@@ -153,10 +153,7 @@ def main():
     # tiers as English. The anchor therefore sits over the general reference. Weights let the paper's own words and
     # typography dominate.
     own, own_total = counts_of(paper_english)
-    merged = dict(english[0])
-    for pair, seen in own.items():
-        merged[pair] = merged.get(pair, 0) + WEIGHT * seen
-    target = (merged, english[1] + WEIGHT * own_total, english[2] + len(paper_english))
+    target = (english[0].joined(own, WEIGHT), english[1] + WEIGHT * own_total, english[2] + len(paper_english))
     vocabulary = collections.Counter(one.lower() for text in paper_english
                                      for one in WORD.findall(text))
     second = {number: (sorted_into(text, target, pure) if looks_like_writing(text) else "residue")

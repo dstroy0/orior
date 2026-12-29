@@ -48,6 +48,9 @@ double byte_pairs_distance(const BytePairs *one, const BytePairs *other);
 // the reference accounts for has a low number. It is 0 for a text of fewer than two bytes
 double byte_pairs_surprise(const BytePairs *reference, const unsigned char *bytes, unsigned int length);
 
+// `times` times the counts of `other` into `pairs`. The answer is 0 with nothing changed where a count passes 32 bits
+int byte_pairs_joined(BytePairs *pairs, const BytePairs *other, unsigned int times);
+
 // The first half of the texts against the second half, with no empty text in the count. It is 1 where a half has no
 // pair. `halves` has room for two bodies
 double byte_pairs_self(const BytePairsText *texts, unsigned int count, BytePairs halves[2]);

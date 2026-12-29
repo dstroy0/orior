@@ -213,8 +213,8 @@ def main():
     counted = collections.Counter()
     unattributed = 0
     rows = []
-    # One text per paper, as english_sift gives them, from the engine's instrument directory.
-    sys.path.insert(0, os.path.join(ROOT, "src", "python", "engine", "nbody", "orior", "instrument"))
+    # One text for each paper, as english_sift gives them
+    sys.path.insert(0, os.path.join(ROOT, "utils", "maint", "analysis", "sift"))
     from english_sift import paper_texts
 
     for path in paper_texts():

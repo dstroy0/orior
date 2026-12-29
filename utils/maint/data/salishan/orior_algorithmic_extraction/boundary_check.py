@@ -38,15 +38,13 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for _category in os.scandir(HERE):
     if _category.is_dir():
         sys.path.insert(0, _category.path)
-# The instrument directory of the engine, found by a walk up to the repository and not by a
-# count of parents. A count put this at maint/data/instrument, which never existed, and the
-# import failed on an absent module, and not on a wrong path.
+# The folder of the Python modules that call the engine. A walk up finds the top of the repository.
 _at = os.path.dirname(os.path.abspath(__file__))
 while (_at != os.path.dirname(_at)) and not os.path.isdir(os.path.join(_at, "src", "cu", "engine")):
     _at = os.path.dirname(_at)
-sys.path.insert(0, os.path.join(_at, "src", "python", "engine", "nbody", "orior", "instrument"))
+sys.path.insert(0, os.path.join(_at, "utils", "maint", "analysis", "sift"))
 
-from orior import distance, squash  # noqa: E402
+from orior import counted, distance, squash  # noqa: E402
 from salish_unsorted import is_language_token  # noqa: E402
 from word_web import by_language, concepts, shapes, web  # noqa: E402
 
@@ -66,10 +64,7 @@ def shape_profile(forms):
     for one in forms:
         for run in shapes(one):
             counts[run] += 1
-    total = sum(counts.values())
-    if not total:
-        return {}, 0
-    return {key: value / total for key, value in counts.items()}, total
+    return counted(counts)
 
 
 # The run widths of the radix. Two characters is a segment and a mark, and four is about a morpheme in

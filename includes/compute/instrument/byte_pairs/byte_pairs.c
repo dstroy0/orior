@@ -19,6 +19,23 @@ void byte_pairs_added(BytePairs *pairs, const unsigned char *bytes, unsigned int
     pairs->total += (length > 1u) ? (length - 1u) : 0u;
 }
 
+int byte_pairs_joined(BytePairs *pairs, const BytePairs *other, unsigned int times)
+{
+    for (unsigned int cell = 0u; cell < BYTE_PAIRS_CELLS; cell += 1u)
+    {
+        if ((pairs->counts[cell] + ((unsigned long long)other->counts[cell] * times)) > 0xFFFFFFFFULL)
+        {
+            return 0;
+        }
+    }
+    for (unsigned int cell = 0u; cell < BYTE_PAIRS_CELLS; cell += 1u)
+    {
+        pairs->counts[cell] += other->counts[cell] * times;
+    }
+    pairs->total += other->total * times;
+    return 1;
+}
+
 unsigned int byte_pairs_support(const BytePairs *pairs)
 {
     unsigned int held = 0u;
@@ -43,16 +60,42 @@ double byte_pairs_entropy(const BytePairs *pairs)
     return bits;
 }
 
-double byte_pairs_distance(const BytePairs *one, const BytePairs *other)
+// The distance in floats, for two bodies whose shares have no common denominator in 64 bits
+static double pairs_apart(const BytePairs *one, const BytePairs *other)
 {
-    const double first = (one->total != 0ULL) ? (double)one->total : 1.0;
-    const double second = (other->total != 0ULL) ? (double)other->total : 1.0;
     double apart = 0.0;
     for (unsigned int cell = 0u; cell < BYTE_PAIRS_CELLS; cell += 1u)
     {
-        apart += arith_abs(((double)one->counts[cell] / first) - ((double)other->counts[cell] / second));
+        apart += arith_abs(((double)one->counts[cell] / (double)one->total) -
+                           ((double)other->counts[cell] / (double)other->total));
     }
     return apart / 2.0;
+}
+
+// The two shares of a cell have the product of the totals as their denominator. The sum of the differences is thus a
+// whole number, and two pairs of bodies at one distance give one answer
+double byte_pairs_distance(const BytePairs *one, const BytePairs *other)
+{
+    unsigned long long apart = 0ULL;
+    if ((one->total == 0ULL) || (other->total == 0ULL))
+    {
+        return ((one->total | other->total) != 0ULL) ? 0.5 : 0.0;
+    }
+    if (one->total > ((0xFFFFFFFFFFFFFFFFULL / 2ULL) / other->total))
+    {
+        return pairs_apart(one, other);
+    }
+    for (unsigned int cell = 0u; cell < BYTE_PAIRS_CELLS; cell += 1u)
+    {
+        // two short texts have nearly every cell empty in both
+        if ((one->counts[cell] | other->counts[cell]) != 0u)
+        {
+            const unsigned long long first = one->counts[cell] * other->total;
+            const unsigned long long second = other->counts[cell] * one->total;
+            apart += (first > second) ? (first - second) : (second - first);
+        }
+    }
+    return ((double)apart / (double)(one->total * other->total)) / 2.0;
 }
 
 double byte_pairs_surprise(const BytePairs *reference, const unsigned char *bytes, unsigned int length)

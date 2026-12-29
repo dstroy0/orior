@@ -1,7 +1,7 @@
 # analysis
 
 **Purpose:** Say what belongs in this directory and what does not, and leave a new script one obvious place.
-**Scope:** `utils/maint/analysis/survey/`, `utils/maint/analysis/sound/`.
+**Scope:** `utils/maint/analysis/survey/`, `utils/maint/analysis/sound/`, `utils/maint/analysis/sift/`.
 
 **Everything here reads a corpus through the engine and reports a number.** It uses `src/`, it does not extend it, and it writes nothing outside `build/`.
 
@@ -17,6 +17,12 @@ Questions across the whole tree at once, which feed sections of `theory/workbook
 | `paper_slice.py`                  | one paper cut out of an extracted proceedings volume. It can be read whole                 |
 | `papers_probe.py`                 | where the same problem has been worked on, language by language                            |
 | `read_length_stability.c`         | replacing a statistic that grows with the amount of data read                              |
+
+## sift
+
+`sift_counts.c` counts the pairs of bytes of texts, and gives the distance of two bodies and the surprise of a line. It reads its requests on the input and writes its answers on the output.
+
+A Python script imports `orior.py` or `english_sift.py` from this folder. The first call builds the program and starts it, and the program ends with the script. The methods are in `includes/compute/instrument/byte_pairs/byte_pairs.h` and `includes/compute/instrument/english_sift/english_sift.h`.
 
 ## sound
 
