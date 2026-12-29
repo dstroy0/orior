@@ -67,8 +67,8 @@ tessera_build "${LINEA_OBJECTS[@]}" || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST/hessian_test.cu" "$ENGINE/../../sims/cu/sim_job.cu" "$PEAKS/hessian.cu" "$SCAN/drift.cu" "$SHIFT_CU/shift_agreement.cu" "$SHIFT_CU/shift_agreement_run.cu" "${OBJECTS[@]}" "${TESSERA_OBJECTS[@]}" "${TESSERA_SEAL[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
-# BUILD_ONLY=1 builds and stops. The device run can be its own launch
-if [ "${BUILD_ONLY:-}" = "1" ]; then
+# BUILD_ONLY=1, or the --build-only of the harness, builds and stops. The device run can be its own launch
+if [ "${BUILD_ONLY:-}" = "1" ] || [ -n "${HARNESS_BUILD_ONLY:-}" ]; then
     echo "  built $BINARY"
     exit 0
 fi

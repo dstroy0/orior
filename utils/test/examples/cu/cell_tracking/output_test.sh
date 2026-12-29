@@ -40,7 +40,7 @@ exact_types_device_platform_link || exit 1
 EXACT_TYPES_PROGRAM_FLAGS=(-DOUTPUT_TEST_FAULTS "${INCLUDES[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}")
 exact_types_split_link "$BINARY" "$TEST/output_test.cu" "$OUTPUT/output_graph.cu" "${PLATFORM_LINK[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
-if [ "${BUILD_ONLY:-0}" = "1" ]; then
+if [ "${BUILD_ONLY:-}" = "1" ] || [ -n "${HARNESS_BUILD_ONLY:-}" ]; then
     echo "  built $BINARY"
     exit 0
 fi

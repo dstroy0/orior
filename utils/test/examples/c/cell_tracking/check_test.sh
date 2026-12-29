@@ -50,7 +50,7 @@ for source in "$TEST/check_test.c" "$CHECK/points_check.c" "$CHECK/output_check.
     esac
     [ -f "$binary" ] || { echo "  build failed: $(basename "$source") did not build"; exit 1; }
 done
-if [ "${BUILD_ONLY:-0}" = "1" ]; then
+if [ "${BUILD_ONLY:-}" = "1" ] || [ -n "${HARNESS_BUILD_ONLY:-}" ]; then
     echo "  built $OUT/check_test$SUFFIX, $OUT/points_check$SUFFIX and $OUT/output_check$SUFFIX"
     exit 0
 fi
