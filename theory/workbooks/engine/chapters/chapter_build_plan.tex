@@ -245,7 +245,7 @@ Still to wire:
 
 \begin{itemize}
 \item jobs are packed by memory, several at once while they fit (not one owner);
-\item the device share is a request field: the caller names the byte budget, the engine never chooses one (schedule.cu's free/3·2 is a chosen constant to remove, listed in the scale audit);
+\item the device share is a request field: the caller names the byte budget, the engine never chooses one (built: \texttt{Schedule\allowbreak{}Request.\allowbreak{}budget} of schedule.h, which the driver takes from \texttt{-\allowbreak{}-\allowbreak{}budget});
 \item one arbiter per host/device: “daemon or systemd on linux that self tears down/knocks up, single win pid, single docker hook”, to be deployed onto a SAN;
 \item clients talk to it over a local socket (named pipe on Windows, Unix domain socket on Linux);
 \item measurement: NVML per-process device memory by pid, “with periodic dead sweeps ... otherwise itll leak over time and lock down memory that is never used”;
