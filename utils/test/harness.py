@@ -947,7 +947,7 @@ def build_parser():
     p.add_argument("--coverage", action="store_true", help="build each suite with GCC's counters and merge their counts into the .gcda that `cli coverage report` reads")
     place = p.add_mutually_exclusive_group()
     p.add_argument("--only", action="append", default=[], metavar="CHECK", help="run this check of the suite alone, once for each check (chain)")
-    p.add_argument("--build-only", action="store_true", help="build the programs of the suite and start none of them (interface_sass)")
+    p.add_argument("--build-only", action="store_true", help="build the programs of the suite and start none of them (engine_codec, and each suite of a path of the device)")
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)

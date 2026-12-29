@@ -188,6 +188,9 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
         motion.before = buffers->positive[0];
         motion.after = buffers->positive[1];
         motion.counts = EMBED_NULL;
+        EngineError motion_error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &motion_error, .bytes = EMBED_SIZEOF(motion_error), .val = 0);
+        motion.error = &motion_error;
         ShiftAgreementRequest again = motion;
         embed_word padded_total = 1u;
         for (unsigned int axis = 0u; axis < 3u; axis += 1u)
@@ -228,6 +231,10 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
         }
         platform_cell_released(motion.counts, platform_place_g_program_owner);
         platform_cell_released(again.counts, platform_place_g_program_owner);
+        if (motion_error.type != ENGINE_ERROR_NONE)
+        {
+            track_error_report("motion", &motion_error);
+        }
         if (moved_ok == 0)
         {
             return 0;
@@ -384,7 +391,14 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
         overlap.peaks_before = buffers->overlap_before;
         overlap.peaks_after = buffers->overlap_after;
         overlap.counts = buffers->overlap_shared;
+        EngineError overlap_error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &overlap_error, .bytes = EMBED_SIZEOF(overlap_error), .val = 0);
+        overlap.error = &overlap_error;
         total = body_overlap_run_on_device(&overlap);
+        if (overlap_error.type != ENGINE_ERROR_NONE)
+        {
+            track_error_report("overlap", &overlap_error);
+        }
         if (total < 0L)
         {
             return 0;

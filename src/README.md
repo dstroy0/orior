@@ -493,8 +493,8 @@ One JSON object configures a run (the tracker's `run_cfg`, parsed by `deps/expor
 `write_cfg` writes the effective config back in the same form, without `arms`. `input.set`'s error message still says `.iapx`; the set holds `.kcr`.
 
 The tracker's `run_log` names the run log and records each run's rules. Its `answer_key` holds a truth graph's nodes
-and edges sorted for lookup. `runtime/schedule`'s `schedule_program` measures the device's free memory and plans against two
-thirds of it. It splits the frames of each sample into chunks that fit, and consecutive chunks share one frame. It then
+and edges sorted for lookup. `runtime/schedule`'s `schedule_program` plans against the bytes of the device
+that its caller gives. It splits the frames of each sample into chunks that fit, and consecutive chunks share one frame. It then
 writes each chunk as a stage, with the bytes it needs, as JSON to the path that the caller gives it
 (`examples/cell_tracking/nbody_program/program.json` in [prg_sch/README.md](cu/engine/prg_sch/README.md)). Nothing reads that plan back yet.
 
@@ -584,7 +584,7 @@ never touch the device, and they submit nothing.
 | `nbody/flatten/flatten.{cu,h}` | 5: the bodies' magnitudes flattened and stored |
 | `nbody/fingerprint/fingerprint.{cu,h}`, `nbody/print_pair/print_pair.{cu,h}` | 6: a body's print, and a pair of prints |
 | `nbody/body_overlap/body_overlap.{c,cu,h}`, `nbody/heaviest_matching/heaviest_matching.{c,h}` | 6 |
-| `nbody/velocity/velocity.{cu,h}`, `nbody/division/division.{cu,h}`, `nbody/contact_side/contact_side.{cu,h}`, `nbody/box_history/box_history.{cu,h}`, `nbody/climb_machine/climb_machine.h`, `nbody/climb_machine/climb_machine_*.cu`, `nbody/climb_machine/spiral_table.h`, `nbody/marginal/marginal.{c,cu,h}` | 6 |
+| `nbody/velocity/velocity.{cu,h}`, `nbody/division/division.{cu,h}`, `nbody/contact_side/contact_side.{cu,h}`, `nbody/box_history/box_history.{cu,h}`, `nbody/climb_machine/climb_machine.h`, `nbody/climb_machine/climb_machine_*.cu`, `nbody/marginal/marginal.{c,cu,h}` | 6 |
 | `../includes/compute/instrument/orior/` | 6: the sift, its scan arms per instruction set; an instrument that arto also reads |
 | `examples/cell_tracking/cfg/`, `examples/cell_tracking/nbody_program/` | the runs that compose steps 1–6 |
 | `src/sims/run.sh`, `src/sims/cu/sim.h` | the sims' build, their checks and keyed draws, and exact rationals printed through the exact integer |

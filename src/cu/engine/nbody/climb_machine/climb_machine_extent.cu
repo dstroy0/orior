@@ -36,7 +36,7 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
         ((machine != EMBED_NULL) && (request != EMBED_NULL) && (request->extents != EMBED_NULL))
             ? machine_resident_of(machine, request->frame)
             : CLIMB_MACHINE_EMPTY;
-    if (resident == CLIMB_MACHINE_EMPTY)
+    if ((machine == EMBED_NULL) || !MACHINE_CHECK(resident != CLIMB_MACHINE_EMPTY, machine, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -76,7 +76,7 @@ extern "C" int climb_machine_extents(ClimbMachine *machine, const ClimbMachineEx
                                                    (unsigned long long)fields * EMBED_SIZEOF(unsigned int));
     tessera_job_given(cell, CLIMB_MACHINE_PLACE);
     platform_cell_released(initial_extents, platform_place_g_program_owner);
-    return steps_succeeded ? 1 : 0;
+    return MACHINE_CHECK(steps_succeeded, machine, ENGINE_ERROR_RESOURCE) ? 1 : 0;
 }
 
 extern "C" void climb_machine_close(ClimbMachine *machine)

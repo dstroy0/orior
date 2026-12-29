@@ -41,7 +41,7 @@ done
 # the engine, built into a folder of the test. Its list of objects names what the program links
 BUILD_OUT="$OUT/engine" bash "$TOP/src/build_engine.sh" $ARCHES > "$OUT/engine_build.txt" 2>&1 ||
     { tail -20 "$OUT/engine_build.txt"; echo "  build failed: the engine did not build"; exit 1; }
-OBJECTS_LIST="$OUT/engine/cell_tracking_engine.objects"
+OBJECTS_LIST="$OUT/engine/orior_engine.objects"
 [ -f "$OBJECTS_LIST" ] || { echo "  build failed: the engine wrote no list of objects"; exit 1; }
 ENGINE_OBJECTS=()
 while IFS= read -r object; do
@@ -69,6 +69,8 @@ rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST/max_tree_paths_test.cu" "${ENGINE_OBJECTS[@]}" "${PROCESS_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
+# the --build-only of the harness ends here, with the program built and not started
+[ -z "${HARNESS_BUILD_ONLY:-}" ] || { echo "  built $BINARY"; exit 0; }
 
 
 "$BINARY"

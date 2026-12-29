@@ -8,6 +8,10 @@ _Static_assert(EMBED_SIZEOF(long long) == 8u, "heaviest_matching: long long must
 
 #define MATCHING_UNREACHED 0x7FFFFFFFFFFFFFFFLL
 
+#define MATCHING_CHECK(condition_, evacaddr_, error_, type_)                                                           \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
+                       (error_))
+
 typedef struct
 {
     int *head;
@@ -305,20 +309,22 @@ static long matching_component(const HeaviestMatchingRequest *args, const unsign
 
 long heaviest_matching_run(const HeaviestMatchingRequest *args)
 {
-    if ((args == EMBED_NULL) ||
-        ((args->pairs != 0u) && ((args->before == EMBED_NULL) || (args->after == EMBED_NULL) ||
-                                 (args->counts == EMBED_NULL) || (args->chosen == EMBED_NULL))) ||
-        (args->before_count > 0x3FFFFFFFu) || (args->after_count > 0x3FFFFFFFu) || (args->pairs > 0x3FFFFFFFu))
+    if (args == EMBED_NULL)
     {
         return HEAVIEST_MATCHING_ERROR;
     }
-    for (unsigned int pair = 0u; pair < args->pairs; pair += 1u)
+    int valid = ((args->pairs == 0u) || ((args->before != EMBED_NULL) && (args->after != EMBED_NULL) &&
+                                         (args->counts != EMBED_NULL) && (args->chosen != EMBED_NULL))) &&
+                (args->before_count <= 0x3FFFFFFFu) && (args->after_count <= 0x3FFFFFFFu) &&
+                (args->pairs <= 0x3FFFFFFFu);
+    for (unsigned int pair = 0u; (valid != 0) && (pair < args->pairs); pair += 1u)
     {
-        if ((args->before[pair] >= args->before_count) || (args->after[pair] >= args->after_count) ||
-            (args->counts[pair] == 0u))
-        {
-            return HEAVIEST_MATCHING_ERROR;
-        }
+        valid = (args->before[pair] < args->before_count) && (args->after[pair] < args->after_count) &&
+                (args->counts[pair] != 0u);
+    }
+    if (!MATCHING_CHECK(valid, args, args->error, ENGINE_ERROR_REQUEST))
+    {
+        return HEAVIEST_MATCHING_ERROR;
     }
     const embed_word objects = (embed_word)args->before_count + (embed_word)args->after_count;
     unsigned int *const parent =
@@ -339,8 +345,9 @@ long heaviest_matching_run(const HeaviestMatchingRequest *args)
         (unsigned long long)((embed_word)args->pairs + 1u), (unsigned long long)(1u),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     long answer = HEAVIEST_MATCHING_ERROR;
-    if ((parent != EMBED_NULL) && (component_of != EMBED_NULL) && (starts != EMBED_NULL) && (members != EMBED_NULL) &&
-        (local != EMBED_NULL) && (staged != EMBED_NULL))
+    const int taken = (parent != EMBED_NULL) && (component_of != EMBED_NULL) && (starts != EMBED_NULL) &&
+                      (members != EMBED_NULL) && (local != EMBED_NULL) && (staged != EMBED_NULL);
+    if (MATCHING_CHECK(taken, args, args->error, ENGINE_ERROR_RESOURCE))
     {
         for (embed_word object = 0u; object < objects; object += 1u)
         {
@@ -368,7 +375,7 @@ long heaviest_matching_run(const HeaviestMatchingRequest *args)
         unsigned int *const filled =
             (unsigned int *)platform_cell_taken((unsigned long long)((objects + 1u) * EMBED_SIZEOF(unsigned int)),
                                                 (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-        if (filled != EMBED_NULL)
+        if (MATCHING_CHECK(filled != EMBED_NULL, args, args->error, ENGINE_ERROR_RESOURCE))
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filled, .src = starts,
                        .bytes = (objects + 1u) * EMBED_SIZEOF(unsigned int));
@@ -387,7 +394,9 @@ long heaviest_matching_run(const HeaviestMatchingRequest *args)
                     continue;
                 }
                 const long chosen = matching_component(args, &members[starts[object]], count, local, staged);
-                answer = (chosen < 0) ? HEAVIEST_MATCHING_ERROR : (answer + chosen);
+                answer = MATCHING_CHECK(chosen >= 0, args, args->error, ENGINE_ERROR_RESOURCE)
+                             ? (answer + chosen)
+                             : HEAVIEST_MATCHING_ERROR;
             }
             if (answer >= 0)
             {

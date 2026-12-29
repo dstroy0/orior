@@ -11,7 +11,7 @@ build_stamp engine
 HOST_FLAGS=()
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        LIBRARY="$OUT/cell_tracking_engine.dll"
+        LIBRARY="$OUT/orior_engine.dll"
         MSVC_BIN="$(toolchain_folder msvc cl)"
         if [ -z "$MSVC_BIN" ]; then
             echo "  no host compiler nvcc accepts on this platform was found."
@@ -21,7 +21,7 @@ case "$(uname -s)" in
         LINK_FLAGS=(-Xlinker -DEBUG -Xlinker -OPT:REF -Xlinker -OPT:ICF)
         ;;
     *)
-        LIBRARY="$OUT/libcell_tracking_engine.so"
+        LIBRARY="$OUT/liborior_engine.so"
         HOST_FLAGS=(-Xcompiler -fPIC -g)
         LINK_FLAGS=()
         ;;

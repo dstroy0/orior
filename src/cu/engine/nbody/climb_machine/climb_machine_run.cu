@@ -13,23 +13,35 @@ extern "C" void climb_machine_land_by_mass(ClimbMachine *machine, unsigned int b
     }
 }
 
-extern "C" int climb_machine_spiral(ClimbMachine *machine, unsigned int tries)
+extern "C" int climb_machine_spiral(ClimbMachine *machine, const ClimbMachineSpiral *spiral)
 {
     if (machine == EMBED_NULL)
     {
         return 0;
     }
-    const unsigned int capped_tries = (tries > SPIRAL_STEPS) ? SPIRAL_STEPS : tries;
-    machine->spiral_tries = capped_tries + 1u;
-    if ((machine->device_spiral != EMBED_NULL) || (capped_tries == 0u))
+    if (!MACHINE_CHECK((spiral->tries <= spiral->steps) && ((spiral->tries == 0u) || (spiral->offsets != EMBED_NULL)),
+                       machine, ENGINE_ERROR_REQUEST))
+    {
+        return 0;
+    }
+    machine->spiral_tries = spiral->tries + 1u;
+    if (spiral->tries == 0u)
     {
         return 1;
     }
-    // the offsets of the spiral, a persistent cell of the pool of the device that the machine holds until it closes
-    const unsigned long long bytes = (unsigned long long)SPIRAL_STEPS * 3ULL * EMBED_SIZEOF(int);
-    const int ok = machine_cell_taken((void **)&machine->device_spiral, bytes) &&
-                   tessera_job_crossed_into(machine->device_spiral, SPIRAL_OFFSETS, bytes);
-    return ok ? 1 : 0;
+    // the offsets of the spiral, a persistent cell of the pool of the device that the machine holds until it closes. A
+    // longer table takes a new cell
+    const unsigned long long bytes = (unsigned long long)spiral->tries * 3ULL * EMBED_SIZEOF(int);
+    if (machine->spiral_steps < spiral->tries)
+    {
+        machine_cell_given((void **)&machine->device_spiral);
+        machine->spiral_steps = (machine_cell_taken((void **)&machine->device_spiral, bytes) != 0) ? spiral->tries : 0u;
+    }
+    return MACHINE_CHECK((machine->spiral_steps != 0u) &&
+                             (tessera_job_crossed_into(machine->device_spiral, spiral->offsets, bytes) != 0),
+                         machine, ENGINE_ERROR_RESOURCE)
+               ? 1
+               : 0;
 }
 
 extern "C" const unsigned int *climb_machine_labels(const ClimbMachine *machine, unsigned int frame)
@@ -55,16 +67,20 @@ extern "C" const unsigned long long *climb_machine_positive(const ClimbMachine *
 
 extern "C" int climb_machine_pend(ClimbMachine *machine, const ClimbMachinePair *pair)
 {
-    if ((machine == EMBED_NULL) || (pair == EMBED_NULL) ||
-        (machine_resident_of(machine, pair->earlier) == CLIMB_MACHINE_EMPTY) ||
-        (machine_resident_of(machine, pair->later) == CLIMB_MACHINE_EMPTY))
+    if (machine == EMBED_NULL)
+    {
+        return 0;
+    }
+    if (!MACHINE_CHECK((pair != EMBED_NULL) && (machine_resident_of(machine, pair->earlier) != CLIMB_MACHINE_EMPTY) &&
+                           (machine_resident_of(machine, pair->later) != CLIMB_MACHINE_EMPTY),
+                       machine, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
     // the pair goes in at the count pended since the last run, over a pair of a run before it
     const unsigned long long at = (unsigned long long)machine->pending_count;
     const int room = (at < machine->pending.count) || platform_array_counted(&machine->pending, at + 1ULL);
-    if (!room || !platform_array_written(&machine->pending, at, pair))
+    if (!MACHINE_CHECK(room && platform_array_written(&machine->pending, at, pair), machine, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
@@ -90,7 +106,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     for (unsigned int pair = 0u; pair < pairs; pair += 1u)
     {
         ClimbMachinePair pending_pair;
-        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        if (!MACHINE_CHECK(platform_array_read(&machine->pending, pair, &pending_pair), machine, ENGINE_ERROR_LOGIC))
         {
             return 0;
         }
@@ -102,7 +118,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
             const unsigned int resident = residents[side];
             const unsigned int *const leaf_bundles = machine->resident_leaf_bundles[resident];
             const unsigned int *const contact_start = machine->resident_contact_start[resident];
-            if (leaf_bundles == EMBED_NULL)
+            if (!MACHINE_CHECK(leaf_bundles != EMBED_NULL, machine, ENGINE_ERROR_REQUEST))
             {
                 return 0;
             }
@@ -160,7 +176,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
                                 (unsigned long long)capacity * CLIMB_MACHINE_CANDIDATES * EMBED_SIZEOF(unsigned int));
         machine->entry_capacity = (ok != 0) ? capacity : 0u;
     }
-    if (ok == 0)
+    if (!MACHINE_CHECK(ok, machine, ENGINE_ERROR_RESOURCE))
     {
         return 0;
     }
@@ -170,7 +186,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     for (unsigned int pair = 0u; pair < pairs; pair += 1u)
     {
         ClimbMachinePair pending_pair;
-        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        if (!MACHINE_CHECK(platform_array_read(&machine->pending, pair, &pending_pair), machine, ENGINE_ERROR_LOGIC))
         {
             return 0;
         }
@@ -292,7 +308,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
     for (unsigned int pair = 0u; (ok != 0) && (pair < pairs); pair += 1u)
     {
         ClimbMachinePair pending_pair;
-        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        if (!MACHINE_CHECK(platform_array_read(&machine->pending, pair, &pending_pair), machine, ENGINE_ERROR_LOGIC))
         {
             ok = 0;
             break;
@@ -320,6 +336,7 @@ extern "C" int climb_machine_run(ClimbMachine *machine)
             }
         }
     }
+    ok = MACHINE_CHECK(ok, machine, ENGINE_ERROR_RESOURCE);
     machine->ran_count = (ok != 0) ? pairs : 0u;
     machine->pending_count = 0u;
     return ok;

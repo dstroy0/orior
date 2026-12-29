@@ -24,6 +24,7 @@
 #include "link_objects.h"
 #include "relate_frames.h"
 #include "run_log.h"
+#include "spiral_table.h"
 #include "track.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -195,10 +196,14 @@ static int score_print_match(const char *sample, TreeFrame *frames, unsigned int
         {
             continue;
         }
-        const HeaviestMatchingRequest match = {&before[start], &after[start],    &weight[start],
-                                               count,          tree->leaf_count, frames[frame + 1u].leaf_count,
-                                               &chosen[start]};
+        const HeaviestMatchingRequest match = {
+            &before[start], &after[start], &weight[start], count, tree->leaf_count, frames[frame + 1u].leaf_count,
+            &chosen[start], &error};
         ok = (count == 0u) || (heaviest_matching_run(&match) >= 0L);
+        if (error.type != ENGINE_ERROR_NONE)
+        {
+            track_error_report("print match", &error);
+        }
         unsigned int cursor = start;
         for (unsigned int leaf = 0u; ok && (leaf < tree->leaf_count); leaf += 1u)
         {
@@ -2387,10 +2392,28 @@ int score_sample(const char *set, const char *source, const char *sample, const 
             machine_extent.frames = frame_count;
             machine_extent.weight_z = AXIS_WEIGHTS[0];
             machine_extent.reserve_bytes = (unsigned int)(((padded * 16ULL) >> 20u) + 768ULL);
-            buffers.machine = climb_machine_open(&machine_extent);
+            EngineError open_error;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &open_error, .bytes = EMBED_SIZEOF(open_error), .val = 0);
+            buffers.machine = climb_machine_open(&machine_extent, &open_error);
+            if (buffers.machine == EMBED_NULL)
+            {
+                track_error_report("climb machine", &open_error);
+            }
             climb_machine_land_by_mass(buffers.machine, (unsigned int)((rules->mass != 0) || (rules->spiral != 0u)));
-            ok = (ok != 0) && (climb_machine_spiral(buffers.machine, rules->spiral) != 0);
-            ok = (buffers.machine != EMBED_NULL) ? 1 : 0;
+            if (rules->spiral > SPIRAL_STEPS)
+            {
+                EngineNote engine_note;
+                engine_note_begun(&engine_note);
+                mmgr_line_put(&engine_note.line, "  --spiral ");
+                mmgr_line_decimal(&engine_note.line, rules->spiral, 1u);
+                mmgr_line_put(&engine_note.line, ": the table of the spiral has ");
+                mmgr_line_decimal(&engine_note.line, SPIRAL_STEPS, 1u);
+                mmgr_line_put(&engine_note.line, " steps");
+                mmgr_line_ch(&engine_note.line, '\n');
+                engine_note_written(&engine_note);
+            }
+            const ClimbMachineSpiral spiral = {SPIRAL_OFFSETS, SPIRAL_STEPS, rules->spiral};
+            ok = ((buffers.machine != EMBED_NULL) && (climb_machine_spiral(buffers.machine, &spiral) != 0)) ? 1 : 0;
         }
         if ((ok != 0) && ((rules->climb >= 2) || (rules->cast != 0) || (rules->parallax != 0)))
         {
@@ -4037,6 +4060,10 @@ int score_sample(const char *set, const char *source, const char *sample, const 
         platform_cell_released(buffers.leaf_at_peak[target_at], platform_place_g_program_owner);
         platform_cell_released(buffers.leaf_start[target_at], platform_place_g_program_owner);
         platform_cell_released(buffers.leaf_voxels[target_at], platform_place_g_program_owner);
+    }
+    if ((buffers.machine != EMBED_NULL) && (climb_machine_error(buffers.machine)->type != ENGINE_ERROR_NONE))
+    {
+        track_error_report("climb machine", climb_machine_error(buffers.machine));
     }
     climb_machine_close(buffers.machine);
     release_answer_key(&key);

@@ -232,6 +232,10 @@ static void overlap_test_request(const OverlapTestCase *one, const unsigned int 
     request->peaks_before = answer->peaks_before;
     request->peaks_after = answer->peaks_after;
     request->counts = answer->counts;
+    // each call of a request writes its reason here, and a request begins with none
+    static EngineError s_request_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_request_error, .bytes = EMBED_SIZEOF(s_request_error), .val = 0);
+    request->error = &s_request_error;
     request->lag_peaks = one->lag_peaks;
     request->lag_steps = one->lag_steps;
     request->lag_count = one->lag_count;

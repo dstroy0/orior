@@ -7,6 +7,10 @@
 _Static_assert(EMBED_SIZEOF(unsigned int) == 4u, "body_overlap: unsigned int must be 32 bits, a peak index");
 _Static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "body_overlap: unsigned long long must be 64 bits, a pair");
 
+#define OVERLAP_CHECK(condition_, evacaddr_, error_, type_)                                                            \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
+                       (error_))
+
 static int overlap_order(const void *left, const void *right)
 {
     const unsigned long long one = *(const unsigned long long *)left;
@@ -55,12 +59,18 @@ static long long overlap_moved(const BodyOverlapRequest *args, unsigned int posi
 
 long body_overlap_host(const BodyOverlapRequest *args)
 {
-    if ((args == EMBED_NULL) || (args->labels_before == EMBED_NULL) || (args->positive_before == EMBED_NULL) ||
-        (args->labels_after == EMBED_NULL) || (args->positive_after == EMBED_NULL) || (args->voxels == 0u) ||
-        (args->axes == 0u) || (args->axes > BODY_OVERLAP_AXES) || (args->capacity > BODY_OVERLAP_CAPACITY_LIMIT) ||
-        ((args->capacity != 0u) &&
-         ((args->peaks_before == EMBED_NULL) || (args->peaks_after == EMBED_NULL) || (args->counts == EMBED_NULL))) ||
-        ((args->lag_count != 0u) && ((args->lag_peaks == EMBED_NULL) || (args->lag_steps == EMBED_NULL))))
+    if (args == EMBED_NULL)
+    {
+        return BODY_OVERLAP_ERROR;
+    }
+    const int refused =
+        ((args->labels_before == EMBED_NULL) || (args->positive_before == EMBED_NULL) ||
+         (args->labels_after == EMBED_NULL) || (args->positive_after == EMBED_NULL) || (args->voxels == 0u) ||
+         (args->axes == 0u) || (args->axes > BODY_OVERLAP_AXES) || (args->capacity > BODY_OVERLAP_CAPACITY_LIMIT) ||
+         ((args->capacity != 0u) &&
+          ((args->peaks_before == EMBED_NULL) || (args->peaks_after == EMBED_NULL) || (args->counts == EMBED_NULL))) ||
+         ((args->lag_count != 0u) && ((args->lag_peaks == EMBED_NULL) || (args->lag_steps == EMBED_NULL))));
+    if (!OVERLAP_CHECK(refused == 0, args, args->error, ENGINE_ERROR_REQUEST))
     {
         return BODY_OVERLAP_ERROR;
     }
@@ -69,7 +79,7 @@ long body_overlap_host(const BodyOverlapRequest *args)
     {
         product *= (unsigned long long)args->extents[axis];
     }
-    if (product != (unsigned long long)args->voxels)
+    if (!OVERLAP_CHECK(product == (unsigned long long)args->voxels, args->extents, args->error, ENGINE_ERROR_REQUEST))
     {
         return BODY_OVERLAP_ERROR;
     }
@@ -77,7 +87,7 @@ long body_overlap_host(const BodyOverlapRequest *args)
     unsigned long long *const pairs =
         (unsigned long long *)platform_cell_taken((unsigned long long)(voxels * EMBED_SIZEOF(unsigned long long)),
                                                   (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if (pairs == EMBED_NULL)
+    if (!OVERLAP_CHECK(pairs != EMBED_NULL, args, args->error, ENGINE_ERROR_RESOURCE))
     {
         return BODY_OVERLAP_ERROR;
     }
@@ -124,7 +134,7 @@ long body_overlap_host(const BodyOverlapRequest *args)
         }
     }
     long answer = BODY_OVERLAP_ERROR;
-    if (distinct <= (embed_word)BODY_OVERLAP_CAPACITY_LIMIT)
+    if (OVERLAP_CHECK(distinct <= (embed_word)BODY_OVERLAP_CAPACITY_LIMIT, args, args->error, ENGINE_ERROR_RESOURCE))
     {
         answer = (long)distinct;
         if (distinct <= (embed_word)args->capacity)

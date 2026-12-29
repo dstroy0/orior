@@ -3,6 +3,8 @@
 #ifndef HEAVIEST_MATCHING_H
 #define HEAVIEST_MATCHING_H
 
+#include "base/error_frame/error_frame.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -25,6 +27,8 @@ extern "C"
         unsigned int before_count;
         unsigned int after_count;
         unsigned char *chosen;
+        // the call writes why it returns HEAVIEST_MATCHING_ERROR here, and the caller always gives it
+        EngineError *error;
     } HeaviestMatchingRequest;
 
     HEAVIEST_MATCHING_EXPORT long heaviest_matching_run(const HeaviestMatchingRequest *args);

@@ -3,8 +3,26 @@
 #ifndef SCHEDULE_H
 #define SCHEDULE_H
 
-// The stages of the `count` samples at `names` of the set `set`, written as JSON to the file `path`. The result is 1,
-// or 0 with the reason printed
-int schedule_program(const char *path, const char *set, char *const *names, unsigned int count);
+#include "../../engine_config.h"
+
+#define SCHEDULE_ERROR (-1L)
+
+// What a schedule takes from its caller. The stages of the `count` samples at `names` of the set `set` go to the file
+// `path` as JSON. `scheme` is the name that the file gives to its form. `budget` is the bytes of the device that one
+// stage can take, and the engine chooses no share of the device
+typedef struct
+{
+    const char *path;
+    const char *set;
+    char *const *names;
+    unsigned int count;
+    const char *scheme;
+    unsigned long long budget;
+    EngineError *error;
+} ScheduleRequest;
+
+// The count of the stages written, or SCHEDULE_ERROR with the reason in the error of the request. A budget below two
+// frames of a sample is a request error, as a pair of frames is the least that a stage can link
+long schedule_program(const ScheduleRequest *request);
 
 #endif

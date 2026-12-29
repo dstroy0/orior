@@ -8,7 +8,6 @@
 #include "platform/platform_device.h"
 #include "../../engine_config.h"
 #include "climb_machine.h"
-#include "spiral_table.h"
 
 #define CLIMB_MACHINE_BLOCK 256u
 
@@ -21,6 +20,11 @@
 #define CLIMB_MACHINE_EMPTY 0xFFFFFFFFu
 
 #define CLIMB_MACHINE_OUTSIDE 0xFFFFFFFFu
+
+// the condition, with the reason in the record of the machine where it is 0
+#define MACHINE_CHECK(condition_, machine_, type_)                                                                     \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(machine_),  \
+                       &(machine_)->error)
 
 static_assert(EMBED_SIZEOF(unsigned int) == 4u, "climb_machine: unsigned int must be 32 bits, a label");
 static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "climb_machine: unsigned long long must be 64 bits, a sign word");
@@ -44,6 +48,9 @@ struct ClimbMachine
     unsigned int land_by_mass;
     unsigned int spiral_tries;
     int *device_spiral;
+    unsigned int spiral_steps;
+    // why the first call of this machine that did not succeed did not. The first write stays
+    EngineError error;
     unsigned int *scratch_labels;
     unsigned int scratch_frame[2];
     unsigned int scratch_next;

@@ -136,6 +136,10 @@ static void agreement_test_request(AgreementTestCase *one, AgreementTestAnswer *
     request->before = one->before;
     request->after = one->after;
     request->counts = answer->counts;
+    // each call of a request writes its reason here, and a request begins with none
+    static EngineError s_request_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_request_error, .bytes = EMBED_SIZEOF(s_request_error), .val = 0);
+    request->error = &s_request_error;
 }
 
 // the answers of a request copied into its answer

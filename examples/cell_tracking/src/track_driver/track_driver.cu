@@ -1752,6 +1752,8 @@ int program_main(int argc, char **argv)
     unsigned int cost_first = 1u;
     // the file that --plan names for the stages of the schedule, or EMBED_NULL
     const char *schedule_path = EMBED_NULL;
+    // the bytes of the device that one stage of the schedule can take, which --budget gives, or 0
+    unsigned long long schedule_budget = 0ULL;
     int argument = 1;
     while ((argument < argc) && (EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = argv[argument],
                                             .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "--", .ci = EMBED_FALSE)))
@@ -1833,6 +1835,14 @@ int program_main(int argc, char **argv)
         {
             argument += 1;
             schedule_path = argv[argument];
+        }
+        else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                             .other = "--budget", .ci = EMBED_FALSE)) &&
+                 (argument + 1 < argc))
+        {
+            argument += 1;
+            schedule_budget =
+                EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = argv[argument], .end = EMBED_NULL, .base = 10);
         }
         else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = flag, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                              .other = "--run", .ci = EMBED_FALSE)) &&
@@ -2261,7 +2271,8 @@ int program_main(int argc, char **argv)
             mmgr_line_put(
                 &engine_note.line,
                 "usage: track_driver --ingest --source directory [--axes tzyx] [--channel c] <set> [<sample> ...]\n    "
-                "   track_driver [--cfg run.cfg] [--cfg-out effective.cfg] [--run part ...] [--plan path] [--pick] "
+                "   track_driver [--cfg run.cfg] [--cfg-out effective.cfg] [--run part ...] [--plan path] [--budget "
+                "bytes] [--pick] "
                 "[--merge-split] [--merge-target] [--forward-only] [--retain-view] [--no-resolve] [--climb] [--edges "
                 "path] [--object directory] [<set> [<sample> ...]]\n  the source is the dataset as it came; the set "
                 "contains one <sample>/<sample>.iapx per sample, made from the source by --ingest and by nothing "
@@ -2426,17 +2437,25 @@ int program_main(int argc, char **argv)
         }
         else if (part == RUN_SCHEDULE)
         {
-            failures = ((schedule_path != EMBED_NULL) &&
-                        (schedule_program(schedule_path, directory, inputs.samples, inputs.count) != 0))
-                           ? 0
-                           : 1;
-            if (schedule_path == EMBED_NULL)
+            EngineError error;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+            const ScheduleRequest schedule = {schedule_path,           directory,       inputs.samples, inputs.count,
+                                              "cell_tracking.program", schedule_budget, &error};
+            const int named = (schedule_path != EMBED_NULL) && (schedule_budget != 0ULL);
+            failures = (named && (schedule_program(&schedule) != SCHEDULE_ERROR)) ? 0 : 1;
+            if (!named)
             {
                 EngineNote engine_note;
                 engine_note_begun(&engine_note);
-                mmgr_line_put(&engine_note.line, "  run schedule: --plan names where the plan is written");
+                mmgr_line_put(&engine_note.line,
+                              "  run schedule: --plan names the file of the plan, and --budget gives "
+                              "the bytes of the device that one stage can take");
                 mmgr_line_ch(&engine_note.line, '\n');
                 engine_note_written(&engine_note);
+            }
+            else if (failures != 0)
+            {
+                track_error_report("schedule", &error);
             }
         }
         else if (part == RUN_IAPX_PROVE)

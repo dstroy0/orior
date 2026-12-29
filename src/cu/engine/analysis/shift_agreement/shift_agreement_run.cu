@@ -255,18 +255,17 @@ extern "C" void shift_agreement_release(void)
 
 extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
 {
-    if ((args == EMBED_NULL) || (args->before == EMBED_NULL) || (args->after == EMBED_NULL) || (args->axes == 0u) ||
-        (args->axes > SHIFT_AGREEMENT_AXES))
+    if (args == EMBED_NULL)
     {
         return SHIFT_AGREEMENT_ERROR;
     }
     AgreementLayout layout;
-    if (agreement_layout(args->axes, args->extents, args->weights, &layout) == 0)
-    {
-        return SHIFT_AGREEMENT_ERROR;
-    }
+    const int valid = (args->before != EMBED_NULL) && (args->after != EMBED_NULL) && (args->axes != 0u) &&
+                      (args->axes <= SHIFT_AGREEMENT_AXES) &&
+                      (agreement_layout(args->axes, args->extents, args->weights, &layout) != 0);
     int devices = 0;
-    if ((!platform_device_counted(&devices)) || (devices < 1))
+    if (!AGREEMENT_CHECK(valid, args, args->error, ENGINE_ERROR_REQUEST) ||
+        !AGREEMENT_CHECK(platform_device_counted(&devices) && (devices >= 1), args, args->error, ENGINE_ERROR_RESOURCE))
     {
         return SHIFT_AGREEMENT_ERROR;
     }
@@ -279,8 +278,8 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
                                                   PLATFORM_TIER_TEMPORARY)
             : EMBED_NULL;
     int ok = ((args->counts == EMBED_NULL) || (host_counts != EMBED_NULL)) ? 1 : 0;
-    ok = ok && reserve_volumes(total, words);
-    ok = ok && reserve_negation(&layout);
+    ok = ok && reserve_volumes(total, words) && reserve_negation(&layout);
+    ok = AGREEMENT_CHECK(ok, args, args->error, ENGINE_ERROR_RESOURCE);
     VolumesResident *const resident = &s_volumes_resident;
     unsigned long long *const device_before = resident->before;
     unsigned long long *const device_after = resident->after;
@@ -312,44 +311,46 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
     ok = ok && tessera_job_crossed_into(device_after, args->after, word_bytes);
     ok = ok && ((reuse != 0) || tessera_job_cleared(reflected, volume_bytes));
     ok = ok && tessera_job_cleared(moved, volume_bytes);
+    ok = AGREEMENT_CHECK(ok, args, args->error, ENGINE_ERROR_RESOURCE);
     const unsigned int voxel_blocks = (layout.voxels + SHIFT_AGREEMENT_BLOCK - 1u) / SHIFT_AGREEMENT_BLOCK;
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(scatter_kernel, voxel_blocks, SHIFT_AGREEMENT_BLOCK, 0u, device_before, device_after,
                                (reuse != 0) ? 0u : 1u, layout, reflected, moved);
-        ok = agreement_launched();
+        ok = AGREEMENT_CHECK(agreement_launched(), args, args->error, ENGINE_ERROR_RESOURCE);
     }
     if ((ok != 0) && (reuse != 0))
     {
         PLATFORM_DEVICE_LAUNCH(negate_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, resident->volumes[resident->cached],
                                s_negation_resident.negation, layout, reflected);
-        ok = agreement_launched();
+        ok = AGREEMENT_CHECK(agreement_launched(), args, args->error, ENGINE_ERROR_RESOURCE);
     }
 
     for (unsigned int axis = 0u; (axis < layout.axes) && (ok != 0); axis += 1u)
     {
         ok = (reuse != 0) || (agreement_axis(reflected, layout, axis, 0) != 0);
-        ok = ok && agreement_axis(moved, layout, axis, 0);
+        ok = AGREEMENT_CHECK(ok && agreement_axis(moved, layout, axis, 0), args, args->error, ENGINE_ERROR_RESOURCE);
     }
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(multiply_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, reflected, moved,
                                device_agreement_power(layout.total, SHIFT_AGREEMENT_PRIME - 2u), layout.total);
-        ok = agreement_launched();
+        ok = AGREEMENT_CHECK(agreement_launched(), args, args->error, ENGINE_ERROR_RESOURCE);
     }
     for (unsigned int axis = 0u; (axis < layout.axes) && (ok != 0); axis += 1u)
     {
-        ok = agreement_axis(reflected, layout, axis, 1);
+        ok = AGREEMENT_CHECK(agreement_axis(reflected, layout, axis, 1), args, args->error, ENGINE_ERROR_RESOURCE);
     }
     if ((ok != 0) && (host_counts != EMBED_NULL))
     {
-        ok = tessera_job_crossed_out(host_counts, reflected, volume_bytes);
+        ok = AGREEMENT_CHECK(tessera_job_crossed_out(host_counts, reflected, volume_bytes), args, args->error,
+                             ENGINE_ERROR_RESOURCE);
     }
 
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(choice_kernel, blocks, SHIFT_AGREEMENT_BLOCK, 0u, layout.total, spare);
-        ok = agreement_launched();
+        ok = AGREEMENT_CHECK(agreement_launched(), args, args->error, ENGINE_ERROR_RESOURCE);
     }
     for (unsigned int stride = 1u; (stride < layout.total) && (ok != 0); stride <<= 1u)
     {
@@ -357,12 +358,13 @@ extern "C" long shift_agreement_run(ShiftAgreementRequest *args)
         const unsigned int pair_blocks = (pairs + SHIFT_AGREEMENT_BLOCK - 1u) / SHIFT_AGREEMENT_BLOCK;
         PLATFORM_DEVICE_LAUNCH(tournament_kernel, pair_blocks, SHIFT_AGREEMENT_BLOCK, 0u, reflected, spare, stride,
                                pairs, layout);
-        ok = agreement_launched();
+        ok = AGREEMENT_CHECK(agreement_launched(), args, args->error, ENGINE_ERROR_RESOURCE);
     }
     unsigned int winner = 0u;
     unsigned int winner_count = 0u;
     ok = ok && tessera_job_crossed_out(&winner, spare, EMBED_SIZEOF(unsigned int));
     ok = ok && tessera_job_crossed_out(&winner_count, &reflected[winner], EMBED_SIZEOF(unsigned int));
+    ok = AGREEMENT_CHECK(ok, args, args->error, ENGINE_ERROR_RESOURCE);
 
     long answer = SHIFT_AGREEMENT_ERROR;
     if (ok != 0)

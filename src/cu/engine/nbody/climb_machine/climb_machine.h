@@ -3,6 +3,8 @@
 #ifndef CLIMB_MACHINE_H
 #define CLIMB_MACHINE_H
 
+#include "base/error_frame/error_frame.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -98,7 +100,11 @@ extern "C"
         unsigned long long microseconds;
     } ClimbMachineCore;
 
-    ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent);
+    // the machine, or EMBED_NULL with the reason in `error`
+    ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent, EngineError *error);
+
+    // why a call of the machine returned 0, or a record of no error. The machine keeps the first reason until it closes
+    const EngineError *climb_machine_error(const ClimbMachine *machine);
 
     int climb_machine_store(ClimbMachine *machine, const ClimbMachineFrame *frame);
 
@@ -110,7 +116,17 @@ extern "C"
 
     void climb_machine_land_by_mass(ClimbMachine *machine, unsigned int by_mass);
 
-    int climb_machine_spiral(ClimbMachine *machine, unsigned int tries);
+    // The offsets that a climb tries in turn from where it lands, three for each of the `steps`, along z, y and x. The
+    // caller owns the table and its order. The climb takes the first `tries` of them, and the machine copies them
+    typedef struct
+    {
+        const int *offsets;
+        unsigned int steps;
+        unsigned int tries;
+    } ClimbMachineSpiral;
+
+    // 1, or 0 where the machine or the table is absent, or where `tries` is past `steps`
+    int climb_machine_spiral(ClimbMachine *machine, const ClimbMachineSpiral *spiral);
 
     int climb_machine_run(ClimbMachine *machine);
     int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box);

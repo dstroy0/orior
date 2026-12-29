@@ -607,7 +607,14 @@ int read_coherence(EngineBuffers *buffers, const CoherenceInputs *inputs, Platfo
             motion.before = mask;
             motion.after = positive_after;
             motion.counts = EMBED_NULL;
+            EngineError motion_error;
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = &motion_error, .bytes = EMBED_SIZEOF(motion_error), .val = 0);
+            motion.error = &motion_error;
             ok = (ok != 0) && (cell_size > 0u) && (shift_agreement_run(&motion) == 0L);
+            if (motion_error.type != ENGINE_ERROR_NONE)
+            {
+                track_error_report("motion", &motion_error);
+            }
             if (ok == 0)
             {
                 break;

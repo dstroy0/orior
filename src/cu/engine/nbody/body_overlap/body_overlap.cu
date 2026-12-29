@@ -14,6 +14,10 @@
 static_assert(EMBED_SIZEOF(unsigned int) == 4u, "body_overlap: unsigned int must be 32 bits, a peak index");
 static_assert(EMBED_SIZEOF(unsigned long long) == 8u, "body_overlap: unsigned long long must be 64 bits, a pair");
 
+#define OVERLAP_CHECK(condition_, evacaddr_, error_, type_)                                                            \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
+                       (error_))
+
 struct OverlapView
 {
     unsigned int axes;
@@ -155,15 +159,18 @@ extern "C" unsigned long long body_overlap_bytes(unsigned long long voxels, unsi
 
 static int overlap_view(const BodyOverlapRequest *args, OverlapView *view)
 {
-    if ((args == EMBED_NULL) || (args->labels_before == EMBED_NULL) || (args->positive_before == EMBED_NULL) ||
-        (args->labels_after == EMBED_NULL) || (args->positive_after == EMBED_NULL) || (args->voxels == 0u) ||
-        (args->voxels > (0xFFFFFFFFu - BODY_OVERLAP_CHUNK)) || (args->capacity > BODY_OVERLAP_CAPACITY_LIMIT) ||
-        ((args->capacity != 0u) &&
-         ((args->peaks_before == EMBED_NULL) || (args->peaks_after == EMBED_NULL) || (args->counts == EMBED_NULL))))
+    if (args == EMBED_NULL)
     {
         return 0;
     }
-    if ((args->axes == 0u) || (args->axes > BODY_OVERLAP_AXES))
+    const int refused =
+        ((args->labels_before == EMBED_NULL) || (args->positive_before == EMBED_NULL) ||
+         (args->labels_after == EMBED_NULL) || (args->positive_after == EMBED_NULL) || (args->voxels == 0u) ||
+         (args->voxels > (0xFFFFFFFFu - BODY_OVERLAP_CHUNK)) || (args->capacity > BODY_OVERLAP_CAPACITY_LIMIT) ||
+         ((args->capacity != 0u) &&
+          ((args->peaks_before == EMBED_NULL) || (args->peaks_after == EMBED_NULL) || (args->counts == EMBED_NULL))) ||
+         (args->axes == 0u) || (args->axes > BODY_OVERLAP_AXES));
+    if (!OVERLAP_CHECK(refused == 0, args, args->error, ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -177,8 +184,9 @@ static int overlap_view(const BodyOverlapRequest *args, OverlapView *view)
         product *= (unsigned long long)args->extents[axis];
     }
     int devices = 0;
-    return ((product == (unsigned long long)args->voxels) && (platform_device_counted(&devices)) && (devices >= 1)) ? 1
-                                                                                                                    : 0;
+    return OVERLAP_CHECK(product == (unsigned long long)args->voxels, args->extents, args->error,
+                         ENGINE_ERROR_REQUEST) &&
+           OVERLAP_CHECK(platform_device_counted(&devices) && (devices >= 1), args, args->error, ENGINE_ERROR_RESOURCE);
 }
 
 // The lags of the call crossed into two cells of the list `cells`: the peaks, and one lag of `axes` steps a peak. 1,
@@ -192,7 +200,8 @@ static int overlap_lags(const BodyOverlapRequest *args, TesseraJobCells *cells, 
     {
         return 1;
     }
-    if ((args->lag_peaks == EMBED_NULL) || (args->lag_steps == EMBED_NULL))
+    if (!OVERLAP_CHECK((args->lag_peaks != EMBED_NULL) && (args->lag_steps != EMBED_NULL), args, args->error,
+                       ENGINE_ERROR_REQUEST))
     {
         return 0;
     }
@@ -231,15 +240,16 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
         (ok != 0)
             ? (unsigned int *)platform_cell_taken(chunk_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
             : EMBED_NULL;
-    ok = ok && (offsets != EMBED_NULL);
+    ok = OVERLAP_CHECK(ok && (offsets != EMBED_NULL), args, args->error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         PLATFORM_DEVICE_LAUNCH(overlap_kernel, blocks, BODY_OVERLAP_BLOCK, 0u, positive_before, positive_after,
                                labels_before, labels_after, view, args->voxels, chunks, EMBED_NULL, device_counts,
                                EMBED_NULL, EMBED_NULL);
-        ok = overlap_launched();
+        ok = OVERLAP_CHECK(overlap_launched(), args, args->error, ENGINE_ERROR_RESOURCE);
     }
-    ok = ok && tessera_job_crossed_out(offsets, device_counts, chunk_bytes);
+    ok = ok && OVERLAP_CHECK(tessera_job_crossed_out(offsets, device_counts, chunk_bytes), args, args->error,
+                             ENGINE_ERROR_RESOURCE);
 
     embed_word total = 0u;
     for (unsigned int chunk = 0u; (ok != 0) && (chunk < chunks); chunk += 1u)
@@ -258,13 +268,14 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
          tessera_job_cells_room(cells, (unsigned long long)total * EMBED_SIZEOF(unsigned long long), &pairs_cell) &&
          tessera_job_cells_room(cells, (unsigned long long)total * EMBED_SIZEOF(unsigned int), &lengths_cell) &&
          tessera_job_crossed_into(device_offsets, offsets, chunk_bytes);
+    ok = OVERLAP_CHECK(ok, args, args->error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         // Explicit casts read the cells as the pairs and the lengths of the runs
         PLATFORM_DEVICE_LAUNCH(overlap_kernel, blocks, BODY_OVERLAP_BLOCK, 0u, positive_before, positive_after,
                                labels_before, labels_after, view, args->voxels, chunks, device_offsets, device_counts,
                                (unsigned long long *)pairs_cell, (unsigned int *)lengths_cell);
-        ok = overlap_launched();
+        ok = OVERLAP_CHECK(overlap_launched(), args, args->error, ENGINE_ERROR_RESOURCE);
     }
     // the runs on the host, one run at least so that a call of no runs still takes a cell
     const embed_word room = (total != 0u) ? total : 1u;
@@ -283,7 +294,8 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
            tessera_job_crossed_out(lengths, lengths_cell, (unsigned long long)total * EMBED_SIZEOF(unsigned int))));
 
     long answer = BODY_OVERLAP_ERROR;
-    ok = ok && radix_sort_keyed(pairs, lengths, total);
+    ok = OVERLAP_CHECK(ok, args, args->error, ENGINE_ERROR_RESOURCE) &&
+         OVERLAP_CHECK(radix_sort_keyed(pairs, lengths, total), args, args->error, ENGINE_ERROR_RESOURCE);
     if (ok != 0)
     {
         embed_word distinct = 0u;
@@ -294,7 +306,8 @@ static long overlap_results(const BodyOverlapRequest *args, TesseraJobCells *cel
                 distinct += 1u;
             }
         }
-        if (distinct <= (embed_word)BODY_OVERLAP_CAPACITY_LIMIT)
+        if (OVERLAP_CHECK(distinct <= (embed_word)BODY_OVERLAP_CAPACITY_LIMIT, args, args->error,
+                          ENGINE_ERROR_RESOURCE))
         {
             answer = (long)distinct;
             if (distinct <= (embed_word)args->capacity)
@@ -335,11 +348,12 @@ extern "C" long body_overlap_run(const BodyOverlapRequest *args)
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, BODY_OVERLAP_PLACE);
     void *cell[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
-    const int ok = tessera_job_cells_in(&cells, args->positive_before, word_bytes, &cell[0]) &&
-                   tessera_job_cells_in(&cells, args->positive_after, word_bytes, &cell[1]) &&
-                   tessera_job_cells_in(&cells, args->labels_before, label_bytes, &cell[2]) &&
-                   tessera_job_cells_in(&cells, args->labels_after, label_bytes, &cell[3]) &&
-                   overlap_lags(args, &cells, &view);
+    const int ok = OVERLAP_CHECK(tessera_job_cells_in(&cells, args->positive_before, word_bytes, &cell[0]) &&
+                                     tessera_job_cells_in(&cells, args->positive_after, word_bytes, &cell[1]) &&
+                                     tessera_job_cells_in(&cells, args->labels_before, label_bytes, &cell[2]) &&
+                                     tessera_job_cells_in(&cells, args->labels_after, label_bytes, &cell[3]) &&
+                                     overlap_lags(args, &cells, &view),
+                                 args, args->error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read the cells as the sign words and the labels that they hold
     const long answer = (ok != 0) ? overlap_results(args, &cells, view, (const unsigned long long *)cell[0],
                                                     (const unsigned long long *)cell[1], (const unsigned int *)cell[2],
@@ -358,7 +372,7 @@ extern "C" long body_overlap_run_on_device(const BodyOverlapRequest *args)
     }
     TesseraJobCells cells;
     tessera_job_cells_begun(&cells, BODY_OVERLAP_PLACE);
-    const long answer = overlap_lags(args, &cells, &view)
+    const long answer = OVERLAP_CHECK(overlap_lags(args, &cells, &view), args, args->error, ENGINE_ERROR_RESOURCE)
                             ? overlap_results(args, &cells, view, args->positive_before, args->positive_after,
                                               args->labels_before, args->labels_after)
                             : BODY_OVERLAP_ERROR;

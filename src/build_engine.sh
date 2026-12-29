@@ -11,7 +11,7 @@ build_stamp engine
 HOST_FLAGS=()
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-        LIBRARY="$OUT/cell_tracking_engine.dll"
+        LIBRARY="$OUT/orior_engine.dll"
         MSVC_BIN="$(toolchain_folder msvc cl)"
         if [ -z "$MSVC_BIN" ]; then
             echo "  no host compiler nvcc accepts on this platform was found."
@@ -21,7 +21,7 @@ case "$(uname -s)" in
         LINK_FLAGS=(-Xlinker -DEBUG -Xlinker -OPT:REF -Xlinker -OPT:ICF)
         ;;
     *)
-        LIBRARY="$OUT/libcell_tracking_engine.so"
+        LIBRARY="$OUT/liborior_engine.so"
         HOST_FLAGS=(-Xcompiler -fPIC -g)
         LINK_FLAGS=()
         ;;
@@ -62,28 +62,20 @@ EXACT_FLAGS=(-I "$EXACT_ROOT_EXPORT" -I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXA
 
 DEFINES=(-DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
          -DSHIFT_AGREEMENT_BUILD_DLL=1)
-MODULES=(engine/formats/stack ../deps/base/includes/formats/stack ../deps/base/includes/file_defs/krep
-         engine/analysis/compression ../deps/base/includes/codecs/kcr engine/analysis/tower
-         cu/engine/analysis/tower
-         engine/analysis/entropy_history ../includes/compute/instrument/entropy_history engine/analysis/noise_detector
-         ../includes/compute/instrument/noise_detector engine/runtime/schedule cu/engine/runtime/schedule
-         engine/compiler/keymath ../src/cu/engine/analysis/keymath engine/compiler/key_schedule
-         ../src/cu/engine/analysis/key_schedule engine/compiler/cycle ../src/cu/engine/analysis/cycle
-         engine/compiler/codegen ../src/cu/transpiler/rmc ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers ../deps/base/includes/file_defs/krs/ruleset_flat engine/runtime/radix_keys
-         engine/analysis/unit_sweep cu/engine/analysis/unit_sweep engine/runtime/obsignatio
-         ../deps/base/includes/codecs/obsignatio ../deps/arto/includes/compute/entry engine/analysis/residual
-         cu/engine/analysis/residual
-         engine/nbody/max_tree cu/engine/nbody/max_tree engine/nbody/flatten cu/engine/nbody/flatten
-         engine/analysis/golden_bands cu/engine/analysis/golden_bands engine/analysis/residual_survey
-         cu/engine/analysis/residual_survey engine/nbody/grow cu/engine/nbody/grow
-         engine/analysis/shift_agreement cu/engine/analysis/shift_agreement engine/nbody/climb_machine
-         cu/engine/nbody/climb_machine engine/nbody/body_overlap cu/engine/nbody/body_overlap
-         engine/nbody/fingerprint cu/engine/nbody/fingerprint engine/nbody/print_pair
-         cu/engine/nbody/print_pair engine/nbody/velocity cu/engine/nbody/velocity engine/nbody/division
-         cu/engine/nbody/division engine/nbody/marginal cu/engine/nbody/marginal engine/nbody/contact_side
-         cu/engine/nbody/contact_side engine/nbody/box_history cu/engine/nbody/box_history
-         engine/nbody/heaviest_matching engine/arithmetic/double_fields ../deps/base/includes/base/exact_types/integerfloats/double_fields engine/arithmetic/decimal_double
-         ../deps/arto/includes/compute/period cu/engine/analysis/period)
+MODULES=(../deps/base/includes/formats/stack ../deps/base/includes/file_defs/krep ../deps/base/includes/codecs/kcr
+         cu/engine/analysis/tower ../includes/compute/instrument/entropy_history
+         ../includes/compute/instrument/noise_detector cu/engine/runtime/schedule cu/engine/analysis/keymath
+         cu/engine/analysis/key_schedule cu/engine/analysis/cycle cu/transpiler/rmc
+         ../deps/export/includes/text/parsers ../deps/base/includes/text/parsers
+         ../deps/base/includes/file_defs/krs/ruleset_flat cu/engine/analysis/unit_sweep
+         ../deps/base/includes/codecs/obsignatio ../deps/arto/includes/compute/entry cu/engine/analysis/residual
+         cu/engine/nbody/max_tree cu/engine/nbody/flatten cu/engine/analysis/golden_bands
+         cu/engine/analysis/residual_survey cu/engine/nbody/grow cu/engine/analysis/shift_agreement
+         cu/engine/nbody/climb_machine cu/engine/nbody/body_overlap cu/engine/nbody/fingerprint
+         cu/engine/nbody/print_pair cu/engine/nbody/velocity cu/engine/nbody/division cu/engine/nbody/marginal
+         cu/engine/nbody/contact_side cu/engine/nbody/box_history
+         ../deps/base/includes/base/exact_types/integerfloats/double_fields ../deps/arto/includes/compute/period
+         cu/engine/analysis/period)
 INGEST=(../deps/export/includes/formats/cfg_json ../deps/base/includes/formats/zarr ../deps/export/includes/codecs/zstd ../deps/base/includes/codecs/zstd ../deps/export/includes/codecs/inflate
         ../deps/export/includes/codecs/deflate ../deps/base/includes/codecs/lz4 ../deps/base/includes/codecs/snappy ../deps/base/includes/codecs/blosc
         ../deps/base/includes/formats/tiff ../deps/base/includes/formats/hdf5 ../deps/export/includes/codecs/zip ../deps/base/includes/codecs/zip ../deps/base/includes/formats/dicom ../deps/base/includes/codecs/ljpeg
@@ -102,6 +94,8 @@ EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_SOURCES=("$TOP/src/cu/engine"/engine_{record,residual,report,history}.cu)
 for module in "${MODULES[@]}"; do
+    # a module that is not there is an error, and the build names it. Its sources would leave the library with no word said
+    [ -d "$TOP/src/$module" ] || { echo "  build failed: no module folder src/$module"; exit 1; }
     MODULE_INCLUDES+=(-I "$TOP/src/$module")
     for source in "$TOP/src/$module"/*.cu; do
         [ -f "$source" ] && MODULE_SOURCES+=("$source")
@@ -136,14 +130,16 @@ OBJECTS=("${SHARED_OBJECTS[@]}")
 COMPILED=$SHARED_OBJECTS_COMPILED
 # The C sources: the portable C of the engine, the member reader of a query file and the platform of the program. The
 # ruleset reader reads the blob of a ruleset through the member reader, and exact_types takes its cells from the
-# platform. A folder with no C file leaves the pattern unexpanded, and it names no file to build.
+# platform. A folder with no C file leaves the pattern unexpanded, and it names no file to build. A folder that is not
+# there is an error
 C_SOURCES=()
 for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching cu/engine/analysis/shift_agreement \
-                cu/engine/nbody/max_tree ../src/cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/compute/instrument/noise_detector \
+                cu/engine/nbody/max_tree cu/engine/analysis/cycle cu/engine/nbody/marginal ../includes/compute/instrument/noise_detector \
                 ../deps/base/includes/codecs/tower ../deps/base/includes/file_defs/kcr \
                 ../deps/base/includes/codecs/kcr ../deps/base/includes/file_defs/krep ../deps/base/includes/formats/stack \
                 ../deps/base/includes/base/exact_types/integerfloats/double_fields ../deps/base/includes/base/exact_types/integerfloats/decimal_double \
                 ../deps/base/includes/base/exact_types/integers/exact_record "${INGEST[@]}"; do
+    [ -d "$TOP/src/$portable" ] || { echo "  build failed: no folder src/$portable"; exit 1; }
     for source in "$TOP/src/$portable"/*.c; do
         [ -f "$source" ] && C_SOURCES+=("$source")
     done
@@ -181,10 +177,10 @@ fi
 echo "  linked $LIBRARY in $(( $(date +%s) - BEGAN )) s"
 # The objects linked, a line each, for a program that links the engine into itself. On Windows the library gives a
 # program only the calls that the engine marks for export
-printf '%s\n' "${OBJECTS[@]}" > "$OUT/cell_tracking_engine.objects"
+printf '%s\n' "${OBJECTS[@]}" > "$OUT/orior_engine.objects"
 # the device object of each of them for each architecture, which the device link of such a program takes
-exact_types_split_devices_written "$OUT/cell_tracking_engine.devices"
+exact_types_split_devices_written "$OUT/orior_engine.devices"
 # The width of the exact integer of the engine, a flag a line. A program that links the engine compiles with these
 # flags, and its exact integers then have the size of the exact integers of the engine
-printf '%s\n' "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u" > "$OUT/cell_tracking_engine.exact"
+printf '%s\n' "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u" > "$OUT/orior_engine.exact"
 build_publish "$LIBRARY" || exit 1

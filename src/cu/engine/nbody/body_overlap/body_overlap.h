@@ -3,6 +3,8 @@
 #ifndef BODY_OVERLAP_H
 #define BODY_OVERLAP_H
 
+#include "base/error_frame/error_frame.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -40,6 +42,8 @@ extern "C"
         // where not EMBED_NULL, the runs that the device sweep counted. They are the stretches of voxels of each chunk
         // whose two labels stay the same, which body_overlap_run stores on the device as pairs and lengths
         unsigned long long *runs;
+        // each call writes why it returns BODY_OVERLAP_ERROR here, and the caller always gives it
+        EngineError *error;
     } BodyOverlapRequest;
 
     BODY_OVERLAP_EXPORT long body_overlap_host(const BodyOverlapRequest *args);

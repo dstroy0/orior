@@ -10,6 +10,10 @@
 #include "compute/tessera/tessera_job.h"
 #include "../../engine_config.h"
 
+#define AGREEMENT_CHECK(condition_, evacaddr_, error_, type_)                                                          \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
+                       (error_))
+
 #define SHIFT_AGREEMENT_BLOCK 256u
 
 static_assert(EMBED_SIZEOF(unsigned int) == 4u, "shift_agreement: unsigned int must be 32 bits, a residue");

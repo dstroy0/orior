@@ -712,11 +712,21 @@ static int sort_match(const SortPairRequest *request, SortLinks *links, SortScra
         links->why = SORT_WHY_DEVICE;
         return 0;
     }
-    const HeaviestMatchingRequest matching = {links->source,    links->target,    links->weight,  links->pairs,
-                                              request->sources, request->targets, scratch->chosen};
+    EngineError matching_error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &matching_error, .bytes = EMBED_SIZEOF(matching_error), .val = 0);
+    const HeaviestMatchingRequest matching = {links->source,    links->target,    links->weight,   links->pairs,
+                                              request->sources, request->targets, scratch->chosen, &matching_error};
     const long picked = heaviest_matching_run(&matching);
     if (picked < 0L)
     {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  the matching of a pair: error type ");
+        mmgr_line_decimal(&engine_note.line, (unsigned int)matching_error.type, 1u);
+        mmgr_line_put(&engine_note.line, " at site ");
+        mmgr_line_decimal(&engine_note.line, matching_error.site, 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
         links->why = SORT_WHY_MATCHING;
         return 0;
     }

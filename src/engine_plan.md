@@ -239,29 +239,21 @@ reads changes.
        from `utils/test` and `utils/maint` alone.
      - `crc.h`'s `CRC_TABLE_DEVICE`, `CRC_ADVANCE_DEVICE`, `crc_pixel`, `crc_apply`, `crc_finish` and its segment
        constants have no caller.
-     - `src/build_engine.sh` names 51 module folders that are not in the tree (`engine/compiler/cycle`,
-       `engine/nbody/max_tree`, `engine/formats/zarr` and the rest). Its `.cu` glob passes over a missing folder
-       without a word; its portable `.c` loop passes a pattern no file matches to the compiler.
-       `examples/cell_tracking/build_engine.sh` carries the `c/...` folders that are, and stops at
-       `engine_internal.h`'s `codegen_device.h`, whose folder its include path does not carry.
-       `examples/cell_tracking/build_driver.sh` carries it.
    - Against the method or the engine's boundary.
      - The engine and the transpiler include each other. `engine_internal.h` and `cycle_shared.h` include
        `codegen_device.h`, `asm_printer.h`, `c_target.h` and `ptx_target.h`; `asm_printer_internal.h` includes the
        engine's cycle, keymath and key_schedule; `EngineModule` names QASM and INTERFACE. No module reaches another.
-     - The engine names cells. `schedule.cu` writes `cell_tracking.program`, `spiral_table.h` holds the cell table's
-       1182-step spiral.
      - Numbers written into the machine: the noise detector's bins and windows from one data set's transfer curve in
        `compression_table.md`; the Rice block, `k` width and escape; the tessera and qasm job times.
      - `tessera_core_wants` reserves the more of located plus declared and the retained peak, the rule the scheduler
        document says is not approved. `tessera_core_remember` retains the last run's peak and not the max: one light
        run lowers the next reservation.
-     - Modules outside the engine's shape answer a bare -1 or an int with no `EngineError`: `body_overlap`,
-       `heaviest_matching`, `shift_agreement`, `golden_bands`, `residual_survey`, `climb_machine`, `schedule` and
-       `radix_keys`. orior and render retain their own house style. `container_write`, `container_layout` and
+     - `EngineModule` of export has no number for `body_overlap`, `heaviest_matching`, `shift_agreement`,
+       `climb_machine` and `schedule`. Their errors carry the number of the engine, and the site is a line of the
+       source at `execaddr`. orior and render retain their own house style. `container_write`, `container_layout` and
        `sass_assemble` give their reasons by `printf`.
-     - Six files pass 500 lines: `sass_assemble.c` 1002, `sass_machine.c` 550, `cycle_compile.cu` 524,
-       `code_generator.cu` 523, `cycle_record_launch.cu` 511 and `cycle.c` 508.
+     - Files past 1000 lines: `exact_counts_frames.c` 2793 and `max_tree_device.cu` 1423. Files past 900 lines:
+       `max_tree.c` 958 and `code_generator.cu` 938.
    - Documents the tree contradicts.
      - CRC-64 guards `EngineProgramBlock`, the `.oapx` and the `.bapx`; the seal guards the `.kcr`.
        `compression_tower.md`'s byte table for 44b6_0113de3b positions a CRC-64 word in the `.kcr`, and the table is

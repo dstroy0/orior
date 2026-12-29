@@ -2535,6 +2535,8 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
 static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int extent[KNEE_RANK],
                           unsigned long long *runs)
 {
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     for (unsigned int body = 0u; body < earlier->count; body += 1u)
     {
         earlier->after[body] = later->count;
@@ -2584,6 +2586,7 @@ static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int
         overlap.peaks_before = peaks_before;
         overlap.peaks_after = peaks_after;
         overlap.counts = counts;
+        overlap.error = &error;
         unsigned long long counted = 0ULL;
         overlap.runs = &counted;
         total = body_overlap_run(&overlap);
@@ -2628,6 +2631,7 @@ static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int
     matching.before_count = earlier->count;
     matching.after_count = later->count;
     matching.chosen = chosen;
+    matching.error = &error;
     if (!ok)
     {
         EngineNote engine_note;
@@ -2643,6 +2647,19 @@ static int knee_rung_link(KneeRung *earlier, KneeRung *later, const unsigned int
         engine_note_written(&engine_note);
     }
     ok = ok && (heaviest_matching_run(&matching) != HEAVIEST_MATCHING_ERROR);
+    if (error.type != ENGINE_ERROR_NONE)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  the link of two rungs: error type ");
+        mmgr_line_decimal(&engine_note.line, error.type, 1u);
+        mmgr_line_put(&engine_note.line, " of module ");
+        mmgr_line_decimal(&engine_note.line, error.module, 1u);
+        mmgr_line_put(&engine_note.line, " at site ");
+        mmgr_line_decimal(&engine_note.line, error.site, 1u);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     for (unsigned int pair = 0u; ok && (pair < linked); pair += 1u)
     {
         if (chosen[pair] != 0u)

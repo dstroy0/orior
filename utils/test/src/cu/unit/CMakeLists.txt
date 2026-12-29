@@ -40,7 +40,7 @@ file(GLOB_RECURSE ORIOR_CU_HEADERS "${ORIOR_CU}/*.h" "${ORIOR_CU}/*.cuh" "${ORIO
      "${ORIOR_INCLUDES}/*.h" "${ORIOR_INCLUDES}/*.cuh" "${ORIOR_INCLUDES}/*.hpp")
 set(ORIOR_CU_INCLUDES "${ORIOR_ROOT}" "${ORIOR_CU}" "${ORIOR_INCLUDES}")
 # the headers of each dep, by their path under its includes and by their name alone
-foreach(dep base window arto tessera)
+foreach(dep export base window arto tessera)
     file(GLOB_RECURSE ORIOR_DEP_HEADERS "${ORIOR_DEPS}/${dep}/includes/*.h" "${ORIOR_DEPS}/${dep}/includes/*.cuh")
     list(APPEND ORIOR_CU_INCLUDES "${ORIOR_DEPS}/${dep}/includes")
     list(APPEND ORIOR_CU_HEADERS ${ORIOR_DEP_HEADERS})

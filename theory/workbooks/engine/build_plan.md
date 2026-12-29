@@ -160,7 +160,7 @@ Cell-specific modules (bodies, score_sample, answer_key, the measure/*) are due 
 
 26. Ruled, device-job scheduling ("just a normal job scheduling function, super common for stuff like this"). Module name `tessera`. The answers:
 - jobs are packed by memory, several at once while they fit (not one owner);
-- the device share is a request field: the caller names the byte budget, the engine never chooses one (schedule.cu's free/3·2 is a chosen constant to remove, listed in the scale audit);
+- the device share is a request field: the caller names the byte budget, the engine never chooses one (built: `ScheduleRequest.budget` of schedule.h, which the driver takes from `--budget`);
 - one arbiter per host/device: "daemon or systemd on linux that self tears down/knocks up, single win pid, single docker hook", to be deployed onto a SAN;
 - clients talk to it over a local socket (named pipe on Windows, Unix domain socket on Linux);
 - measurement: NVML per-process device memory by pid, "with periodic dead sweeps ... otherwise itll leak over time and lock down memory that is never used";

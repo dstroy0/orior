@@ -102,10 +102,19 @@ static void agreement_transform_axis(unsigned int *values, embed_word total, uns
     }
 }
 
+#define AGREEMENT_CHECK(condition_, evacaddr_, error_, type_)                                                          \
+    engine_error_check((condition_), (type_), ENGINE_MODULE_ENGINE, (unsigned int)__LINE__, (const void *)(evacaddr_), \
+                       (error_))
+
 long shift_agreement_host(ShiftAgreementRequest *args)
 {
-    if ((args == EMBED_NULL) || (args->before == EMBED_NULL) || (args->after == EMBED_NULL) || (args->axes == 0u) ||
-        (args->axes > SHIFT_AGREEMENT_AXES))
+    if (args == EMBED_NULL)
+    {
+        return SHIFT_AGREEMENT_ERROR;
+    }
+    if (!AGREEMENT_CHECK((args->before != EMBED_NULL) && (args->after != EMBED_NULL) && (args->axes != 0u) &&
+                             (args->axes <= SHIFT_AGREEMENT_AXES),
+                         args, args->error, ENGINE_ERROR_REQUEST))
     {
         return SHIFT_AGREEMENT_ERROR;
     }
@@ -114,14 +123,17 @@ long shift_agreement_host(ShiftAgreementRequest *args)
     unsigned int padded[SHIFT_AGREEMENT_AXES];
     for (unsigned int axis = 0u; axis < args->axes; axis += 1u)
     {
-        if ((args->extents[axis] == 0u) || (args->extents[axis] > (SHIFT_AGREEMENT_LONGEST_AXIS / 2u)))
+        if (!AGREEMENT_CHECK((args->extents[axis] != 0u) &&
+                                 (args->extents[axis] <= (SHIFT_AGREEMENT_LONGEST_AXIS / 2u)),
+                             args->extents, args->error, ENGINE_ERROR_REQUEST))
         {
             return SHIFT_AGREEMENT_ERROR;
         }
         voxels *= (unsigned long long)args->extents[axis];
         padded[axis] = agreement_power_of_two((2ULL * (unsigned long long)args->extents[axis]) - 1ULL);
         padded_total *= (unsigned long long)padded[axis];
-        if ((voxels >= (unsigned long long)SHIFT_AGREEMENT_PRIME) || (padded_total > 0x7FFFFFFFULL))
+        if (!AGREEMENT_CHECK((voxels < (unsigned long long)SHIFT_AGREEMENT_PRIME) && (padded_total <= 0x7FFFFFFFULL),
+                             args->extents, args->error, ENGINE_ERROR_REQUEST))
         {
             return SHIFT_AGREEMENT_ERROR;
         }
@@ -134,7 +146,7 @@ long shift_agreement_host(ShiftAgreementRequest *args)
     unsigned int *const moved = (unsigned int *)platform_cell_cleared(
         (unsigned long long)(total), (unsigned long long)(EMBED_SIZEOF(unsigned int)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
-    if ((reflected == EMBED_NULL) || (moved == EMBED_NULL))
+    if (!AGREEMENT_CHECK((reflected != EMBED_NULL) && (moved != EMBED_NULL), args, args->error, ENGINE_ERROR_RESOURCE))
     {
         platform_cell_released(reflected, (unsigned int)platform_place_g_engine_owner);
         platform_cell_released(moved, (unsigned int)platform_place_g_engine_owner);

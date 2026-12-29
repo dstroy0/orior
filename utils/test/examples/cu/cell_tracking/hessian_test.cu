@@ -393,6 +393,9 @@ static int hessian_test_agree(const unsigned int extents[3], const unsigned int 
     device.before = before;
     device.after = after;
     device.counts = device_counts;
+    EngineError error;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
+    device.error = &error;
     ShiftAgreementRequest host = device;
     host.counts = host_counts;
     const int ran = (device_counts != EMBED_NULL) && (host_counts != EMBED_NULL) &&

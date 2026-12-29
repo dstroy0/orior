@@ -39,6 +39,9 @@ static const int CLIMB_TEST_DRIFT[3] = {1, 2, -2};
 #define CLIMB_TEST_PATHS 4u
 #define CLIMB_TEST_MODES 2u
 
+// the six offsets of the spiral of the test, each one voxel or a diagonal in the plane from where the climb lands
+static const int CLIMB_TEST_SPIRAL[6u * 3u] = {0, 0, -1, 0, 1, 0, 0, -1, 0, 0, 0, 1, 0, -1, 1, 0, 1, 1};
+
 // the most bytes of the answers of one path, over both rounds
 #define CLIMB_TEST_ANSWER_BYTES (1ULL << 20u)
 
@@ -459,12 +462,15 @@ int program_main(int argc, char **argv)
         }
         const ClimbMachineExtent extent = {
             CLIMB_TEST_DEPTH, CLIMB_TEST_HEIGHT, CLIMB_TEST_WIDTH, CLIMB_TEST_LEAVES_MAX, CLIMB_TEST_HELD, 1u, 0u};
-        ClimbMachine *const machine = climb_machine_open(&extent);
+        EngineError open_error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &open_error, .bytes = EMBED_SIZEOF(open_error), .val = 0);
+        ClimbMachine *const machine = climb_machine_open(&extent, &open_error);
         int ok = (machine != EMBED_NULL);
         if (ok != 0)
         {
             climb_machine_land_by_mass(machine, mode);
-            ok = climb_machine_spiral(machine, (mode != 0u) ? 6u : 0u) != 0;
+            const ClimbMachineSpiral spiral = {CLIMB_TEST_SPIRAL, 6u, (mode != 0u) ? 6u : 0u};
+            ok = climb_machine_spiral(machine, &spiral) != 0;
         }
         failed += climb_test_check(ok, (mode == 0u) ? "the machine opens to land at the peak"
                                                     : "the machine opens to land by mass along a spiral");

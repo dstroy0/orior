@@ -41,7 +41,7 @@ done
 # the engine, built into a folder of the test. Its list of objects names what the program links
 BUILD_OUT="$OUT/engine" bash "$TOP/src/build_engine.sh" $ARCHES > "$OUT/engine_build.txt" 2>&1 ||
     { tail -20 "$OUT/engine_build.txt"; echo "  build failed: the engine did not build"; exit 1; }
-OBJECTS_LIST="$OUT/engine/cell_tracking_engine.objects"
+OBJECTS_LIST="$OUT/engine/orior_engine.objects"
 [ -f "$OBJECTS_LIST" ] || { echo "  build failed: the engine wrote no list of objects"; exit 1; }
 ENGINE_OBJECTS=()
 while IFS= read -r object; do
@@ -49,7 +49,7 @@ while IFS= read -r object; do
 done < "$OBJECTS_LIST"
 # The width of the exact integer of the engine. The records of the noise detector hold exact integers, and the program
 # must hold them at the size that the engine writes them
-EXACT_LIST="$OUT/engine/cell_tracking_engine.exact"
+EXACT_LIST="$OUT/engine/orior_engine.exact"
 [ -f "$EXACT_LIST" ] || { echo "  build failed: the engine wrote no width of its exact integer"; exit 1; }
 EXACT_WIDTH=()
 while IFS= read -r flag; do
@@ -68,6 +68,8 @@ rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "$TEST/noise_detector_paths_test.cu" "${ENGINE_OBJECTS[@]}" "${PROCESS_OBJECTS[@]}" "${EXACT_TYPES_LIBRARIES[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build the test"; exit 1; }
+# the --build-only of the harness ends here, with the program built and not started
+[ -z "${HARNESS_BUILD_ONLY:-}" ] || { echo "  built $BINARY"; exit 0; }
 
 
 "$BINARY"

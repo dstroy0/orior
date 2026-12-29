@@ -117,7 +117,7 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     for (unsigned int pair = 0u; pair < machine->ran_count; pair += 1u)
     {
         ClimbMachinePair pending_pair;
-        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        if (!MACHINE_CHECK(platform_array_read(&machine->pending, pair, &pending_pair), machine, ENGINE_ERROR_LOGIC))
         {
             return 0;
         }
@@ -158,7 +158,7 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     for (unsigned int pair = 0u; ok && (pair < machine->ran_count); pair += 1u)
     {
         ClimbMachinePair pending_pair;
-        if (!platform_array_read(&machine->pending, pair, &pending_pair))
+        if (!MACHINE_CHECK(platform_array_read(&machine->pending, pair, &pending_pair), machine, ENGINE_ERROR_LOGIC))
         {
             ok = 0;
             break;
@@ -334,7 +334,7 @@ extern "C" int climb_machine_box(ClimbMachine *machine, ClimbMachineBox *box)
     platform_cell_released(cell_total, platform_place_g_program_owner);
     platform_cell_released(cell_raw, platform_place_g_program_owner);
     platform_cell_released(climber_of_box, platform_place_g_program_owner);
-    if (ok == 0)
+    if (!MACHINE_CHECK(ok, machine, ENGINE_ERROR_RESOURCE))
     {
         machine_box_release(machine);
         return 0;

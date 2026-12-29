@@ -608,6 +608,7 @@ static int scan_frames(const ScanRequest *request, const char *sample, const Sca
             agreement.before = positive_words.before;
             agreement.after = positive_words.after;
             agreement.counts = EMBED_NULL;
+            agreement.error = request->error;
             const long agreed = shift_agreement_run(&agreement);
             if (agreed != 0L)
             {

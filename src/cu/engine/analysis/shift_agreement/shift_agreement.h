@@ -3,6 +3,8 @@
 #ifndef SHIFT_AGREEMENT_H
 #define SHIFT_AGREEMENT_H
 
+#include "base/error_frame/error_frame.h"
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -33,6 +35,8 @@ extern "C"
         unsigned int agreement;
         unsigned int padded[SHIFT_AGREEMENT_AXES];
         unsigned int *counts;
+        // each run writes why it returns SHIFT_AGREEMENT_ERROR here, and the caller always gives it
+        EngineError *error;
     } ShiftAgreementRequest;
 
     SHIFT_AGREEMENT_EXPORT long shift_agreement_host(ShiftAgreementRequest *args);
