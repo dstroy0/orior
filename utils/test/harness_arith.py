@@ -4,17 +4,17 @@
 
     harness.py arith fetch      the packages of theory/arith fetched, and Mathlib's built files with them.
 
-    harness.py arith prove      theory/arith built with lake, with no proof open and no axiom of its own.
+    harness.py arith prove [NAME ...]  theory/arith built with lake, with no proof open and no axiom of its own. A name
+                                       is a module of the theory, built alone with what it imports: `prove RootBound`.
 
     harness.py arith match      match_values.c and the Lean model on the same inputs, compared line by line.
 
 The theory models a double as its 64 bits and each operation of the C as the rounding of IEEE 754 to the nearest,
 ties to even. Each function of arith.c has a Lean definition of the same steps. The match arm compiles
-utils/test/includes/base/arith/prove/match_values.c with arith.c at each level of optimization that ui/cli/build.sh uses.
+utils/test/includes/base/arith/prove/match_values.c with arith.c at each level of optimization that a program uses.
 Each program writes the bits of each answer on a fixed set of inputs. The Lean program ArithMatch writes the bits of
 the model on the same inputs. The arm fails on the first line where the two differ."""
 
-import glob
 import glob
 import os
 import re
@@ -37,7 +37,7 @@ THEORY = os.path.join(OWNER, "theory", "arith")
 MATCH_SOURCE = os.path.join(OWNER, "utils", "test", "includes", "base", "arith", "prove", "match_values.c")
 ARITH_SOURCE = os.path.join(OWNER, "includes", "base", "arith", "arith.c")
 OUT = os.path.join(ROOT, "build", "arith")
-# the words of ui/cli/build.sh that change what a double operation gives: the levels of optimization and the vector
+# the words of a build that change what a double operation gives: the levels of optimization and the vector
 # unit. Each row compiles once
 MATCH_ROWS = [("o2", ["-O2"]), ("o0", ["-O0"]), ("o2_avx2", ["-O2", "-mavx2"])]
 MATCH_FLAGS = ["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Werror"]
@@ -76,8 +76,8 @@ def cmd_fetch(a):
 
 
 def cmd_prove(a):
-    """theory/arith built, every proof closed, and no axiom of the theory's own."""
-    built = subprocess.run(["lake", "build", "Arith"], cwd=THEORY)
+    """theory/arith built, or the modules of `a.names` alone, every proof closed, and no axiom of the theory's own."""
+    built = subprocess.run(["lake", "build", *(["Arith." + name for name in a.names] or ["Arith"])], cwd=THEORY)
     if built.returncode != 0:
         print(f"arith prove: lake build failed with exit code {built.returncode:#x}")
         return 1
@@ -108,12 +108,10 @@ def cmd_match(a):
         print("arith match: the Lean program did not build")
         return 1
     target, suffix, libraries = harness_unity.host_target()
-    # the C program writes through the platform's line, and links the platform from the library of ui/cli/build.sh
-    code = harness_cli.streamed([harness_cli.bash(), harness_cli.CLI_BUILD, "library", target])
-    if code != 0:
-        print("arith match: the library's build ended with %d" % code)
+    # the C program writes through the platform's line, and links the platform from the library of the suites
+    library = harness_cli.suite_library_built(target, dict(os.environ))
+    if library is None:
         return 1
-    library = harness_cli.library_archive(target)
     lean_program = os.path.join(THEORY, ".lake", "build", "bin", "arith_match" + suffix)
     lean_run = subprocess.run([lean_program], capture_output=True, text=True, check=False)
     if lean_run.returncode != 0:
@@ -163,6 +161,7 @@ def register(sub):
     p = arith.add_parser("fetch", help="the packages of theory/arith fetched, and Mathlib's built files with them")
     p.set_defaults(fn=cmd_fetch)
     p = arith.add_parser("prove", help="theory/arith built with lake, with no proof open and no axiom of its own")
+    p.add_argument("names", nargs="*", help="modules of theory/arith/Arith, every one where none is named")
     p.set_defaults(fn=cmd_prove)
     p = arith.add_parser("match", help="match_values.c and the Lean model on the same inputs, compared line by line")
     p.set_defaults(fn=cmd_match)

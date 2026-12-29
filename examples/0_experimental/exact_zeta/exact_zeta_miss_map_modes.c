@@ -1790,22 +1790,6 @@ static ProthVerdict proth_verdict(embed_u64 value)
     return PROTH_INCONCLUSIVE;
 }
 
-/** @brief The whole square root of n, as math.isqrt of Python takes it. */
-static embed_u64 whole_root(embed_u64 value)
-{
-    // The value is far below 2^52. The root of the double is near, and the loops correct it.
-    embed_u64 root = (embed_u64)arith_root((double)value);
-    while ((root * root) > value)
-    {
-        root -= 1u;
-    }
-    while (((root + 1u) * (root + 1u)) <= value)
-    {
-        root += 1u;
-    }
-    return root;
-}
-
 /**
  * @brief Puts each zero of Z on the fine lattice into a gather. Its t comes from the chord between the two certified
  *        points on each side of it.
@@ -2270,7 +2254,7 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         proved_other += (verdict == PROTH_INCONCLUSIVE) ? 1 : 0;
         int is_prime = lam[integer] > 0.0;
         // The divisors stay below the root of the call, a small count.
-        const embed_i64 root = (embed_i64)whole_root((embed_u64)integer);
+        const embed_i64 root = (embed_i64)arith_root_whole((embed_u64)integer);
         for (embed_i64 divisor = 2; is_prime && (divisor <= root); divisor += 1)
         {
             is_prime = (integer % divisor) != 0;

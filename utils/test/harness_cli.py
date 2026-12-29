@@ -228,6 +228,17 @@ def library_archive(folder):
     return os.path.join(ROOT, "build", "cli", folder, "lib" + harness_unity.program_name(ROOT, "cli") + ".a")
 
 
+def suite_library_built(target, env):
+    """The library of the suites of a repository with no command line, built through the support of export. Its path, or None
+    where the build failed."""
+    script = os.path.join(harness_unity.support_folder(ROOT), "suite_library.sh").replace("\\", "/")
+    code = streamed([bash(), script, "."], env=env)
+    if code != 0:
+        print("the build of the suites' library ended with %d" % code, flush=True)
+        return None
+    return os.path.join(ROOT, "build", "suites", target, "libsuites.a")
+
+
 def cmd_cli_test(a):
     if a.cases:
         return harness_unity.show_cases(ROOT, a.cases)
@@ -240,6 +251,8 @@ def cmd_cli_test(a):
     def library_built(target, window):
         """impero's library built for `target` through ui/cli/build.sh, and the window's archive where `window` is true:
         impero's archive, or None where a build failed."""
+        if not os.path.isfile(os.path.join(ROOT, CLI_BUILD)):
+            return suite_library_built(target, build_env)
         code = streamed([bash(), CLI_BUILD, "library", target], env=build_env)
         if code != 0:
             print("the library's build ended with %d" % code, flush=True)

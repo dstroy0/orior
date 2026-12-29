@@ -47,15 +47,19 @@ SUITES = os.path.join("utils", "test", "src", "ui", "cli", "unit")
 # The folder that holds every suite: the unit folder, and each suite that harness_mirror.py writes at the place of
 # its source
 SUITES_FOUND = os.path.join("utils", "test")
+TREE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# the deps whose suites link the library of the programs. LStar is a dep that a checkout can leave out
+SUITE_DEPS = ("export", "base", "window", "LStar")
+# the support of the suites of the command line, over the support of export that each suite links
 SUPPORT = os.path.join(SUITES, "support", "cli_unity.c")
-RUNNER_OPTIONS = os.path.join(SUITES, "support", "unity_runner.yml")
 # The suffix of a coverage build's folders, as ORIOR_COVERAGE names them in ui/cli/build.sh.
 COVERAGE = "-coverage"
 # The folder of the suites of the window's sources. Such a suite links the window's archive ahead of the library, as
 # `ui/cli/build.sh window-library` builds it
 WINDOW_SUITES = os.path.join(SUITES_FOUND, "ui", "gui")
 # the includes of orior and of each dep, from which an include names a header
-INCLUDES_TOPS = ("includes", "deps/export/includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
+INCLUDES_TOPS = ("includes", "deps/export/includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes",
+                 "deps/LStar/includes")
 # The window block's parts of the program's own, as WINDOW_WORDS in ui/cli/build.sh gives them. Every suite takes them,
 # as the library does. Thus a suite sees the block that the library has
 WINDOW_WORDS = ["-DBLOCK_PARTS_OWN(part_)=part_(THEME_IMAGE,1u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,2u)part_(WORDMARK_FLIGHT,2u)part_(WORDMARK_WORK,1u)"]
@@ -91,10 +95,46 @@ def unity_folder(root):
     return folder
 
 
-def generate_runner(root, suite_dir, unity, extension=".c", options=RUNNER_OPTIONS):
+def support_folder(root):
+    """The folder of the support that each suite links, from the top of the tree: of `root`, or of its dep export."""
+    own = os.path.join("utils", "test", "support")
+    return own if os.path.isfile(os.path.join(root, own, "suite.c")) else os.path.join("deps", "export", own)
+
+
+def support_sources(root):
+    """The sources of the support: that of export, and that of the command line where the tree has one."""
+    return [path for path in (os.path.join(support_folder(root), "suite.c"), SUPPORT) if os.path.isfile(os.path.join(root, path))]
+
+
+def suite_run_folder(root, suite_dir, run):
+    """The folder that a suite runs in: `run`, or for a suite of a library the same folder of that library. A suite names
+    the files of its repository from there. A suite of LStar runs in the tree of the programs, whose deps it reads."""
+    tree = suite_tree(root, suite_dir)
+    if tree == root or os.path.basename(tree) == "LStar":
+        return run
+    folder = os.path.join(tree, "build", os.path.basename(run))
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def suite_tree(root, suite_dir):
+    """The top of the repository that has the suite in `suite_dir`: the dep of `root` that it is in, or `root`."""
+    parts = os.path.relpath(suite_dir, root).replace("\\", "/").split("/")
+    return os.path.join(root, *parts[:2]) if parts[0] == "deps" else root
+
+
+def suite_folders(root):
+    """The folders that the harness finds its suites in: that of `root`, then that of each dep that has one."""
+    deps = os.path.join(root, "deps")
+    folders = [SUITES_FOUND] + [os.path.join("deps", dep, SUITES_FOUND) for dep in SUITE_DEPS]
+    return tuple(folder for folder in folders if os.path.isdir(os.path.join(root, folder)) or not os.path.isdir(deps))
+
+
+def generate_runner(root, suite_dir, unity, extension=".c", options=None):
     """Write suite_dir/unity_runner<extension> from the one source of the suite with that extension, .cu for a suite that nvcc
     compiles. The generator takes its options from `options`, a path from the top of the tree. Line ends are LF and the path is
     relative to the tree, which leaves the tracked file the same on every machine."""
+    options = options or os.path.join(support_folder(root), "unity_runner.yml")
     runner = GENERATED_RUNNER[: -len(".c")] + extension
     sources = [name for name in sorted(os.listdir(suite_dir)) if name.endswith(extension) and name != runner]
     holding = [name for name in sources if runner_cases(os.path.join(suite_dir, name))[0]]
@@ -105,10 +145,12 @@ def generate_runner(root, suite_dir, unity, extension=".c", options=RUNNER_OPTIO
         raise SystemExit("unit: no ruby is found, and Unity's generator needs it")
     # The generator writes the source's path into the runner as it gets it. The path from the top of the tree with forward
     # slashes, read from the top of the tree, is the same on every machine.
-    source = os.path.relpath(os.path.join(suite_dir, holding[0]), root).replace("\\", "/")
+    # A suite of a dep has its path from the top of that dep, thus the file that the dep tracks stays as it is
+    tree = suite_tree(root, suite_dir)
+    source = os.path.relpath(os.path.join(suite_dir, holding[0]), tree).replace("\\", "/")
     out = os.path.join(suite_dir, runner)
     subprocess.run([ruby, os.path.join(unity, "auto", "generate_test_runner.rb"), os.path.join(root, options), source, out],
-                   check=True, cwd=root)
+                   check=True, cwd=tree)
     with open(out, "rb") as written:
         text = written.read()
     fixed = text.replace(b"\r\n", b"\n")
@@ -116,14 +158,14 @@ def generate_runner(root, suite_dir, unity, extension=".c", options=RUNNER_OPTIO
     if fixed != text:
         with open(out, "wb") as rewritten:
             rewritten.write(fixed)
-    return os.path.join(root, source)
+    return os.path.join(tree, source)
 
 
 def host_target():
     """The clang target triple and the program suffix and libraries for this machine, matching what ui/cli/build.sh builds."""
     if sys.platform == "win32":
         # a suite embeds the manifest of long paths, as each program of ui/cli/build.sh does
-        manifest = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "cu", "long_paths.manifest")
+        manifest = os.path.join(TREE, support_folder(TREE), "long_paths.manifest")
         return "x86_64-pc-windows-msvc", ".exe", ["-lws2_32", "-lsynchronization", "-lsecur32", "-lcrypt32", "-lshell32", "-ladvapi32", "-luser32", "-lole32", "-luuid",
                                                   "-Xlinker", "/MANIFEST:EMBED", "-Xlinker", "/MANIFESTINPUT:" + manifest.replace("\\", "/")]
     machine = os.uname().machine
@@ -181,13 +223,22 @@ def link_words(root):
     return words
 
 
+def program_words(root):
+    """The words that only the programs compile the library with: their regions of the pool, their owners and the parts of
+    their window. A tree with no program has none."""
+    owners = os.path.join(root, "ui", "cli", "src", "cli_owners.h")
+    if not os.path.isfile(owners):
+        return []
+    return ["-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
+            "-include", owners, *WINDOW_WORDS]
+
+
 def compile_words(root):
     """The include roots and MMgr's configuration, matching what ui/cli/build.sh compiles the library with."""
     mmgr = os.path.join(root, "deps", "mmgr")
     words = ["-I", root, *(word for folder in INCLUDES_TOPS for word in ("-I", os.path.join(root, *folder.split("/")))), "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "deps", "embedded_types", "include"),
              "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u",
-             "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
-             "-include", os.path.join(root, "ui", "cli", "src", "cli_owners.h"), *WINDOW_WORDS]
+             "-I", os.path.join(root, os.path.dirname(os.path.dirname(os.path.dirname(support_folder(root))))), *program_words(root)]
     # the atomics of AArch64 on Linux inline, as atomic_words_of in ui/cli/build.sh writes them: the outline helpers
     # need the C library
     if sys.platform.startswith("linux") and os.uname().machine == "aarch64":
@@ -198,8 +249,10 @@ def compile_words(root):
     return words
 
 
-def suite_dirs(root, names, suites=SUITES_FOUND, extension=".c"):
-    """Each suite's folder, sorted: those named, or every one under `suites`, one folder or a tuple of folders."""
+def suite_dirs(root, names, suites=None, extension=".c"):
+    """Each suite's folder, sorted: those named, or every one under `suites`, one folder or a tuple of folders. With no
+    `suites`, those of the tree and of its deps."""
+    suites = suites or suite_folders(root)
     bases = (suites,) if isinstance(suites, str) else tuple(suites)
     found = {}
     for base in bases:
@@ -319,7 +372,8 @@ def suite_keys(root, library):
         shared.update(("%s %s\n" % (path, ids[path])).encode("utf-8", "surrogateescape"))
     shared.update(UNITY_TAG.encode())
     shared.update(archive_digest(library).encode())
-    return ids, shared.hexdigest(), archive_digest(window_archive(root, library))
+    window = archive_digest(window_archive(root, library)) if os.path.isdir(os.path.join(root, "ui", "gui")) else ""
+    return ids, shared.hexdigest(), window
 
 
 def suite_key(root, suite_dir, keys, command):
@@ -332,7 +386,8 @@ def suite_key(root, suite_dir, keys, command):
         key.update(window.encode())
     folder = os.path.relpath(suite_dir, root).replace("\\", "/") + "/"
     named = [path for path in ids if path.startswith(folder) and not path.endswith("/" + GENERATED_RUNNER)]
-    for path in sorted(named) + [SUPPORT.replace("\\", "/"), RUNNER_OPTIONS.replace("\\", "/")]:
+    support = support_sources(root) + [os.path.join(support_folder(root), "unity_runner.yml")]
+    for path in sorted(named) + [one.replace("\\", "/") for one in support]:
         key.update(("%s %s\n" % (path, ids.get(path, ""))).encode("utf-8", "surrogateescape"))
     key.update("\0".join(command).encode("utf-8", "surrogateescape"))
     return key.hexdigest()[:16]
@@ -352,10 +407,10 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     # library keeps the report to the end of the process, and an end before its flush leaves none
     unity_words = ["-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)", "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)"]
     # Unity on Linux, with no C library, has no math of the system. Its jump out of a failed or ignored test goes through
-    # the support code's own setjmp (cli_unity_jump.h), not <setjmp.h>. Windows and macOS keep their C library's
+    # the support code's own setjmp (suite_jump.h), not <setjmp.h>. Windows and macOS keep their C library's
     if target.endswith("-linux-gnu") or target.endswith("-linux-musl"):
         unity_words += ["-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H",
-                        "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
+                        "-include", os.path.join(root, support_folder(root), "suite_jump.h"),
                         "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame()) == 0)",
                         "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame(), 1)"]
     # a suite of the window's links the window's archive ahead of the library, whose calls the window makes. It also
@@ -366,7 +421,7 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root),
                # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers
                "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *unity_words, source, runner,
-               os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), *linked, *libraries]
+               os.path.join(unity, "src", "unity.c"), *(os.path.join(root, path) for path in support_sources(root)), *linked, *libraries]
     key = suite_key(root, suite_dir, keys, command) if keys is not None else None
     program = os.path.join(run, name + (("-" + key) if key else "") + suffix)
     if key and os.path.isfile(program):
@@ -512,7 +567,7 @@ def run_suites(root, names, library_built, sanitize=""):
                 print(report, flush=True)
                 failing.append(name)
                 continue
-            ran_tests, ran_failures, failed = program_ran(name, program, run, env,
+            ran_tests, ran_failures, failed = program_ran(name, program, suite_run_folder(root, suite_dir, run), env,
                                                           SANITIZED_LIMIT_S if sanitize else SUITE_LIMIT_S)
             tests += ran_tests
             failures += ran_failures
@@ -584,7 +639,7 @@ def coverage_ran(root, names):
             print("  %s: not built, `cli coverage build` builds it" % name, flush=True)
             failing.append(name)
             continue
-        ran_tests, ran_failures, failed = program_ran(name, program, run, env)
+        ran_tests, ran_failures, failed = program_ran(name, program, suite_run_folder(root, suite_dir, run), env)
         tests += ran_tests
         failures += ran_failures
         if failed:
