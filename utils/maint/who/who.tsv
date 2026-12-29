@@ -5736,3 +5736,12 @@ number	source
 0x166a	deps/tessera/utils/test/includes/compute/tessera_service/test_tessera_service/unity_runner.c
 0x166b	deps/export/includes/formats/av1/av1_strength.c
 0x166c	examples/cell_tracking/src/score_sample/spiral_table.h
+0x166d	deps/export/includes/formats/flac/flac.c
+0x166e	deps/export/includes/formats/flac/flac.h
+0x166f	deps/export/includes/formats/mov/mov_atoms.h
+0x1670	deps/export/includes/formats/mp4/mp4.c
+0x1671	deps/export/includes/formats/mp4/mp4.h
+0x1672	deps/export/utils/test/includes/formats/flac/test_flac/test_flac.c
+0x1673	deps/export/utils/test/includes/formats/flac/test_flac/unity_runner.c
+0x1674	deps/export/utils/test/includes/formats/mp4/test_mp4/test_mp4.c
+0x1675	deps/export/utils/test/includes/formats/mp4/test_mp4/unity_runner.c
