@@ -7,7 +7,7 @@ Every file extension the engine and its projects write or read. A new extension 
 
 {\small
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2063\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6362\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1575\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.2056\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6372\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.1572\linewidth-2\tabcolsep\relax}}
 \toprule
 Extension & What it is & Named by \\
 \midrule
@@ -20,6 +20,8 @@ Extension & What it is & Named by \\
 \texttt{.\allowbreak{}ksc} & Kolmogorov system classification: the language map. & Doug \\
 \texttt{.\allowbreak{}kqr} & Kolmogorov query record: every ask put to a member and what came back, then the paths read off those asks (\texttt{deps/\allowbreak{}base/\allowbreak{}includes/\allowbreak{}file\_\allowbreak{}defs/\allowbreak{}kqr}). & Doug \\
 \texttt{.\allowbreak{}khw} & Kolmogorov hardware: the part's instructions as the part answered them, each form, its encoding and its operands' fields (\texttt{LStar/\allowbreak{}includes/\allowbreak{}file\_\allowbreak{}defs/\allowbreak{}khw}). & Doug \\
+\texttt{.\allowbreak{}klq} & Kolmogorov language query: the questions put across languages, and what came back. \texttt{Lstar.\allowbreak{}klq} is the bridge between languages. & Doug \\
+\texttt{.\allowbreak{}klm} & Kolmogorov language map: the forms of one language, keyed to the operations that it answered for. & Doug \\
 \bottomrule
 \end{longtable}
 }
@@ -42,13 +44,12 @@ Extension & What it was \\
 
 {\small
 \setlength{\tabcolsep}{6pt}
-\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3031\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6969\linewidth-2\tabcolsep\relax}}
+\begin{longtable}{>{\RaggedRight\arraybackslash}p{\dimexpr0.3484\linewidth-2\tabcolsep\relax}>{\RaggedRight\arraybackslash}p{\dimexpr0.6516\linewidth-2\tabcolsep\relax}}
 \toprule
 Extension & Offered for \\
 \midrule
 \endhead
 \texttt{.\allowbreak{}kfc} \texttt{.\allowbreak{}kst} \texttt{.\allowbreak{}kgr} \texttt{.\allowbreak{}ksd} & The other apx files (flattened, OAPX history, BAPX bodies, IMP key); still open with Doug (build\_\allowbreak{}plan.md). \\
-\texttt{.\allowbreak{}khw} & A separate hardware constraints file. Withdrawn (Doug: file creep); the constraints are entries of the language's \texttt{.\allowbreak{}krs}. \\
 \bottomrule
 \end{longtable}
 }
