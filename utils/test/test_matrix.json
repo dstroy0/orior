@@ -852,6 +852,17 @@
         "includes/compute/instrument/sound_code"
       ]
     },
+    "byte_pairs": {
+      "desc": "The pairs of bytes of a body of texts on the host, the distance of two bodies, and the lines that English does not account for.",
+      "script": "utils/test/includes/compute/instrument/byte_pairs/byte_pairs_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/byte_pairs/*>",
+        "+<../includes/compute/instrument/english_sift/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/byte_pairs"
+      ]
+    },
     "climb_machine_paths": {
       "desc": "The paths of the climb machine, with the engine linked into the program. Seeded frames of blobs drift between frames. The machine stores three frames, climbs three pairs, then boxes, cores and measures them, and does the same over two more frames. It runs once with the land at the peak and once with the land by mass. Most climbers land on the leaf of their own blob, the extents equal the bounds on the host, and the answers of each path equal the signum of its case.",
       "script": "utils/test/src/cu/engine/nbody/climb_machine/climb_machine_paths_test.sh",
