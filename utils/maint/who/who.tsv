@@ -5782,3 +5782,11 @@ number	source
 0x1698	utils/test/src/cu/unit/engine/nbody/max_tree/max_tree_device_pack_wrap.cu
 0x1699	utils/test/src/cu/unit/engine/nbody/max_tree/max_tree_device_resident_wrap.cu
 0x169a	utils/test/src/cu/unit/engine/nbody/max_tree/max_tree_device_slide_wrap.cu
+0x169b	deps/export/includes/formats/ac3/ac3.c
+0x169c	deps/export/includes/formats/ac3/ac3.h
+0x169d	deps/export/includes/formats/ac3/ac3_allocate.c
+0x169e	deps/export/includes/formats/ac3/ac3_internal.h
+0x169f	deps/export/includes/formats/ac3/ac3_tables.c
+0x16a0	deps/export/includes/formats/av1/av1_palette.c
+0x16a1	deps/export/utils/test/includes/formats/ac3/test_ac3/test_ac3.c
+0x16a2	deps/export/utils/test/includes/formats/ac3/test_ac3/unity_runner.c
