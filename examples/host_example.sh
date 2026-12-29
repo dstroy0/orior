@@ -14,7 +14,8 @@
 #
 # The compiler is CC where the environment names one, else cc. BUILD_ONLY=1 builds the example and runs nothing. A
 # folder keeps the sources that its examples share beside its build script. HOST_EXAMPLE_ALSO names the shared sources
-# of another folder that it needs, from the top of the tree.
+# of another folder that it needs, from the top of the tree. HOST_EXAMPLE_STAGES is the pattern of the folders that hold
+# the programs. Without one, a folder of programs has a number first in its name.
 
 # The path as the shell writes it. A program of Windows can hand over D:/ for /d/, and an object cannot have a colon in
 # its name
@@ -29,6 +30,7 @@ HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate crystal_deposit crys
     sequence_period shaped_field space_curve spectral_exponent symbol_entropy symbol_web symmetric_eigen text_archive
     text_corpus text_marks treebank unicode_class unicode_form value_levels word_length word_profile)
 HOST_EXAMPLE_ALSO=()
+HOST_EXAMPLE_STAGES="[0-9]*"
 
 # The example $2 of the folder $1, built and run with the arguments after its name. The sources that the examples share
 # compile one time for these words, and each example links their objects (shared_objects.sh)
@@ -91,7 +93,7 @@ host_examples_built()
     local failed=0
     local program
     local name
-    for program in "$here"/[0-9]*/*.c; do
+    for program in "$here"/$HOST_EXAMPLE_STAGES/*.c; do
         name="$(basename "$program" .c)"
         checks=$((checks + 1))
         if BUILD_ONLY=1 host_example "$here" "$name"; then

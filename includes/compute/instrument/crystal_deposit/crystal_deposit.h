@@ -71,6 +71,18 @@ CrystalAnswer crystal_cell(const CrystalDeposit *deposit, ExactDecimal parameter
 // 1 where the three angles are right ones, to a hundredth of a degree
 int crystal_right_angled(const ExactDecimal parameters[CRYSTAL_PARAMETERS]);
 
+// The tests of crystal_points in their order, and the first one that a deposit does not pass. A cell with no right
+// angles is a good deposit that the exact reading does not take. A deposit with no cell lacks a part
+typedef enum
+{
+    CRYSTAL_GATE_PASSED,
+    CRYSTAL_GATE_NO_CELL,
+    CRYSTAL_GATE_NOT_RIGHT,
+    CRYSTAL_GATE_NO_SITES,
+    CRYSTAL_GATE_NOT_DECIMAL
+} CrystalGate;
+CrystalGate crystal_gate(const CrystalDeposit *deposit);
+
 // The sites in fractions of the cell at `scale` places, with no edge and no angle. A site with a coordinate that is no
 // plain decimal is not in them. `points` and `row_of` have room for each row, and `row_of` can be EMBED_NULL
 typedef struct

@@ -69,6 +69,12 @@ void corpus_gate_note_put(VerbaLinea *line, const char *path, const CorpusGateTe
 // The scripts of the language that the name of the file gives, a bit for each, or 0 where the table has none
 unsigned int corpus_gate_scripts(const char *path);
 
+// the language that the name of the file gives, or EMBED_NULL where the table has none
+const char *corpus_gate_language(const char *path);
+
+// The share of the letters of a text that are in `scripts`, and the count of its letters into `letters`
+double corpus_gate_share(const unsigned int *symbols, unsigned int count, unsigned int scripts, unsigned int *letters);
+
 // Every symbol outside `scripts` that is a letter, and every run of spaces, made one space, in place. No space stays at
 // either end. The count of the symbols that stay
 unsigned int corpus_gate_cut(unsigned int *symbols, unsigned int count, unsigned int scripts);

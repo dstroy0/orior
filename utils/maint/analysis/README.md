@@ -13,10 +13,10 @@ Questions across the whole tree at once, which feed sections of `theory/workbook
 
 |                                   |                                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------ |
-| `gate_report.py`, `gate_sweep.py` | every corpus in the tree through the English gate, and what has been located in the poles |
+| `gate_report.c`, `gate_sweep.c`   | every corpus in the tree through the English gate, and what has been located in the poles |
 | `paper_slice.py`                  | one paper cut out of an extracted proceedings volume. It can be read whole                 |
 | `papers_probe.py`                 | where the same problem has been worked on, language by language                            |
-| `read_length_stability.py`        | replacing a statistic that grows with the amount of data read                              |
+| `read_length_stability.c`         | replacing a statistic that grows with the amount of data read                              |
 
 ## sound
 

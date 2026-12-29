@@ -107,12 +107,18 @@ static const CorpusGateName s_languages[] = {
     {"bosnian", LATIN},
 };
 
+// a start of a name, and the language of what has it
+typedef struct
+{
+    const char *start;
+    const char *language;
+} CorpusGateCollection;
+
 // The collections of one language, whose names do not say it
-static const CorpusGateName s_collections[] = {
-    {"author_", LATIN},  {"recipe_", LATIN},  {"rule_", LATIN},
-    {"kind_", LATIN},    {"english_", LATIN}, {"frecipe_", LATIN},
-    {"finnish_", LATIN}, {"german_", LATIN},  {"greek_", UNICODE_SCRIPT_BIT(UNICODE_SCRIPT_GREEK)},
-    {"french_", LATIN},  {"spanish_", LATIN},
+static const CorpusGateCollection s_collections[] = {
+    {"author_", "english"},  {"recipe_", "english"}, {"rule_", "english"},    {"kind_", "english"},
+    {"english_", "english"}, {"frecipe_", "french"}, {"finnish_", "finnish"}, {"german_", "german"},
+    {"greek_", "greek"},     {"french_", "french"},  {"spanish_", "spanish"},
 };
 
 // The prefixes that a name of a language comes after. The table has `para2_` before `para_`
@@ -144,17 +150,18 @@ static const char *corpus_gate_base(const char *path)
     return (back != EMBED_NULL) ? &back[1] : past;
 }
 
-unsigned int corpus_gate_scripts(const char *path)
+// the row of the language that the name of a file gives, or EMBED_NULL
+static const CorpusGateName *corpus_gate_named(const char *path)
 {
+    const CorpusGateName *found = EMBED_NULL;
     const char *stem = corpus_gate_base(path);
-    for (unsigned int at = 0u; at < CORPUS_GATE_ITEMS(s_collections); at += 1u)
+    int collection = 0;
+    for (unsigned int at = 0u; !collection && (at < CORPUS_GATE_ITEMS(s_collections)); at += 1u)
     {
-        if (corpus_gate_starts(stem, s_collections[at].start))
-        {
-            return s_collections[at].scripts;
-        }
+        collection = corpus_gate_starts(stem, s_collections[at].start);
+        stem = collection ? s_collections[at].language : stem;
     }
-    for (unsigned int at = 0u; at < CORPUS_GATE_ITEMS(s_prefixes); at += 1u)
+    for (unsigned int at = 0u; !collection && (at < CORPUS_GATE_ITEMS(s_prefixes)); at += 1u)
     {
         if (corpus_gate_starts(stem, s_prefixes[at]))
         {
@@ -163,7 +170,6 @@ unsigned int corpus_gate_scripts(const char *path)
         }
     }
     // the longest language that the name starts with, as "malayalam" starts with "malay"
-    unsigned int scripts = 0u;
     embed_word longest = 0u;
     for (unsigned int at = 0u; at < CORPUS_GATE_ITEMS(s_languages); at += 1u)
     {
@@ -171,10 +177,22 @@ unsigned int corpus_gate_scripts(const char *path)
         if ((bytes > longest) && corpus_gate_starts(stem, s_languages[at].start))
         {
             longest = bytes;
-            scripts = s_languages[at].scripts;
+            found = &s_languages[at];
         }
     }
-    return scripts;
+    return found;
+}
+
+unsigned int corpus_gate_scripts(const char *path)
+{
+    const CorpusGateName *const found = corpus_gate_named(path);
+    return (found != EMBED_NULL) ? found->scripts : 0u;
+}
+
+const char *corpus_gate_language(const char *path)
+{
+    const CorpusGateName *const found = corpus_gate_named(path);
+    return (found != EMBED_NULL) ? found->start : EMBED_NULL;
 }
 
 unsigned int corpus_gate_cut(unsigned int *symbols, unsigned int count, unsigned int scripts)
@@ -215,14 +233,13 @@ void corpus_gate_released(CorpusGateText *text)
     text->count = 0u;
 }
 
-// the share of the letters that are in `scripts`, and the count of the letters
-static double corpus_gate_share(const CorpusGateText *text, unsigned int scripts, unsigned int *letters)
+double corpus_gate_share(const unsigned int *symbols, unsigned int count, unsigned int scripts, unsigned int *letters)
 {
     unsigned int own = 0u;
     unsigned int held = 0u;
-    for (unsigned int at = 0u; at < text->count; at += 1u)
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
-        const UnicodeClass found = unicode_class(text->symbols[at]);
+        const UnicodeClass found = unicode_class(symbols[at]);
         const int letter = found.type == UNICODE_TYPE_LETTER;
         held += letter ? 1u : 0u;
         own += (letter && ((scripts & UNICODE_SCRIPT_BIT(found.script)) != 0u)) ? 1u : 0u;
@@ -240,7 +257,7 @@ int corpus_gate_checked(CorpusGateText *text, const char *path, int clean)
         return 1;
     }
     unsigned int letters = 0u;
-    text->share = corpus_gate_share(text, scripts, &letters);
+    text->share = corpus_gate_share(text->symbols, text->count, scripts, &letters);
     if ((letters < CORPUS_GATE_LETTERS) || (text->share >= CORPUS_GATE_WHOLE))
     {
         text->answer = (letters < CORPUS_GATE_LETTERS) ? CORPUS_GATE_SHORT : CORPUS_GATE_PURE;
@@ -296,8 +313,8 @@ void corpus_gate_note_put(VerbaLinea *line, const char *path, const CorpusGateTe
         mmgr_line_put(line, ": too few letters to check");
         return;
     }
-    mmgr_line_put(line, ((text->answer == CORPUS_GATE_REFUSED) || (text->answer == CORPUS_GATE_CUT_LOW)) ? ": only "
-                                                                                                         : ": ");
+    mmgr_line_put(line,
+                  ((text->answer == CORPUS_GATE_REFUSED) || (text->answer == CORPUS_GATE_CUT_LOW)) ? ": only " : ": ");
     mmgr_line_fixed(line, text->share, 3u, 0u, EMBED_FALSE);
     mmgr_line_put(line, " its own writing");
     if (text->answer == CORPUS_GATE_REFUSED)

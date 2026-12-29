@@ -172,6 +172,14 @@
         "examples/art"
       ]
     },
+    "analysis": {
+      "desc": "The surveys of the whole tree, built.",
+      "script": "utils/maint/analysis/test/run.sh",
+      "src": [],
+      "tests": [
+        "utils/maint/analysis"
+      ]
+    },
     "game_theory": {
       "desc": "The game theory programs, built.",
       "script": "examples/game_theory/test/run.sh",

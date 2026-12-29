@@ -241,7 +241,7 @@ the section above describes. The loop goes past an entry that `crystal_points` r
 closing line then reports a median over what survived, and nothing on the page names the
 denominator.
 
-`utils/maint/analysis/survey/crystal_gate_census.py` counts what that costs. **Measured over `build/cod`
+`utils/maint/analysis/survey/crystal_gate_census.c` counts what that costs. **Measured over `build/cod`
 2026-09-16 after the fetch finished, 8885 entries:**
 
 | verdict                               | entries | share |

@@ -17,6 +17,8 @@ EMBED_BEGIN_DECLS
 // the most bits of a point, and the most points that the measurement draws
 #define BIT_VOLUME_WIDTH_MOST 64u
 #define BIT_VOLUME_POINTS 40000u
+// the numbers that a symbol can have
+#define BIT_VOLUME_LEVELS 256u
 
 // The symbols, each from 0 to 255, the bits of a point, and the seed of each draw
 typedef struct
@@ -40,6 +42,21 @@ BitVolumeAnswer bit_volume_gap(const BitVolumeCfg *args, double *gap);
 
 // the gap of the corpus less that of its shuffle into `excess`
 BitVolumeAnswer bit_volume_excess(const BitVolumeCfg *args, double *excess);
+
+// The excess of a corpus beside that of the same corpus with drawn numbers for its levels: the mean of those and their
+// deviation. A measurement of the arrangement alone does not change with the numbers. `drawn` is how many of the draws
+// gave an excess
+typedef struct
+{
+    double given;
+    double mean;
+    double deviation;
+    unsigned int drawn;
+} BitVolumeRenumbered;
+
+// `draws` renumberings from `draw`, which goes on from its state. `room` has a place for each symbol
+BitVolumeAnswer bit_volume_renumbered(const BitVolumeCfg *args, Pcg64 *draw, unsigned int draws, unsigned int *room,
+                                      BitVolumeRenumbered *renumbered);
 
 EMBED_END_DECLS
 #endif

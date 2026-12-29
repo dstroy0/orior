@@ -139,7 +139,7 @@ does not stay in exact integers or rationals (`crystal.py`). That domain also ca
 completeness floor of its own, separate from the deposit: a right-angle gate, `RIGHT_ANGLE_SLACK = 0.01`
 at `crystal.py`, admits a cell to the exact path only where every angle is within `0.01` of 90, and
 a census over 8885 COD entries refused 4411 of them, family-dependent (garnet 97.5 percent admitted,
-feldspar 2.9 percent), measured by `maint/analysis/survey/crystal_gate_census.py` (note: `crystal.py` is
+feldspar 2.9 percent), measured by `maint/analysis/survey/crystal_gate_census.c` (note: `crystal.py` is
 [`src/python/includes/formats/representation/structure/crystal.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/structure/crystal.py), and
 the census script imports from that tree). Two further
 judgment-picked parameters, `EXACT_TILES = 4` and a harmonic-family cap of 2, sit in the period reader

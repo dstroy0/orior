@@ -289,6 +289,33 @@ int crystal_right_angled(const ExactDecimal parameters[CRYSTAL_PARAMETERS])
     return right;
 }
 
+CrystalGate crystal_gate(const CrystalDeposit *deposit)
+{
+    ExactDecimal parameters[CRYSTAL_PARAMETERS] = {{0}};
+    int angles = 1;
+    int edges = 1;
+    for (unsigned int at = 0u; at < CRYSTAL_PARAMETERS; at += 1u)
+    {
+        CrystalText word;
+        if (!crystal_word_after(deposit->text, deposit->size, s_parameters[at], &word))
+        {
+            return CRYSTAL_GATE_NO_CELL;
+        }
+        const int read = deposit_number(&word, &parameters[at]) == CRYSTAL_READ;
+        angles = angles && (read || (at < EXACT_PERIOD_AXES));
+        edges = edges && ((read && (parameters[at].units > 0LL)) || (at >= EXACT_PERIOD_AXES));
+    }
+    if (!angles || !crystal_right_angled(parameters))
+    {
+        return CRYSTAL_GATE_NOT_RIGHT;
+    }
+    if (deposit->row_count == 0u)
+    {
+        return CRYSTAL_GATE_NO_SITES;
+    }
+    return edges ? CRYSTAL_GATE_PASSED : CRYSTAL_GATE_NOT_DECIMAL;
+}
+
 // The three fractions of a row. The first one that does not read gives the answer
 static CrystalAnswer deposit_fractions(const CrystalRow *row, ExactDecimal fractions[EXACT_PERIOD_AXES])
 {

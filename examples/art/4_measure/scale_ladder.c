@@ -26,7 +26,6 @@
 #define LADDER_DRAWS 8u
 #define LADDER_DRAWS_LEAST 3u
 #define LADDER_WIDTH 32u
-#define LADDER_LEVELS 256u
 // the bytes of a corpus that the program reads, the fewest of them, and the fewest blocks of a step
 #define LADDER_CAP 600000u
 #define LADDER_LEAST 320000u
@@ -99,51 +98,15 @@ static void ladder_released(LadderCells *cells)
 // 1, 0 where there is none, or -1 where the pool cannot meet a cell
 static int ladder_dependence(const LadderCells *cells, unsigned int count, Pcg64 *draw, double *dependence)
 {
-    BitVolumeCfg volume = {
+    const BitVolumeCfg volume = {
         .values = cells->levels, .count = count, .width = LADDER_WIDTH, .seed = LADDER_SEED, .place = LADDER_PLACE};
-    double drawn[LADDER_DRAWS];
-    double given = 0.0;
-    double mean = 0.0;
-    double squares = 0.0;
-    unsigned int held = 0u;
-    const BitVolumeAnswer first = bit_volume_excess(&volume, &given);
-    if (first != BIT_VOLUME_MADE)
+    BitVolumeRenumbered other;
+    const BitVolumeAnswer answer = bit_volume_renumbered(&volume, draw, LADDER_DRAWS, cells->renamed, &other);
+    if ((answer != BIT_VOLUME_MADE) || (other.drawn < LADDER_DRAWS_LEAST) || (other.deviation <= 0.0))
     {
-        return (first == BIT_VOLUME_NONE) ? 0 : -1;
+        return (answer == BIT_VOLUME_NO_ROOM) ? -1 : 0;
     }
-    volume.values = cells->renamed;
-    for (unsigned int turn = 0u; turn < LADDER_DRAWS; turn += 1u)
-    {
-        unsigned int numbers[LADDER_LEVELS];
-        for (unsigned int level = 0u; level < LADDER_LEVELS; level += 1u)
-        {
-            numbers[level] = level;
-        }
-        pcg64_shuffled(draw, numbers, LADDER_LEVELS);
-        for (unsigned int at = 0u; at < count; at += 1u)
-        {
-            cells->renamed[at] = numbers[cells->levels[at]];
-        }
-        const BitVolumeAnswer answer = bit_volume_excess(&volume, &drawn[held]);
-        if (answer == BIT_VOLUME_NO_ROOM)
-        {
-            return -1;
-        }
-        held += (answer == BIT_VOLUME_MADE) ? 1u : 0u;
-    }
-    for (unsigned int at = 0u; at < held; at += 1u)
-    {
-        mean += drawn[at] / (double)held;
-    }
-    for (unsigned int at = 0u; at < held; at += 1u)
-    {
-        squares += (drawn[at] - mean) * (drawn[at] - mean);
-    }
-    if ((held < LADDER_DRAWS_LEAST) || (squares <= 0.0))
-    {
-        return 0;
-    }
-    *dependence = arith_abs(given - mean) / arith_root(squares / (double)held);
+    *dependence = arith_abs(other.given - other.mean) / other.deviation;
     return 1;
 }
 

@@ -142,7 +142,7 @@ Verifying transitivity costs a cube of the field, and nothing verifies it. The p
 
 ### F12. A crystal derived field would be half selected by crystal system, and the selection tracks mineral family
 
-Measured over `build/cod` with `maint/analysis/survey/crystal_gate_census.py`. It is recorded here as a trap for this engine's benches.
+Measured over `build/cod` with `maint/analysis/survey/crystal_gate_census.c`. It is recorded here as a trap for this engine's benches.
 
 Of 7459 entries, 3708 are admitted to the exact reading (49.7 percent), 3747 are refused for a cell that is not right angled (50.2 percent), and 4 carry no cell. The refusal is nowhere near uniform: spinel 96.1 percent admitted, garnet 98.0, olivine 95.3, melilite 95.4, perovskite 91.0, against feldspar 2.3, apatite 2.4, amphibole 4.2, tourmaline 4.6, carbonate 5.2, clay 8.8, serpentine 10.0.
 
@@ -150,7 +150,7 @@ The gate selects by crystal system, and crystal system is confounded with minera
 
 Nothing in the engine touches it. `bench_lattice` and `bench_coherence` build synthetic periods and are unaffected, and F4's natural field is the AGPL license text. It is recorded because F4 establishes the habit of reaching for a natural field, and this is the natural field nearest to hand.
 
-**Check:** `maint/analysis/survey/crystal_gate_census.py` over `build/cod`, in the crystallography worktree.
+**Check:** `maint/analysis/survey/crystal_gate_census.c` over `build/cod`, in the crystallography worktree.
 
 ### R7. The engine rewrite is committed
 

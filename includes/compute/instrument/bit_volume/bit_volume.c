@@ -166,3 +166,40 @@ BitVolumeAnswer bit_volume_excess(const BitVolumeCfg *args, double *excess)
     *excess = live - dead;
     return answer;
 }
+
+BitVolumeAnswer bit_volume_renumbered(const BitVolumeCfg *args, Pcg64 *draw, unsigned int draws, unsigned int *room,
+                                      BitVolumeRenumbered *renumbered)
+{
+    BitVolumeCfg other = *args;
+    double squares = 0.0;
+    BitVolumeAnswer answer = bit_volume_excess(args, &renumbered->given);
+    other.values = room;
+    renumbered->mean = 0.0;
+    renumbered->drawn = 0u;
+    for (unsigned int turn = 0u; (turn < draws) && (answer == BIT_VOLUME_MADE); turn += 1u)
+    {
+        unsigned int numbers[BIT_VOLUME_LEVELS];
+        double excess = 0.0;
+        for (unsigned int level = 0u; level < BIT_VOLUME_LEVELS; level += 1u)
+        {
+            numbers[level] = level;
+        }
+        pcg64_shuffled(draw, numbers, BIT_VOLUME_LEVELS);
+        for (unsigned int at = 0u; at < args->count; at += 1u)
+        {
+            room[at] = numbers[args->values[at]];
+        }
+        const BitVolumeAnswer one = bit_volume_excess(&other, &excess);
+        if (one == BIT_VOLUME_MADE)
+        {
+            // the mean and the sum of the squares one value at a time (Welford, 1962)
+            const double before = excess - renumbered->mean;
+            renumbered->drawn += 1u;
+            renumbered->mean += before / (double)renumbered->drawn;
+            squares += before * (excess - renumbered->mean);
+        }
+        answer = (one == BIT_VOLUME_NO_ROOM) ? BIT_VOLUME_NO_ROOM : answer;
+    }
+    renumbered->deviation = (renumbered->drawn != 0u) ? arith_root(squares / (double)renumbered->drawn) : 0.0;
+    return answer;
+}
