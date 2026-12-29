@@ -27,8 +27,8 @@ source "$TOP/includes/build_sources.sh"
 HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate crystal_deposit crystal_grid crystal_symmetry
     dimension_count dispersion element_ledger exact_decimal exact_period exact_rational fourier indic_text
     interlinear_gloss language_family match_rate pcg64 phase_background phase_energy protein_model protein_shape
-    sequence_period shaped_field space_curve spectral_exponent symbol_entropy symbol_web symmetric_eigen text_archive
-    text_corpus text_marks treebank unicode_class unicode_form value_levels word_length word_profile)
+    sequence_period shaped_field sound_code space_curve spectral_exponent symbol_entropy symbol_web symmetric_eigen
+    text_archive text_corpus text_marks treebank unicode_class unicode_form value_levels word_length word_profile)
 HOST_EXAMPLE_ALSO=()
 HOST_EXAMPLE_STAGES="[0-9]*"
 

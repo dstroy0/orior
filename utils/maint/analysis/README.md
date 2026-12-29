@@ -20,7 +20,7 @@ Questions across the whole tree at once, which feed sections of `theory/workbook
 
 ## sound
 
-`binary_sound.py` writes the binary sound representation of every recording in `build/audio`, one row per 10 ms frame. The method is in [`src/python/includes/formats/representation/sound/perceived_sound.py`](https://github.com/dstroy0/orior/blob/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/includes/formats/representation/sound/perceived_sound.py).
+`binary_sound.c` writes the binary sound representation of every recording in `build/audio`, one row per 10 ms frame. The method is in `includes/compute/instrument/sound_code/sound_code.h`. It reads WAV, MP3 and Ogg Vorbis files.
 
 It reads any recording and knows no language. To withhold a generic tool protects nothing, because whoever has audio can write one. The corpus does not ship, and that prevents casual misuse: it leaves the hard part hard.
 

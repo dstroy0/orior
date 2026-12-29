@@ -842,6 +842,16 @@
         "includes/compute/instrument/phase"
       ]
     },
+    "sound_code": {
+      "desc": "The code of a recording on the host: the use of a field, and the loudness, the pitch and the voice of a made one.",
+      "script": "utils/test/includes/compute/instrument/sound_code/sound_code_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/sound_code/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/sound_code"
+      ]
+    },
     "climb_machine_paths": {
       "desc": "The paths of the climb machine, with the engine linked into the program. Seeded frames of blobs drift between frames. The machine stores three frames, climbs three pairs, then boxes, cores and measures them, and does the same over two more frames. It runs once with the land at the peak and once with the land by mass. Most climbers land on the leaf of their own blob, the extents equal the bounds on the host, and the answers of each path equal the signum of its case.",
       "script": "utils/test/src/cu/engine/nbody/climb_machine/climb_machine_paths_test.sh",
