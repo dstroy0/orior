@@ -1,21 +1,28 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// phase_energy.c: the energies of a period over one common whole, and the walk over the periods
+// phase_energy.c: the energies of a period as exact fractions, and the walk over the periods
 #include "phase_energy.h"
 
-// The energies of a period, each times the count of the values and times the two counts that a phase can have
+// The energy between the means of the phases, and the energy inside the phases. `ok` is 0 where a number passed the
+// width
 typedef struct
 {
-    long long between;
-    long long within;
-    long long whole;
+    int ok;
+    ExactRational between;
+    ExactRational within;
 } PhaseEnergies;
+
+// `sum` more by `part` / `whole`, or less by it where `part` is below 0. A `whole` of 0 has no part to it
+static int phase_more(ExactRational *sum, long long part, long long whole)
+{
+    const ExactRational more = exact_rational(part, whole);
+    return (whole == 0LL) || exact_rational_sum(sum, &more, sum);
+}
 
 static PhaseEnergies phase_energies(const int *values, unsigned int count, unsigned int period)
 {
     // a phase has this many values, or one more where its number is below the remainder
     const long long fewer = (long long)(count / period);
-    const long long more = fewer + 1LL;
     const unsigned int rest = count % period;
     long long fewer_squares = 0LL;
     long long more_squares = 0LL;
@@ -33,17 +40,28 @@ static PhaseEnergies phase_energies(const int *values, unsigned int count, unsig
         more_squares += (phase < rest) ? (total * total) : 0LL;
         fewer_squares += (phase < rest) ? 0LL : (total * total);
     }
-    const long long length = (long long)count;
-    PhaseEnergies energies = {.whole = length * fewer * more};
-    energies.between = (length * more * fewer_squares) + (length * fewer * more_squares) - (sum * sum * fewer * more);
-    energies.within = (((length * squares) - (sum * sum)) * fewer * more) - energies.between;
+    PhaseEnergies energies = {.between = exact_rational(fewer_squares, fewer), .within = exact_rational(squares, 1LL)};
+    energies.ok = phase_more(&energies.between, more_squares, fewer + 1LL);
+    // the energy inside the phases is the sum of the squares less that of the phases. The mean of all is in neither
+    energies.ok = energies.ok && exact_rational_difference(&energies.within, &energies.between, &energies.within) &&
+                  phase_more(&energies.between, -(sum * sum), (long long)count);
     return energies;
 }
 
 ExactRational phase_energy_between(const int *values, unsigned int count, unsigned int period)
 {
-    const PhaseEnergies energies = phase_energies(values, count, period);
-    return exact_rational(energies.between, energies.whole);
+    return phase_energies(values, count, period).between;
+}
+
+int phase_energy_fits(const int *values, unsigned int count)
+{
+    unsigned long long total = 0ULL;
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        // Explicit cast of the size of a value
+        total += (unsigned long long)((values[at] < 0) ? -(long long)values[at] : (long long)values[at]);
+    }
+    return total < PHASE_ENERGY_TOTAL;
 }
 
 int phase_energy_ratio(const int *values, unsigned int count, unsigned int period, ExactRational *ratio)
@@ -53,13 +71,10 @@ int phase_energy_ratio(const int *values, unsigned int count, unsigned int perio
         return 0;
     }
     const PhaseEnergies energies = phase_energies(values, count, period);
-    if (energies.within <= 0LL)
-    {
-        return 0;
-    }
-    const ExactRational energy = exact_rational(energies.between, energies.within);
     const ExactRational freedom = exact_rational((long long)(count - period), (long long)(period - 1u));
-    return exact_rational_product(&energy, &freedom, ratio);
+    return energies.ok && (energies.within.part.sign > 0) &&
+           exact_rational_quotient(&energies.between, &energies.within, ratio) &&
+           exact_rational_product(ratio, &freedom, ratio);
 }
 
 void phase_energy_period(const int *values, unsigned int count, unsigned int reach, PhasePeriod *best)

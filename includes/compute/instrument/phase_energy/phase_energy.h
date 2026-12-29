@@ -10,8 +10,8 @@
 // The best of many periods is always something, also on a line with no pattern. The null is the same numbers in drawn
 // orders, and a period counts only where its ratio is above the highest one of them.
 //
-// Every ratio is exact. The square of the count, times the square of the largest value, times the squared count of
-// cycles, must stay below 2 to the 63
+// Every ratio is exact. The sum of the sizes of all values must stay below PHASE_ENERGY_TOTAL, as the square of it goes
+// into 64 bits (phase_energy_fits)
 #ifndef PHASE_ENERGY_H
 #define PHASE_ENERGY_H
 #include "../exact_rational/exact_rational.h"
@@ -20,6 +20,8 @@ EMBED_BEGIN_DECLS
 
 // the fewest values that a period comes from
 #define PHASE_ENERGY_VALUES 4u
+// what the sizes of the values of a line stay below together
+#define PHASE_ENERGY_TOTAL (1ULL << 31u)
 
 // The best period of a line with its ratio. `found` is 0 where no period has a ratio
 typedef struct
@@ -39,6 +41,9 @@ typedef struct
 
 // the values in the order that a generator draws from a seed
 typedef void (*PhaseShuffle)(const int *values, unsigned int count, unsigned int seed, int *shuffled);
+
+// 1 where the values are below that total
+int phase_energy_fits(const int *values, unsigned int count);
 
 // The energy between the means of the phases. It is the sum of the squared distances of the means from the mean of all,
 // each times the count of its phase. The period is from 1 to the count

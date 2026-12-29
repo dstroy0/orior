@@ -11,7 +11,7 @@
 | `4_measure`   | `picture_width_agreement.py`            | whether the two instruments agree on one picture                                          |
 | `4_measure`   | `regeneration_limit.py`                 | how much of a set a summary can put back                                                  |
 | `4_measure`   | `scale_ladder.py`                       | separating what was made from how it was recorded, across scales                          |
-| `4_measure`   | `fixed_pattern_removed_to_the_bit.py`   | fixed-pattern video noise removed to the bit                                              |
+| `4_measure`   | `fixed_pattern_removed_to_the_bit.c`    | fixed-pattern video noise removed to the bit                                              |
 | `4_measure`   | `noise_across_formats_and_qualities.py` | the same removal verified across image formats and types of noise                             |
 | `4_measure`   | `classify_reject_recover.py`            | classify the noise on a stack, reject it, return the clean subject with exact uncertainty |
 
@@ -23,7 +23,7 @@ A picture is a domain whose alphabet is a range of values, and whose arrangement
 
 ## Fixed-pattern noise
 
-`fixed_pattern_removed_to_the_bit.py` is the image subject's noise filter. It is the same instrument that the sound denoiser uses, on pictures instead of a waveform. Nobody ported anything between them. `reference/periodic` and `measure/periodic_energy` read points with values, and cannot tell a frame stack from a sound signal. This shows the README's one instrument as it reads the second medium.
+`fixed_pattern_removed_to_the_bit.c` is the image subject's noise filter. It is the same instrument that the sound denoiser uses, on pictures instead of a waveform. Nobody ported anything between them. `phase_background` and `phase_energy` read points with values, and cannot tell a frame stack from a sound signal. This shows the README's one instrument as it reads the second medium.
 
 Fixed-pattern noise is the coherent noise of a camera, a per-pixel offset the sensor adds to every frame. Read a frame stack frame after frame, and that offset repeats with a period of exactly one frame. It is the coherent-addend case. The fixed pattern is the per-pixel mean across the frames, and the residual is the scene that moves. Where the scene moves everywhere and sits still nowhere, the filter removes the pattern to the last bit.
 
@@ -59,7 +59,7 @@ The tile with a known fixed pattern added removes it, and reaches 96.83%, not 10
 
 The shortfall is the floor that the fixed-pattern section named, now shown on real data. A static background is a per-pixel offset across the stack, the exact shape of the pattern, and it leaves with it. This is the measured reduction on real content that the bit-exact control prepared for.
 
-**Running it.** This script needs numpy and Pillow, which `fixed_pattern_removed_to_the_bit.py` did not. The CTC arm also needs the dataset present; fetch it with `python utils/maint/data/fetch/fetch_ctc.py --fetch Fluo-N2DH-SIM+`. Where the zip is absent, that arm prints that it did not run, and each other arm still reports.
+**Running it.** This script needs numpy and Pillow, which `fixed_pattern_removed_to_the_bit.c` did not. The CTC arm also needs the dataset present; fetch it with `python utils/maint/data/fetch/fetch_ctc.py --fetch Fluo-N2DH-SIM+`. Where the zip is absent, that arm prints that it did not run, and each other arm still reports.
 
 ```
 python examples/art/4_measure/noise_across_formats_and_qualities.py

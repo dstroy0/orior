@@ -164,6 +164,14 @@
         "examples/sound"
       ]
     },
+    "art": {
+      "desc": "The art examples, built.",
+      "script": "examples/art/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/art"
+      ]
+    },
     "game_theory": {
       "desc": "The game theory programs, built.",
       "script": "examples/game_theory/test/run.sh",

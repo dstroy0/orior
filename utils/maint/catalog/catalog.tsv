@@ -28,7 +28,7 @@ ART-4-001	live	examples/art/4_measure/a_picture_returns_its_width.py
 ART-4-002	live	examples/art/4_measure/picture_width_agreement.py
 ART-4-003	live	examples/art/4_measure/regeneration_limit.py
 ART-4-004	live	examples/art/4_measure/scale_ladder.py
-ART-4-005	live	examples/art/4_measure/fixed_pattern_removed_to_the_bit.py
+ART-4-005	live	examples/art/4_measure/fixed_pattern_removed_to_the_bit.c
 ART-4-006	live	examples/art/4_measure/noise_across_formats_and_qualities.py
 ART-4-007	live	examples/art/4_measure/classify_reject_recover.py
 CEL-1-001	live	examples/cell_tracking/1_represent/how_far_a_cell_moves.py

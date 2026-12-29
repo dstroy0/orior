@@ -8,6 +8,7 @@
 
 #define TEST_VALUES 60u
 #define TEST_PERIOD 5u
+#define TEST_LONG 9216u
 
 static struct
 {
@@ -69,6 +70,25 @@ static void test_energy(void)
     test_check(!phase_energy_ratio(s_exact, 6u, 2u, &ratio), "a line that repeats with no noise has no ratio");
     test_check(!phase_energy_ratio(s_short, 5u, 1u, &ratio) && !phase_energy_ratio(s_short, 5u, 5u, &ratio),
                "a period of 1 and one of the whole count have no ratio");
+}
+
+// A line of 9216 values, half of them 0 and half 255. The products over a common whole pass 64 bits at period 2
+static void test_long(void)
+{
+    static int s_long[TEST_LONG];
+    ExactRational ratio;
+    for (unsigned int at = 0u; at < TEST_LONG; at += 1u)
+    {
+        s_long[at] = ((at % 2u) == 0u) ? 0 : 255;
+    }
+    s_long[0] = 255;
+    // the first phase has one value of 255 in 4608, and the second phase has 255 in all of them
+    test_check(phase_energy_fits(s_long, TEST_LONG) && phase_energy_ratio(s_long, TEST_LONG, 2u, &ratio) &&
+                   test_is(&ratio, 4607LL * 9214LL, 2LL),
+               "the ratio of a long line of bytes");
+    s_long[1] = 2147483647;
+    s_long[2] = -2;
+    test_check(!phase_energy_fits(s_long, TEST_LONG), "a line whose squares pass 64 bits does not fit");
 }
 
 static void test_period(const int *values)
@@ -137,6 +157,7 @@ int program_main(int argc, char **argv)
         values[at] = s_pattern[at % TEST_PERIOD] + (int)((at * at) % 7u);
     }
     test_energy();
+    test_long();
     test_period(values);
     test_background(values);
     test_removal();
