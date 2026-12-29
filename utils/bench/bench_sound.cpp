@@ -10,7 +10,7 @@
  *       But the value axis is not the only axis, and it is not the axis that the miner walks. **No
  *       histogram can look along the nonce axis.**
  * @note Nonce is time. The digest is the waveform. That makes this an audio problem.
- * @note The script examples/sound/1_represent/vocalization_scale.py carries the lesson. A choice of
+ * @note The script examples/sound/1_represent/vocalization_scale.c carries the lesson. A choice of
  *       representation decides an answer, and can be wrong by four orders of magnitude. At 8 kHz
  *       per sample, the animals and the people interleave. At one symbol every 10 ms, they separate
  *       without overlap. The sample-scale statistic reads inside a single call, and never sees the
@@ -469,7 +469,7 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "  one digest, which is the end of the digest the protocol reads as least\n");
     mmgr_line_put(platform_line_out(), "  significant and the part nothing else here has examined.\n");
     mmgr_line_put(platform_line_out(),
-                  "\n  Two scales, after vocalization_scale.py, where reading at the wrong one was\n");
+                  "\n  Two scales, after vocalization_scale.c, where reading at the wrong one was\n");
     mmgr_line_put(platform_line_out(),
                   "  wrong by four orders of magnitude. And a Fourier spectrum, which sees periodic\n");
     mmgr_line_put(platform_line_out(), "  structure where every Walsh test run here sees only dyadic.\n");

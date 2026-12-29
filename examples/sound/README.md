@@ -5,17 +5,17 @@
 
 | stage                | present                             |
 | -------------------- | ----------------------------------- |
-| `1_represent`        | `vocalization_scale.py`             |
+| `1_represent`        | `vocalization_scale.c`              |
 | `2_partition`        | none                                |
-| `3_reference`        | `period_background_and_its_null.py` |
-| `4_measure`          | `noise_removed_to_the_bit.py`       |
+| `3_reference`        | `period_background_and_its_null.c`  |
+| `4_measure`          | `noise_removed_to_the_bit.c`        |
 | `5_sift`, `6_oracle` | none                                |
 
 ## The scale error
 
 The first read of the vocalizations was at 8 kHz, with one byte per sample. A whale song unit lasts one to three seconds. At that rate the statistic read inside a single call, and never saw the arrangement of the calls. Animal and human recordings overlapped in the results. A read of one symbol every 10 ms separates them completely.
 
-That mistake cost a published order, and it is why the first script here is a stage one script. The right scale was the entire job. `vocalization_scale.py` reads the same recordings at both scales and shows that the two answer different questions.
+That mistake cost a published order, and it is why the first script here is a stage one script. The right scale was the entire job. `vocalization_scale.c` reads the same recordings at both scales and shows that the two answer different questions.
 
 ## The noise filters
 
@@ -26,23 +26,23 @@ Each filter here is that one construction, over a different group:
 - take the value that the group agrees on;
 - the residual is what the group could not predict.
 
-`noise_removed_to_the_bit.py` is that construction run over four noises as one sweep. It prints one table, and thus the four figures sit in the same units, ready for a read against each other. The four paragraphs below are its four rows.
+`noise_removed_to_the_bit.c` is that construction run over four noises as one sweep. It prints one table, and thus the four figures sit in the same units, ready for a read against each other. The four paragraphs below are its four rows.
 
-A **coherent** noise repeats. The invariant is POSITION. A hum adds the same short cycle over and over, and its energy gathers into the phase classes of its period. `measure/periodic_energy` reads that period off how far the phase group is above a shuffle. `reference/periodic` builds the phase mean, and the residual is the target with the hum gone.
+A **coherent** noise repeats. The invariant is POSITION. A hum adds the same short cycle over and over, and its energy gathers into the phase classes of its period. `phase_energy` reads that period off how far the phase group is above a shuffle. `phase_background` builds the phase mean, and the residual is the target with the hum gone.
 
 The **coherent hum** row removes it to the last bit where the target sits orthogonal to the hum's period. This is a comb filter.
 
-An **incoherent impulse** does not repeat. The target that it lands on identifies it. When the target repeats, `measure/shift_agreement` reads its period. `reference/periodic` then restores each corrupted sample from the value that its phase class agrees on. The **incoherent impulse** row removes them to the last bit where each corrupted class keeps a clean majority.
+An **incoherent impulse** does not repeat. The target that it lands on identifies it. When the target repeats, `exact_period` reads its period. `phase_background` then restores each corrupted sample from the value that its phase class agrees on. The **incoherent impulse** row removes them to the last bit where each corrupted class keeps a clean majority.
 
 It sweeps two floors. The class breaks at one count when one stuck value fills it, and at another when the impulses scatter across it.
 
-CONTENT identifies a **recurring motif**, and not position. `reference/self_similar` groups the places with the same context around them, and averages their centers. It still recovers a motif at positions with no period between them. The **recurring motif** row is non-local means reached through the same construction. It reads what a comb filter cannot, because it never asked for a period.
+CONTENT identifies a **recurring motif**, and not position. `noise_motif.c` groups the places with the same context around them, and averages their centers. It still recovers a motif at positions with no period between them. The **recurring motif** row is non-local means reached through the same construction. It reads what a comb filter cannot, because it never asked for a period.
 
-NEARNESS identifies an **outlier on a locally flat signal**. `measure/local_outlier` flags a sample that leaves the band that its own neighbors draw. `reference/windowed` replaces it with their median. The **sparse outlier** row is the Hampel filter with its magic number removed. The neighborhood draws the band, and nobody chooses it as a multiple of the median absolute deviation.
+NEARNESS identifies an **outlier on a locally flat signal**. `noise_outlier.c` flags a sample that leaves the band that its own neighbors draw. It replaces it with their median. The **sparse outlier** row is the Hampel filter with its magic number removed. The neighborhood draws the band, and nobody chooses it as a multiple of the median absolute deviation.
 
 It sweeps two floors as well. The median can stop as the right answer in two separate ways: impulses that crowd a window, and a signal that varies under them.
 
-`period_background_and_its_null.py` is the stage three reading under the first two: the phase-mean background at the true period against the same background on a shuffle. The part of the reading that clears the null is visible.
+`period_background_and_its_null.c` is the stage three reading under the first two: the phase-mean background at the true period against the same background on a shuffle. The part of the reading that clears the null is visible.
 
 ### What these are and are not
 

@@ -13,7 +13,8 @@
 #     host_examples_built "$HERE"
 #
 # The compiler is CC where the environment names one, else cc. BUILD_ONLY=1 builds the example and runs nothing. A
-# folder keeps the sources that its examples share beside its build script.
+# folder keeps the sources that its examples share beside its build script. HOST_EXAMPLE_ALSO names the shared sources
+# of another folder that it needs, from the top of the tree.
 
 # The path as the shell writes it. A program of Windows can hand over D:/ for /d/, and an object cannot have a colon in
 # its name
@@ -24,9 +25,10 @@ source "$TOP/includes/build_sources.sh"
 # The instruments of the examples, each a folder of includes/compute/instrument with one source of its name
 HOST_EXAMPLE_INSTRUMENTS=(bit_volume clustering corpus_gate crystal_deposit crystal_grid crystal_symmetry
     dimension_count dispersion element_ledger exact_decimal exact_period exact_rational fourier indic_text
-    interlinear_gloss language_family match_rate pcg64 protein_model protein_shape sequence_period shaped_field
-    space_curve spectral_exponent symbol_entropy symbol_web symmetric_eigen text_archive text_corpus text_marks
-    treebank unicode_class unicode_form value_levels word_length word_profile)
+    interlinear_gloss language_family match_rate pcg64 phase_background phase_energy protein_model protein_shape
+    sequence_period shaped_field space_curve spectral_exponent symbol_entropy symbol_web symmetric_eigen text_archive
+    text_corpus text_marks treebank unicode_class unicode_form value_levels word_length word_profile)
+HOST_EXAMPLE_ALSO=()
 
 # The example $2 of the folder $1, built and run with the arguments after its name. The sources that the examples share
 # compile one time for these words, and each example links their objects (shared_objects.sh)
@@ -55,6 +57,9 @@ host_example()
     local sources=("$TOP/examples/0_experimental/exact_zeta/zeta_shuffle.c")
     for one in "$here"/*.c; do
         [ -f "$one" ] && sources+=("$one")
+    done
+    for one in "${HOST_EXAMPLE_ALSO[@]+"${HOST_EXAMPLE_ALSO[@]}"}"; do
+        sources+=("$TOP/$one")
     done
     for one in "${HOST_EXAMPLE_INSTRUMENTS[@]}"; do
         sources+=("$TOP/includes/compute/instrument/$one/$one.c")

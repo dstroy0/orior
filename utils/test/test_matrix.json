@@ -156,6 +156,14 @@
         "examples/0_experimental/necessary_conditions"
       ]
     },
+    "sound": {
+      "desc": "The sound examples, built.",
+      "script": "examples/sound/test/run.sh",
+      "src": [],
+      "tests": [
+        "examples/sound"
+      ]
+    },
     "game_theory": {
       "desc": "The game theory programs, built.",
       "script": "examples/game_theory/test/run.sh",
@@ -806,6 +814,16 @@
       ],
       "tests": [
         "includes/compute/instrument/protein"
+      ]
+    },
+    "phase": {
+      "desc": "The period of a line from the energy of its phases on the host, the two routes of its background, and the share of a noise.",
+      "script": "utils/test/includes/compute/instrument/phase/phase_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/phase_*/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/phase"
       ]
     },
     "climb_machine_paths": {

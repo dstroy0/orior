@@ -180,11 +180,11 @@ PRO-x-002	live	examples/proteins/1_represent/build_protein_view.c
 PRO-x-003	live	examples/proteins/2_partition/derive_family_rules.c
 PRO-x-004	live	examples/proteins/family_rules.h
 PRO-x-005	live	examples/proteins/ramachandran_rules.h
-SND-1-001	live	examples/sound/1_represent/vocalization_scale.py
-SND-3-001	live	examples/sound/3_reference/period_background_and_its_null.py
+SND-1-001	live	examples/sound/1_represent/vocalization_scale.c
+SND-3-001	live	examples/sound/3_reference/period_background_and_its_null.c
 SND-4-001	retired	examples/sound/4_measure/coherent_hum_removed_to_the_bit.py
 SND-4-002	retired	examples/sound/4_measure/impulses_removed_to_the_bit.py
-SND-4-003	live	examples/sound/4_measure/noise_removed_to_the_bit.py
+SND-4-003	live	examples/sound/4_measure/noise_removed_to_the_bit.c
 SND-4-004	retired	examples/sound/4_measure/outliers_removed_without_a_threshold.py
 SND-4-005	retired	examples/sound/4_measure/self_similar_removed_to_the_bit.py
 SRC-1-001	live	examples/source/1_represent/bracket_pairs.py

@@ -1173,7 +1173,7 @@ because no histogram can.**
 Two things follow that this tree had not done. Fourier is linear over the integers and sees
 *periodic* structure, where every arrangement test run here was Walsh, linear over GF(2), which sees
 *dyadic* structure - the two are blind to different things and a comb was invisible to all of it.
-And the audio work in `orior` carries the scale lesson: in `vocalization_scale.py` a
+And the audio work in `orior` carries the scale lesson: in `vocalization_scale.c` a
 representation choice decided an answer and was wrong by four orders of magnitude, because a
 statistic at 8 kHz per sample read inside a single call and never saw how calls were arranged.
 **The controls, and the second one is the important one.** A splitmix64 chain must come out white. A
