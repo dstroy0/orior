@@ -70,8 +70,15 @@ OUT = os.path.join(BUILD, "harness", "out")
 MMGR = os.path.join(ROOT, "deps", "mmgr")
 EMBEDDED_TYPES = os.path.join(ROOT, "deps", "embedded_types")
 MMGR_FLAGS = ["-I", os.path.join(MMGR, "include"), "-I", os.path.join(MMGR, "src"), "-I", os.path.join(EMBEDDED_TYPES, "include"), "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_CARCER_OWNERS=1024u",
-              "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
-              "-include", os.path.join(ROOT, "ui", "cli", "src", "cli_owners.h")]
+              "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u"]
+# the owners of the command line, which tabvla alone has
+CLI_OWNERS = "ui/cli/src/cli_owners.h"
+if os.path.isfile(os.path.join(ROOT, *CLI_OWNERS.split("/"))):
+    MMGR_FLAGS += ["-include", os.path.join(ROOT, *CLI_OWNERS.split("/"))]
+# the includes of this repository and of each dep, from which an include names a header
+INCLUDE_FOLDERS = [top for top in ["includes", *("deps/%s/includes" % dep for dep in sorted(os.listdir(os.path.join(ROOT, "deps"))))]
+                   if os.path.isdir(os.path.join(ROOT, *top.split("/")))]
+MMGR_FLAGS += [word for top in INCLUDE_FOLDERS for word in ("-I", os.path.join(ROOT, *top.split("/")))]
 FRAME_LARGEST = 65536
 FRAME_JOBS = 16
 MIB = 1048576.0
@@ -208,13 +215,13 @@ def cmd_source_tidy(a):
     query. They run in the Linux test image with the words of the build. Their reports go under build/sonarqube, and
     the SonarQube scan imports them."""
     os.makedirs(os.path.join(BUILD, "sonarqube"), exist_ok=True)
-    words = "-std=c11 -I deps/mmgr/include -I deps/mmgr/src -I deps/embedded_types/include -DMMGR_ENABLE_DMA=0 -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1 -DMMGR_CARCER_OWNERS=1024u -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u -include ui/cli/src/cli_owners.h"
+    words = "-std=c11 -I deps/mmgr/include -I deps/mmgr/src -I deps/embedded_types/include -DMMGR_ENABLE_DMA=0 -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1 -DMMGR_CARCER_OWNERS=1024u -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u" + (" -include " + CLI_OWNERS if os.path.isfile(os.path.join(ROOT, *CLI_OWNERS.split("/"))) else "")
     inside = (
         "find %s -name '*.c' -not -path '*/bundle/*' | sort > build/sonarqube/tidy_files.txt"
         " && xargs -a build/sonarqube/tidy_files.txt -P %d -I{} sh -c \"clang-tidy -quiet -checks='%s' {} -- %s 2>/dev/null\" > %s"
         "; cppcheck --quiet --enable=warning,style,performance,portability --std=c11 --language=c --inline-suppr --xml --xml-version=2"
         " -D__clang__=1 -D__GNUC__=13 -DEMBED_WORD_BITS=64 %s --file-list=build/sonarqube/tidy_files.txt --output-file=%s; wc -l < %s"
-    ) % (" ".join(a.folders), FRAME_JOBS, TIDY_CHECKS, words, TIDY_OUT, " ".join(re.findall(r"-I \S+|-D\S+", words) + ["--include=ui/cli/src/cli_owners.h"]), CPPCHECK_OUT, TIDY_OUT)
+    ) % (" ".join(a.folders), FRAME_JOBS, TIDY_CHECKS, words, TIDY_OUT, " ".join(re.findall(r"-I \S+|-D\S+", words) + (["--include=" + CLI_OWNERS] if os.path.isfile(os.path.join(ROOT, *CLI_OWNERS.split("/"))) else [])), CPPCHECK_OUT, TIDY_OUT)
     top = ROOT.replace("\\", "/")
     ran = subprocess.run(["docker", "run", "--rm", "-v", top + ":/usr/src", "-w", "/usr/src", TEST_IMAGE, "sh", "-c", inside], cwd=ROOT, capture_output=True, text=True, errors="replace")
     print((ran.stdout + ran.stderr).strip()[-2000:])
@@ -242,14 +249,14 @@ def cmd_source_analyze(a):
     def findings_of(source):
         how = ["-fsyntax-only", "-ferror-limit=0"] if a.compile_only else ["--analyze", "--analyzer-output", "text", "-Xclang", "-analyzer-checker=" + bound, "-o", os.devnull]
         said = subprocess.run(
-            ["clang", *how, "-std=c11", "-I", ROOT, "-I", os.path.join(ROOT, "build", "unity", "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", source],
+            ["clang", *how, "-std=c11", *harness_unity.WINDOW_WORDS, "-I", ROOT, "-I", os.path.join(ROOT, "build", "unity", "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", source],
             cwd=ROOT,
             capture_output=True,
             text=True,
             errors="replace",
         )
         types = r"warning|error|note" if a.notes else r"warning|error"
-        return [line for line in (said.stdout + said.stderr).splitlines() if re.search(r":\d+:\d+: (%s):" % types, line)]
+        return [line for line in (said.stdout + said.stderr).splitlines() if re.search(r":\d+:\d+: (?:fatal )?(%s):" % types, line)]
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=FRAME_JOBS) as pool:
         written = [line for lines in pool.map(findings_of, sources) for line in lines]
@@ -346,10 +353,10 @@ def cmd_source_tests_syntax(a):
 def frame_lines(source):
     compiler = os.environ.get("CC", "clang")
     said = subprocess.run(
-        [compiler, "--target=x86_64-pc-windows-msvc", "-std=c11", "-O2", "-c", "-o", os.devnull, "-Wframe-larger-than=%d" % FRAME_LARGEST, *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", source],
+        [compiler, "--target=x86_64-pc-windows-msvc", "-std=c11", "-O2", "-c", "-o", os.devnull, "-Wframe-larger-than=%d" % FRAME_LARGEST, *harness_unity.WINDOW_WORDS, *MMGR_FLAGS, "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", source],
         capture_output=True, text=True, errors="replace",
     )
-    return [line for line in (said.stdout + said.stderr).splitlines() if "stack frame size" in line]
+    return [line for line in (said.stdout + said.stderr).splitlines() if ("stack frame size" in line) or ("error:" in line)]
 
 
 def cmd_source_frames(a):
@@ -876,12 +883,12 @@ def byte_loop_plain(text):
     return ""
 
 
-# The catalogs of the messages. The first is that of the code of includes, which each program joins with its own. Each
-# other has the folders of its program. An empty text is a program with no catalog of its own
+# The catalogs of the messages. The first is that of export, which each program joins with its own. Each other has the
+# folders of its program. This repository has no catalog of its own
 MESSAGES_SHARED = "deps/export/includes/text/messages/catalogs"
 # the includes of orior and of each dep
-INCLUDES_TOPS = ("includes", "deps/export/includes", "deps/base/includes", "deps/window/includes", "deps/arto/includes", "deps/tessera/includes")
-MESSAGES_PROGRAMS = (("ui/cli/messages", ("ui/cli", "ui/gui", "ui/query")),)
+INCLUDES_TOPS = ("includes", "deps/export/includes", "deps/base/includes", "deps/tessera/includes", "deps/arto/includes")
+MESSAGES_PROGRAMS = ()
 # The ID of a command_line_message call, or the expression of the id of a MessageCfg. A choice between two IDs has each of
 # its literals read as an ID
 MESSAGE_NAMED = re.compile(r'command_line_message\(\s*"([^"]+)"|MessageCfg\)\{\s*\.id = ([^,]+),', re.S)
