@@ -282,4 +282,27 @@ typedef struct
     EngineError *error;
 } MaxTreeOverlap;
 
+// the cells of the device that the max tree holds between its calls (max_tree_device_resident.cu)
+extern MaxTreeResident g_max_tree_resident;
+
+// 1 where the run times each stage, 0 where it does not, and -1 before the first call reads the setting
+extern int g_max_tree_profile;
+
+// The components of the range, each voxel in it pointed at the root of its component in `parent`. One cooperative
+// launch runs the rounds and decides on the device when they end. `moved` is one word of the device for the mark of a
+// round. 1, or 0 with the error set
+int max_tree_cc(const unsigned char *ranges, unsigned int depth, unsigned int height, unsigned int width,
+                unsigned int *parent, unsigned int *moved, EngineError *error);
+
+// gives back each cell that the max tree holds
+void max_tree_release_resident(MaxTreeResident *resident);
+
+// the cells for `voxels`, and the movable cell for `bodies`: 1, or 0 with the error set
+int max_tree_reserve(embed_word voxels, EngineError *error);
+
+int max_tree_bodies_reserve(embed_word bodies, EngineError *error);
+
+// the time since `mark` added to the stage, and `mark` moved to now, where the run times its stages
+void max_tree_stage(unsigned int stage, unsigned long long *mark);
+
 #endif

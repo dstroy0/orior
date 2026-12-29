@@ -45,22 +45,13 @@ OBJECTS_LIST="$OUT/engine/orior_engine.objects"
 [ -f "$OBJECTS_LIST" ] || { echo "  build failed: the engine wrote no list of objects"; exit 1; }
 ENGINE_OBJECTS=()
 while IFS= read -r object; do
-    # the test includes the source of the device module, and the object of the engine for it stays out
-    case "$object" in
-    "" | *max_tree_device.cu.*) ;;
-    *) ENGINE_OBJECTS+=("$object") ;;
-    esac
+    [ -n "$object" ] && ENGINE_OBJECTS+=("$object")
 done < "$OBJECTS_LIST"
 
 source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 # the device objects of the engine, which the device link of the program takes with its objects
 exact_types_split_devices_read "${OBJECTS_LIST%.objects}.devices" || { echo "  build failed: the engine wrote no list of device objects"; exit 1; }
-for object in "${!EXACT_TYPES_SPLIT_DEVICE_OF[@]}"; do
-    case "$object" in
-    *max_tree_device.cu.*) unset "EXACT_TYPES_SPLIT_DEVICE_OF[$object]" ;;
-    esac
-done
 # the process stage of the platform: main, which calls program_main. The engine holds the rest of the platform
 exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" || exit 1
 PROCESS_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
