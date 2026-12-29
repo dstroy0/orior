@@ -252,7 +252,7 @@ reads changes.
        `climb_machine` and `schedule`. Their errors carry the number of the engine, and the site is a line of the
        source at `execaddr`. orior and render retain their own house style. `container_write`, `container_layout` and
        `sass_assemble` give their reasons by `printf`.
-     - Files past 1000 lines: `exact_counts_frames.c` 2793 and `max_tree_device.cu` 1423. Files past 900 lines:
+     - `max_tree_device.cu` passes 1000 lines, with 1423. Files past 900 lines:
        `max_tree.c` 958 and `code_generator.cu` 938.
    - Documents the tree contradicts.
      - CRC-64 guards `EngineProgramBlock`, the `.oapx` and the `.bapx`; the seal guards the `.kcr`.

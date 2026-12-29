@@ -37,8 +37,8 @@ INGEST=("$TOP/deps/base/includes/formats/dicom"/dicom_*.c "$TOP/deps/base/includ
     "$TOP/deps/export/includes/codecs/inflate"/inflate_*.c "$TOP/deps/export/includes/codecs/zip/zip_crc.c")
 # the static voxels are the noise detector's, in C
 STATIC="$TOP/includes/compute/instrument/noise_detector/noise_detector_static"
-SOURCES=("$HERE/exact_counts_frames.c" "$HERE/exact_counts.c" "$HERE/exact_counts_transfer.c"
-    "$HERE/exact_counts_code.c" "$HERE/exact_counts_arith.c" "$STATIC.c" "$KCR"/kcr_*.c "$TOP/deps/base/includes/codecs/tower/tower_host.c"
+SOURCES=("$HERE"/exact_counts*.c
+    "$STATIC.c" "$KCR"/kcr_*.c "$TOP/deps/base/includes/codecs/tower/tower_host.c"
     "${INGEST[@]}"
     "${EXACT_TYPES_INTEGERS[@]}"
     "${EXACT_TYPES_PLATFORM_PROGRAM[@]}")
@@ -46,7 +46,7 @@ built="$BINARY"
 [ -f "$built.exe" ] && built="$built.exe"
 stale=0
 [ -f "$built" ] || stale=1
-for source in "${SOURCES[@]}" "$HERE/exact_counts.h" "$STATIC.h" "$KCR/kcr_codec.h" "$KCR/kcr_internal.h" \
+for source in "${SOURCES[@]}" "$HERE"/exact_counts*.h "$STATIC.h" "$KCR/kcr_codec.h" "$KCR/kcr_internal.h" \
     "$TOWER/tower.h" "$TOP/deps/base/includes/codecs/tower/tower_lifting.h" "$TOP/deps/base/includes/file_defs/kcr/tower_format.h"; do
     [ "$source" -nt "$built" ] && stale=1
 done
