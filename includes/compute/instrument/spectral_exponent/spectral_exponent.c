@@ -52,8 +52,8 @@ static void spectral_added(SpectralBands *bands, double frequency, double power)
     bands->held[low] += 1u;
 }
 
-// less the slope of the line of least squares through the logarithms of the bands
-static SpectralAnswer spectral_fitted(const SpectralBands *bands, double *exponent)
+// less the slope of the line of least squares through the logarithms of the bands, and how much of them it explains
+static SpectralAnswer spectral_fitted(const SpectralBands *bands, SpectralFit *fit)
 {
     double across[SPECTRAL_BANDS];
     double up[SPECTRAL_BANDS];
@@ -79,12 +79,15 @@ static SpectralAnswer spectral_fitted(const SpectralBands *bands, double *expone
     height /= (double)count;
     double products = 0.0;
     double squares = 0.0;
+    double spread = 0.0;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         products += (across[at] - middle) * (up[at] - height);
         squares += (across[at] - middle) * (across[at] - middle);
+        spread += (up[at] - height) * (up[at] - height);
     }
-    *exponent = -(products / squares);
+    fit->exponent = -(products / squares);
+    fit->quality = (spread > 0.0) ? ((products * products) / (squares * spread)) : 0.0;
     return SPECTRAL_MADE;
 }
 
@@ -111,7 +114,7 @@ static double spectral_power(FourierValue value)
     return (value.real * value.real) + (value.imaginary * value.imaginary);
 }
 
-SpectralAnswer spectral_exponent_line(const double *values, unsigned int count, unsigned int place, double *exponent)
+SpectralAnswer spectral_line_fit(const double *values, unsigned int count, unsigned int place, SpectralFit *fit)
 {
     FourierPlan plan;
     // the cells go back at the end of this call: the temporary tier
@@ -129,11 +132,25 @@ SpectralAnswer spectral_exponent_line(const double *values, unsigned int count, 
         {
             spectral_added(&bands, (double)at, spectral_power(line[at]));
         }
-        answer = spectral_fitted(&bands, exponent);
+        answer = spectral_fitted(&bands, fit);
     }
     fourier_released(&plan);
     platform_cell_released(line, place);
     return answer;
+}
+
+SpectralAnswer spectral_exponent_line(const double *values, unsigned int count, unsigned int place, double *exponent)
+{
+    SpectralFit fit = {0};
+    const SpectralAnswer answer = spectral_line_fit(values, count, place, &fit);
+    *exponent = (answer == SPECTRAL_MADE) ? fit.exponent : *exponent;
+    return answer;
+}
+
+// the frequency of a place on one side of a transform. The upper half of a side has the frequencies below zero
+static double spectral_frequency(unsigned int at, unsigned int side)
+{
+    return (at >= ((side + 1u) / 2u)) ? ((double)at - (double)side) : (double)at;
 }
 
 // the distance of a value of the transform from the center of frequency
@@ -142,9 +159,7 @@ static double spectral_radius(unsigned int at, unsigned int side, unsigned int d
     double squares = 0.0;
     for (unsigned int axis = 0u; axis < dims; axis += 1u)
     {
-        const double here = (double)(at % side);
-        // the upper half of an axis has the frequencies below zero
-        const double frequency = ((at % side) >= ((side + 1u) / 2u)) ? (here - (double)side) : here;
+        const double frequency = spectral_frequency(at % side, side);
         squares += frequency * frequency;
         at /= side;
     }
@@ -155,6 +170,7 @@ SpectralAnswer spectral_exponent_set(const double *values, unsigned int side, un
                                      double *exponent)
 {
     FourierPlan plan;
+    SpectralFit fit = {0};
     unsigned int count = 1u;
     for (unsigned int axis = 0u; axis < dims; axis += 1u)
     {
@@ -175,9 +191,46 @@ SpectralAnswer spectral_exponent_set(const double *values, unsigned int side, un
         {
             spectral_added(&bands, spectral_radius(at, side, dims), spectral_power(line[at]));
         }
-        answer = spectral_fitted(&bands, exponent);
+        answer = spectral_fitted(&bands, &fit);
+        *exponent = (answer == SPECTRAL_MADE) ? fit.exponent : *exponent;
     }
     fourier_released(&plan);
     platform_cell_released(line, place);
+    return answer;
+}
+
+SpectralAnswer spectral_exponent_plane(const double *values, unsigned int rows, unsigned int columns,
+                                       unsigned int place, double *exponent)
+{
+    FourierPlan down;
+    FourierPlan across;
+    SpectralFit fit = {0};
+    const unsigned int count = rows * columns;
+    // the cells go back at the end of this call: the temporary tier
+    FourierValue *const plane = (FourierValue *)platform_cell_cleared(
+        (unsigned long long)count + 1ULL, EMBED_SIZEOF(FourierValue), place, PLATFORM_TIER_TEMPORARY);
+    const int down_ok = fourier_planned(rows, place, &down);
+    const int across_ok = fourier_planned(columns, place, &across);
+    const int ok = down_ok && across_ok && (plane != EMBED_NULL);
+    SpectralAnswer answer = ok ? SPECTRAL_NONE : SPECTRAL_NO_ROOM;
+    if (ok && ((double)rows > (2.0 * SPECTRAL_LOW)) && ((double)columns > (2.0 * SPECTRAL_LOW)) &&
+        spectral_centered(values, count, plane))
+    {
+        SpectralBands bands;
+        fourier_plane(&down, &across, plane, 0);
+        // the furthest value is the corner, half of each side from the center
+        spectral_bounds(arith_hypot((double)(rows / 2u), (double)(columns / 2u)), &bands);
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            const double low = spectral_frequency(at / columns, rows);
+            const double wide = spectral_frequency(at % columns, columns);
+            spectral_added(&bands, arith_root((low * low) + (wide * wide)), spectral_power(plane[at]));
+        }
+        answer = spectral_fitted(&bands, &fit);
+        *exponent = (answer == SPECTRAL_MADE) ? fit.exponent : *exponent;
+    }
+    fourier_released(&across);
+    fourier_released(&down);
+    platform_cell_released(plane, place);
     return answer;
 }

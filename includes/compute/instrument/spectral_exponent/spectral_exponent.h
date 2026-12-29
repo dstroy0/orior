@@ -23,12 +23,29 @@ typedef enum
     SPECTRAL_MADE = 1
 } SpectralAnswer;
 
-// the exponent of a line of `count` values, as a positive number where the power falls
+// The slope of the bands, as a positive number where the power falls. The quality is the part of their spread that the
+// line through them explains, from 0 to 1
+typedef struct
+{
+    double exponent;
+    double quality;
+} SpectralFit;
+
+// the fit of a line of `count` values
+SpectralAnswer spectral_line_fit(const double *values, unsigned int count, unsigned int place, SpectralFit *fit);
+
+// the exponent of that fit alone
 SpectralAnswer spectral_exponent_line(const double *values, unsigned int count, unsigned int place, double *exponent);
 
 // the exponent of a set with `dims` equal sides of `side` values, against the distance from the center of frequency
 SpectralAnswer spectral_exponent_set(const double *values, unsigned int side, unsigned int dims, unsigned int place,
                                      double *exponent);
+
+// The exponent of a plane of `rows` by `columns` values, row after row, against the distance from the center of
+// frequency. A line through a plane has the width of its rows as a period, and its slope is thus not that of the
+// plane
+SpectralAnswer spectral_exponent_plane(const double *values, unsigned int rows, unsigned int columns,
+                                       unsigned int place, double *exponent);
 
 EMBED_END_DECLS
 #endif

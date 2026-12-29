@@ -212,3 +212,15 @@ void fourier_set(const FourierPlan *plan, FourierValue *values, unsigned int dim
         step = wide;
     }
 }
+
+void fourier_plane(const FourierPlan *down, const FourierPlan *across, FourierValue *values, int inverse)
+{
+    for (unsigned long long row = 0ULL; row < down->count; row += 1ULL)
+    {
+        fourier_line(across, &values[row * across->count], inverse);
+    }
+    for (unsigned long long column = 0ULL; column < across->count; column += 1ULL)
+    {
+        fourier_axis(down, &values[column], across->count, inverse);
+    }
+}

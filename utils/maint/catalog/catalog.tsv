@@ -23,11 +23,12 @@ ANY-4-011	live	examples/any_corpus/4_measure/symbol_ratios.py
 ANY-5-001	live	examples/any_corpus/5_sift/selection_rules.c
 ANY-5-002	live	examples/any_corpus/5_sift/survivor_regimes.c
 ART-1-001	live	examples/art/1_represent/picture_true_size.py
-ART-2-001	live	examples/art/2_partition/morton_squash.py
-ART-4-001	live	examples/art/4_measure/a_picture_returns_its_width.py
-ART-4-002	live	examples/art/4_measure/picture_width_agreement.py
-ART-4-003	live	examples/art/4_measure/regeneration_limit.py
-ART-4-004	live	examples/art/4_measure/scale_ladder.py
+ART-1-002	live	examples/art/1_represent/picture_to_corpus.c
+ART-2-001	live	examples/art/2_partition/morton_squash.c
+ART-4-001	live	examples/art/4_measure/a_picture_returns_its_width.c
+ART-4-002	live	examples/art/4_measure/picture_width_agreement.c
+ART-4-003	live	examples/art/4_measure/regeneration_limit.c
+ART-4-004	live	examples/art/4_measure/scale_ladder.c
 ART-4-005	live	examples/art/4_measure/fixed_pattern_removed_to_the_bit.c
 ART-4-006	live	examples/art/4_measure/noise_across_formats_and_qualities.c
 ART-4-007	live	examples/art/4_measure/classify_reject_recover.c

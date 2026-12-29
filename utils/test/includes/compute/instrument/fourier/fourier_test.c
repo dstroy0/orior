@@ -118,6 +118,54 @@ static void test_transform(void)
     test_check(!fourier_planned(0u, TEST_PLACE, &plan), "a line of no values has no plan");
 }
 
+// A plane of 6 rows and 10 columns against the sum that defines each value of its transform, and the way back
+static void test_plane(void)
+{
+    FourierPlan down;
+    FourierPlan across;
+    FourierValue given[60];
+    FourierValue plane[60];
+    double most = 0.0;
+    double back = 0.0;
+    const double turn = -2.0 * 3.14159265358979323846;
+    const int planned = fourier_planned(6u, TEST_PLACE, &down) && fourier_planned(10u, TEST_PLACE, &across);
+    for (unsigned int at = 0u; at < 60u; at += 1u)
+    {
+        given[at] = (FourierValue){.real = (double)((at * at) % 17u), .imaginary = (double)((at * 5u) % 7u)};
+        plane[at] = given[at];
+    }
+    if (planned)
+    {
+        fourier_plane(&down, &across, plane, 0);
+    }
+    for (unsigned int out = 0u; out < 60u; out += 1u)
+    {
+        FourierValue sum = {0.0, 0.0};
+        for (unsigned int at = 0u; at < 60u; at += 1u)
+        {
+            const double part =
+                ((double)((out / 10u) * (at / 10u)) / 6.0) + ((double)((out % 10u) * (at % 10u)) / 10.0);
+            const double real = arith_cos(turn * part);
+            const double imaginary = arith_sin(turn * part);
+            sum.real += (given[at].real * real) - (given[at].imaginary * imaginary);
+            sum.imaginary += (given[at].real * imaginary) + (given[at].imaginary * real);
+        }
+        most = arith_max(most, arith_hypot(sum.real - plane[out].real, sum.imaginary - plane[out].imaginary));
+    }
+    test_check(planned && (most < 1e-11), "a plane with two different sides against its sum");
+    if (planned)
+    {
+        fourier_plane(&down, &across, plane, 1);
+    }
+    for (unsigned int at = 0u; at < 60u; at += 1u)
+    {
+        back = arith_max(back, arith_hypot(given[at].real - plane[at].real, given[at].imaginary - plane[at].imaginary));
+    }
+    test_check(planned && (back < 1e-13), "the same plane, there and back");
+    fourier_released(&across);
+    fourier_released(&down);
+}
+
 static void test_curves(void)
 {
     static const unsigned int first[] = {0u, 4u, 1u, 5u, 8u, 12u, 9u, 13u};
@@ -254,6 +302,7 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     test_transform();
+    test_plane();
     test_curves();
     test_field();
     test_dimensions();

@@ -46,5 +46,9 @@ void fourier_line(const FourierPlan *plan, FourierValue *values, int inverse);
 // the same along each of the `dims` axes of a set whose every side is the length of the plan
 void fourier_set(const FourierPlan *plan, FourierValue *values, unsigned int dims, int inverse);
 
+// The same along both sides of a plane, row after row. A row has the length of `across`, and a column has that of
+// `down`
+void fourier_plane(const FourierPlan *down, const FourierPlan *across, FourierValue *values, int inverse);
+
 EMBED_END_DECLS
 #endif

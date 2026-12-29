@@ -6,20 +6,27 @@
 | stage         | script                                  | what it answers                                                                           |
 | ------------- | --------------------------------------- | ----------------------------------------------------------------------------------------- |
 | `1_represent` | `picture_true_size.py`                  | the true dimensions of the stored pictures                                                |
-| `2_partition` | `morton_squash.py`                      | carrying a plane through one dimension by interleaving its coordinates                    |
-| `4_measure`   | `a_picture_returns_its_width.py`        | an image read as a sequence, told nothing, returning its own width                        |
-| `4_measure`   | `picture_width_agreement.py`            | whether the two instruments agree on one picture                                          |
-| `4_measure`   | `regeneration_limit.py`                 | how much of a set a summary can put back                                                  |
-| `4_measure`   | `scale_ladder.py`                       | separating what was made from how it was recorded, across scales                          |
+| `1_represent` | `picture_to_corpus.c`                   | a picture as a corpus with one byte of gray for each pixel                                |
+| `2_partition` | `morton_squash.c`                       | carrying a plane through one dimension by interleaving its coordinates                    |
+| `4_measure`   | `a_picture_returns_its_width.c`         | an image read as a sequence, told nothing, returning its own width                        |
+| `4_measure`   | `picture_width_agreement.c`             | whether the two instruments agree on one picture                                          |
+| `4_measure`   | `regeneration_limit.c`                  | how much of a set a summary can put back                                                  |
+| `4_measure`   | `scale_ladder.c`                        | separating what was made from how it was recorded, across scales                          |
 | `4_measure`   | `fixed_pattern_removed_to_the_bit.c`    | fixed-pattern video noise removed to the bit                                              |
 | `4_measure`   | `noise_across_formats_and_qualities.c`  | the same removal verified across image formats and types of noise                             |
 | `4_measure`   | `classify_reject_recover.c`             | classify the noise on a stack, reject it, return the clean subject with exact uncertainty |
 
 Stages three, five and six are not present for this subject.
 
+## The seven paintings
+
+`python utils/test/harness.py corpora fetch paintings` gives the pictures, from Wikimedia Commons. Then `examples/art/build_art.sh picture_to_corpus build/corpora/art_starry.jpg build/corpora/art_starry.sym` makes the corpus of one of them. Without a corpus, a script leaves that picture out.
+
+The exponents say which files are those of the workbook. Starry Night and Vermeer have its values to 0.01, and Hokusai and Seurat to 0.04. Turner, Whistler and Mondrian are other photographs or other paintings, and their values differ.
+
 ## A picture is the case the construction was written for
 
-A picture is a domain whose alphabet is a range of values, and whose arrangement has two dimensions. The engine reads it. Read row by row, the second dimension survives as a periodicity. A pixel and the pixel below it lie one width apart in the sequence. `a_picture_returns_its_width.py` recovers that width from nothing. The other stage-four scripts read the same picture through the rest of the construction.
+A picture is a domain whose alphabet is a range of values, and whose arrangement has two dimensions. The engine reads it. Read row by row, the second dimension survives as a periodicity. A pixel and the pixel below it lie one width apart in the sequence. `a_picture_returns_its_width.c` recovers that width from nothing. The other stage-four scripts read the same picture through the rest of the construction.
 
 ## Fixed-pattern noise
 
