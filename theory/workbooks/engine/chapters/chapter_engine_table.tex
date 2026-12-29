@@ -1719,7 +1719,7 @@ From the build plan (\hyperref[chap:build-plan]{build\_\allowbreak{}plan.md}):
 
 \begin{itemize}
 \item It sat in the engine, which was not clear of domain code while \texttt{representation/\allowbreak{}game/\allowbreak{}chess.\allowbreak{}py} sat under it.
-\item It left the tree in commit cf977d17d. 73 scripts in \texttt{examples/\allowbreak{}}, \texttt{evidence/\allowbreak{}proofs/\allowbreak{}} and \texttt{utils/\allowbreak{}maint/\allowbreak{}} still import it, and \texttt{src/\allowbreak{}python} does not exist (open).
+\item It is not in the tree, and no script imports it. The C modules in \texttt{includes/\allowbreak{}compute/\allowbreak{}instrument/\allowbreak{}} do its work.
 \end{itemize}
 \item (i) \texttt{src/\allowbreak{}cu/\allowbreak{}CMake\allowbreak{}Lists.\allowbreak{}txt} set \texttt{ORIOR\_\allowbreak{}ROOT} to \texttt{src/\allowbreak{}}, one level short of the root of the repository.
 
