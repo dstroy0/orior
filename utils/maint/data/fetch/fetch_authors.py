@@ -6,9 +6,9 @@
 #
 #   Usage:  python maint/data/fetch/fetch_authors.py
 #
-# Nothing stored here has two works by one writer. Every English text in the corpus is one book by one
-# person. A comparison between two of them is a comparison between two writers as much as anything
-# else, and a language reading taken across them carries whoever wrote them inside it.
+# Each other English text of the corpus is one book by one person. A comparison between two of them is a
+# comparison between two writers as much as anything else, and a language reading taken across them carries
+# whoever wrote them inside it.
 #
 # That matters because it would explain a result already recorded. One language read from two places sits
 # 0.0867 apart and two languages read from one place sit 0.0936 apart, a margin of seven percent, and part
@@ -21,24 +21,16 @@
 # reading that cannot separate writers is not reading everything a text holds.
 
 import io
-import json
 import os
 import re
 import sys
 import time
-import urllib.parse
-import urllib.request
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-# Walks up to the repository instead of counting directories to it. Counting is what broke
-# every path in this tree the last time anything moved.
-while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
-    ROOT = os.path.dirname(ROOT)
-CORPORA = os.path.join(ROOT, "build", "corpora")
-AGENT = {"User-Agent": "orior-research/1.0 (linguistic invariance study)"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gutenberg_catalog import CORPORA, folded, search, text_of  # noqa: E402
 
-CATALOG = "https://gutendex.com/books"
-LEAST = 150000
+# author_test.c reads 300000 characters of each work, past the notes that its gate takes out
+LEAST = 330000
 PER_AUTHOR = 5
 PAUSE = 0.4
 
@@ -56,20 +48,9 @@ WRITERS = (
 )
 
 
-def get(url, timeout=120):
-    request = urllib.request.Request(url, headers=AGENT)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
-
-
-def strip_wrapper(text):
-    start = re.search(r"\*\*\*\s*START OF TH[EI]S? PROJECT GUTENBERG[^\*]*\*\*\*", text)
-    if start:
-        text = text[start.end():]
-    stop = re.search(r"\*\*\*\s*END OF TH[EI]S? PROJECT GUTENBERG[^\*]*\*\*\*", text)
-    if stop:
-        text = text[:stop.start()]
-    return text
+def named(title):
+    """The words of a title up to its first stop. Two editions of a book have the same ones."""
+    return tuple(re.findall(r"\w+", re.split(r"[;:,]", folded(title))[0]))
 
 
 def main():
@@ -79,49 +60,37 @@ def main():
 
     landed = 0
     for short, full in WRITERS:
-        query = urllib.parse.urlencode({"search": full, "languages": "en",
-                                        "mime_type": "text/plain", "sort": "popular"})
-        try:
-            payload = json.loads(get("%s?%s" % (CATALOG, query)).decode("utf-8"))
-        except Exception as trouble:
-            out.write("  %-12s search failed: %s\n" % (short, str(trouble)[:50]))
-            continue
-
         retained = 0
-        for entry in payload.get("results", []):
+        works = set()
+        for book in search(full, "en"):
             if retained >= PER_AUTHOR:
                 break
-            # The search matches a name anywhere. An entry about a writer is not one by them
-            authors = entry.get("authors", [])
-            if not authors or (full.split(",")[0].lower() not in authors[0].get("name", "").lower()):
+            # The search reads every name of a book. Only the first one is its author here
+            if not folded(book.author).startswith(folded(full)):
                 continue
-            number = entry.get("id")
-            target = os.path.join(CORPORA, "author_%s_%d.txt" % (short, number))
+            # Two copies of one book are one work
+            if named(book.title) in works:
+                continue
+            target = os.path.join(CORPORA, "author_%s_%d.txt" % (short, book.number))
             if os.path.isfile(target):
+                works.add(named(book.title))
                 retained += 1
                 landed += 1
                 continue
-
-            link = None
-            for type, address in entry.get("formats", {}).items():
-                if type.startswith("text/plain") and not address.endswith(".zip"):
-                    link = address
-                    break
-            if not link:
-                continue
             try:
-                text = strip_wrapper(get(link).decode("utf-8", errors="replace"))
+                text = text_of(book)
                 time.sleep(PAUSE)
-            except Exception:
+            except OSError as trouble:
+                out.write("  %d failed: %s\n" % (book.number, str(trouble)[:50]))
                 continue
-            if len(text) < LEAST:
+            if (text is None) or (len(text) < LEAST):
                 continue
 
             with open(target, "w", encoding="utf-8", newline="") as handle:
                 handle.write(text)
-            out.write("  %-12s %-46s %d\n"
-                      % (short, (entry.get("title") or "").replace("\n", " ")[:46], len(text)))
+            out.write("  %-12s %-46s %d\n" % (short, book.title[:46], len(text)))
             out.flush()
+            works.add(named(book.title))
             retained += 1
             landed += 1
 

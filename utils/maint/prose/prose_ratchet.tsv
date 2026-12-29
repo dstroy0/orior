@@ -470,11 +470,11 @@ utils/maint/data/fetch/fetch_cod_doped.py	42
 utils/maint/data/fetch/fetch_ctc.py	18
 utils/maint/data/fetch/fetch_dravidian.py	13
 utils/maint/data/fetch/fetch_dta.py	15
-utils/maint/data/fetch/fetch_french_cookery.py	9
+utils/maint/data/fetch/fetch_french_cookery.py	3
 utils/maint/data/fetch/fetch_ipa.py	17
 utils/maint/data/fetch/fetch_language_corpora.py	14
 utils/maint/data/fetch/fetch_machine_prose.py	37
-utils/maint/data/fetch/fetch_many_languages.py	16
+utils/maint/data/fetch/fetch_many_languages.py	15
 utils/maint/data/fetch/fetch_modern_corpora.py	13
 utils/maint/data/fetch/fetch_nist_ground_states.py	6
 utils/maint/data/fetch/fetch_onomatopoeia.py	7
@@ -494,7 +494,6 @@ utils/maint/data/fetch/german_archives_probe.py	5
 utils/maint/data/fetch/infrasound_domain.py	8
 utils/maint/data/fetch/parallel_probe.py	8
 utils/maint/data/fetch/philologic_probe.py	6
-utils/maint/data/fetch/recipe_dates.py	11
 utils/maint/data/fetch/vocalization_domain.py	15
 utils/maint/data/fetch/wals_fetch.py	12
 utils/maint/data/fetch/wiki_probe.py	9

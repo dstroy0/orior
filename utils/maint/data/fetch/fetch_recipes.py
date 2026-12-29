@@ -25,44 +25,18 @@
 # property of one era's writing.
 
 import io
-import json
 import os
-import re
 import sys
 import time
-import urllib.parse
-import urllib.request
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-# Walks up to the repository instead of counting directories to it. Counting is what broke
-# every path in this tree the last time anything moved.
-while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
-    ROOT = os.path.dirname(ROOT)
-CORPORA = os.path.join(ROOT, "build", "corpora")
-AGENT = {"User-Agent": "orior-research/1.0 (linguistic invariance study)"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gutenberg_catalog import CORPORA, search, text_of  # noqa: E402
 
-CATALOG = "https://gutendex.com/books"
 LEAST = 90000
 WANTED = 14
 PAUSE = 0.4
 
 SEARCHES = ("cookery", "cook book", "recipes", "household management", "confectionery")
-
-
-def get(url, timeout=120):
-    request = urllib.request.Request(url, headers=AGENT)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
-
-
-def strip_wrapper(text):
-    start = re.search(r"\*\*\*\s*START OF TH[EI]S? PROJECT GUTENBERG[^\*]*\*\*\*", text)
-    if start:
-        text = text[start.end():]
-    stop = re.search(r"\*\*\*\s*END OF TH[EI]S? PROJECT GUTENBERG[^\*]*\*\*\*", text)
-    if stop:
-        text = text[:stop.start()]
-    return text
 
 
 def main():
@@ -73,49 +47,28 @@ def main():
     seen = set()
     landed = 0
     for term in SEARCHES:
-        if landed >= WANTED:
-            break
-        query = urllib.parse.urlencode({"search": term, "languages": "en",
-                                        "mime_type": "text/plain"})
-        try:
-            payload = json.loads(get("%s?%s" % (CATALOG, query)).decode("utf-8"))
-        except Exception as trouble:
-            out.write("  search for %s failed: %s\n" % (term, str(trouble)[:50]))
-            continue
-
-        for entry in payload.get("results", []):
+        for book in search(term, "en"):
             if landed >= WANTED:
                 break
-            number = entry.get("id")
-            if number in seen:
+            if book.number in seen:
                 continue
-            seen.add(number)
-            target = os.path.join(CORPORA, "recipe_%d.txt" % number)
+            seen.add(book.number)
+            target = os.path.join(CORPORA, "recipe_%d.txt" % book.number)
             if os.path.isfile(target):
                 landed += 1
                 continue
-
-            link = None
-            for type, address in entry.get("formats", {}).items():
-                if type.startswith("text/plain") and not address.endswith(".zip"):
-                    link = address
-                    break
-            if not link:
-                continue
             try:
-                text = strip_wrapper(get(link).decode("utf-8", errors="replace"))
+                text = text_of(book)
                 time.sleep(PAUSE)
-            except Exception:
+            except OSError as trouble:
+                out.write("  %d failed: %s\n" % (book.number, str(trouble)[:50]))
                 continue
-            if len(text) < LEAST:
+            if (text is None) or (len(text) < LEAST):
                 continue
 
             with open(target, "w", encoding="utf-8", newline="") as handle:
                 handle.write(text)
-            authors = entry.get("authors", [])
-            born = authors[0].get("birth_year") if authors else None
-            out.write("  %-38s %-8d %s\n"
-                      % (entry.get("title", "")[:38], len(text), born if born else "unknown"))
+            out.write("  %-38s %-8d %s\n" % (book.title[:38], len(text), book.born if book.born else "unknown"))
             out.flush()
             landed += 1
 

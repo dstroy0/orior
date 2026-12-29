@@ -23,25 +23,17 @@
 
 import concurrent.futures
 import io
-import json
 import os
-import re
 import sys
-import urllib.parse
-import urllib.request
+import time
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
-# Walks up to the repository instead of counting directories to it. Counting is what broke
-# every path in this tree the last time anything moved.
-while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "src", "cu", "engine")):
-    ROOT = os.path.dirname(ROOT)
-CORPORA = os.path.join(ROOT, "build", "corpora")
-AGENT = {"User-Agent": "orior-research/1.0"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gutenberg_catalog import CORPORA, books, search, text_of  # noqa: E402
 
-CATALOG = "https://gutendex.com/books"
 WANTED_PER_LANGUAGE = 4
 LEAST = 80000
-WORKERS = 8
+WORKERS = 4
+PAUSE = 0.4
 
 LANGUAGES = (
     ("ru", "russian"), ("pl", "polish"), ("cs", "czech"), ("hu", "hungarian"),
@@ -59,56 +51,24 @@ LANGUAGES = (
 )
 
 
-def get(url, timeout=120):
-    request = urllib.request.Request(url, headers=AGENT)
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read()
-
-
-def listing(code):
-    """Books the catalog itself files under one language, newest listing first."""
-    query = urllib.parse.urlencode({"languages": code, "mime_type": "text/plain"})
-    try:
-        payload = json.loads(get("%s?%s" % (CATALOG, query)).decode("utf-8"))
-    except Exception:
-        return []
-    found = []
-    for entry in payload.get("results", []):
-        for type, link in entry.get("formats", {}).items():
-            if type.startswith("text/plain") and not link.endswith(".zip"):
-                found.append((entry.get("id"), link))
-                break
-    return found
-
-
-def strip_wrapper(text):
-    """Drop the catalog's own header and footer so only the work is measured."""
-    start = re.search(r"\*\*\*\s*START OF TH[EI]S? PROJECT GUTENBERG[^\*]*\*\*\*", text)
-    if start:
-        text = text[start.end():]
-    stop = re.search(r"\*\*\*\s*END OF TH[EI]S? PROJECT GUTENBERG[^\*]*\*\*\*", text)
-    if stop:
-        text = text[:stop.start()]
-    return text
-
-
 def gather(code, name):
     """Store up to the wanted count for one language, skipping anything too short to measure."""
     retained = 0
     notes = []
-    for number, link in listing(code):
+    for book in search("", code):
         if retained >= WANTED_PER_LANGUAGE:
             break
-        target = os.path.join(CORPORA, "lang_%s_%s.txt" % (name, number))
+        target = os.path.join(CORPORA, "lang_%s_%d.txt" % (name, book.number))
         if os.path.isfile(target):
             retained += 1
             continue
         try:
-            text = strip_wrapper(get(link).decode("utf-8", errors="replace"))
-        except Exception as trouble:
-            notes.append("%s failed: %s" % (number, trouble))
+            text = text_of(book)
+            time.sleep(PAUSE)
+        except OSError as trouble:
+            notes.append("%d failed: %s" % (book.number, trouble))
             continue
-        if len(text) < LEAST:
+        if (text is None) or (len(text) < LEAST):
             continue
         with open(target, "w", encoding="utf-8", newline="") as handle:
             handle.write(text)
@@ -120,6 +80,8 @@ def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     os.makedirs(CORPORA, exist_ok=True)
 
+    # The workers share the catalog, and it is there before they start
+    books()
     landed = {}
     with concurrent.futures.ThreadPoolExecutor(max_workers=WORKERS) as pool:
         running = [pool.submit(gather, code, name) for code, name in LANGUAGES]
