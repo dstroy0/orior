@@ -1555,48 +1555,7 @@ The module is the exact qubit states in C at \texttt{examples/\allowbreak{}qasm/
 
 \subsection{\texorpdfstring{A18. The ask (M24): \texttt{query\_\allowbreak{}put}, \texttt{gate\_\allowbreak{}descent}, \texttt{hadamard\_\allowbreak{}order}, \texttt{interface\_\allowbreak{}sass\_\allowbreak{}probe}}{A18. The ask (M24): query\_put, gate\_descent, hadamard\_order, interface\_sass\_probe}}
 
-The algebra of each step and the run behind it are P1 to P8 of \href{https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/query_protocol_table.md}{query\_\allowbreak{}protocol\_\allowbreak{}table.md}. The code:
-
-\begin{itemize}
-\item \texttt{query\_\allowbreak{}put} and \texttt{query\_\allowbreak{}interface\_\allowbreak{}walk} are in \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}query/\allowbreak{}} of LStar
-\item \texttt{hadamard\_\allowbreak{}order} and \texttt{hadamard\_\allowbreak{}links\_\allowbreak{}read} are in \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}order/\allowbreak{}} of LStar
-\item \texttt{gate\_\allowbreak{}descent.\allowbreak{}c} is in \texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}protocol/\allowbreak{}} of LStar
-\item \texttt{interface\_\allowbreak{}sass\_\allowbreak{}probe} is in \texttt{src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}scaffolding/\allowbreak{}} of LStar
-\end{itemize}
-
-What we know for certain:
-
-\begin{itemize}
-\item \textbf{The ask holds on the host and in the cell} (\textbf{proved}, Q1). \texttt{query\_\allowbreak{}put}:
-
-\begin{itemize}
-\item finds that memory the test owns retains its word (\texttt{QUERY\_\allowbreak{}RETAINS}), and leaves it as it was;
-\item reads a written word as that word and no other;
-\item reads a word that nothing writes as no advance, and reads a bound with no clock as past the bound.
-\item \texttt{query\_\allowbreak{}interface\_\allowbreak{}walk} retains an ending as the answer of the address that caused it.
-\end{itemize}
-\item \textbf{The gate is a conjunction} (\textbf{proved}, Q4). The survivors of the descent equal every candidate asked every case. Both equal what \texttt{chain\_\allowbreak{}build} retains with its sweep:
-
-\begin{itemize}
-\item add 1,202 of 1,227, take 1,047 of 1,083, up 411 of 698;
-\item down 408 of 559, same 0 of 8, 0 lost.
-\end{itemize}
-\item \textbf{The order and its solve} (\textbf{proved}, Q5). \texttt{4·Sᵀ − 2·J} times \texttt{S} is \texttt{(n + 1)} times the identity, entry by entry.
-
-\begin{itemize}
-\item Every ask covers \texttt{(n + 1)/\allowbreak{}2} links, and any two share \texttt{(n + 1)/\allowbreak{}4}.
-\item Integer link costs solve back exactly at 1 to 8 passes.
-\item Against one ask a link, the gain is √(n + 1)/2 (\textbf{measured} 1.09, 2.07 and 8.16 at 3, 15 and 255 links).
-\end{itemize}
-\item \textbf{Contention} (\textbf{measured}, Q7): found on 3.0\% with none, 83.6\% with up to 80 a pair and 100\% with up to 200, over 15 links and 45 sweep asks.
-\item \textbf{One ask, many answers} (\textbf{measured}, Q15). One bit a check takes the fewest asks on every relation.
-
-\begin{itemize}
-\item Past a share of (3 − √5)/2 that fail, one check at a time costs no more than any scheme that asks a set as one bit.
-\item Cited from knowledge: P. Ungar, “The cutoff point for group testing”, Comm. Pure Appl. Math. 13 (1960) 49–54.
-\end{itemize}
-\item \textbf{A form asked of the part} (\textbf{proved}, Q16). On sm\_\allowbreak{}86, 8 of the 2927 forms in \texttt{loop\_\allowbreak{}back\_\allowbreak{}if}'s place answer every count, every one a \texttt{BRA}, and \texttt{sass\_\allowbreak{}loop\_\allowbreak{}walk} agrees with all 8. The next above the least costs 0.0525 ns a turn more against a spread of 0.9260 (\textbf{measured}): no form is cheaper, and \texttt{sass.\allowbreak{}krs} retains its \texttt{BRA}.
-\end{itemize}
+The ask, its gate and its order are in \href{https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/ruleset_asked.md}{ruleset\_\allowbreak{}asked.md} of LStar.
 
 \section{\texorpdfstring{The scale audit: every number in the machine that fixes a scale}{The scale audit: every number in the machine that fixes a scale}}
 
@@ -2096,51 +2055,7 @@ When we wrote this, the runs of the speed, table and tower tests had not ended. 
 \item The proof is the same program on every target, equal to the host word for word.
 \item The record tests hold the compiled path to the host and the interpreter in the same way (item 9).
 \end{itemize}
-\item \textbf{(d) L from the target.} The engine helps a target find its own ruleset, and the questions of the target are then coherent.
-\item \textbf{(e) Unknown L.} Where we do not know ruleset L, we ask more and more basic questions, fully unbound.
-
-\begin{itemize}
-\item We now build a small instance: the emitter holds no constant for the \texttt{.\allowbreak{}version} or \texttt{.\allowbreak{}target} of PTX.
-\item It compiles an empty kernel with NVRTC and reads back the header. It gets the part of L that it does not know from the toolchain.
-\item Either the registers of a target and their operators, its opcode or assembly, or a partial description of what we think the hardware is.
-\item Given a simple set of math, a check of the answers shows at once how the target works.
-\item We can ask about illegal operations: what crashes the process. Some systems stop a process that does an operation that their system holds absurd.
-\item \textbf{Three ways into L, a reading.} The first statement names three ways in: registers with their operators, the opcode list or assembly, or a partial description of the hardware.
-
-\begin{itemize}
-\item PTX gives the emitter registers, operators and assembly. The question it still asks is the NVRTC header probe above. Status: not built.
-\end{itemize}
-\item \textbf{The membership query, a reading.} The second statement is a membership query: a small sum on the own hardware of the target returns its rule. Take q = x / 0 on integers.
-
-\begin{itemize}
-\item x86 raises \#DE, which Linux gives as SIGFPE, and INT\_\allowbreak{}MIN / −1 raises it too.
-\item The SDIV and UDIV of AArch64 return 0.
-\item The M extension of RISC-V returns all ones for the quotient and x for the remainder.
-\item The div of PTX leaves the value unspecified.
-\item One question separates the three rulesets whose manuals define the answer.
-\item The manual of PTX leaves it undefined, and the emitter treats undefined as refused.
-\item The value that a given GPU returns can equal one of the other three. Thus an observed value cannot pick PTX out.
-\item Cited from knowledge, with the sources unread: the Intel SDM, the Arm ARM, the division table of the RISC-V unprivileged specification, and the PTX ISA.
-\item The record machine refuses a zero divisor (\texttt{cycle\_\allowbreak{}record\_\allowbreak{}internal.\allowbreak{}h} and \texttt{cycle.\allowbreak{}c}).
-\item The own test of the emitter for a zero divisor before each \texttt{div.\allowbreak{}u32} and \texttt{div.\allowbreak{}u64} is not built.
-\item Measured (11(f) 3): 7 / 0 faults on x86 and answers 0 on AArch64, the signed division SDIV. We did not measure RISC-V.
-\end{itemize}
-\item \textbf{Illegal operations, a reading.} The third quote is the negative half of L: the operations that the target refuses, as it kills the process that asks.
-
-\begin{itemize}
-\item The record machine holds its own half already, since a refused lane is a question that L does not answer.
-\item We must ask the half of the target from a process that can die.
-\item A crash is an answer, and the signal or exit status names the broken rule. A tessera job has the same structure.
-\item On CUDA, an illegal address leaves the context unusable. Thus the unit of a probe must be a process.
-\item SIGILL on an instruction that the part does not have is how an unknown CPU reports its extension sets.
-\item Cited from knowledge, with the sources unread.
-\end{itemize}
-\item \textbf{More basic questions, a reading.} When a question kills the process, the next question must be more basic, from a fresh process.
-
-\begin{itemize}
-\item The cell that watches the probes, and the limit on what it knows, are posit 12 (\hyperref[chap:wants]{wants.md}).
-\end{itemize}
-\end{itemize}
+\item \textbf{(d) L from the target, and (e) unknown L.} They are in \href{https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/ruleset_asked.md}{ruleset\_\allowbreak{}asked.md} of LStar.
 \item \textbf{(f) The machinery of the cell, in build order.} Stage 1 of step 1, and step 3, have their code, each with its status below.
 
 \begin{itemize}
@@ -2359,7 +2274,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \item \texttt{c.\allowbreak{}krs} is the second file of the plan.
 \end{itemize}
 \end{itemize}
-\item \textbf{Stage 2b, the emitter in \texttt{verto/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}}} (built and proved). The emitter is \texttt{verto/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}}:
+\item \textbf{Stage 2b, the emitter in \texttt{LStar/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}}} (built and proved). The emitter is \texttt{LStar/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}}:
 
 \begin{itemize}
 \item \texttt{container\_\allowbreak{}layout.\allowbreak{}\{h,c\}} holds the layout of a container as rows in a file: the offsets, widths, tags and names that a format uses. The emitter carries none of them.
@@ -2450,101 +2365,9 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \end{itemize}
 \end{itemize}
 \end{itemize}
-\item \textbf{The cell, a probe runner} (posit 12). Each ribosome, a small probe program, runs in a child process that the cell can lose.
-
-\begin{itemize}
-\item The cell records how each one ends (exit status, signal or fault, and output), and sees all inside it. A tessera job has this shape already.
-\item Status: built (\texttt{LStar/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}interface/\allowbreak{}}, \texttt{interface\_\allowbreak{}probe\_\allowbreak{}run}, error module 23, \texttt{ENGINE\_\allowbreak{}MODULE\_\allowbreak{}INTERFACE}).
-\item The engine library build does not take it: its test builds it.
-\item \texttt{interface\_\allowbreak{}probe\_\allowbreak{}run} starts a probe in a child process, and records how it ended. A probe is a small program that asks the target one question.
-\item On Windows, the probe starts suspended in a job object, with the fault dialogs off (\texttt{Set\allowbreak{}Error\allowbreak{}Mode}, inherited). The job object ends every process in it when the cell lets it go.
-\item On POSIX, it runs in a process group of its own. A pipe that closes on exec tells a probe that never started from one that exited.
-\item Its output and errors go to one file that the cell reads back, and its input is empty.
-\item The cell ends a probe past its limit, with every process that it started.
-\item The answer is how it ended (exited, signaled, faulted, out of time, not started), and its code.
-\item Also the rule that a signal or a Windows NTSTATUS names (arithmetic, address, instruction, stack, trap, abort, other), its output and its wall time.
-\item On Windows, the cell reads an exit status with its top bit set as the fault that ended the process.
-\item \textbf{Measured.} \texttt{interface\_\allowbreak{}test.\allowbreak{}sh} builds the cell and \texttt{interface\_\allowbreak{}probe.\allowbreak{}c}, both in \texttt{LStar/\allowbreak{}utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}lstar/\allowbreak{}interface/\allowbreak{}}.
-
-\begin{itemize}
-\item The probe asks one question a process. It has no optimization, and volatile operands.
-\item The test holds each end to the rules of the host: 17 checks, 0 failed on Windows (MSVC, x86-64) and on WSL (gcc, x86\_\allowbreak{}64), each a tessera job.
-\item On Windows: 7 / 0 faulted 0xC0000094, INT\_\allowbreak{}MIN / −1 0xC0000095, and a read of address 16 0xC0000005.
-\item Also \texttt{ud2} 0xC000001D, \texttt{\_\allowbreak{}\_\allowbreak{}debugbreak} 0x80000003, unbounded recursion 0xC00000FD, and \texttt{abort()} 0xC0000409 (the fail-fast of the C runtime).
-\item On WSL: both divisions gave SIGFPE, the address and the recursion SIGSEGV, \texttt{ud2} SIGILL, \texttt{int3} SIGTRAP and \texttt{abort()} SIGABRT.
-\item SIGKILL ended a probe that hangs at 0.522506 s on Windows and at 0.501591 s on WSL, against a 0.5 s limit.
-\item A program that is not there did not start: code 2 on Windows, errno 2 on WSL.
-\item On both, exit 0 and exit 3 exit as asked.
-\item The output and then the errors come back in one file: 50 bytes on Windows, whose C runtime ends a line with two, and 48 on Linux.
-\item A room of 8 keeps 7 bytes and counts the whole output. After each death, a fresh probe exits 0.
-\item The test holds each division to the own rule of the part, chosen when it builds (\texttt{INTERFACE\_\allowbreak{}TEST\_\allowbreak{}DIVISION\_\allowbreak{}FAULTS}, \texttt{INTERFACE\_\allowbreak{}TEST\_\allowbreak{}ZERO\_\allowbreak{}QUOTIENT} and \texttt{interface\_\allowbreak{}test\_\allowbreak{}answered}, \texttt{interface\_\allowbreak{}test.\allowbreak{}c}).
-\item x86 faults on both, AArch64 answers 0 and INT\_\allowbreak{}MIN, and RISC-V answers −1 and INT\_\allowbreak{}MIN. A part that the test does not know stops its build.
-\item 17 checks, 0 failed on three hosts: Windows and WSL as before, and a Raspberry Pi 5.
-\item The Pi: Linux aarch64, Cortex-A76, gcc; CPU part 0xd0b, 4 cores and 8 GB, as read from its \texttt{/\allowbreak{}proc/\allowbreak{}cpuinfo} and \texttt{free}.
-\item The Pi ran the test as a plain process at nice 10. Tessera did not build there then: its seal and its link needed nvcc.
-\item On the Pi, 7 / 0 exited 0 and printed 0, and INT\_\allowbreak{}MIN / −1 exited 0 and printed −2147483648. Neither trapped.
-\item The rest matched WSL: SIGSEGV for the address and the recursion, SIGILL for \texttt{udf \#0}, SIGTRAP for \texttt{brk \#0} and SIGABRT for \texttt{abort()}.
-\item The hang ended at 0.500207 s, and the program that is not there did not start, errno 2.
-\end{itemize}
-\item \textbf{One signal for two rules, a reading.} POSIX gives the cell one signal for two rules twice over.
-
-\begin{itemize}
-\item SIGFPE is for a zero divisor and for INT\_\allowbreak{}MIN / −1. SIGSEGV is for an address out of range and for a stack past its limit.
-\item Windows names each apart (0xC0000094 and 0xC0000095, 0xC0000005 and 0xC00000FD).
-\item The cell reports a stack overflow on POSIX as an address fault.
-\item To tell the two apart there needs the address of the fault, read on an alternate signal stack (\texttt{sigaltstack}, \texttt{si\_\allowbreak{}addr}). That is not built.
-\item x86 raises \#DE for both divisions (cited from knowledge). Windows reports the two as 0xC0000094 and 0xC0000095, and Linux as SIGFPE for both.
-\item AArch64 answers both with no trap, 0 and INT\_\allowbreak{}MIN, measured on the Pi. One question, 7 / 0, tells x86 from AArch64.
-\item The −1 of RISC-V is in the test from knowledge. We did not measure it.
-\end{itemize}
-\end{itemize}
-\item \textbf{Membership queries and illegal operations, run.} A membership query for every instruction that the ruleset uses, with each answer checked against the exact integers of the host.
-
-\begin{itemize}
-\item Probes of illegal operations: division by zero, INT\_\allowbreak{}MIN / −1, an address out of range, and an instruction that the part does not have.
-\item These are the readings of (e), run.
-\item \textbf{Built and measured.} \texttt{ruleset\_\allowbreak{}reader.\allowbreak{}h} gives the forms of a ruleset to any code that writes the text of the target.
-\item \texttt{interface\_\allowbreak{}ptx\_\allowbreak{}probe\_\allowbreak{}main.\allowbreak{}cu} (\texttt{LStar/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}scaffolding/\allowbreak{}}) writes kernels from \texttt{ptx.\allowbreak{}krs} through them. It runs one question a process under the cell.
-\item Membership: each of 55 forms answers 65,536 cases against the integers of the host (25 questions).
-\item The illegal operations: a load from address 16, a misaligned 32-bit load, trap, and \texttt{elect.\allowbreak{}sync}, which PTX gives to sm\_\allowbreak{}90 and later.
-\item \texttt{interface\_\allowbreak{}ptx\_\allowbreak{}test} holds each answer, and asks again from a fresh process after every death.
-\item \textbf{Measured}, a tessera job, both rulesets (the own one of the engine and the flagless one, item 5): 10 checks, 0 failed each.
-\item Membership: 25 questions, 0 with a case that differs. \texttt{word\_\allowbreak{}div} 62,093 defined cases and \texttt{wide\_\allowbreak{}div} 65,345 agree.
-\item The rest (a zero divisor) are undefined, and the device answers ffffffff.
-\item Illegal address 700, and misaligned 716. The device refused trap with a CUDA error, and the toolchain refused \texttt{elect.\allowbreak{}sync} for this device (sm\_\allowbreak{}86).
-\item A fresh probe after each answers 6 + 7 = 0x0000000d.
-\item \textbf{Not proved:} \texttt{cell\_\allowbreak{}ptx} gives 2 failed in the matrix run, with no diagnosis (item 13).
-\item \textbf{The wire, a want} (not built; \hyperref[chap:wants]{wants.md} posit 19). The probes of stages 4 and 5 turn on a transport, a bus, a network interface or the frame of a protocol, each found as a \texttt{.\allowbreak{}krs}.
-
-\begin{itemize}
-\item To listen is T⁻¹ (E4). The cell knows a peer by the gain I(s : self) = K(s) − K(s | self), a reading.
-\item This replaces the byte order and fences of stage 2 as the direction.
-\item Boundary, proposed, Doug's to rule on: hardware we own, and wires we have the right to hear.
-\end{itemize}
-\item \textbf{Identity and the forgery guard, wants} (not built; answers to the reading of posit 19, \hyperref[chap:wants]{wants.md}).
-
-\begin{itemize}
-\item Identity is proved where a time series is encoded into it.
-\item Every cell carries an identity from its spawn: a secret drawn from the noise, with keys from it and its lineage.
-\item A hash chain over the series of the cell, with its head signed under the spawn key, proves the holder and order of the series.
-\item It does not prove that the series is true, a reading. We do not need the forgery guard yet.
-\item The forgery guard is a check that refuses bytes, or a claim of identity, from any source but the named cell. It is a want, with no date.
-\end{itemize}
-\end{itemize}
-\item \textbf{More basic constructions} ((e)). When a question kills its process, or its answer disagrees with the host, that instruction leaves L.
-
-\begin{itemize}
-\item A construction from more basic operations takes its place, and the cell asks again: a quotient from subtraction and shifts, a product from sums, a carry from a compare.
-\item This is the “more and more basic, fully unbound” of (e).
-\item \textbf{Built and measured.} A ruleset entry may be a construct, \texttt{construct <name> <parameters>} through \texttt{end}. Each line is a form of the same ruleset.
-\item \texttt{\{p\}} is a parameter, and \texttt{\{bank:n\}} is the n-th scratch register of a bank, fresh for each use.
-\item The emitter expands a construct wherever its name is, recursively. Its scratch comes from the own temporaries of the step.
-\item \texttt{utils/\allowbreak{}test/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}rmc/\allowbreak{}rulesets/\allowbreak{}flagless/\allowbreak{}\{ptx,c\}.\allowbreak{}krs} is \texttt{ptx.\allowbreak{}krs} with no condition code.
-\item Its 13 carry and borrow forms are constructs on a \texttt{\%carry} register: the shape of RISC-V, which has no carry flag.
-\item \textbf{Measured}, each a tessera job under \texttt{CYCLE\_\allowbreak{}RECORD\_\allowbreak{}CHECK=1}: the eleven record tests on the own rulesets of the engine, with the caches seeded from those of 2b.
-\item As PTX, 11 of 11 at 0 failed, 203 read from the cache and 0 written anew. As C source, 11 of 11, 196 read from the cache and 0 written anew.
-\item On the flagless ruleset against a fresh cache: 11 of 11 at 0 failed, 151 programs written as PTX and 5 as C. The interpreter checked every launch.
-\end{itemize}
+\item \textbf{The cell, a probe runner.} It is in \href{https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/ruleset_asked.md}{ruleset\_\allowbreak{}asked.md} of LStar.
+\item \textbf{Membership queries and illegal operations, run.} They are in \href{https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/ruleset_asked.md}{ruleset\_\allowbreak{}asked.md} of LStar.
+\item \textbf{More basic constructions.} They are in \href{https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/ruleset_asked.md}{ruleset\_\allowbreak{}asked.md} of LStar.
 \item \textbf{A second target}, AArch64 first, then RISC-V, each as its own L ((b)). The proof is the same record programs, equal to the host word for word ((c)).
 
 \begin{itemize}
@@ -2582,7 +2405,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 
 \begin{itemize}
 \item The rulesets gain the bank \texttt{immediate}, and \texttt{vhdl.\allowbreak{}krs} is the VHDL ruleset (\texttt{vhdl\_\allowbreak{}target.\allowbreak{}h}; GHDL analyzes and runs it).
-\item \texttt{record\_\allowbreak{}vhdl\_\allowbreak{}test.\allowbreak{}cpp} (\texttt{verto/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}scaffolding/\allowbreak{}}) holds its programs to the host.
+\item \texttt{record\_\allowbreak{}vhdl\_\allowbreak{}test.\allowbreak{}cpp} (\texttt{LStar/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}scaffolding/\allowbreak{}}) holds its programs to the host.
 \item \textbf{Measured}: as PTX, 11 of 11, with 203 programs read from the cache and none written anew. With no flags set, 11 of 11.
 \item The PTX test of the cell, 10 passed and 0 failed. The host test, 11 passed and 0 failed.
 \item On the Pi under GHDL 5.0.1, bitwise, tables, members and form limit equal the host.
@@ -2590,7 +2413,7 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \item \textbf{The lane in clock states} (built). State forms cut the lane into clock states, and \texttt{vhdl.\allowbreak{}krs} writes a clocked entity.
 
 \begin{itemize}
-\item The tree holds the \texttt{scheduled()} and \texttt{program\_\allowbreak{}schedule\_\allowbreak{}model()} of \texttt{vhdl\_\allowbreak{}target.\allowbreak{}h}, and \texttt{verto/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}scaffolding/\allowbreak{}vhdl\_\allowbreak{}construction\_\allowbreak{}set.\allowbreak{}cpp}.
+\item The tree holds the \texttt{scheduled()} and \texttt{program\_\allowbreak{}schedule\_\allowbreak{}model()} of \texttt{vhdl\_\allowbreak{}target.\allowbreak{}h}, and \texttt{LStar/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}scaffolding/\allowbreak{}vhdl\_\allowbreak{}construction\_\allowbreak{}set.\allowbreak{}cpp}.
 \item \textbf{Measured, on the Pi:} 12 passed and 0 failed. Every program equals the host, both cut only where it must be (4 states) and with every form alone (141 to 289 states).
 \item \texttt{ghdl -\allowbreak{}-\allowbreak{}synth} accepts it.
 \item For form limit with every form alone over 256 words, Yosys gives 167,697 generic cells and a longest path of 38 cells.
@@ -2740,107 +2563,5 @@ The two both-paths columns are the proof run of stage 1 (Measured): both paths u
 \item \textbf{Format.} clang-format with the \texttt{.\allowbreak{}clang-\allowbreak{}format} of the repository over all 604 engine files.
 \item \textbf{Not proved.} The whole test matrix did not run. Three failures have no diagnosis: the qasm build, \texttt{cell\_\allowbreak{}ptx} 2 failed, and a \texttt{record\_\allowbreak{}bitwise\_\allowbreak{}c} hang. The bootstrap route (item 11 (a)) did not run.
 \end{itemize}
-\item \textbf{The ruleset asked of the part.} The compiler finds the ruleset of a target. It puts questions to the target and reads what comes back.
-
-\begin{itemize}
-\item sm\_\allowbreak{}86 is the first subject. It is not the target. nvdisasm and ptxas are the oracle.
-\item We read no vendor source, and take no shipped ELF apart, to learn a rule.
-\item \textbf{Three searches, each wider than the last.} A listing gives the forms that some compiler happened to write.
-
-\begin{itemize}
-\item The widen step turns each of the 128 bits of a form over. It retains every encoding that the disassembler names whole.
-\item The sweep cuts the opcode out of a carrier that the part ran, and puts all 4096 values back, from each of 8 carriers. No output of a compiler bounds it.
-\end{itemize}
-\item \textbf{A form is its operation and the type of each operand together.} \texttt{SHF.\allowbreak{}L.\allowbreak{}U32} with a register in the shift operand, and with a number there, carry one name and are two forms.
-
-\begin{itemize}
-\item The assembler puts a number in a different place for each.
-\item The old search kept a decode only where it named an operation other than the one it came from.
-\item It widened only the 118 forms that a listing gave, never the 433 it found.
-\end{itemize}
-\item \textbf{The type of an operand is a three bit field.} On sm\_\allowbreak{}86, the low word reads as follows:
-
-\begin{itemize}
-\item 0x2 for a register in the second and the third operand;
-\item 0xa and 0x8 for a constant and a number in the second, and 0x6 and 0x4 for a constant and a number in the third.
-\item A register to a number is two bits, through the constant that lies between. One round reaches the constant, and the round after reaches the number.
-\item \texttt{SHF.\allowbreak{}L.\allowbreak{}S32}, \texttt{SHF.\allowbreak{}L.\allowbreak{}S64}, \texttt{SHF.\allowbreak{}L.\allowbreak{}U64} and \texttt{SHF.\allowbreak{}L.\allowbreak{}W.\allowbreak{}U32} had their number forms only because the carriers of the sweep happened to hold those mode bits. The sweep holds the high word fixed.
-\end{itemize}
-\item \textbf{Measured} (RTX 3070, sm\_\allowbreak{}86, CUDA 13.3): 118 forms listed widen to 2436 over 2 rounds. The sweep adds 373 on top, and the machine file of the part holds 2927 forms.
-
-\begin{itemize}
-\item 0 without fields, 0 that differ when read back, and 0 past what it holds.
-\item Of about 3200 generated lines across 16 programs, 88 find no form.
-\end{itemize}
-\item \textbf{The walk stops at 2 rounds.} Run to its own end, it does not close: 3128 forms from 118 in 19 minutes, flat at 177 a minute, no plateau.
-
-\begin{itemize}
-\item The component that a walk of one bit at a time reaches is the majority of what the part decodes.
-\item It would pass the 16384 that a machine holds, and end in \texttt{refused} with no report.
-\item A form far out carries the operand bits of a chain of forms that it has nothing to do with. That is \texttt{PLOP3.\allowbreak{}LUT} at depth.
-\end{itemize}
-\item \textbf{The 88 that remain are not a search gap.} All 34 forms of the part with a number in the first source operand are single source: BREV, FLO, IABS, I2I, LDC, B2R, BAR.
-
-\begin{itemize}
-\item No operation that takes three sources has one there. \texttt{SEL Rd, Ra, Rb, P} takes a register at Ra, and no number.
-\item These are the \texttt{wide\_\allowbreak{}select} and \texttt{word\_\allowbreak{}select} of sass.krs, passed a number for \texttt{chosen}. The fix is in the ruleset or the generator.
-\end{itemize}
-\item \textbf{Registers.} R0 through R254 hold, and R255 is RZ. The count that the ELF declares gates what holds: R238 and R254 error under a frame that declares fewer.
-
-\begin{itemize}
-\item \texttt{register\_\allowbreak{}file\_\allowbreak{}holds()} gave 238. The tree no longer has that function.
-\end{itemize}
-\item \textbf{Three comparisons no compiler wrote.} ptxas reads zero and below off the negations of NE and GE.
-
-\begin{itemize}
-\item \texttt{ISETP.\allowbreak{}EQ.\allowbreak{}U32.\allowbreak{}AND}, \texttt{ISETP.\allowbreak{}EQ.\allowbreak{}U32.\allowbreak{}AND.\allowbreak{}EX} and \texttt{ISETP.\allowbreak{}LT.\allowbreak{}AND} were in no listing, and nothing ran them before.
-\item The widen step reached each one bit out, and each answered right on the part.
-\end{itemize}
-\item \textbf{The rotate the part refuses.} We first asked the funnel idiom that every compiler writes on \texttt{SHF.\allowbreak{}R.\allowbreak{}U32.\allowbreak{}HI} and \texttt{SHF.\allowbreak{}L.\allowbreak{}U32}, with one register passed to both halves.
-
-\begin{itemize}
-\item The part answered wrong: \texttt{.\allowbreak{}U32} has no funnel.
-\item \texttt{SHF.\allowbreak{}R.\allowbreak{}U64} and \texttt{SHF.\allowbreak{}L.\allowbreak{}U64.\allowbreak{}HI} answer right. Both came out of the widen step. No compiler wrote them.
-\end{itemize}
-\item \textbf{The resident does not ask the ruleset.} ptxas turns the 110 PTX instructions of ptx.krs into 248 SASS that runs.
-
-\begin{itemize}
-\item We put a program together by a write into the \texttt{cycle\_\allowbreak{}lane} of that cubin, with \texttt{cycle\_\allowbreak{}program} as ptxas wrote it. 247 of the 248 survive.
-\item \texttt{program\_\allowbreak{}unit\_\allowbreak{}written()} answers 0 for SASS, and a resident never asks sass.krs.
-\item Its 6 refusals are fail closed and correct: a constant bank past 0, \texttt{PLOP3.\allowbreak{}LUT} operand 6 with no field, and \texttt{BAR.\allowbreak{}SYNC.\allowbreak{}DEFER\_\allowbreak{}BLOCKING} operand 0 with no field.
-\item Also a call to a symbol that its form did not learn.
-\end{itemize}
-\item \textbf{The listing is not the instruction.} Bits 32-39 of \texttt{LDG} change nothing that nvdisasm prints. Two instructions that print the same can differ there.
-
-\begin{itemize}
-\item 968 of 976 match byte for byte, and all 976 read back right.
-\end{itemize}
-\item \textbf{A loop asked of the part} (Q16, A18). We find \texttt{loop\_\allowbreak{}back\_\allowbreak{}if} by questions to the part.
-
-\begin{itemize}
-\item Every form in the machine file goes in its place, with its operands filled by their types.
-\item The place is at the end of a body that counts N down with \texttt{word\_\allowbreak{}add}, and sets the flag with \texttt{test\_\allowbreak{}word\_\allowbreak{}nonzero}.
-\item On sm\_\allowbreak{}86, 2533 of the 2927 forms assemble, 1715 fall through, and 8 come back on every N, every one a \texttt{BRA}.
-\item None is cheaper than the next above the spread of its own runs, and \texttt{sass.\allowbreak{}krs} retains its \texttt{BRA}.
-\item \texttt{interface\_\allowbreak{}sass\_\allowbreak{}probe}, given \texttt{loop} and a machine file, puts this ask alone against the cubins of an earlier run (\texttt{SASS\_\allowbreak{}PATTERN} in \texttt{interface\_\allowbreak{}sass\_\allowbreak{}test.\allowbreak{}sh}).
-\end{itemize}
-\item \textbf{Read back with no disassembler.} \texttt{sass\_\allowbreak{}encoding\_\allowbreak{}read} reads an encoding back into its instruction through the forms of the machine file.
-
-\begin{itemize}
-\item \texttt{sass\_\allowbreak{}loop\_\allowbreak{}walk} checks one emitted instruction as the way back of a loop, on or off, and never changes it (\texttt{verto/\allowbreak{}src/\allowbreak{}cu/\allowbreak{}transpiler/\allowbreak{}vendor\_\allowbreak{}bin\_\allowbreak{}layouts/\allowbreak{}nvidia/\allowbreak{}sass\_\allowbreak{}assemble.\allowbreak{}h}).
-\item The walk holds three things. The guard is the flag alone.
-\item One label or number operand, added to the address after the instruction, lands on the label.
-\item The first operand writes nothing that the loop retains.
-\item A caller can stop it at any step. With it off, what the emitter wrote is what runs, as code for constant time needs.
-\item It gives the expected step on ten known cases out of ten, and agrees with all 8 forms above.
-\end{itemize}
-\item \textbf{The distance of a branch starts at bit 34}, in four-byte steps. Bits 32 and 33 belong to the operation: \texttt{BRA}, \texttt{BRA.\allowbreak{}U} and \texttt{BRA.\allowbreak{}DIV} show the same distance with 0, 1 and 2 there.
-
-\begin{itemize}
-\item Of the 2927 forms, 2383 read back as listed. The rest are known limits:
-\item two names that the disassembler prints for one encoding (\texttt{IMAD.\allowbreak{}MOV}), and addresses with a uniform register;
-\item absolute 64-bit \texttt{CALL.\allowbreak{}ABS} and \texttt{JMP} targets, and 380 forms whose operands the assembler cannot place.
-\end{itemize}
-\item \textbf{Not proved.} The suite did not run after the new machine file came in. The run that wrote it passed every check but the comparison against the committed file that it replaces.
-\end{itemize}
+\item \textbf{The ruleset asked of the part.} It is in \href{https://github.com/dstroy0/LStar/blob/main/theory/workbooks/Lstar_protocol/ruleset_asked.md}{ruleset\_\allowbreak{}asked.md} of LStar.
 \end{enumerate}
