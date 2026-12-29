@@ -316,6 +316,8 @@ def run_folder(root, build_suffix):
 
 # The folders under the top of the tree whose files a suite's build reads, which git's object ids key
 KEYED_TOPS = ("ui", "includes", "deps", "src", SUITES_FOUND.replace("\\", "/"))
+# the mode that git lists a dep with, as one entry of the index
+GITLINK = "160000 "
 
 
 def file_opens(path):
@@ -328,27 +330,41 @@ def file_opens(path):
         return False
 
 
-def tree_ids(root):
-    """Every file under KEYED_TOPS by its path from the top of the tree, with its git object id. A file that the working
-    tree leaves as the index holds it has the id of the index. A file that the working tree changed, or that git does not
-    track, has the id that git hash-object gives it as it stands. The ids leave out a file that the working tree
-    removed, and a file that does not open."""
+def checkout_ids(top, tops):
+    """Every file of the checkout at `top` under the folders `tops`, or every file where `tops` is empty, by its path from
+    `top`, with its git object id. A file that the working tree leaves as the index holds it has the id of the index. A
+    file that the working tree changed, or that git does not track, has the id that git hash-object gives it as it stands.
+    The ids leave out a file that the working tree removed, and a file that does not open. They leave out each dep of the
+    checkout, which git lists as one entry with no files."""
     def listed(*words):
-        out = subprocess.run(["git", *words, "-z", "--", *KEYED_TOPS], cwd=root, capture_output=True, check=True).stdout
+        out = subprocess.run(["git", *words, "-z", "--", *tops], cwd=top, capture_output=True, check=True).stdout
         return [path for path in out.decode("utf-8", "surrogateescape").split("\0") if path]
 
     ids = {}
     for entry in listed("ls-files", "-s"):
         described, path = entry.split("\t", 1)
-        ids[path] = described.split()[1]
+        if not described.startswith(GITLINK):
+            ids[path] = described.split()[1]
     changed = sorted(set(listed("diff", "--name-only") + listed("ls-files", "--others", "--exclude-standard")))
-    present = [path for path in changed if file_opens(os.path.join(root, path))]
+    present = [path for path in changed if file_opens(os.path.join(top, path))]
     for path in changed:
         ids.pop(path, None)
     if present:
-        hashed = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=root, input="\n".join(present).encode("utf-8", "surrogateescape"),
+        hashed = subprocess.run(["git", "hash-object", "--stdin-paths"], cwd=top, input="\n".join(present).encode("utf-8", "surrogateescape"),
                                 capture_output=True, check=True).stdout.decode().split()
         ids.update(zip(present, hashed))
+    return ids
+
+
+def tree_ids(root):
+    """The ids of checkout_ids for `root` under KEYED_TOPS, and for each dep that has a checkout, by the path of each file
+    from `root`. A suite of a dep and a header of a dep then change the key as those of `root` do."""
+    ids = checkout_ids(root, KEYED_TOPS)
+    deps = os.path.join(root, "deps")
+    for dep in sorted(os.listdir(deps)) if os.path.isdir(deps) else []:
+        # a dep with no checkout has no .git, and git in its folder gives the files of `root`
+        if os.path.exists(os.path.join(deps, dep, ".git")):
+            ids.update(("deps/%s/%s" % (dep, path), id_) for path, id_ in checkout_ids(os.path.join(deps, dep), ()).items())
     return ids
 
 
