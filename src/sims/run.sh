@@ -193,6 +193,8 @@ SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "${WIDTH[@]}" "${LONG_PATHS[@]}" "${SOURCES[@]}" "$SIMS/cu/sim_job.cu" "$SIMS/cu/sim_camera_render.cu" "${MODULE_SOURCES[@]}" "${OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
 [ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $SIM"; exit 1; }
+# the --build-only of the harness ends here, with the program built and not started
+[ -z "${HARNESS_BUILD_ONLY:-}" ] || { echo "  built $BINARY"; exit 0; }
 
 "$BINARY" "${SIM_ARGUMENTS[@]}"
 STATUS=$?
