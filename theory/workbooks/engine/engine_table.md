@@ -1069,7 +1069,7 @@ From the build plan ([build_plan.md](build_plan.md)):
    - (g) The sift and the exact integer are outside the stateful errors of M12: wrap at the boundary or wire them.
    - (h) The `representation` package was the Python model of games, particles, sound, text and proteins (game/, particle/, atom/, constants/, structure/, sound/, exact.py).
      - It sat in the engine, which was not clear of domain code while `representation/game/chess.py` sat under it.
-     - It left the tree in commit cf977d17d. 73 scripts in `examples/`, `evidence/proofs/` and `utils/maint/` still import it, and `src/python` does not exist (open).
+     - It is not in the tree, and no script imports it. The C modules in `includes/compute/instrument/` do its work.
    - (i) `src/cu/CMakeLists.txt` set `ORIOR_ROOT` to `src/`, one level short of the root of the repository.
      - Its `if(EXISTS ...)` blocks skipped `test_steer`, `test_adversarial`, `test_arm_agreement` and `test_o2_spawn` with no word. The bench targets named a bench folder under `src/`.
      - The fix puts the root two levels up from the file (`src/cu/CMakeLists.txt` :17), and the benches at `utils/bench/`.

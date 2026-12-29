@@ -71,11 +71,11 @@ The 100% figures are exact on the controls. A reading on a real recording would 
 The filters here are the ones with an identity invariant that the data can draw, and a reader can read exactly. Not every named filter can. The families sort by which of the tree's rules a filter would have to break. The names of the ones that do not fit matter as much as a build of the ones that do.
 
 - **Fit, and have a build here.** The comb and notch (periodic), the impulse consensus, non-local means (self-similarity), and the rank or Hampel outlier filter. Each has an invariant that a group reads and a null draws: position, a target that repeats, content that recurs, local nearness.
-- **The matched filter is already here** as the orior, in [`src/python/engine/nbody/orior/sift/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/nbody/orior/sift). A subset of
+- **The matched filter is already here** as the orior, in [`includes/compute/instrument/orior/`](https://github.com/dstroy0/orior/tree/main/includes/compute/instrument/orior). A subset of
   a pattern's points is a necessary condition over any index set. That is the necessary-condition half of a matched
   filter.
 - **Excluded by principle: the model-based filters.** Wiener needs the signal and noise power spectra, and Kalman and the adaptive LMS and RLS filters learn a model from the stream. By construction, this engine has no model, prior or training. These are outside it by what it errors on instead of an assumption, and not by capability.
-- **Excluded by the pure-Python constraint: the transform filters.** A low-pass, high-pass or band-pass filter, wavelet thresholds and spectral subtraction all read a frequency basis. That is the dense-array and FFT path that the dependency ban keeps out. The engine's own answer to scale is `partition/coarsen`. It reads at the scale where structure sits, and does not filter a spectrum. A true spectral filter belongs to a numpy port, stated as such.
+- **Not here: the transform filters.** A low-pass, high-pass or band-pass filter, wavelet thresholds and spectral subtraction all read a frequency basis. The transform is in [`includes/compute/instrument/fourier/`](https://github.com/dstroy0/orior/tree/main/includes/compute/instrument/fourier), and no filter here uses it. The answer of the engine to scale is to read at the scale where structure sits. It does not filter a spectrum.
 - **Excluded by no bound: the tuned-tolerance filters.** Each picks a tolerance by judgement:
   - a bilateral filter picks an intensity kernel width;
   - total-variation denoise picks a regularization weight;

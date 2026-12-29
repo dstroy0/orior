@@ -103,8 +103,6 @@ The sift is a safe filter: no arrangement of anchors can lose a true occurrence.
 - **It can only be wrong in one direction.** Any mistake is an over-count, never a missed match.
 - **Its memory is small.** It retains `m` bits of state for a pattern of length `m`, with no table over the alphabet. An alphabet of real numbers, or one too large to list, costs it nothing extra.
 
-The Python in [`src/python/engine/nbody/orior/sift/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/nbody/orior/sift) builds the same thing and shares no code with the C version. A check of each against the other makes sure that their counts agree.
-
 ## Other languages
 
 | language | file | status |

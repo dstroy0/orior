@@ -27,7 +27,7 @@ A linguist wrote the paper. A person read the paper into a table. Neither of tho
 
 ## The detector and the measure are not the same reading
 
-The engine carries many readers, one per file under [`src/python/engine/analysis/measure/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure) and [`src/python/engine/analysis/reference/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/reference). Two are mistaken for each other more than any others:
+The engine carries many readers, one per folder under [`includes/compute/instrument/`](https://github.com/dstroy0/orior/tree/main/includes/compute/instrument). Two are mistaken for each other more than any others:
 
 |                          | reads                                                                 | external ground truth                                                                   |
 | ------------------------ | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |

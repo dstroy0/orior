@@ -2,8 +2,6 @@
 
 The search, and the steering that decides where it looks, live in [`includes/compute/instrument/orior/orior_*.c`](https://github.com/dstroy0/orior/tree/main/includes/compute/instrument/orior). With the portable scan and the exact whole number math in [`deps/export/includes/base/exact_types/integers/`](https://github.com/dstroy0/export/tree/main/includes/base/exact_types/integers), it builds and runs with nothing but a C11 compiler. That needs no build system ([Setup](setup.md#the-c-engine)).
 
-The Python in [`src/python/engine/nbody/orior/sift/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/nbody/orior/sift) builds the same thing and shares no code with the C version. A check of each against the other makes sure that their counts agree.
-
 **It is a safe filter.** It checks a few of the points of a pattern first. Any true match must pass that check. Thus no choice of those points (the anchors) can lose a true match. A proof shows this, and the proof uses no order, no number of dimensions and no alphabet ([Why the count is exact](ENGINE_PROOF.md)).
 
 The measurements agree: across 35 rows of text collections, needle lengths and strides, no search ever reported fewer matches than there really were. It can only be wrong in one direction. Any mistake is an over-count, and you can spot one with no knowledge of the right answer.

@@ -54,7 +54,7 @@ A number picked to make a result come out right is not a measurement. This work 
 
 ## The detector and the measure are not the same reading
 
-The engine has many readers, one per file under [`src/python/engine/analysis/measure/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/measure) and [`src/python/engine/analysis/reference/`](https://github.com/dstroy0/orior/tree/c5f39d1f495146ba09c19b0707bbb272e6ab0513/src/python/engine/analysis/reference). The examples run each one on real data. Two of them get mixed up more than any others, and reporting one as the other is a mistake.
+The engine has many readers, one per folder under [`includes/compute/instrument/`](https://github.com/dstroy0/orior/tree/main/includes/compute/instrument). The examples run each one on real data. Two of them get mixed up more than any others, and reporting one as the other is a mistake.
 
 - **The shift agreement detector** finds a period or an offset. It looks at how often the object matches itself when shifted.
 - **The permutation null measure** finds how far an object sits from a shuffle of its own parts. Its bit form finds the exact patterns that survive the shuffle.
