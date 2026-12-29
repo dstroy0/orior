@@ -5734,3 +5734,5 @@ number	source
 0x1668	deps/export/utils/test/includes/text/test_text/unity_runner.c
 0x1669	deps/tessera/utils/test/includes/compute/tessera_service/test_tessera_service/test_tessera_service.c
 0x166a	deps/tessera/utils/test/includes/compute/tessera_service/test_tessera_service/unity_runner.c
+0x166b	deps/export/includes/formats/av1/av1_strength.c
+0x166c	examples/cell_tracking/src/score_sample/spiral_table.h
