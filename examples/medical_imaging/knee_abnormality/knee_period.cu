@@ -2454,6 +2454,7 @@ static int knee_rung_cut(const unsigned short *volume, const unsigned int extent
     rung->count = ok ? (unsigned int)found : 0u;
     unsigned int *device_magnitudes = EMBED_NULL;
     const embed_word limbs = (embed_word)layout->limbs;
+    // the rung keeps its bodies past this call, until its release: the persistent tier
     rung->magnitudes =
         ok ? (unsigned int *)platform_cell_cleared(((embed_word)rung->count + 1u) * limbs, EMBED_SIZEOF(unsigned int),
                                                    platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)

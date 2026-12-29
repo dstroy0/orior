@@ -87,17 +87,22 @@ static void order_window_cpu(const unsigned int *table, const unsigned int *halt
 // the order omega on a finite window, forward by pi and backward by pi^-1, against each lane's whole cycle
 static void order_omega(OrderResults *results)
 {
-    unsigned int *const shuffled = (unsigned int *)platform_cell_taken(
-        (embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const forward = (unsigned int *)platform_cell_taken(
-        (embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const inverse = (unsigned int *)platform_cell_taken(
-        (embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const halt = (unsigned int *)platform_cell_cleared(ORDER_TEST_STATES, EMBED_SIZEOF(unsigned int),
-                                                                     platform_place_g_program_owner, 0);
+    // every cell of this call goes back before it returns: the temporary tier
+    unsigned int *const shuffled =
+        (unsigned int *)platform_cell_taken((embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const forward =
+        (unsigned int *)platform_cell_taken((embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const inverse =
+        (unsigned int *)platform_cell_taken((embed_word)ORDER_TEST_STATES * EMBED_SIZEOF(unsigned int),
+                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const halt = (unsigned int *)platform_cell_cleared(
+        ORDER_TEST_STATES, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const unsigned int count = 3u + ((ORDER_TEST_RUN - 1u) * ORDER_TEST_OMEGA_STEPS);
     OrderStack stack = {(EngineRecordStep *)platform_cell_cleared(count, EMBED_SIZEOF(EngineRecordStep),
-                                                                  platform_place_g_program_owner, 0),
+                                                                  platform_place_g_program_owner,
+                                                                  PLATFORM_TIER_TEMPORARY),
                         0u};
     if ((shuffled == EMBED_NULL) || (forward == EMBED_NULL) || (inverse == EMBED_NULL) || (halt == EMBED_NULL) ||
         (stack.steps == EMBED_NULL))
@@ -169,16 +174,20 @@ static void order_omega(OrderResults *results)
     const unsigned int lanes = ORDER_TEST_OMEGA_LANES;
     const unsigned int up_limbs = upward.layout.out_limbs;
     const unsigned int down_limbs = downward.layout.out_limbs;
-    unsigned int *const atoms = (unsigned int *)platform_cell_taken((embed_word)lanes * EMBED_SIZEOF(unsigned int),
-                                                                    platform_place_g_program_owner, 0);
-    unsigned int *const up_host = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * up_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const up_device = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * up_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const down_host = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * down_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
-    unsigned int *const down_device = (unsigned int *)platform_cell_cleared(
-        (embed_word)lanes * down_limbs, EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, 0);
+    unsigned int *const atoms = (unsigned int *)platform_cell_taken(
+        (embed_word)lanes * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const up_host =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * up_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const up_device =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * up_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const down_host =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * down_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned int *const down_device =
+        (unsigned int *)platform_cell_cleared((embed_word)lanes * down_limbs, EMBED_SIZEOF(unsigned int),
+                                              platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     const int buffers = (atoms != EMBED_NULL) && (up_host != EMBED_NULL) && (up_device != EMBED_NULL) &&
                         (down_host != EMBED_NULL) && (down_device != EMBED_NULL);
     for (unsigned int lane = 0u; (buffers != 0) && (lane < lanes); lane += 1u)
@@ -335,7 +344,9 @@ int program_main(int count, char **arguments)
     results.checks = 0ULL;
     results.failures = 0ULL;
     results.line.capacity = ORDER_TEST_LINE;
-    results.line.out = (char *)platform_cell_taken((embed_word)ORDER_TEST_LINE, platform_place_g_program_owner, 0);
+    // the program keeps its report to its end: the persistent tier
+    results.line.out = (char *)platform_cell_taken((embed_word)ORDER_TEST_LINE, platform_place_g_program_owner,
+                                                   PLATFORM_TIER_PERSISTENT);
     results.line.at = 0ULL;
     if (results.line.out == EMBED_NULL)
     {

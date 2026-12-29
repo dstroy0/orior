@@ -214,6 +214,7 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
         FLATTEN_CHECK((resident->layout.limbs != 0u) && (resident->layout.total_bits <= (32u * resident->layout.limbs)),
                       &resident->layout, error, ENGINE_ERROR_LOGIC);
     const embed_word words = ok ? (embed_word)resident->bodies * resident->layout.limbs : 0u;
+    // the resident keeps the magnitudes until its caller gives it back: the persistent tier
     resident->magnitudes =
         ok ? (unsigned int *)platform_cell_taken((words + 1u) * EMBED_SIZEOF(unsigned int),
                                                  platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)

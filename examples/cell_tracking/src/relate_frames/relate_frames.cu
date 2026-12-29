@@ -294,6 +294,7 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
             pair.forward = earlier->forward;
             pair.backward_lags = later->backward_lag;
             pair.backward = later->backward;
+            // the frame keeps the scores until score_sample gives them back: the persistent tier
             earlier->forward_final_score =
                 (unsigned int *)platform_cell_taken(((embed_word)earlier->leaf_count + 1u) * EMBED_SIZEOF(unsigned int),
                                                     platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
@@ -303,6 +304,7 @@ int relate_frames(EngineBuffers *buffers, TreeFrame *earlier, TreeFrame *later, 
         }
         if ((climbed != 0) && (rules->climb >= 2))
         {
+            // the frames keep the lags of the second climb until score_sample gives them back: the persistent tier
             int *const forward_lags =
                 (rules->climb == 2)
                     ? earlier->forward_lag

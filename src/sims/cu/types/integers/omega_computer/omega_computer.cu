@@ -738,7 +738,8 @@ static void omega_computer_refused(const char *why)
 // [RETURNS OWNERSHIP]
 static void *omega_computer_taken(unsigned long long count, unsigned long long size)
 {
-    void *const cell = platform_cell_taken(count * size, (unsigned int)platform_place_g_program_owner, 0);
+    void *const cell =
+        platform_cell_taken(count * size, (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (cell == EMBED_NULL)
     {
         omega_computer_refused("the pool gave no cell");

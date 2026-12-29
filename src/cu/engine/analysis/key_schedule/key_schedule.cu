@@ -252,6 +252,7 @@ extern "C" long key_schedule_record_layout(const KeyScheduleRecordRequest *reque
     }
     if (table_words != 0ULL)
     {
+        // the layout keeps the tables until key_schedule_record_release: the persistent tier
         layout->table_values = (unsigned int *)platform_cell_taken(
             (key->table_word_count + 1ULL) * EMBED_SIZEOF(unsigned int), KEY_SCHEDULE_PLACE, PLATFORM_TIER_PERSISTENT);
         if (!KEY_SCHEDULE_CHECK(layout->table_values != EMBED_NULL, layout, error, ENGINE_ERROR_RESOURCE))

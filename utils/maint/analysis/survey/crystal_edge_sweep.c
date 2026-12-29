@@ -169,8 +169,8 @@ static int edge_swept(VerbaLinea *line, const char *folder, const char *out, con
 {
     const unsigned int mine = (files->count + shard->whole - 1u - shard->part) / shard->whole;
     const unsigned long long room = (((unsigned long long)mine * COD_AXES) + 2ULL) * EDGE_ROW;
-    // the rows outlast each deposit, and they go into the file at the end: the persistent tier
-    char *const bytes = (char *)platform_cell_taken(room, SURVEY_PLACE, PLATFORM_TIER_PERSISTENT);
+    // the rows go into the file and back to the pool before this call returns: the temporary tier
+    char *const bytes = (char *)platform_cell_taken(room, SURVEY_PLACE, PLATFORM_TIER_TEMPORARY);
     unsigned int walked = 0u;
     unsigned int read = 0u;
     int ok = bytes != EMBED_NULL;

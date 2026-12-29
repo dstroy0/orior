@@ -116,37 +116,24 @@ struct CycleHostProgram
 static CycleHostProgram s_cycle_host_programs[CYCLE_HOST_PROGRAMS_MAX];
 static unsigned long long s_cycle_host_program_count = 0ULL;
 
-// the bytes a host text or a file of one holds at max
+// the bytes that a host text holds at max
 #define CYCLE_HOST_TEXT_BYTES (1ULL << 30u)
 
-// a file's whole contents onto `contents`, which the caller began empty: 1, or 0 where the call cannot read it
-static int cycle_host_file_read(const char *path, PlatformText *contents)
+// 1 where the file at `path` holds exactly the `length` bytes of `text`. The call reads no file of another size
+static int cycle_host_file_same(const char *path, const char *text, unsigned long long length)
 {
-    PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == EMBED_NULL)
+    unsigned long long size = 0ULL;
+    if ((platform_file_size(path, &size) == 0) || (size != length))
     {
         return 0;
     }
-    char block[65536];
-    embed_word read = platform_file_read_items(block, 1u, EMBED_SIZEOF(block), file);
-    while (read != 0u)
-    {
-        (void)mmgr_line_put_n(&contents->line, block, read);
-        read = platform_file_read_items(block, 1u, EMBED_SIZEOF(block), file);
-    }
-    platform_file_close(file);
-    return mmgr_line_ok(&contents->line) != 0;
-}
-
-// 1 where the file at `path` holds exactly the `length` bytes of `text`
-static int cycle_host_file_same(const char *path, const char *text, unsigned long long length)
-{
-    PlatformText contents;
-    platform_text_begun(&contents, CYCLE_HOST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    const int same = cycle_host_file_read(path, &contents) && (platform_text_size(&contents) == length) &&
-                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = platform_text_bytes(&contents), .other = text,
-                                 .bytes = (embed_word)length) == 0);
-    platform_text_ended(&contents);
+    // the bytes of the file go back before this call returns: the temporary tier
+    char *const held =
+        (char *)platform_cell_taken(length + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long read = 0ULL;
+    const int same = (held != EMBED_NULL) && (platform_file_read(path, held, length, &read) != 0) && (read == length) &&
+                     (EMBED_CALL(memor.cmp, MemoriaCfg, .src = held, .other = text, .bytes = (embed_word)length) == 0);
+    platform_cell_released(held, platform_place_g_program_owner);
     return same;
 }
 
@@ -440,9 +427,10 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
 int cycle_host_program_load(const EngineRecordLayout *layout, CycleRecord *record, const char *source,
                             unsigned int places, unsigned long long written, int report)
 {
-    // the prelude, the lane, then one thread's places: a word each, then a sign byte each
+    // the prelude, the lane, then one thread's places: a word each, then a sign byte each.
+    // The text grows to megabytes, and the cells it leaves make no holes on the movable tier
     PlatformText text;
-    platform_text_begun(&text, CYCLE_HOST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    platform_text_begun(&text, CYCLE_HOST_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     mmgr_line_put(&text.line, s_cycle_host_prelude);
     mmgr_line_put(&text.line, source);
     mmgr_line_put(&text.line, "\nthread_local u32 cycle_words[");

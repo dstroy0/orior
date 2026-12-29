@@ -270,6 +270,7 @@ extern "C" ClimbMachine *climb_machine_open(const ClimbMachineExtent *extent)
                             rows * EMBED_SIZEOF(unsigned int));
     ok = ok && machine_cell_taken((void **)&machine->device_row_offsets,
                                   (unsigned long long)rows * EMBED_SIZEOF(unsigned int));
+    // the machine keeps the counts until climb_machine_close: the persistent tier
     machine->leaf_counts =
         (unsigned int *)platform_cell_taken(((embed_word)extent->peak_capacity + 2u) * EMBED_SIZEOF(unsigned int),
                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);

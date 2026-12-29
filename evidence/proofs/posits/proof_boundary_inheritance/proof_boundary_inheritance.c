@@ -1352,6 +1352,7 @@ typedef struct
  */
 static void line_zero(embed_word count, LinePoly *poly)
 {
+    // the pieces keep their polynomials past this call: the persistent tier
     poly->values = (OriorExactInteger *)platform_cell_cleared(count, EMBED_SIZEOF(OriorExactInteger),
                                                               platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if (poly->values == EMBED_NULL)

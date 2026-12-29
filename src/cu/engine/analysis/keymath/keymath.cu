@@ -556,6 +556,7 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
     }
     EngineRecordKey *const key = request->key;
     key->term = terms;
+    // the key keeps its outputs and its tables until keymath_record_release: the persistent tier
     key->output =
         (unsigned int *)platform_cell_taken((unsigned long long)request->output_count * EMBED_SIZEOF(unsigned int),
                                             KEYMATH_PLACE, PLATFORM_TIER_PERSISTENT);
@@ -579,6 +580,7 @@ extern "C" long keymath_record_encode(const KeymathRecordRequest *request)
             // index_bits is at max 32, and the entry count at max 2^32, which an unsigned long long represents
             words += (1ULL << request->tables[table].index_bits) * ((request->tables[table].out_bits + 31u) / 32u);
         }
+        // the tables live as long as the key: the persistent tier
         key->table = (EngineRecordTable *)platform_cell_taken((unsigned long long)request->table_count *
                                                                   EMBED_SIZEOF(EngineRecordTable),
                                                               KEYMATH_PLACE, PLATFORM_TIER_PERSISTENT);
