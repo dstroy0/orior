@@ -15,6 +15,8 @@ proposed, it is checked against this table and against the whole biohub tree, or
 | `.ksc` | Kolmogorov system classification: the language map. | Doug |
 | `.kqr` | Kolmogorov query record: every ask put to a member and what came back, then the paths read off those asks (`deps/base/includes/file_defs/kqr`). | Doug |
 | `.khw` | Kolmogorov hardware: the part's instructions as the part answered them, each form, its encoding and its operands' fields (`LStar/includes/file_defs/khw`). | Doug |
+| `.klq` | Kolmogorov language query: the questions put across languages, and what came back. `Lstar.klq` is the bridge between languages. | Doug |
+| `.klm` | Kolmogorov language map: the forms of one language, keyed to the operations that it answered for. | Doug |
 
 ## Retired
 
@@ -27,4 +29,3 @@ proposed, it is checked against this table and against the whole biohub tree, or
 | Extension | Offered for |
 |---|---|
 | `.kfc` `.kst` `.kgr` `.ksd` | The other apx files (flattened, OAPX history, BAPX bodies, IMP key); still open with Doug (build_plan.md). |
-| `.khw` | A separate hardware constraints file. Withdrawn (Doug: file creep); the constraints are entries of the language's `.krs`. |

@@ -22,7 +22,7 @@ build_path()
 {
     case "$1" in
         engine/*) printf '%s\n' "$ENGINE/${1#engine/}" ;;
-        c/* | cu/* | sims/* | ../includes/*) printf '%s\n' "$ENGINE/../../$1" ;;
+        c/* | cu/* | sims/* | ../includes/* | ../src/* | ../deps/*) printf '%s\n' "$ENGINE/../../$1" ;;
         *) printf '%s\n' "$TOP/$1" ;;
     esac
 }

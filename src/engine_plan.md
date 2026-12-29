@@ -257,8 +257,6 @@ reads changes.
      - CRC-64 guards `EngineProgramBlock`, the `.oapx` and the `.bapx`; the seal guards the `.kcr`.
        `compression_tower.md`'s byte table for 44b6_0113de3b positions a CRC-64 word in the `.kcr`, and the table is
        mended by measuring that file again.
-     - `file_types_table.md` has no `.kdm` or `.ksc` and holds `.ksh` and `.ans`, where this plan's six are `.kcr`,
-       `.krs`, `.kcs`, `.knf`, `.kdm` and `.ksc`.
 
 2. **`.krs` has no derived half.** Five exist, all by hand. No ask can complete one. A partly written one is the
    normal case and not a failure.
