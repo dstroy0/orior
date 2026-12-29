@@ -34,13 +34,13 @@ fi
 # integration, which a normal toolkit install often skips. CMake then stops with "No CUDA toolset
 # found". Ninja needs no integration, and the script uses it wherever it is there.
 #
-# And nvcc is often not on PATH, even where the toolkit is there. The imp of this tree finds it in the
-# folders that deps/tabvla/includes/develop/toolchains/toolchains.json names, and that folder goes on PATH for the configure. Without
+# And nvcc is often not on PATH, even where the toolkit is there. The script utils/tools/toolchain_where.sh finds it
+# in the folders that utils/tools/toolchain_folders.tsv names, and that folder goes on PATH for the configure. Without
 # this, the build silently leaves out the device arm, and the renderer falls back to the host on a
 # machine that has a card.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)/utils/tools/toolchain_where.sh"
 if [ -z "${CUDA_PATH:-}" ] && [ -n "${TOOLCHAIN_NVCC:-}" ]; then
-    # CMake finds the compiler on the PATH, and the folder of the one that this tree's imp finds goes first there
+    # CMake finds the compiler on the PATH, and the folder of the one that toolchain_where finds goes first there
     PATH="$(dirname "$TOOLCHAIN_NVCC"):$PATH"
     export PATH
 fi
@@ -126,7 +126,7 @@ fi
 # A CUDA configure on Windows links with MSVC's linker and resource compiler, and CMake finds neither
 # by name here. The link.exe on PATH is the coreutils link of the shell, and the first windres on PATH
 # belongs to another toolchain. The script names both: the linker beside cl.exe, and the rc.exe of the
-# Windows SDK as the imp of this tree finds it.
+# Windows SDK as toolchain_where finds it.
 msvc_tools=()
 if [ "$want_cuda" -eq 1 ]; then
     case "$(uname -s 2>/dev/null)" in

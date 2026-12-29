@@ -16,11 +16,11 @@
 # The script refuses a bare include of a shared name. Thus the union finds each include as the builds find it. Run the
 # script again after you add or move a source or a header.
 #
-# The scanner of the sonarcloud workflow reads the same entries. It gives --under for src, includes, ui, examples and
+# The scanner of the sonarcloud workflow reads the same entries. It gives --under for src, includes, examples and
 # evidence, so that the sources of those folders get an entry. A folder in --under does not give an entry to MMgr or
 # embedded_types, because each one has its own repository and scan. The workflow also gives --merge with the database
 # of the build wrapper, and --out with the file that the scanner reads. The bounds check of utils/maint/source reads C
-# alone and gives --no-toolchain, which asks imp for no toolkit, and thus builds no imp.
+# alone and gives --no-toolchain, which looks for no toolkit.
 import argparse
 import json
 import os
@@ -149,7 +149,7 @@ def c_headers(files, by_name):
 
 
 # CUDA, and the GPU's architecture as run.sh reads it. On Windows, also the MSVC toolset and the Windows SDK that
-# clang's CUDA headers need. This tree's imp finds each
+# clang's CUDA headers need. The module toolchain_where finds each
 def toolchain():
     nvcc = toolchain_where.where("cuda", quiet=True)
     # the code follows a link to nvcc, such as /usr/local/bin/nvcc, to the toolkit's own bin folder
@@ -164,7 +164,7 @@ def toolchain():
         capability = ""
     host = []
     if sys.platform == "win32":
-        # The MSVC and the SDK that this tree's imp finds. A toolset's cl is <toolset>\bin\Hostx64\x64\cl.exe.
+        # The MSVC and the SDK that toolchain_where finds. A toolset's cl is <toolset>\bin\Hostx64\x64\cl.exe.
         # The SDK's rc is Windows Kits\10\bin\<version>\x64\rc.exe
         cl = toolchain_where.where("msvc", "cl", quiet=True)
         rc = toolchain_where.where("winsdk", "rc", quiet=True)
@@ -189,7 +189,7 @@ def arguments():
     parser.add_argument("--merge", default="",
                         help="a database of a build; its entries stay, and a translation unit it does not have gets one")
     parser.add_argument("--no-toolchain", action="store_true",
-                        help="ask imp for no CUDA and no MSVC; a CUDA entry gets no toolkit, for a reader of C alone")
+                        help="look for no CUDA and no MSVC; a CUDA entry gets no toolkit, for a reader of C alone")
     return parser.parse_args()
 
 
@@ -235,8 +235,7 @@ def main():
                       "include path cannot tell them apart" % (path, text))
                 return 1
     reached = c_headers(files, by_name)
-    # imp finds the toolkits, and the tree builds imp to ask it. A reader of the C alone, such as bounds_check.py,
-    # needs neither the toolkits nor that build
+    # A reader of the C alone, such as bounds_check.py, needs no toolkit
     cuda, architecture, host = ("", "sm_86", []) if options.no_toolchain else toolchain()
     folders = {scope: ["-I" + directory for directory in sorted(found)] for scope, found in header_folders.items()}
     owners = ["-include", slashed(OWNERS)] if os.path.isfile(OWNERS) else []

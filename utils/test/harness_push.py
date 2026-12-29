@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from utils.tools import findroot  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harness_cli  # noqa: E402
+import harness_script  # noqa: E402
 
 ROOT = findroot.root()
 TABLE = "utils/maint/who/who.tsv"
@@ -54,7 +54,7 @@ def table_joined():
     git("checkout", "--ours", TABLE)
     os.makedirs(os.path.dirname(TABLE_LOG), exist_ok=True)
     with open(TABLE_LOG, "w", encoding="utf-8") as log:
-        code = subprocess.run([harness_cli.bash(), TABLE_WRITE], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT).returncode
+        code = subprocess.run([harness_script.bash(), TABLE_WRITE], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT).returncode
     git("add", TABLE)
     return code
 

@@ -1,23 +1,22 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py mirror: the suites under utils/test, one for each source of src, includes, ui, examples and evidence.
+"""harness.py mirror: the suites under utils/test, one for each source of src, includes, examples and evidence.
 
 Each suite is at its source's own path.
 
-    harness.py mirror list [--under ui/cli] [--astray]
+    harness.py mirror list [--under src/cu/engine] [--astray]
 
     harness.py mirror write PATH...
 
-    harness.py mirror write --all [--under ui/cli]
+    harness.py mirror write --all [--under src/cu/engine]
 
 The command `list` gives each folder's sources with a suite and without one. With --astray, it also gives each suite
 that is at no source's path. The command `write` writes the suite of each source named where it has none, with its
 Unity runner. With --all, it writes the suite of each source that has none.
 
-The suite of the source ui/cli/src/editor/cli_pages.c is utils/test/ui/cli/src/editor/test_cli_pages/test_cli_pages.c,
-as the suites of MMgr's test/unit are at the paths of its sources. A suite of ui/gui links the window's archive ahead of the
-library (harness_unity.py). A .cu source has a suite in a .cu that nvcc compiles. The
-call writes a suite only where none is. A suite that it writes holds one case that Unity ignores and names the source.
+The suite of the source src/cu/engine/render/orior_raster.c is
+utils/test/src/cu/engine/render/test_orior_raster/test_orior_raster.c, as the suites of MMgr's test/unit are at the
+paths of its sources. A .cu source has a suite in a .cu that nvcc compiles. The call writes a suite only where none is. A suite that it writes holds one case that Unity ignores and names the source.
 Thus the run counts each source that has no case yet, and no ignored case passes for a test.
 
 MMgr and embedded_types have their own suites and scans, and they have no suite here. The test folders of an example
@@ -35,15 +34,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness_unity  # noqa: E402
 
-TOPS = ("src", "includes", "ui", "examples", "evidence")
+TOPS = ("src", "includes", "examples", "evidence")
 SUITES = os.path.join("utils", "test")
 SOURCES = (".c", ".cu", ".cpp")
 # the folders that are not sources of the scan, as sonar-project.properties sets them
-OUTSIDE = ("deps/mmgr/", "deps/embedded_types/", "ui/test/", "ui/docs/", "build/")
+OUTSIDE = ("deps/mmgr/", "deps/embedded_types/", "build/")
 HEAD = ("// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n"
         "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n")
-# the support of the CLI's suites, which sets up MMgr's cells before each case
-CLI_SUPPORT = "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 
 def outside(path):
@@ -92,15 +89,13 @@ def skeleton(root, path):
     """The text of a new suite for the source at `path`: its head, its includes and one case that Unity ignores."""
     name = os.path.basename(suite_of(path))
     stem = os.path.splitext(os.path.basename(path))[0]
-    # the window's sources take their cells from the pool of the CLI's, as the CLI's do
-    cli = path.startswith(("ui/cli/", "ui/gui/"))
     header = header_of(root, path)
     lines = [HEAD + "// %s: the cases of one source, named below.\n"
              "// Each function of the source gets a case that shows what it does. The source:\n// %s\n" % (name, path)]
     if header:
         lines.append('#include "%s"\n' % header)
-    lines.append('#include "%s"\n' % CLI_SUPPORT if cli else '#include "unity.h"\n')
-    lines.append("\nvoid setUp(void)\n{\n%s}\n" % ("    cli_unity_begun();\n" if cli else ""))
+    lines.append('#include "unity.h"\n')
+    lines.append("\nvoid setUp(void)\n{\n}\n")
     lines.append("\nvoid tearDown(void)\n{\n}\n")
     lines.append('\n// the source has no case yet, and the run counts it as ignored\nvoid test_%s_has_no_case_yet(void)\n{\n'
                  '    TEST_IGNORE_MESSAGE("no case yet");\n}\n' % stem)
@@ -182,7 +177,7 @@ def register(sub):
     group = sub.add_parser("mirror", help="one suite under utils/test for each source, at the source's own path")
     mirror = group.add_subparsers(dest="cmd", required=True)
     p = mirror.add_parser("list", help="the sources with a suite and without one, by folder")
-    p.add_argument("--under", default=None, help="a folder from the top of the tree, such as ui/cli")
+    p.add_argument("--under", default=None, help="a folder from the top of the tree, such as src/cu/engine")
     p.add_argument("--astray", action="store_true", help="also print each suite that is at no source's path")
     p.set_defaults(fn=cmd_list)
     p = mirror.add_parser("write", help="the suite of each source named, or of each source with none, written")

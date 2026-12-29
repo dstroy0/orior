@@ -11,17 +11,16 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     `harness.py run`                      every suite in the matrix.
     `harness.py run codegen_device cell`  those suites alone.
     `harness.py run --report-out PATH`    and write the run's summary as a Markdown table.
-    `harness.py run --coverage --host`    each suite built with GCC's counters, its streams merged into the .gcda for
-                                          `cli coverage report`.
+    `harness.py run --coverage --host`    each suite built with GCC's counters, and their report in
+                                          build/sonarqube/coverage.xml.
 
     `harness.py run --at HASH`            the suites of orior as it was at a commit.
-    `harness.py run chain --only CHECK`   one check of the chain suite.
     `harness.py run NAME --build-only`    a suite built and not started.
     `harness.py run --idle SECONDS`       a suite this long with no output and no new process is hung (1800; 0 never).
     `harness.py run --host | --device`    each job on the host, with the suites that measure the device left out. Or
                                           each job on the device, which says to run with --host on a machine with none.
 
-    `harness.py build gui | cli | mmgr`   the window's and the command line's programs, and MMgr's suites, built.
+    `harness.py build mmgr`               MMgr's suites built, and the accuracy suites run.
     `harness.py build tessera`            the system's tessera daemon and tessera_run, built and published to
                                           build/tessera_host
                                           (harness_build.py).
@@ -31,31 +30,19 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
 
     `harness.py exact_types prove`        the Lean theory of deps/export/includes/base/exact_types deps/base/includes/base/exact_types built (harness_exact_types.py).
 
-    `harness.py cli build | test | coverage`  the CLI built, its Unity suites run, and their coverage merged (harness_cli.py).
-    `harness.py cli run -- WORD...`       one command of the CLI as built (harness_cli.py).
     `harness.py seal FILE...`             the seal of a table file, written and checked (harness_seal.py).
     `harness.py cu wrappers | build`      every .cu given a thin wrapper, and nvcc builds the wrappers (harness_cu.py).
-    `harness.py container ...`            the window's systems as containers that stay up, each with its own copy of the
-                                          tree. They are Linux, Ubuntu on arm64, Raspberry Pi's Debian, Windows and
-                                          macOS (harness_container.py).
 
     `harness.py corpora place | fetch`     the text corpora, fetched to a drive (harness_corpora.py)
 
     `harness.py docs ste`                 every technical document checked against ASD-STE100 (harness_docs.py).
-    `harness.py doctor`                   what the CLI's suites need on this machine, what is not there, and how to get it
-                                          (harness_doctor.py).
     `harness.py example compare NAME`     an example in C compared with the same one in Python (harness_example.py).
     `harness.py evidence r`               the R hypotheses' CSVs written from build/corpora and each script run (harness_evidence.py).
-    `harness.py lng witness`              every target table's probes run through its tool, each witness cell written (harness_lng.py).
-    `harness.py lng prove`                the ladder cases and the matrix rows into theory/lng, and its Lean proofs built (harness_lng.py).
 
     `harness.py source ...`               the C sources read by the compiler and the linker's tools (harness_build.py).
     `harness.py push`                     main rebased onto origin/main, the source table joined, and pushed (harness_push.py).
-    `harness.py services up | status | down`  the servers that the CLI's suites sign in to, as containers of this
-                                          machine's Docker: PostgreSQL, MySQL, MariaDB and an ssh hop (harness_services.py).
 
     `harness.py sonarqube ...`            the server's project, scan and duplications (harness_sonarqube.py).
-    `harness.py window ...`               the released window started, ended, pictured, measured, its suite run (harness_window.py).
     `harness.py wsl ...`                  the ext4 test volume under WSL, the tree copied onto it, commands run there (harness_wsl.py).
 
 Every invocation is a line of build/harness/harness.log: when it began, the command line, its exit code, its
@@ -115,24 +102,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness_arith  # noqa: E402
 import harness_build  # noqa: E402
-import harness_cli  # noqa: E402
-import harness_container  # noqa: E402
 import harness_corpora  # noqa: E402
 import harness_cu  # noqa: E402
 import harness_docs  # noqa: E402
-import harness_doctor  # noqa: E402
 import harness_evidence  # noqa: E402
 import harness_example  # noqa: E402
 import harness_exact_types  # noqa: E402
-import harness_lng  # noqa: E402
 import harness_mirror  # noqa: E402
 import harness_wsl  # noqa: E402
 import harness_push  # noqa: E402
+import harness_script  # noqa: E402
 import harness_seal  # noqa: E402
-import harness_services  # noqa: E402
 import harness_unity  # noqa: E402
 import harness_sonarqube  # noqa: E402
-import harness_window  # noqa: E402
 
 ROOT = findroot.root()
 TABLE = findroot.at("utils", "test", "test_matrix.json")
@@ -512,9 +494,9 @@ def find_tessera_run():
 
 
 def script_bash():
-    """The bash that runs a suite script, Git's on Windows (harness_cli.bash), as a Windows path where tessera_run is a
+    """The bash that runs a suite script, Git's on Windows (harness_script.bash), as a Windows path where tessera_run is a
     Windows program."""
-    return harness_cli.bash().replace("\\", "/")
+    return harness_script.bash().replace("\\", "/")
 
 
 def wsl_path(path):
@@ -727,7 +709,7 @@ def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=
     secs = time.time() - t0
     with open(log, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
-    checks, failed, exits = harness_cli.output_read(text)
+    checks, failed, exits = harness_script.output_read(text)
     # a suite passes when the job exited 0, every "test exit" it printed is 0 and no check failed. A script that
     # built nothing and ran nothing prints no check line. The harness reports it, and never reads its silence as a pass
     if rc != 0 or failed or any(exits):
@@ -796,14 +778,12 @@ def cmd_run(a):
         print("not a suite in utils/test/test_matrix.json: " + " ".join(missing))
         return 1
     # A setting of the run reaches a suite only where its script reads it. A script that does not read it would run whole
-    for wanted, setting in ((a.only, "CHAIN_ONLY"), (a.build_only, "HARNESS_BUILD_ONLY")):
+    for wanted, setting in ((a.build_only, "HARNESS_BUILD_ONLY"),):
         unread = [n for n in names if wanted and not script_reads(table[n], setting, root)]
         if unread:
             print("error: nothing ran, the script of each of these suites does not read %s: %s" % (setting, " ".join(unread)))
             return 1
         os.environ.pop(setting, None)
-    if a.only:
-        os.environ["CHAIN_ONLY"] = " ".join(a.only)
     if a.build_only:
         os.environ["HARNESS_BUILD_ONLY"] = "1"
     os.makedirs(script_build, exist_ok=True)
@@ -844,12 +824,12 @@ def cmd_run(a):
     if a.report_out:
         script_report(a.report_out, sorted(results), int(time.time() - t0))
         print("Report written: %s" % a.report_out)
-    merged = harness_unity.gcc_streams_merged(root) if a.coverage else 0
+    merged = (harness_unity.gcc_streams_merged(root) or harness_unity.coverage_report(root)) if a.coverage else 0
     return 1 if (bad or merged) else 0
 
 
 # ---------------------------------------------------------------------------
-# CLI
+# The commands
 # ---------------------------------------------------------------------------
 
 
@@ -944,14 +924,13 @@ def build_parser():
     p.add_argument("--report-out", metavar="PATH", help="write the run's summary here")
     p.add_argument("--at", metavar="HASH", help="run the suites of orior as it was at this commit (fetched from origin if need be)")
     p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite this long with no output and no new process once admitted (0: never)")
-    p.add_argument("--coverage", action="store_true", help="build each suite with GCC's counters and merge their counts into the .gcda that `cli coverage report` reads")
+    p.add_argument("--coverage", action="store_true", help="build each suite with GCC's counters and report their counts in build/sonarqube/coverage.xml")
     place = p.add_mutually_exclusive_group()
-    p.add_argument("--only", action="append", default=[], metavar="CHECK", help="run this check of the suite alone, once for each check (chain)")
     p.add_argument("--build-only", action="store_true", help="build the programs of the suite and start none of them (engine_codec, and each suite of a path of the device)")
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
     p.set_defaults(fn=cmd_run)
-    for module in (harness_arith, harness_build, harness_cli, harness_container, harness_corpora, harness_cu, harness_docs, harness_doctor, harness_evidence, harness_example, harness_exact_types, harness_lng, harness_mirror, harness_push, harness_seal, harness_services, harness_sonarqube, harness_window, harness_wsl):
+    for module in (harness_arith, harness_build, harness_corpora, harness_cu, harness_docs, harness_evidence, harness_example, harness_exact_types, harness_mirror, harness_push, harness_seal, harness_sonarqube, harness_wsl):
         module.register(sub)
     return ap
 

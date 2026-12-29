@@ -19,7 +19,7 @@ if(ORIOR_CU_HOST)
     set(CMAKE_C_COMPILER "${ORIOR_CU_HOST}")
     set(CMAKE_CXX_COMPILER "${ORIOR_CU_HOST}")
 endif()
-# nvcc is CMAKE_CUDA_COMPILER, which harness.py passes as this tree's imp finds it
+# nvcc is CMAKE_CUDA_COMPILER, which harness.py passes as utils/tools/toolchain_where.py finds it
 project(orior_cu_unit LANGUAGES C CXX CUDA)
 
 # C++17, as the sources build, and on Windows C++20. The MSVC front end of nvcc accepts the designated initializers of MMgr's

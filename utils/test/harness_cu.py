@@ -104,7 +104,7 @@ def cmd_cu_wrappers(a):
 
 
 def msvc_compiler():
-    """MSVC's cl.exe, nvcc's host compiler on Windows, as this tree's imp finds it, or None."""
+    """MSVC's cl.exe, nvcc's host compiler on Windows, as utils/tools/toolchain_where.py finds it, or None."""
     return toolchain_where.where("msvc", "cl")
 
 

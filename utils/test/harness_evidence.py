@@ -12,7 +12,7 @@ The writers and the scripts, in the order run:
     examples/language/4_measure/language_constant.py build/language_constant.csv hypotheses/language_variance.R
 
 The byte corpora are every .sym under build/corpora, and the language texts every lang_*.txt there. Rscript is
-the one this tree's imp finds for R (utils/tools/toolchain_where.py). A writer or a script that fails, or
+the one that utils/tools/toolchain_where.py finds for R. A writer or a script that fails, or
 a corpus folder with none of the files a writer reads, fails the command."""
 
 import glob
@@ -37,7 +37,7 @@ R_STEPS = (
 
 
 def rscript():
-    """The Rscript to run, as this tree's imp finds R, or None."""
+    """The Rscript to run, as utils/tools/toolchain_where.py finds R, or None."""
     return toolchain_where.where("r", "Rscript")
 
 

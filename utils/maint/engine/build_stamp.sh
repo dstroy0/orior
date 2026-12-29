@@ -31,7 +31,7 @@ build_path()
 # once for its flags. A later build links that object until the source or a file that its compile read is newer. The
 # key names the roots of this project and of the engine, and this file takes it once. COMPILE_CACHE=0 turns it off.
 #
-# This tree's imp finds the nvcc (utils/tools/toolchain_where.sh), and a CUDA toolchain off the PATH builds. Where imp
+# The script utils/tools/toolchain_where.sh finds the nvcc, and a CUDA toolchain off the PATH builds. Where it
 # finds none, no function of that name exists, and a build's own check of nvcc finds none
 source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 COMPILE_CACHE_NVCC="${TOOLCHAIN_NVCC:-}"

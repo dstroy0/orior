@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
 # Each copy of a text by its own length, kept to the room of its place, by utils/maint/source/bounds_check.py. It runs
-# on each push to main and each pull request that changes C under ui or includes, or the check itself.
+# on each push to main and each pull request that changes C under src or includes, or the check itself.
 #
 # The check reads each C file through clang's own library, from the system's LLVM, and needs no build. A copy whose
 # types show that it fits passes. Each other copy needs a row of utils/maint/source/bounds_read.tsv. The job fails

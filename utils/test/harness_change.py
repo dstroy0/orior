@@ -25,8 +25,7 @@ CROSS_TARGETS = ("x86_64-linux-gnu", "aarch64-linux-gnu", "arm64-apple-macos14")
 CROSS_WORDS = ["-std=c11", "-fsyntax-only", "-Wall", "-Wextra", "-Wconversion", "-Wsign-conversion", "-Wshorten-64-to-32",
                "-Wdouble-promotion", "-Wfloat-conversion", "-I", "deps/mmgr/include", "-I", "deps/mmgr/src",
                "-I", "deps/embedded_types/include", "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0",
-               "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1",
-               "-DBLOCK_PARTS_OWN(part_)=part_(THEME_IMAGE,1u)part_(DIALOG,1u)part_(DIALOG_GROUND,2u)part_(FLOATED,1u)part_(WORDMARK_UNDER,1u)part_(WORDMARK_NAME,2u)part_(WORDMARK_FLIGHT,2u)part_(WORDMARK_WORK,1u)"]
+               "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1"]
 # A warning that the house style gives and keeps: a compound literal names the fields that it sets, and no others
 CROSS_HOUSE = "missing field"
 # The names that the tree bans, each as its length and the SHA-256 of its lower case. The file holds no name
@@ -35,12 +34,11 @@ BANNED_NAMES = ((6, "c857d09db23e6822e3600bc06ad8d58f92ed62bc8efd81c753f77048662
 
 
 def cross_folders():
-    """The include folders of the tree and of each dep, and the file of the owners where the tree has one"""
+    """The include folders of the tree and of each dep"""
     deps = os.path.join(ROOT, "deps")
     tops = ["includes"] + ["deps/%s/includes" % name for name in sorted(os.listdir(deps))]
     words = [word for top in tops if os.path.isdir(os.path.join(ROOT, top)) for word in ("-I", top)]
-    owners = "ui/cli/src/cli_owners.h"
-    return words + (["-include", owners] if os.path.isfile(os.path.join(ROOT, owners)) else [])
+    return words
 
 
 def cmd_cross(a):

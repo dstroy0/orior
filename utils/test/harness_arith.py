@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from utils.tools import findroot  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import harness_cli  # noqa: E402
+import harness_script  # noqa: E402
 import harness_unity  # noqa: E402
 
 ROOT = findroot.root()
@@ -109,7 +109,7 @@ def cmd_match(a):
         return 1
     target, suffix, libraries = harness_unity.host_target()
     # the C program writes through the platform's line, and links the platform from the library of the suites
-    library = harness_cli.suite_library_built(target, dict(os.environ))
+    library = harness_script.suite_library_built(target, dict(os.environ))
     if library is None:
         return 1
     lean_program = os.path.join(THEORY, ".lake", "build", "bin", "arith_match" + suffix)

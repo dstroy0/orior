@@ -598,8 +598,6 @@ utils/maint/engine/build_gpu_raster.ps1	12
 utils/maint/engine/check_arm_families.py	9
 utils/maint/engine/digest_exact_emit.py	11
 utils/maint/engine/emission_headers/sys/auxv.h	8
-utils/maint/engine/measure_check.py	1
-utils/maint/engine/order_check.py	15
 utils/maint/engine/prose_fix_plan.sh	2
 utils/maint/engine/prose_mine.sh	1
 utils/maint/engine/prose_swap.py	3
@@ -701,9 +699,7 @@ utils/test/examples/cu/cell_tracking/peaks_test.cu	7
 utils/test/examples/cu/cell_tracking/sort_test.cu	39
 utils/test/examples/python/cell_tracking/score_metric_test.py	4
 utils/test/harness_evidence.py	2
-utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
-utils/test/harness_window_test.py	5
 utils/test/harness_wsl.py	4
 utils/test/includes/codecs/sha256/sha256_check.c	2
 utils/test/includes/codecs/sha256/sha256_check.sh	1
@@ -722,8 +718,6 @@ utils/test/includes/compute/period/period_probe.cu	5
 utils/test/includes/compute/period/period_test_main.cu	3
 utils/test/includes/compute/tessera/tessera_test.sh	1
 utils/test/maint/test_strip_comments.py	5
-utils/test/motion_read.py	26
-utils/test/motion_report.py	5
 utils/test/src/cu/engine/analysis/cycle/record_bitwise_test_internal.h	7
 utils/test/src/cu/engine/analysis/cycle/record_bitwise_test_lifting.cu	5
 utils/test/src/cu/engine/analysis/cycle/record_bitwise_test_oracle.cu	3
@@ -781,6 +775,4 @@ utils/test/src/cu/types/integerfloats/double_fields/double_fields_test.cu	6
 utils/test/src/cu/types/integerfloats/edouble/edouble_record_test.cu	7
 utils/test/src/cu/types/integers/test_arm_agreement.c	16
 utils/test/src/cu/unit/engine/nbody/division/test_division/test_division.cu	1
-utils/test/test_motion_read.py	2
-utils/test/window_cpu.ps1	1
 utils/tools/findroot.py	3

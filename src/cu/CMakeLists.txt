@@ -18,7 +18,7 @@ if(NOT DEFINED ORIOR_ROOT)
 endif()
 
 # MMgr, built as orior builds it. Its suites run in its own runs, and embedded_types comes from the checkout of the tree.
-# Its link time optimization takes the flags that deps/tabvla/ui/cli/build.sh passes it, which the whole link of the program reads.
+# Its link time optimization is off.
 # The owner queue has room for every owner that orior registers, the same room in MMgr's objects and
 # orior's
 set(MMGR_BUILD_TESTS OFF)
@@ -196,7 +196,7 @@ if(NOT ORIOR_SKIP_CUDA)
     check_language(CUDA)
 endif()
 
-# check_language reads nvcc off the PATH, where the build scripts put the folder of the one this tree's imp finds
+# check_language reads nvcc off the PATH, where the build scripts put the folder of the one that toolchain_where finds
 
 set(ORIOR_RASTER_SOURCES engine/render/orior_raster.c engine/render/orior_raster_output.c ${ORIOR_QRY_MEMBER_SOURCES})
 set(ORIOR_RASTER_DEFINES "")

@@ -91,7 +91,6 @@ def where(tool, program=None, quiet=False):
     if path is None and not quiet:
         print("  no %s of %s is on the PATH, or in a folder of utils/tools/toolchain_folders.tsv"
               % (program or "program", tool), file=sys.stderr)
-        print("  harness.py doctor names each toolchain that is missing, and how to get it", file=sys.stderr)
     return path
 
 

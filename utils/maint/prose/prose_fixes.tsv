@@ -1282,19 +1282,6 @@ utils/maint/data/salishan/orior_algorithmic_extraction/corpus_growth.py	language
 utils/maint/data/salishan/paper_supervisor.py	what is held and what is not	what is present and what is not
 utils/maint/data/salishan/paper_supervisor.py	#   held       the PDF is on disk	#   present    the PDF is on disk
 utils/maint/engine/build_engine.sh	CUDA all the same, so it is let go	CUDA all the same, and it is let go
-utils/maint/engine/measure_check.py	and a spread is held	and a spread is retained
-utils/maint/engine/measure_check.py	A value held as three integers	A value stored as three integers
-utils/maint/engine/measure_check.py	Each unknown is held[i] / divisor	Each unknown is numerators[i] / divisor
-utils/maint/engine/measure_check.py	One population of chains is held, and each	One population of chains is retained, and each
-utils/maint/engine/measure_check.py	%d chains held, read again	%d chains retained, read again
-utils/maint/engine/measure_check.py	An engine answering every time is held to its worst case.	An engine answering every time is bounded by its worst case.
-utils/maint/engine/measure_check.py	case to be held to, and	case to be bounded by, and
-utils/maint/engine/measure_check.py	held as its square:	stored as its square:
-utils/maint/engine/measure_check.py	say("   time is held to its worst case.")	say("   time is bounded by its worst case.")
-utils/maint/engine/order_check.py	precepts held    cost	precepts met     cost
-utils/maint/engine/order_check.py	trade a held precept against cost	trade a met precept against cost
-utils/maint/engine/order_check.py	Counting precepts held then weights one	Counting precepts met then weights one
-utils/maint/engine/order_check.py	A foundation that held up three stories	A foundation that supported three stories
 utils/maint/prose/dependence_decay.py	IT HAS TO BE HELD FIXED.	IT HAS TO BE RETAINED FIXED.
 utils/maint/prose/english_gate.py	built once and held.	built once and retained.
 utils/maint/prose/fix_prose.py	Held inside this module,	Retained inside this module,
@@ -1309,17 +1296,5 @@ utils/maint/texbuild/theory_tex.py	to a file held back	to a file withheld
 utils/maint/tree/write_survey.py	whatever local name held the repository root	whatever local name contained the repository root
 utils/test/examples/c/cell_tracking/check_test.sh	# held <case>	# checked <case>
 utils/test/examples/python/cell_tracking/score_metric_test.py	held to the published metric's own test	checked against the published metric's own test
-utils/test/harness_container.py	Apple's licence for macOS	Apple's license for macOS
-utils/test/motion_read.py	frames held still inside it	frames retained still inside it
-utils/test/motion_read.py	match held to each other.	match paired with each other.
-utils/test/motion_read.py	What it is held to on its own:	What it is checked against on its own:
-utils/test/motion_read.py	A frame held still,	A frame retained still,
-utils/test/motion_read.py	What one motion is held to on its own.	What one motion is checked against on its own.
-utils/test/motion_read.py	the motion about a held step	the motion about a paused step
-utils/test/motion_read.py	a step held still or	a step retained still or
-utils/test/motion_read.py	    neither, so two such steps	    neither, and two such steps
-utils/test/motion_report.py	`ease` in grey	`ease` in gray
-utils/test/motion_report.py	A pair the reading held to each other	A pair the reading paired with each other
-utils/test/motion_report.py	to 1.15 so an overshoot	to 1.15 to let an overshoot
 utils/test/harness_cu.py	no C caller could spell	no C caller could write
 utils/test/harness_cu.py	checks, so one include path serves them all	checks, and one include path serves them all

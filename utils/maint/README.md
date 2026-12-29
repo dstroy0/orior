@@ -28,7 +28,7 @@ A directory with no membership rule collects whatever nobody had a better place 
 
 **`source/`.** `codemask.py` says which bytes of a C file are code. `strip_comments.py` and `readclean.py` remove comments, and a reader or a rewrite then meets no prose in the way. `dedup.py` finds the same code written twice under different names. `src2png.py` renders source to pages for a survey at image density.
 
-`bounds_check.py` reads each C file of `ui` and `includes` through clang's library. It finds each copy whose bytes are the length of the text it copies. A copy that its types show to fit passes. Every other copy needs a row of `bounds_read.tsv`. A row says why a person found the copy sound, or marks a copy that no one read yet, under a ceiling. A row stops matching once the code before its copy changes, and the `bounds` workflow runs the check on each change to that C.
+`bounds_check.py` reads each C file of `src` and `includes` through clang's library. It finds each copy whose bytes are the length of the text it copies. A copy that its types show to fit passes. Every other copy needs a row of `bounds_read.tsv`. A row says why a person found the copy sound, or marks a copy that no one read yet, under a ceiling. A row stops matching once the code before its copy changes, and the `bounds` workflow runs the check on each change to that C.
 
 **`engine/`.** `check_exact_limbs.py` checks the C limb arithmetic against python integers, which are arbitrary precision and share no code with it. A library cannot be its own oracle. Each arm of the engine meets a check against a different implementation, and never against a second routine in its own file. The vectorized and GPU arms get their checks here as they land.
 

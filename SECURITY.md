@@ -1,20 +1,5 @@
 # Security
 
-## The CLI IDE
-
-**Impero** `imp` The CLI.
-- brain in the split-brain, GUI LTO builds this binary into itself
-- uses the network (if enabled)
-- calls lsp that use the network (if enabled)
-- calls various other services that use the network (if enabled)
-- manipulates the filesystem
-
-## The GUI IDE
-
-**TABVLA** `tab` The GUI.
-- you drive: keyboard and mouse in the window itself, a separate terminal that calls tab <thread>, xterm to one or many.
-- 1:1 capabilities:features with Impero
-
 ## The kernel
 
 `includes/compute/instrument/orior/orior_core.c` holds four search arms and a dispatcher.

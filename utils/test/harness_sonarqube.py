@@ -1,6 +1,6 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py sonarqube: the SonarQube server given the project orior-sonarqube-test, the tree's ui/ scanned onto it,
+"""harness.py sonarqube: the SonarQube server given the project orior-sonarqube-test, the tree's src and includes scanned onto it,
 and the duplications it holds listed. The server is at 127.0.0.1:9000, unless build/harness/sonarqube.json names
 another as {"server": "http://<host>:<port>"}.
 
@@ -8,13 +8,13 @@ another as {"server": "http://<host>:<port>"}.
     harness.py sonarqube profile [--cloud]
                                         the project's quality profiles, each language's cognitive complexity threshold
                                         at 50, on SonarCloud's project with --cloud
-    harness.py sonarqube scan           ui/ scanned through the scanner's image, the log to build/sonarqube_scan.log
+    harness.py sonarqube scan           src and includes scanned through the scanner's image, the log to build/sonarqube_scan.log
     harness.py sonarqube duplications   every group of blocks found the same, to build/sonarqube_duplications.md
-    harness.py sonarqube issues [--under ui/cli]
+    harness.py sonarqube issues [--under src/cu]
                                         the project's open issues by file, to build/sonarqube_issues.md
     harness.py sonarqube cloud          every open issue of the project on SonarCloud, to build/sonarcloud_issues.tsv
 
-The token file is where the window's sonarqube test reads the token from."""
+The scan reads the token from the token file."""
 
 import base64
 import collections
@@ -191,7 +191,7 @@ def cmd_scan(a):
         "-Dsonar.coverageReportPaths=",
         # the C sources, read by the sonar-cxx plugin where the server holds it, and the reports `source tidy` wrote
         "-Dsonar.cxx.file.suffixes=.c,.h,.cu,.cuh",
-        "-Dsonar.cxx.includeDirectories=deps/mmgr/include,deps/mmgr/src,deps/embedded_types/include,includes,deps/export/includes,deps/base/includes,deps/window/includes,deps/arto/includes,deps/tessera/includes,ui/cli/src",
+        "-Dsonar.cxx.includeDirectories=deps/mmgr/include,deps/mmgr/src,deps/embedded_types/include,includes,deps/export/includes,deps/base/includes,deps/arto/includes,deps/tessera/includes",
         "-Dsonar.cxx.defines=MMGR_ENABLE_DMA 0\\nMMGR_ENABLE_EXTRAM 0\\nMMGR_ALIGN_BYTES 32\\nMMGR_ENABLE_HW_MEM_CAPACITY_CB 1\\nMMGR_CARCER_OWNERS 1024u",
         "-Dsonar.cxx.clangtidy.reportPaths=build/sonarqube/clang-tidy.txt",
         "-Dsonar.cxx.cppcheck.reportPaths=build/sonarqube/cppcheck.xml",
@@ -336,12 +336,12 @@ def cmd_cloud(a):
 
 def register(sub):
     """The sonarqube group's commands added to harness.py's subparsers."""
-    group = sub.add_parser("sonarqube", help="the SonarQube server given the project, ui/ scanned onto it, its duplications listed")
+    group = sub.add_parser("sonarqube", help="the SonarQube server given the project, src and includes scanned onto it, its duplications listed")
     sonarqube = group.add_subparsers(dest="command", required=True)
     p = sonarqube.add_parser("project", help="the project made and its token written to build/harness/sonarqube_token.txt")
     p.set_defaults(fn=cmd_project)
-    p = sonarqube.add_parser("scan", help="the sources scanned through the scanner's image, ui/ where none are named, the log to build/sonarqube_scan.log")
-    p.add_argument("--sources", nargs="+", default=["ui"], help="the folders scanned, from the top of the tree")
+    p = sonarqube.add_parser("scan", help="the sources scanned through the scanner's image, src and includes where none are named, the log to build/sonarqube_scan.log")
+    p.add_argument("--sources", nargs="+", default=["src", "includes"], help="the folders scanned, from the top of the tree")
     p.set_defaults(fn=cmd_scan)
     p = sonarqube.add_parser("profile", help="the cxx profile orior, with the clang-tidy, cppcheck and clang analyzer rules on, set for the project, and each language's cognitive complexity threshold at 50")
     p.add_argument("--cloud", action="store_true", help="the cognitive complexity threshold alone, on SonarCloud's project, through the token in SONAR_TOKEN")
@@ -351,5 +351,5 @@ def register(sub):
     p = sonarqube.add_parser("cloud", help="every open issue of the project on SonarCloud, to build/sonarcloud_issues.tsv, the counts by rule printed")
     p.set_defaults(fn=cmd_cloud)
     p = sonarqube.add_parser("issues", help="the project's open issues by file, to build/sonarqube_issues.md")
-    p.add_argument("--under", default="", help="the issues of files under this path alone, such as ui/cli")
+    p.add_argument("--under", default="", help="the issues of files under this path alone, such as src/cu")
     p.set_defaults(fn=cmd_issues)

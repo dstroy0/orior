@@ -29,7 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from utils.tools import findroot  # noqa: E402
 
-import harness_cli  # noqa: E402
+import harness_script  # noqa: E402
 
 ROOT = findroot.root()
 # the commit that holds the Python engine, and the one that holds every Python example that imports it
@@ -116,7 +116,7 @@ def cmd_compare(a):
     python_code, python_lines = lines_of([sys.executable, os.path.join(OUT, script), *a.arguments], OUT)
     build = "examples/%s/build_%s.sh" % (folder, folder)
     read = [] if a.alone else [corpora.replace("\\", "/")]
-    c_code, c_lines = lines_of([harness_cli.bash(), build, name, *read, *a.arguments], ROOT)
+    c_code, c_lines = lines_of([harness_script.bash(), build, name, *read, *a.arguments], ROOT)
     for side, lines in (("python", python_lines), ("c", c_lines)):
         with io.open(os.path.join(OUT, "%s.%s.txt" % (name, side)), "w", encoding="utf-8", newline="\n") as handle:
             handle.write("\n".join(lines) + "\n")

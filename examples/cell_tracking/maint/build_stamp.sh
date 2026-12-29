@@ -14,7 +14,7 @@ if [ ! -f "$ENGINE/engine_config.h" ]; then
     exit 1
 fi
 
-# This tree's imp finds the nvcc and the host compiler (utils/tools/toolchain_where.sh). Where imp finds none, no function
+# The script utils/tools/toolchain_where.sh finds the nvcc and the host compiler. Where it finds none, no function
 # of that name exists, and a build's own check of the compiler finds none
 source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 

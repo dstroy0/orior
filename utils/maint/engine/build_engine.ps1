@@ -53,7 +53,7 @@ else {
     Write-Host "[!] vcvars64.bat not found. Without it nvcc has no host compiler and CUDA is skipped."
 }
 
-# CMake finds nvcc and ninja on the PATH, and the folder of each that this tree's imp finds goes first there
+# CMake finds nvcc and ninja on the PATH, and the folder of each that Get-ToolchainPath finds goes first there
 $nvcc = Get-ToolchainPath cuda
 if ($nvcc) {
     $env:PATH = (Split-Path $nvcc) + ";" + $env:PATH
