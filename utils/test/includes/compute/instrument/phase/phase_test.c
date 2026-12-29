@@ -112,8 +112,8 @@ static void test_background(const int *values)
     ExactRational stepped[TEST_PERIOD];
     int majority[TEST_PERIOD];
     int median[TEST_PERIOD];
-    int same = phase_means(values, TEST_VALUES - 2u, TEST_PERIOD, means) &&
-               phase_means_stepped(values, TEST_VALUES - 2u, TEST_PERIOD, stepped);
+    phase_means(values, TEST_VALUES - 2u, TEST_PERIOD, means);
+    int same = phase_means_stepped(values, TEST_VALUES - 2u, TEST_PERIOD, stepped);
     for (unsigned int phase = 0u; phase < TEST_PERIOD; phase += 1u)
     {
         same = same && (exact_rational_order(&means[phase], &stepped[phase]) == 0);

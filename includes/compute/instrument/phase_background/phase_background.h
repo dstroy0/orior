@@ -15,11 +15,16 @@
 
 EMBED_BEGIN_DECLS
 
-// The mean of each phase into the `period` places of `means`, from its sum over its count. The period is from 1 to the
-// count. 1, or 0 where a number passes the width of the exact integers
-int phase_means(const int *values, unsigned int count, unsigned int period, ExactRational *means);
+// The mean of one phase, from its sum over its count. The period is from 1 to the count, and the phase is below it
+ExactRational phase_mean(const int *values, unsigned int count, unsigned int period, unsigned int phase);
 
-// The same means one value at a time: each value moves the mean by its distance over the count so far (Welford, 1962)
+// The same mean one value at a time: each value moves the mean by its distance over the count so far (Welford, 1962).
+// 1, or 0 where a number passes the width of the exact integers
+int phase_mean_stepped(const int *values, unsigned int count, unsigned int period, unsigned int phase,
+                       ExactRational *mean);
+
+// each of the two for every phase, into the `period` places of `means`
+void phase_means(const int *values, unsigned int count, unsigned int period, ExactRational *means);
 int phase_means_stepped(const int *values, unsigned int count, unsigned int period, ExactRational *means);
 
 // The most frequent value of each phase, and the lowest one of those with the same count

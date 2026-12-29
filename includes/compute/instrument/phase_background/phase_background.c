@@ -4,38 +4,49 @@
 // left
 #include "phase_background.h"
 
-int phase_means(const int *values, unsigned int count, unsigned int period, ExactRational *means)
+ExactRational phase_mean(const int *values, unsigned int count, unsigned int period, unsigned int phase)
+{
+    long long sum = 0LL;
+    long long members = 0LL;
+    for (unsigned int at = phase; at < count; at += period)
+    {
+        sum += values[at];
+        members += 1LL;
+    }
+    return exact_rational(sum, members);
+}
+
+int phase_mean_stepped(const int *values, unsigned int count, unsigned int period, unsigned int phase,
+                       ExactRational *mean)
+{
+    long long seen = 0LL;
+    int ok = 1;
+    *mean = exact_rational(0LL, 1LL);
+    for (unsigned int at = phase; ok && (at < count); at += period)
+    {
+        ExactRational step = exact_rational(values[at], 1LL);
+        seen += 1LL;
+        const ExactRational so_far = exact_rational(seen, 1LL);
+        ok = exact_rational_difference(&step, mean, &step) && exact_rational_quotient(&step, &so_far, &step) &&
+             exact_rational_sum(mean, &step, mean);
+    }
+    return ok;
+}
+
+void phase_means(const int *values, unsigned int count, unsigned int period, ExactRational *means)
 {
     for (unsigned int phase = 0u; phase < period; phase += 1u)
     {
-        long long sum = 0LL;
-        long long members = 0LL;
-        for (unsigned int at = phase; at < count; at += period)
-        {
-            sum += values[at];
-            members += 1LL;
-        }
-        means[phase] = exact_rational(sum, members);
+        means[phase] = phase_mean(values, count, period, phase);
     }
-    return 1;
 }
 
 int phase_means_stepped(const int *values, unsigned int count, unsigned int period, ExactRational *means)
 {
     int ok = 1;
-    for (unsigned int phase = 0u; phase < period; phase += 1u)
+    for (unsigned int phase = 0u; ok && (phase < period); phase += 1u)
     {
-        long long seen = 0LL;
-        means[phase] = exact_rational(0LL, 1LL);
-        for (unsigned int at = phase; ok && (at < count); at += period)
-        {
-            ExactRational step = exact_rational(values[at], 1LL);
-            seen += 1LL;
-            const ExactRational so_far = exact_rational(seen, 1LL);
-            ok = exact_rational_difference(&step, &means[phase], &step) &&
-                 exact_rational_quotient(&step, &so_far, &step) &&
-                 exact_rational_sum(&means[phase], &step, &means[phase]);
-        }
+        ok = phase_mean_stepped(values, count, period, phase, &means[phase]);
     }
     return ok;
 }

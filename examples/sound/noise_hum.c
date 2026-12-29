@@ -32,7 +32,7 @@ static ExactRational hum_share(const int *signal, const int *target)
 {
     ExactRational means[HUM_PERIOD];
     PhaseRemoval removal;
-    (void)phase_means(signal, HUM_VALUES, HUM_PERIOD, means);
+    phase_means(signal, HUM_VALUES, HUM_PERIOD, means);
     phase_removal_begun(&removal);
     for (unsigned int at = 0u; at < HUM_VALUES; at += 1u)
     {
@@ -59,8 +59,8 @@ static void hum_routes(const int *signal, NoiseRow *row)
     ExactRational stepped[HUM_PERIOD];
     ExactRational broken[HUM_PERIOD];
     const ExactRational less = exact_rational(HUM_CYCLES, HUM_CYCLES + 1u);
-    const int ok = phase_means(signal, HUM_VALUES, HUM_PERIOD, means) &&
-                   phase_means_stepped(signal, HUM_VALUES, HUM_PERIOD, stepped);
+    phase_means(signal, HUM_VALUES, HUM_PERIOD, means);
+    const int ok = phase_means_stepped(signal, HUM_VALUES, HUM_PERIOD, stepped);
     for (unsigned int phase = 0u; phase < HUM_PERIOD; phase += 1u)
     {
         (void)exact_rational_product(&means[phase], &less, &broken[phase]);
@@ -116,7 +116,7 @@ void noise_hum(NoiseRow *row)
     hum_null(signal, row);
 
     // a signal with no hum has a mean of 0 at each phase, and nothing goes from it
-    (void)phase_means(target, HUM_VALUES, HUM_PERIOD, quiet);
+    phase_means(target, HUM_VALUES, HUM_PERIOD, quiet);
     row->untouched = 1;
     for (unsigned int phase = 0u; phase < HUM_PERIOD; phase += 1u)
     {

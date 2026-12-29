@@ -211,7 +211,7 @@ int program_main(int argc, char **argv)
     ExactRational dead;
     PictureRemoval removal;
     int has = 0;
-    int agree = 0;
+    unsigned int apart = 0u;
     int splits = 0;
     drawn_scene(PICTURE_FRAME, PICTURE_FRAMES, PICTURE_SWING, PICTURE_SEED, s_scene);
     picture_pattern(PICTURE_FRAME, PICTURE_PATTERN, PICTURE_SEED, pattern);
@@ -230,10 +230,10 @@ int program_main(int argc, char **argv)
     picture_ratio_put(line, live.found, &live.ratio, 3u);
     mmgr_line_put(line, " vs its own shuffle ");
     picture_ratio_put(line, has, &dead, 3u);
-    int ok = picture_routes(s_stack, PICTURE_VALUES, PICTURE_FRAME, &agree, &splits) &&
+    int ok = picture_routes(s_stack, PICTURE_VALUES, PICTURE_FRAME, &apart, &splits) &&
              picture_removed(s_stack, s_scene, PICTURE_VALUES, PICTURE_FRAME, &removal);
     mmgr_line_put(line, "\n  reject: batch and incremental routes agree bit-exact: ");
-    mmgr_line_put(line, agree ? "True" : "False");
+    mmgr_line_put(line, (apart == 0u) ? "True" : "False");
     mmgr_line_put(line, "\n  reject: the broken route splits from both (the check has teeth): ");
     mmgr_line_put(line, splits ? "True" : "False");
     mmgr_line_put(line, "\n  reject: residual equals the moving scene as integers: ");
@@ -255,5 +255,5 @@ int program_main(int argc, char **argv)
                         "  so the pattern is removed to the bit and the scene is retained. every row below it is the\n"
                         "  reason a fixed-pattern correction needs a dark frame or motion: a thing that never\n"
                         "  moves is signal wearing the noise's exact shape, and no instrument separates those.\n");
-    return (ok && agree && splits && removal.exact) ? 0 : 1;
+    return (ok && (apart == 0u) && splits && removal.exact) ? 0 : 1;
 }

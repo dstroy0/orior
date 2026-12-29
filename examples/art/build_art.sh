@@ -9,6 +9,5 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 source "$HERE/../host_example.sh"
-# the drawn scene of the noise examples
-HOST_EXAMPLE_ALSO=(examples/sound/drawn_scene.c)
+source "$HERE/art_sources.sh"
 host_example "$HERE" "$@"

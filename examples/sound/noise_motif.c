@@ -225,7 +225,7 @@ void noise_motif(NoiseRow *row)
         row->untouched = row->untouched && (exact_rational_order(&s_means[at], &center) == 0);
     }
 
-    (void)phase_means(signal, MOTIF_VALUES, MOTIF_WRONG_PERIOD, phases);
+    phase_means(signal, MOTIF_VALUES, MOTIF_WRONG_PERIOD, phases);
     for (unsigned int at = 0u; at < MOTIF_VALUES; at += 1u)
     {
         s_means[at] = phases[at % MOTIF_WRONG_PERIOD];

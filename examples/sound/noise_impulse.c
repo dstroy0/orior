@@ -130,7 +130,7 @@ static ExactRational impulse_wrong(const int *signal, const int *clean)
 {
     ExactRational means[IMPULSE_PERIOD];
     PhaseRemoval removal;
-    (void)phase_means(signal, IMPULSE_VALUES, IMPULSE_PERIOD, means);
+    phase_means(signal, IMPULSE_VALUES, IMPULSE_PERIOD, means);
     phase_removal_begun(&removal);
     for (unsigned int at = 0u; at < IMPULSE_VALUES; at += 1u)
     {

@@ -74,7 +74,7 @@ static void tone_put(VerbaLinea *line, int quoted)
 static void tone_background_put(VerbaLinea *line, const int *signal)
 {
     ExactRational means[TONE_PERIOD];
-    (void)phase_means(signal, TONE_VALUES, TONE_PERIOD, means);
+    phase_means(signal, TONE_VALUES, TONE_PERIOD, means);
     mmgr_line_put(line, "  the phase-mean background at the true period, one cycle:\n    recovered [");
     for (unsigned int phase = 0u; phase < TONE_PERIOD; phase += 1u)
     {

@@ -12,8 +12,8 @@
 | `4_measure`   | `regeneration_limit.py`                 | how much of a set a summary can put back                                                  |
 | `4_measure`   | `scale_ladder.py`                       | separating what was made from how it was recorded, across scales                          |
 | `4_measure`   | `fixed_pattern_removed_to_the_bit.c`    | fixed-pattern video noise removed to the bit                                              |
-| `4_measure`   | `noise_across_formats_and_qualities.py` | the same removal verified across image formats and types of noise                             |
-| `4_measure`   | `classify_reject_recover.py`            | classify the noise on a stack, reject it, return the clean subject with exact uncertainty |
+| `4_measure`   | `noise_across_formats_and_qualities.c`  | the same removal verified across image formats and types of noise                             |
+| `4_measure`   | `classify_reject_recover.c`             | classify the noise on a stack, reject it, return the clean subject with exact uncertainty |
 
 Stages three, five and six are not present for this subject.
 
@@ -41,7 +41,7 @@ It will flip because eight shuffles happened to draw a low ceiling, and not beca
 
 ## Across formats and qualities of noise
 
-`noise_across_formats_and_qualities.py` (ART-4-006) runs the same removal along the two axes that a reader asks about next. They are the storage format of the pixels, and the type of noise. It adds no instrument. The detector is `measure/periodic_energy`, and the reject is `reference/periodic`. Those are the same two files that ART-4-005 used, fed pixels from more places and noise of more types. Every number is exact rational; the only floats are the ones printed.
+`noise_across_formats_and_qualities.c` (ART-4-006) runs the same removal along the two axes that a reader asks about next. They are the storage format of the pixels, and the type of noise. It adds no instrument. The detector is `phase_energy`, and the reject is `phase_background`. Those are the same two modules that ART-4-005 used, fed pixels from more places and noise of more types. Every number is exact rational; the only floats are the ones printed.
 
 **A lossless format changes nothing, and a lossy one is a noise source.** The detector reads points with values, and cannot see a container. Write the same synthetic stack to 8-bit PNG, to 16-bit TIFF and to 8-bit RGB PNG, and read it back. It is identical to the bit, and the removal stays at 100%.
 
@@ -59,15 +59,15 @@ The tile with a known fixed pattern added removes it, and reaches 96.83%, not 10
 
 The shortfall is the floor that the fixed-pattern section named, now shown on real data. A static background is a per-pixel offset across the stack, the exact shape of the pattern, and it leaves with it. This is the measured reduction on real content that the bit-exact control prepared for.
 
-**Running it.** This script needs numpy and Pillow, which `fixed_pattern_removed_to_the_bit.c` did not. The CTC arm also needs the dataset present; fetch it with `python utils/maint/data/fetch/fetch_ctc.py --fetch Fluo-N2DH-SIM+`. Where the zip is absent, that arm prints that it did not run, and each other arm still reports.
+**Running it.** Each frame goes through a real file under `build/art`. The CTC arm also needs the dataset present; fetch it with `python utils/maint/data/fetch/fetch_ctc.py --fetch Fluo-N2DH-SIM+`. Where the zip is absent, that arm prints that it did not run, and each other arm still reports. An argument names another archive.
 
 ```
-python examples/art/4_measure/noise_across_formats_and_qualities.py
+examples/art/build_art.sh noise_across_formats_and_qualities
 ```
 
 ## The proofing filter: classify, reject, recover
 
-`classify_reject_recover.py` (ART-4-007) reads a stack of same-source images. It classifies the noise, rejects it, and returns the clean subject with the uncertainty stated exactly. The uncertainty is zero where two exact routes agree, and flagged where they do not.
+`classify_reject_recover.c` (ART-4-007) reads a stack of same-source images. It classifies the noise, rejects it, and returns the clean subject with the uncertainty stated exactly. The uncertainty is zero where two exact routes agree, and flagged where they do not.
 
 The honest core is this. A coherent per-pixel component across a stack is either the subject or the noise. It is the subject when it is the same in each frame. It is the noise when the subject varies and a pattern stays fixed. No measurement on the stack separates them, because the choice of signal is a declaration. Thus the filter takes a mode.
 
@@ -79,10 +79,10 @@ On how far this goes: the reject runs on unbounded integers. It has no size or d
 
 The real limit on a set of scanned pages is not a prime but the registration. Pages that drift in size do not align by pixel. Translation alone cannot absorb a scale drift, and scale and rotation registration exist only as a design today. A registered stack gets the exact zero. One that is not gets a measured reduction with its floor.
 
-**Running it.** Needs numpy and Pillow. With `--mode {fixed-pattern,repeat} --in DIR --out DIR`, it runs a real same-size stack. It writes the clean frames or the consensus image, and an uncertainty map. With no arguments it runs the controls.
+**Running it.** With `--mode {fixed-pattern,repeat} --in DIR --out DIR`, it runs a real same-size stack. It writes the clean frames or the consensus image, and an uncertainty map. With no arguments it runs the controls.
 
 ```
-python examples/art/4_measure/classify_reject_recover.py
+examples/art/build_art.sh classify_reject_recover
 ```
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>

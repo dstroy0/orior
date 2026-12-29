@@ -5,7 +5,6 @@
 
 #include "base/arith/arith.h"
 
-#define PICTURE_PLACE platform_place_g_program_owner
 #define PICTURE_TURN 6.283185307179586
 // what puts the draws of a pattern apart from those of its scene
 #define PICTURE_PATTERN_SEED 0x5A5Au
@@ -100,52 +99,46 @@ void picture_detected(const int *bytes, unsigned int count, unsigned int frame, 
                          (exact_rational_order(&detection->live.ratio, &detection->band.high) > 0);
 }
 
-// a cell with a mean for each phase, `sets` times over
-static ExactRational *picture_means_taken(unsigned int period, unsigned int sets)
-{
-    return (ExactRational *)platform_cell_taken((unsigned long long)period * sets * EMBED_SIZEOF(ExactRational),
-                                                PICTURE_PLACE, PLATFORM_TIER_TEMPORARY);
-}
-
 int picture_removed(const int *stack, const int *clean, unsigned int count, unsigned int period,
                     PictureRemoval *removal)
 {
-    ExactRational *const means = picture_means_taken(period, 1u);
     PhaseRemoval energy;
-    int ok = (means != EMBED_NULL) && phase_means(stack, count, period, means);
+    int ok = 1;
     phase_removal_begun(&energy);
     removal->exact = 1;
-    for (unsigned int at = 0u; ok && (at < count); at += 1u)
+    for (unsigned int phase = 0u; phase < period; phase += 1u)
     {
-        const ExactRational target = exact_rational(clean[at], 1LL);
-        ExactRational rest = exact_rational(stack[at], 1LL);
-        ok = exact_rational_difference(&rest, &means[at % period], &rest);
-        removal->exact = removal->exact && (exact_rational_order(&rest, &target) == 0);
-        phase_removal_put(&energy, stack[at], &rest, clean[at]);
+        const ExactRational mean = phase_mean(stack, count, period, phase);
+        for (unsigned int at = phase; ok && (at < count); at += period)
+        {
+            const ExactRational target = exact_rational(clean[at], 1LL);
+            ExactRational rest = exact_rational(stack[at], 1LL);
+            ok = exact_rational_difference(&rest, &mean, &rest);
+            removal->exact = removal->exact && (exact_rational_order(&rest, &target) == 0);
+            phase_removal_put(&energy, stack[at], &rest, clean[at]);
+        }
     }
     removal->share = phase_removal_share(&energy);
-    platform_cell_released(means, PICTURE_PLACE);
     return ok && energy.ok;
 }
 
-int picture_routes(const int *stack, unsigned int count, unsigned int frame, int *agree, int *splits)
+int picture_routes(const int *stack, unsigned int count, unsigned int frame, unsigned int *apart, int *splits)
 {
-    ExactRational *const means = picture_means_taken(frame, 2u);
-    int ok = (means != EMBED_NULL) && phase_means(stack, count, frame, means) &&
-             phase_means_stepped(stack, count, frame, &means[frame]);
-    *agree = 1;
+    const long long frames = (long long)(count / frame);
+    const ExactRational less = exact_rational(frames, frames + 1LL);
+    int ok = 1;
+    *apart = 0u;
     *splits = 0;
-    for (unsigned int at = 0u; ok && (at < frame); at += 1u)
+    for (unsigned int pixel = 0u; ok && (pixel < frame); pixel += 1u)
     {
-        const long long frames = (long long)(count / frame);
-        const ExactRational less = exact_rational(frames, frames + 1LL);
+        const ExactRational mean = phase_mean(stack, count, frame, pixel);
+        ExactRational stepped;
         ExactRational broken;
-        ok = exact_rational_product(&means[at], &less, &broken);
-        *agree = *agree && (exact_rational_order(&means[at], &means[frame + at]) == 0);
-        *splits = *splits || (exact_rational_order(&means[at], &broken) != 0);
+        ok = phase_mean_stepped(stack, count, frame, pixel, &stepped) && exact_rational_product(&mean, &less, &broken);
+        *apart += (exact_rational_order(&mean, &stepped) != 0) ? 1u : 0u;
+        *splits = *splits || (exact_rational_order(&mean, &broken) != 0);
     }
-    *splits = *splits && *agree;
-    platform_cell_released(means, PICTURE_PLACE);
+    *splits = *splits && (*apart == 0u);
     return ok;
 }
 

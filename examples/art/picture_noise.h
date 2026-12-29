@@ -53,8 +53,7 @@ typedef struct
 void picture_detected(const int *bytes, unsigned int count, unsigned int frame, int *room, PictureDetection *detection);
 
 // What stays after the mean of each phase of `period` goes. `share` is the share of the noise that went with it, and
-// `exact` is 1 where every value is that of `clean`. The means are a cell of the pool, and it goes back before the call
-// ends. 1, or 0 where the pool cannot meet it or where a number passed the width
+// `exact` is 1 where every value is that of `clean`. 1, or 0 where a number passed the width of the exact integers
 typedef struct
 {
     ExactRational share;
@@ -63,9 +62,9 @@ typedef struct
 int picture_removed(const int *stack, const int *clean, unsigned int count, unsigned int period,
                     PictureRemoval *removal);
 
-// The two routes of the means of the pixels. `agree` is 1 where they are equal, and `splits` is 1 where the mean over
-// one frame too many differs from both. 1, or 0 as picture_removed gives it
-int picture_routes(const int *stack, unsigned int count, unsigned int frame, int *agree, int *splits);
+// The two routes of the means of the pixels. `apart` is how many pixels they differ at. `splits` is 1 where they are
+// equal and the mean over one frame too many differs from both. 1, or 0 as picture_removed gives it
+int picture_routes(const int *stack, unsigned int count, unsigned int frame, unsigned int *apart, int *splits);
 
 // a value of either sign to `decimals` digits, times `scale`
 void picture_value_put(VerbaLinea *line, const ExactRational *value, double scale, unsigned int decimals);
