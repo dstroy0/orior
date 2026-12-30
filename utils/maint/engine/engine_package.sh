@@ -6,7 +6,7 @@
 #     engine_package.sh BUILT PACKAGE
 #
 # BUILT is the BUILD_OUT of src/build_engine.sh, and PACKAGE is a new folder. It gets the library, the cubin of each
-# architecture beside it, engine.h with each header that it reaches, and the licenses. The headers keep their folders of
+# architecture beside it, engine.h with each header that it reaches, a README and the licenses. The headers keep the folders of
 # the tree. A caller compiles its sources with the words of the file orior_engine.flags. They are each include folder
 # from the top of the package, and the width of the exact integer.
 set -eu
@@ -68,6 +68,17 @@ for word in "${WORDS[@]}"; do
 done
 { printf '%s\n' "${FOLDERS[@]}" | awk '!seen[$0]++'; cat "$BUILT/orior_engine.exact"; } > "$PACKAGE/orior_engine.flags"
 cp -r "$TOP/LICENSE" "$TOP/LICENSES" "$PACKAGE/"
+
+# What a user of the archive reads first
+{
+    printf '%s\n' '# The orior engine' '' \
+        'Compile a source that includes engine.h with the words of orior_engine.flags, from this folder.' \
+        'Keep each .cubin file beside the library. The platform loads the one of the architecture of the GPU.'
+    if [ -f "$PACKAGE/liborior_engine.so" ]; then
+        printf '%s\n' '' '## Limit on Linux' '' \
+            'This library does not reach a GPU on Linux. Its platform does not open the driver of CUDA there.'
+    fi
+} > "$PACKAGE/README.md"
 
 # engine.h compiles from the package alone, with the words that the package gives
 printf '#include "engine.h"\n' > "$BUILT/package_check.cpp"
