@@ -15,6 +15,10 @@ name: sonarcloud
 
 on:
   workflow_dispatch:
+    inputs:
+      suites:
+        description: The suites that the coverage runs, and none for all of them
+        default: ""
 
 permissions:
   contents: read
@@ -66,11 +70,22 @@ jobs:
       # still gets the counts of the others.
       - name: Coverage of the host suites
         timeout-minutes: 80
+        env:
+          SUITES: ${{ inputs.suites }}
         continue-on-error: true
         run: |
           python -m pip install --quiet gcovr
           python utils/test/harness.py build tessera
-          python utils/test/harness.py run --coverage --host -j 1
+          # Each suite is a job of the daemon of tessera, and its socket is a unit of systemd
+          units=deps/tessera/includes/compute/tessera/service
+          sudo install -m 0755 build/tessera_host/tessera_daemon /usr/local/bin/tessera_daemon
+          sudo install -m 0644 "$units/tessera.service" "$units/tessera.socket" /etc/systemd/system/
+          sudo systemctl daemon-reload
+          sudo systemctl start tessera.socket
+          # $SUITES stands bare, because each name in it is a word of its own
+          python utils/test/harness.py run $SUITES --coverage --host && ran=0 || ran=$?
+          tail -n 4 build/harness/*.log
+          exit "$ran"
 
       # The scanner refuses a report that is not there
       - name: The report of the coverage
