@@ -1,5 +1,10 @@
 # Orior
 
+[![bounds](https://github.com/dstroy0/orior/actions/workflows/bounds.yml/badge.svg?branch=main)](https://github.com/dstroy0/orior/actions/workflows/bounds.yml)
+[![codeql](https://github.com/dstroy0/orior/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dstroy0/orior/actions/workflows/codeql.yml)
+[![docs](https://github.com/dstroy0/orior/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/dstroy0/orior/actions/workflows/docs.yml)
+[![sonarcloud](https://github.com/dstroy0/orior/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/dstroy0/orior/actions/workflows/sonarcloud.yml)
+
 Orior is a data analysis engine. It is in C, CUDA and C++.
 
 Its other parts are in repositories of their own:
