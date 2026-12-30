@@ -87,8 +87,8 @@ class Target
     ~Target();
 
     // a language lives in a cell of the pool, which `cell` is, and has no new of its own storage
-    static void *operator new(embed_word bytes, void *cell);
-    static void *operator new(embed_word bytes) = delete;
+    static void *operator new(embed_size bytes, void *cell);
+    static void *operator new(embed_size bytes) = delete;
 
     // the cell that goes back to the pool where the construction in it failed, or where the language goes back
     static void operator delete(void *cell, void *place);

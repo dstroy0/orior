@@ -354,7 +354,7 @@ Target::Target(const RulesetSchema *schema)
 
 // The ruleset given back where the pool is there. A target that is a static ends after main returns. The pool gave
 // its pages back by then, with every cell on them, and the target then reads none
-void *Target::operator new(embed_word bytes, void *cell)
+void *Target::operator new(embed_size bytes, void *cell)
 {
     (void)bytes;
     return cell;
