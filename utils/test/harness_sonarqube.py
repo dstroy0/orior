@@ -1,18 +1,23 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py sonarqube: the SonarQube server given the project orior-sonarqube-test, the tree's src and includes scanned onto it,
+"""harness.py sonarqube: the SonarQube server given the project of the tree, its sources scanned onto it,
 and the duplications it holds listed. The server is at 127.0.0.1:9000, unless build/harness/sonarqube.json names
 another as {"server": "http://<host>:<port>"}.
 
-    harness.py sonarqube project        the project made and a token of its admin written to build/harness/sonarqube_token.txt
+    harness.py sonarqube project        the project made and a token of its admin written to build/harness/sonarqube_token.txt.
+
     harness.py sonarqube profile [--cloud]
                                         the project's quality profiles, each language's cognitive complexity threshold
-                                        at 50, on SonarCloud's project with --cloud
-    harness.py sonarqube scan           src and includes scanned through the scanner's image, the log to build/sonarqube_scan.log
-    harness.py sonarqube duplications   every group of blocks found the same, to build/sonarqube_duplications.md
-    harness.py sonarqube issues [--under src/cu]
-                                        the project's open issues by file, to build/sonarqube_issues.md
-    harness.py sonarqube cloud          every open issue of the project on SonarCloud, to build/sonarcloud_issues.tsv
+                                        at 50, on SonarCloud's project with --cloud.
+
+    harness.py sonarqube scan           the sources scanned through the scanner's image, the log to build/sonarqube_scan.log.
+
+    harness.py sonarqube duplications   every group of blocks found the same, to build/sonarqube_duplications.md.
+
+    harness.py sonarqube issues [--under includes]
+                                        the project's open issues by file, to build/sonarqube_issues.md.
+
+    harness.py sonarqube cloud          every open issue of the project on SonarCloud, to build/sonarcloud_issues.tsv.
 
 The scan reads the token from the token file."""
 
@@ -39,14 +44,20 @@ TOKEN_FILE = os.path.join(BUILD, "harness", "sonarqube_token.txt")
 # reaches its own loopback, and the Pi reaches the Windows host across the LAN. A host with no file uses the loopback.
 SERVER_FILE = os.path.join(BUILD, "harness", "sonarqube.json")
 SERVER_LOCAL = "http://127.0.0.1:9000"
-PROJECT = "orior-sonarqube-test"
+# The key of the project on SonarCloud, as sonar-project.properties of the tree names it. The project of the local
+# server takes the name of the tree from the key
+with open(os.path.join(ROOT, "sonar-project.properties"), encoding="utf-8") as named:
+    CLOUD_PROJECT = re.search(r"^sonar\.projectKey=(\S+)", named.read(), re.M).group(1)
+PROJECT = CLOUD_PROJECT.split("_", 1)[-1] + "-sonarqube-test"
+# the top folders of the sources of the tree that git tracks files in, which a scan reads where the caller names none
+SOURCE_TOPS = [top for top in ("src", "includes", "ui")
+               if subprocess.run(["git", "ls-files", "--", top], cwd=ROOT, capture_output=True, text=True).stdout.strip()]
 ADMIN = "admin:admin"
 SCANNER_IMAGE = "sonarsource/sonar-scanner-cli"
 SCANNER_CACHE = "orior-sonar-scanner-cache"
 EXCLUSIONS = "**/node_modules/**,**/target/**,**/build/**,**/build-*/**,**/_deps/**,**/dist/**,**/*.min.js,**/vendor/**,**/runs/**"
 PAGE = 500
 CLOUD_SERVER = "https://sonarcloud.io"
-CLOUD_PROJECT = "dstroy0_orior"
 CLOUD_MAX = 10000
 CLOUD_SEVERITIES = ["BLOCKER", "CRITICAL", "MAJOR", "MINOR", "INFO"]
 
@@ -123,9 +134,9 @@ def cognitive_rule(ask, language, **organization):
 
 
 def cognitive_threshold_set(ask, project, **organization):
-    """In each language of the project's code, its profile `orior`, created where the server has none as a child of the
-    language's default profile, with the cognitive complexity rule's threshold at COGNITIVE_THRESHOLD, and set as the
-    project's. The languages come from the project's last analysis."""
+    """In each language of the project's code, the profile `orior` gets the threshold of the cognitive complexity rule
+    at COGNITIVE_THRESHOLD and becomes the project's. Where the server has no such profile, the call makes it as a child
+    of the default profile of the language. The languages come from the last analysis of the project."""
     measured = ask("measures/component", component=project, metricKeys="ncloc_language_distribution")
     shares = (measured.get("component", {}).get("measures") or [{"value": ""}])[0]["value"]
     languages = [share.split("=")[0] for share in shares.split(";") if share.split("=")[0].isalnum()]
@@ -145,10 +156,10 @@ def cognitive_threshold_set(ask, project, **organization):
 
 
 def cmd_profile(a):
-    """The cxx quality profile `orior` made from the plugin's comprehensive one, with every rule of the clang-tidy,
-    cppcheck and clang static analyzer report readers turned on, and set as the project's; then the cognitive
-    complexity threshold of every language of the project's code. With --cloud, the threshold alone, on SonarCloud's
-    project, through the token in SONAR_TOKEN."""
+    """The cxx quality profile `orior`, made from the comprehensive one of the plugin and set as the project's. It turns
+    on every rule of the readers of the reports of clang-tidy, cppcheck and the clang static analyzer. Then the call sets
+    the cognitive complexity threshold of every language of the code of the project. With --cloud, it sets the threshold
+    alone, on the project of SonarCloud, through the token in SONAR_TOKEN."""
     if a.cloud:
         token = os.environ.get("SONAR_TOKEN", "")
         if not token:
@@ -178,8 +189,8 @@ def cmd_scan(a):
         "docker", "run", "--rm", "--add-host", "host.docker.internal:host-gateway",
         "-e", "SONAR_HOST_URL=" + scanner_url(server_url()), "-e", "SONAR_TOKEN=" + token_read(),
         "-v", top + ":/usr/src", "-v", SCANNER_CACHE + ":/opt/sonar-scanner/.sonar/cache",
-        # the scanner walks the whole tree: an empty folder is over build/, whose objects come and go under a
-        # build and whose test homes it cannot open, with the reports it reads mounted back in
+        # The scanner walks the whole tree. An empty folder covers build/, whose objects come and go under a build
+        # and whose test homes the scanner cannot open. The command mounts the reports that the scan reads back in
         "--tmpfs", "/usr/src/build", "-v", top + "/build/sonarqube:/usr/src/build/sonarqube",
         SCANNER_IMAGE,
         "-Dsonar.projectKey=" + PROJECT, "-Dsonar.projectName=" + PROJECT,
@@ -209,8 +220,8 @@ def cmd_scan(a):
 
 
 def processed():
-    """Whether the server finished the report a scan passed it, within two minutes. The scanner ends when the report
-    is passed over, and until the server has read it the issues listed are the last scan's."""
+    """Whether the server finished the report that a scan passed it, within two minutes. The scanner ends when it
+    passes the report over. Until the server reads it, the issues that it lists are those of the last scan."""
     for _ in range(120):
         state = asked("ce/component", "GET", ADMIN, component=PROJECT)
         if not state.get("queue") and state.get("current", {}).get("status") != "IN_PROGRESS":
@@ -304,8 +315,8 @@ def cloud_asked(path, **params):
 
 
 def cloud_issues():
-    """Every open issue of the project on SonarCloud, a query of the rule at a time, since one query stops at 10000 of
-    them, and a rule past that a query of the severity within it: each a row of its fields."""
+    """Every open issue of the project on SonarCloud, each a row of its fields. One query stops at 10000 issues, thus
+    the call asks for one rule at a time. For a rule past that count, it asks for one severity of the rule at a time."""
     found = {}
     rules = cloud_asked("issues/search", resolved="false", ps=1, facets="rules")["facets"][0]["values"]
     for rule in rules:
@@ -336,12 +347,12 @@ def cmd_cloud(a):
 
 def register(sub):
     """The sonarqube group's commands added to harness.py's subparsers."""
-    group = sub.add_parser("sonarqube", help="the SonarQube server given the project, src and includes scanned onto it, its duplications listed")
+    group = sub.add_parser("sonarqube", help="the SonarQube server given the project, the sources scanned onto it, its duplications listed")
     sonarqube = group.add_subparsers(dest="command", required=True)
     p = sonarqube.add_parser("project", help="the project made and its token written to build/harness/sonarqube_token.txt")
     p.set_defaults(fn=cmd_project)
-    p = sonarqube.add_parser("scan", help="the sources scanned through the scanner's image, src and includes where none are named, the log to build/sonarqube_scan.log")
-    p.add_argument("--sources", nargs="+", default=["src", "includes"], help="the folders scanned, from the top of the tree")
+    p = sonarqube.add_parser("scan", help="the sources scanned through the scanner's image, the top folders of the tree where none are named, the log to build/sonarqube_scan.log")
+    p.add_argument("--sources", nargs="+", default=SOURCE_TOPS, help="the folders scanned, from the top of the tree")
     p.set_defaults(fn=cmd_scan)
     p = sonarqube.add_parser("profile", help="the cxx profile orior, with the clang-tidy, cppcheck and clang analyzer rules on, set for the project, and each language's cognitive complexity threshold at 50")
     p.add_argument("--cloud", action="store_true", help="the cognitive complexity threshold alone, on SonarCloud's project, through the token in SONAR_TOKEN")
@@ -351,5 +362,5 @@ def register(sub):
     p = sonarqube.add_parser("cloud", help="every open issue of the project on SonarCloud, to build/sonarcloud_issues.tsv, the counts by rule printed")
     p.set_defaults(fn=cmd_cloud)
     p = sonarqube.add_parser("issues", help="the project's open issues by file, to build/sonarqube_issues.md")
-    p.add_argument("--under", default="", help="the issues of files under this path alone, such as src/cu")
+    p.add_argument("--under", default="", help="the issues of files under this path alone, such as includes")
     p.set_defaults(fn=cmd_issues)
