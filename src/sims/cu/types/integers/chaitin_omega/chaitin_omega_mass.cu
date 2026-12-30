@@ -207,7 +207,7 @@ void omega_normal_mass(OmegaMass *normal_closed)
 
 static unsigned int omega_type_new(OmegaTypes *types, int arrow, unsigned int from, unsigned int to)
 {
-    if (types->count == OMEGA_TYPES_MAX)
+    if (types->count >= OMEGA_TYPES_MAX)
     {
         omega_refused("the types of a program pass their table");
     }
@@ -280,7 +280,7 @@ static int omega_type_infer(OmegaTypes *types, const OmegaTokens *term, embed_wo
     if (token == OMEGA_LAMBDA)
     {
         const unsigned int argument = omega_type_new(types, 0, 0u, 0u);
-        if (types->bound_count == OMEGA_TYPES_MAX)
+        if (types->bound_count >= OMEGA_TYPES_MAX)
         {
             omega_refused("the bound variables of a program pass their table");
         }

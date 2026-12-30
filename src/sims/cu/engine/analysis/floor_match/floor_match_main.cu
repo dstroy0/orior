@@ -175,7 +175,7 @@ int program_main(int count, char **arguments)
 
     // the queries: values drawn at keyed positions of floor 2, then values drawn over the lane that floor 2 lacks
     unsigned long long distinct = 0ULL;
-    for (unsigned long long value = 0ULL; value < MATCH_VALUES_MAX; value += 1ULL)
+    for (unsigned long long value = 0ULL; ok && (value < MATCH_VALUES_MAX); value += 1ULL)
     {
         distinct += present[value];
     }

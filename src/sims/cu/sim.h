@@ -60,7 +60,8 @@ static inline EMBED_HOST_DEVICE unsigned long long sim_draw(unsigned long long k
 static inline EMBED_HOST_DEVICE unsigned long long sim_draw_below(unsigned long long key, unsigned long long counter,
                                                                   unsigned long long bound)
 {
-    return sim_draw(key, counter) % bound;
+    // no value is below 0, and the draw is then 0
+    return (bound != 0ULL) ? (sim_draw(key, counter) % bound) : 0ULL;
 }
 
 // word `word` of the draws of a counter. The first SIM_COUNTER_STRIDE lie in the stride of the counter among the
