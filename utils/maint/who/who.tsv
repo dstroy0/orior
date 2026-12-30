@@ -5809,3 +5809,7 @@ number	source
 0x16b3	utils/test/src/cu/unit/engine/nbody/velocity/test_velocity/unity_runner.cu
 0x16b4	utils/test/src/cu/unit/transpiler/rmc/test_target_parse/test_target_parse.cu
 0x16b5	utils/test/src/cu/unit/transpiler/rmc/test_target_parse/unity_runner.cu
+0x16b6	utils/test/src/cu/unit/engine/analysis/residual/test_residual/test_residual.cu
+0x16b7	utils/test/src/cu/unit/engine/analysis/residual/test_residual/unity_runner.cu
+0x16b8	utils/test/src/cu/unit/engine/nbody/contact_side/test_contact_side/test_contact_side.cu
+0x16b9	utils/test/src/cu/unit/engine/nbody/contact_side/test_contact_side/unity_runner.cu
