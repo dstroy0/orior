@@ -5817,3 +5817,5 @@ number	source
 0x16bb	utils/test/src/cu/unit/engine/nbody/grow/test_grow/unity_runner.cu
 0x16bc	utils/test/src/cu/unit/transpiler/rmc/test_code_generator_entries/test_code_generator_entries.cu
 0x16bd	utils/test/src/cu/unit/transpiler/rmc/test_code_generator_entries/unity_runner.cu
+0x16be	utils/test/src/cu/unit/engine/nbody/marginal/test_marginal/test_marginal.cu
+0x16bf	utils/test/src/cu/unit/engine/nbody/marginal/test_marginal/unity_runner.cu

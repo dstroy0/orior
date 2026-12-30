@@ -163,7 +163,8 @@ def engine_built():
     compiles again only where its source or a header it read changed."""
     os.makedirs(BUILD, exist_ok=True)
     log_path = os.path.join(BUILD, "engine_build.txt")
-    env = dict(os.environ, BUILD_OUT=ENGINE.replace("\\", "/"))
+    # a suite links the objects of the engine, and the library itself has no reader here
+    env = dict(os.environ, BUILD_OUT=ENGINE.replace("\\", "/"), ENGINE_OBJECTS_ONLY="1")
     with open(log_path, "w", encoding="utf-8") as log:
         code = subprocess.run([harness_script.bash(), os.path.join(ROOT, "src", "build_engine.sh")], cwd=ROOT, env=env,
                               stdout=log, stderr=subprocess.STDOUT, check=False).returncode

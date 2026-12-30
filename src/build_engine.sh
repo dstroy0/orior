@@ -165,17 +165,7 @@ OBJECTS+=("${EXACT_TYPES_DEVICE_LINE[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
 echo "  compiled $COMPILED of ${#OBJECTS[@]} objects, $SHARED_OBJECTS_JOBS at once, in $(( $(date +%s) - BEGAN )) s; the rest were current"
 
-BEGAN=$(date +%s)
-EXACT_TYPES_PROGRAM_FLAGS=()
-exact_types_split_link "$LIBRARY" -shared "${LINK_FLAGS[@]}" "${OBJECTS[@]}"
-NVCC_STATUS=$?
-
-if [ "$NVCC_STATUS" -ne 0 ] || [ ! -f "$LIBRARY" ]; then
-    echo "  build failed: nvcc exited $NVCC_STATUS"
-    exit 1
-fi
-echo "  linked $LIBRARY in $(( $(date +%s) - BEGAN )) s"
-# The objects linked, a line each, for a program that links the engine into itself. On Windows the library gives a
+# The objects of the engine, a line each, for a program that links the engine into itself. On Windows the library gives a
 # program only the calls that the engine marks for export
 printf '%s\n' "${OBJECTS[@]}" > "$OUT/orior_engine.objects"
 # the device object of each of them for each architecture, which the device link of such a program takes
@@ -186,4 +176,19 @@ printf '%s\n' "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXAC
 # The words that compile each .cu of the engine, a word a line. A program that compiles a source of the engine into
 # itself compiles it with these words, as the engine does
 printf '%s\n' "${CU_WORDS[@]}" > "$OUT/orior_engine.words"
+# A program that links the objects itself has no use for the library. ENGINE_OBJECTS_ONLY=1 ends the build here
+if [ -n "${ENGINE_OBJECTS_ONLY:-}" ]; then
+    exit 0
+fi
+
+BEGAN=$(date +%s)
+EXACT_TYPES_PROGRAM_FLAGS=()
+exact_types_split_link "$LIBRARY" -shared "${LINK_FLAGS[@]}" "${OBJECTS[@]}"
+NVCC_STATUS=$?
+
+if [ "$NVCC_STATUS" -ne 0 ] || [ ! -f "$LIBRARY" ]; then
+    echo "  build failed: nvcc exited $NVCC_STATUS"
+    exit 1
+fi
+echo "  linked $LIBRARY in $(( $(date +%s) - BEGAN )) s"
 build_publish "$LIBRARY" || exit 1
