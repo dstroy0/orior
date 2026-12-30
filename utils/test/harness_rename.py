@@ -543,7 +543,7 @@ def register(source):
     p.add_argument("function", help="the function whose calls are recast")
     p.add_argument("new", help="the function that each call becomes")
     p.add_argument("template", help="the new call's arguments, {0}, {1} and the rest the old call's, as written")
-    p.add_argument("--folders", nargs="+", default=["ui", "src", "utils", "examples", "includes"],
+    p.add_argument("--folders", nargs="+", default=["src", "utils", "examples", "includes"],
                    help="the folders read, from the top of the tree")
     p.add_argument("--exclude", nargs="+", default=[], help="the files excluded, from the top of the tree")
     p.add_argument("--write", action="store_true", help="the files written; else the report alone")
@@ -556,7 +556,7 @@ def register(source):
     p.add_argument("--plural", default="", help="the new word's plural, the new word and s where none")
     p.add_argument("--whole", action="store_true",
                    help="the word is a whole identifier, renamed only where an identifier or a comment's word is it exactly")
-    p.add_argument("--folders", nargs="+", default=["ui", "src", "utils", "examples", "evidence", "includes"],
+    p.add_argument("--folders", nargs="+", default=["src", "utils", "examples", "evidence", "includes"],
                    help="the folders read, from the top of the tree")
     p.add_argument("--exclude", nargs="+", default=[], help="the files excluded, from the top of the tree")
     p.add_argument("--write", action="store_true", help="the files written; else the collisions and counts alone")

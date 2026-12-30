@@ -9,8 +9,7 @@
 #
 # Each folder of the trees below that holds a header is on the include path. This path holds more than run.sh and
 # CMakeLists.txt name. For a source of an example, the folders of the example come first. For a source in a version
-# folder of an example, such as v2, the folders of that version come before them. Each program of ui
-# is a scope of its own in the same way.
+# folder of an example, such as v2, the folders of that version come before them.
 #
 # Two headers of one program can have one name where each include of that name finds its header from its own folder.
 # The script refuses a bare include of a shared name. Thus the union finds each include as the builds find it. Run the
@@ -34,7 +33,7 @@ while (ROOT != os.path.dirname(ROOT)) and not os.path.isfile(os.path.join(ROOT, 
 sys.path.insert(0, ROOT)
 
 from utils.tools import toolchain_where  # noqa: E402
-TREES = ("src", "includes", "deps", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples", "ui", "evidence")
+TREES = ("src", "includes", "deps", os.path.join("utils", "test"), os.path.join("utils", "bench"), "examples", "evidence")
 DEP_TREES = ("include", "includes", "src")
 SKIPPED = {"python", "build", "node_modules", ".git"}
 INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*"([^"]+)"', re.MULTILINE)
@@ -44,8 +43,6 @@ OUT = os.path.join(ROOT, "build", "compile_commands.json")
 # as C. Every entry takes the folders and settings that a program gives the sources that link MMgr (library_flags)
 LIBRARIES = tuple(os.path.join(ROOT, "deps", name) for name in ("mmgr", "embedded_types"))
 MMGR_SETTINGS = ("-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32")
-# the owners of a program, which its build includes ahead of every source (platform_places.h). A library has none
-OWNERS = os.path.join(ROOT, "ui", "cli", "src", "cli_owners.h")
 
 
 def slashed(path):
@@ -106,9 +103,6 @@ VERSION_FOLDER = re.compile(r"^v[0-9]+$")
 # examples/miner/v2. For every other tree, the program is "".
 def scope_of(path):
     parts = os.path.relpath(path, ROOT).replace("\\", "/").split("/")
-    # each program of ui is a scope: two programs can each have a header of one name
-    if (len(parts) > 2) and (parts[0] == "ui"):
-        return "/".join(parts[:2])
     if (len(parts) <= 2) or (parts[0] != "examples"):
         return ""
     versions = [part for part in parts[2:-1] if VERSION_FOLDER.match(part)]
@@ -238,8 +232,7 @@ def main():
     # A reader of the C alone, such as bounds_check.py, needs no toolkit
     cuda, architecture, host = ("", "sm_86", []) if options.no_toolchain else toolchain()
     folders = {scope: ["-I" + directory for directory in sorted(found)] for scope, found in header_folders.items()}
-    owners = ["-include", slashed(OWNERS)] if os.path.isfile(OWNERS) else []
-    includes = library_flags() + owners + folders[""] + ["-I" + slashed(ROOT)]
+    includes = library_flags() + folders[""] + ["-I" + slashed(ROOT)]
     cuda_flags = ["clang++", "-xcuda", "--cuda-gpu-arch=" + architecture, "-Wno-unknown-cuda-version", "-std=c++17"]
     if cuda:
         cuda_flags.insert(2, "--cuda-path=" + cuda)
