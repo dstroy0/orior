@@ -27,7 +27,8 @@ concurrency:
 jobs:
   scan:
     name: Analyze
-    runs-on: ubuntu-latest
+    # The host compiler of this release is GCC 13, the newest one that CUDA 12.6 takes
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     # A pull request from a fork has no secrets, and its scan would fail with no token.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
