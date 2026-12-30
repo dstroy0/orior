@@ -341,11 +341,13 @@ def coverage_report(root):
     if gcov is None:
         print("coverage: gcov is not on the PATH, and nothing reads the counts", flush=True)
         return 1
+    # A function of a .cu can stand on two lines, one for each arm of an #if, and two builds then give two lines.
+    # The mode `separate` counts each of them. By default gcovr then stops and writes no report
     # gcovr calls a count past 2**32 suspicious. The coverage build updates 64-bit counters with atomics, and a true
     # count can pass that bound. The threshold 0 turns the guard off, as the manual of gcovr says
     return subprocess.run([sys.executable, "-m", "gcovr", "--root", ".", "--gcov-executable", gcov, "--exclude", "utils/test/",
                            "--exclude", "build/", "--exclude", "deps/", "--gcov-suspicious-hits-threshold", "0",
                            "-j", str(os.cpu_count() or 1), *counts, "--sonarqube", os.path.join(sonar, "coverage.xml"),
-                           "--print-summary"], cwd=root, check=False).returncode
+                           "--merge-mode-functions", "separate", "--print-summary"], cwd=root, check=False).returncode
 
 

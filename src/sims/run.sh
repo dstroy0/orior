@@ -6,6 +6,15 @@ set -u
 SIMS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SIMS_CU="$SIMS/cu"
 TOP="$(cd "$SIMS/.." && pwd)"
+# The harness gives the place of the run first. Each sim measures the device, and a run on the host leaves it out
+case "${1:-}" in
+    --host)
+        echo "  not run: a sim measures the device, and this run is on the host"
+        exit 0
+        ;;
+    --device) shift ;;
+    *) ;;
+esac
 # the sim is the first word, or SIM_NAME where a suite of the harness names it
 SIM="${1:-${SIM_NAME:-}}"
 shift || true
@@ -15,7 +24,6 @@ case "$SIM" in
         echo "  usage: run.sh nbody_lattice|knf_identity|noise_floor|noise_terms|noise_root|period_power|root_universal|povm_state|ka_psi|chaitin_omega|goodstein|pi_tower|pi_plane|omega_computer|floor_match|floor_track|fixed_pattern|classify_reject_recover [-- sim arguments]"
         exit 2
         ;;
-    *) ;;
 esac
 SIM_ARGUMENTS=()
 if [ "${1:-}" = "--" ]; then
