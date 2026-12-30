@@ -14,7 +14,6 @@ extern void test_a_span_is_matched_by_its_length_alone(void);
 extern void test_the_folder_is_the_parts_where_the_environment_names_none(void);
 extern void test_the_folder_the_environment_names_comes_before_the_parts(void);
 extern void test_a_named_folder_that_does_not_fit_is_refused(void);
-extern void test_the_folder_is_refused_where_the_part_names_none(void);
 
 
 /*=======Mock Management=====*/
@@ -73,7 +72,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 }
 
 /*=======MAIN=====*/
- int main(int argc, char** argv)
+extern "C" int program_main(int argc, char** argv);
+extern "C" int program_main(int argc, char** argv)
 {
 #ifdef UNITY_USE_COMMAND_LINE_ARGS
   int parse_status = UnityParseOptions(argc, argv);
@@ -99,23 +99,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_named_folder_that_does_not_fit_is_refused");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_folder_is_refused_where_the_part_names_none");
-      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/src/cu/unit/transpiler/rmc/test_target_parse/test_target_parse.cu");
-  run_test(test_a_whole_name_is_found_at_its_place, "test_a_whole_name_is_found_at_its_place", 60);
-  run_test(test_a_name_that_only_starts_another_is_not_that_other, "test_a_name_that_only_starts_another_is_not_that_other", 66);
-  run_test(test_a_name_not_in_the_list_answers_the_count, "test_a_name_not_in_the_list_answers_the_count", 72);
-  run_test(test_a_name_in_the_list_twice_answers_its_last_place, "test_a_name_in_the_list_twice_answers_its_last_place", 79);
-  run_test(test_a_span_is_matched_by_its_length_alone, "test_a_span_is_matched_by_its_length_alone", 84);
-  run_test(test_the_folder_is_the_parts_where_the_environment_names_none, "test_the_folder_is_the_parts_where_the_environment_names_none", 92);
-  run_test(test_the_folder_the_environment_names_comes_before_the_parts, "test_the_folder_the_environment_names_comes_before_the_parts", 99);
-  run_test(test_a_named_folder_that_does_not_fit_is_refused, "test_a_named_folder_that_does_not_fit_is_refused", 108);
-  run_test(test_the_folder_is_refused_where_the_part_names_none, "test_the_folder_is_refused_where_the_part_names_none", 116);
+  run_test(test_a_whole_name_is_found_at_its_place, "test_a_whole_name_is_found_at_its_place", 30);
+  run_test(test_a_name_that_only_starts_another_is_not_that_other, "test_a_name_that_only_starts_another_is_not_that_other", 36);
+  run_test(test_a_name_not_in_the_list_answers_the_count, "test_a_name_not_in_the_list_answers_the_count", 42);
+  run_test(test_a_name_in_the_list_twice_answers_its_last_place, "test_a_name_in_the_list_twice_answers_its_last_place", 49);
+  run_test(test_a_span_is_matched_by_its_length_alone, "test_a_span_is_matched_by_its_length_alone", 54);
+  run_test(test_the_folder_is_the_parts_where_the_environment_names_none, "test_the_folder_is_the_parts_where_the_environment_names_none", 62);
+  run_test(test_the_folder_the_environment_names_comes_before_the_parts, "test_the_folder_the_environment_names_comes_before_the_parts", 74);
+  run_test(test_a_named_folder_that_does_not_fit_is_refused, "test_a_named_folder_that_does_not_fit_is_refused", 82);
 
   return UNITY_END();
 }

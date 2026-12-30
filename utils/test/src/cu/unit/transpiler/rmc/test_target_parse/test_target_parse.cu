@@ -1,41 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_target_parse.cu: the folder of the rulesets and the search of a name list in target_parse.cu. The suite gives
-// the environment and the part's folder itself, so that each test sets what the source reads.
+// test_target_parse.cu: the folder of the rulesets and the search of a name list in target_parse.cu. Each test sets
+// CYCLE_RULESETS through the platform. The tests compare the folder of the part with the answer of ruleset_part_folder.
 #include "transpiler/rmc/target_parse_wrap.cu"
 #include "unity.h"
 
 #define TARGET_PARSE_TEST_TO_TERMINATOR (~(embed_word)0)
-
-// the value of CYCLE_RULESETS that the environment gives, empty where the process has none
-static char s_environment[64];
-// the folder that the part names, and 0 where the part refuses
-static const char *s_part_folder;
-
-unsigned long long platform_environment(const char *name, char *out, unsigned long long capacity)
-{
-    (void)name;
-    const embed_word length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_environment, .cap = EMBED_SIZEOF(s_environment));
-    if ((length == 0u) || (length >= capacity))
-    {
-        return 0ULL;
-    }
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = s_environment, .cap = (embed_word)capacity, .dst = out);
-    return length;
-}
-
-int ruleset_part_folder(char *folder, embed_word bytes)
-{
-    if (s_part_folder == EMBED_NULL)
-    {
-        return 0;
-    }
-    const embed_word length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = s_part_folder, .cap = TARGET_PARSE_TEST_TO_TERMINATOR);
-    return (length < bytes) &&
-           (EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = s_part_folder, .cap = bytes, .dst = folder) == length);
-}
 
 static const RulesetName s_names[] = {{"add", 2u}, {"sub", 2u}, {"addr", 1u}, {"neg", 1u}, {"sub", 3u}};
 static const unsigned int s_name_count = (unsigned int)(sizeof(s_names) / sizeof(s_names[0]));
@@ -49,12 +19,12 @@ static int folder_is(const char *folder, const char *text)
 
 void setUp(void)
 {
-    s_environment[0] = '\0';
-    s_part_folder = "D:/part/rulesets";
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("CYCLE_RULESETS", ""));
 }
 
 void tearDown(void)
 {
+    (void)platform_environment_set("CYCLE_RULESETS", "");
 }
 
 void test_a_whole_name_is_found_at_its_place(void)
@@ -91,31 +61,27 @@ void test_a_span_is_matched_by_its_length_alone(void)
 
 void test_the_folder_is_the_parts_where_the_environment_names_none(void)
 {
-    char folder[64];
-    TEST_ASSERT_EQUAL_INT(1, ruleset_folder(folder, EMBED_SIZEOF(folder)));
-    TEST_ASSERT_TRUE(folder_is(folder, "D:/part/rulesets"));
+    char folder[PLATFORM_PATH_BYTES];
+    char part[PLATFORM_PATH_BYTES];
+    const int named = ruleset_folder(folder, EMBED_SIZEOF(folder));
+    TEST_ASSERT_EQUAL_INT(ruleset_part_folder(part, EMBED_SIZEOF(part)), named);
+    if (named != 0)
+    {
+        TEST_ASSERT_TRUE(folder_is(folder, part));
+    }
 }
 
 void test_the_folder_the_environment_names_comes_before_the_parts(void)
 {
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = "E:/mine", .cap = EMBED_SIZEOF(s_environment),
-                     .dst = s_environment);
-    char folder[64];
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("CYCLE_RULESETS", "E:/mine"));
+    char folder[PLATFORM_PATH_BYTES];
     TEST_ASSERT_EQUAL_INT(1, ruleset_folder(folder, EMBED_SIZEOF(folder)));
     TEST_ASSERT_TRUE(folder_is(folder, "E:/mine"));
 }
 
 void test_a_named_folder_that_does_not_fit_is_refused(void)
 {
-    (void)EMBED_CALL(cellul.copy, CatenaFinitaCfg, .src = "E:/mine", .cap = EMBED_SIZEOF(s_environment),
-                     .dst = s_environment);
+    TEST_ASSERT_EQUAL_INT(1, platform_environment_set("CYCLE_RULESETS", "E:/mine"));
     char folder[7];
-    TEST_ASSERT_EQUAL_INT(0, ruleset_folder(folder, EMBED_SIZEOF(folder)));
-}
-
-void test_the_folder_is_refused_where_the_part_names_none(void)
-{
-    s_part_folder = EMBED_NULL;
-    char folder[64];
     TEST_ASSERT_EQUAL_INT(0, ruleset_folder(folder, EMBED_SIZEOF(folder)));
 }

@@ -6,16 +6,20 @@
                                     It removes each wrapper whose source does not exist.
     harness.py cu build [name...]   nvcc builds the wrappers into build/cu_unit. A name is the name of a source. With no name,
                                     it builds every one.
-    harness.py cu test [name...]    writes the Unity suites of the .cu sources, and nvcc builds them. Then it runs them. With no
-                                    name, it does this for every one.
+    harness.py cu test [name...]    writes the runner of each suite and builds the engine into build/cu_unit/engine.
+                                    It links each suite with the engine and runs it. With no name, it does this for every one.
 
 nvcc compiles a .cu as C++. Its static functions, kernels and device functions have no C linkage. Many of its signatures name std::
 types that no C caller can write.
 
 A wrapper is a translation unit that includes its source. A Unity suite that nvcc compiles includes the wrapper, and so the suite
-calls every function of the source. The wrapper of a source with a `main` renames it to <source>_main,
-and the runner of the suite holds the main of the program. No two sources share a header's name, as
-utils/maint/engine/clangd_database.py checks, and one include path serves them all."""
+calls every function of the source. The wrapper of a source with a `main` renames it to <source>_main. No two sources share a
+header's name, as utils/maint/engine/clangd_database.py checks, and one include path serves them all.
+
+A suite links the objects of the engine that src/build_engine.sh builds, through the split link of exact_types.sh, as
+utils/test/src/cu/engine/engine_codec_test.sh links them. The object of the source that the suite wraps stays out, as the suite
+compiles that source itself. The process stage of the platform (platform_process.c) holds main. It places the pool and calls
+program_main, which the runner of the suite defines (unity_runner.yml)."""
 
 import os
 import re
@@ -28,6 +32,7 @@ from utils.tools import findroot  # noqa: E402
 from utils.tools import toolchain_where  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import harness_script  # noqa: E402
 import harness_unity  # noqa: E402
 
 ROOT = findroot.root()
@@ -38,8 +43,13 @@ SUITES = tuple(suites for _, suites in TREES)
 WRAPPERS = os.path.join(ROOT, TREES[0][1])
 BUILD = os.path.join(ROOT, "build", "cu_unit")
 SUFFIX = "_wrap.cu"
-# Unity's generator options for the runner of each suite here, which holds the entry, as the suites do not link the platform
+# Unity's generator options for the runner of each suite here, which defines program_main for the process stage of the platform
 RUNNER_OPTIONS = os.path.join(TREES[0][1], "unity_runner.yml")
+# the folder the engine builds into for the suites, and the folder each suite's program, objects and cubin go into
+ENGINE = os.path.join(BUILD, "engine")
+SUITE_PROGRAMS = os.path.join(BUILD, "suites")
+# the link of one suite with the engine, which bash runs with the words that its head names
+SUITE_LINK = os.path.join(ROOT, TREES[0][1], "suite_link.sh")
 HEAD = "// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n"
 PROGRAM_ENTRY = re.compile(r"^\s*int\s+main\s*\(", re.M)
 
@@ -147,14 +157,62 @@ def cmd_cu_build(a):
     return built(["wrap_" + name for name in a.names])
 
 
+def engine_built():
+    """The engine built into ENGINE by src/build_engine.sh, its output in build/cu_unit/engine_build.txt: the exit code. Each object
+    compiles again only where its source or a header it read changed."""
+    os.makedirs(BUILD, exist_ok=True)
+    log_path = os.path.join(BUILD, "engine_build.txt")
+    env = dict(os.environ, BUILD_OUT=ENGINE.replace("\\", "/"))
+    with open(log_path, "w", encoding="utf-8") as log:
+        code = subprocess.run([harness_script.bash(), os.path.join(ROOT, "src", "build_engine.sh")], cwd=ROOT, env=env,
+                              stdout=log, stderr=subprocess.STDOUT, check=False).returncode
+    if code != 0:
+        with open(log_path, encoding="utf-8", errors="replace") as log:
+            print("".join(log.readlines()[-20:]), flush=True)
+        print("cu: the engine did not build, exit %d (%s)" % (code, log_path), flush=True)
+    return code
+
+
+def wrapped_source(name):
+    """The source that the suite test_<name> wraps, from the top of the tree, or None where no source has that name."""
+    found = [relative for relative in sources() if os.path.basename(relative) == name + ".cu"]
+    return found[0] if found else None
+
+
+def suite_linked(suite_dir, unity, suffix):
+    """The program of the suite in `suite_dir`, linked with the engine through SUITE_LINK, or None where it did not link. The
+    link's output goes to <program>.link.txt."""
+    name = os.path.basename(suite_dir)
+    source = wrapped_source(name[len("test_"):])
+    if source is None:
+        print("  %s wraps no source of src/cu or includes" % name, flush=True)
+        return None
+    os.makedirs(SUITE_PROGRAMS, exist_ok=True)
+    program = os.path.join(SUITE_PROGRAMS, name + suffix)
+    words = [ROOT, ENGINE, program, os.path.join(suite_dir, name + ".cu"), os.path.join(suite_dir, "unity_runner.cu"),
+             source.replace("/", "__"), os.path.join(unity, "src")]
+    log_path = os.path.join(SUITE_PROGRAMS, name + ".link.txt")
+    with open(log_path, "w", encoding="utf-8") as log:
+        code = subprocess.run([harness_script.bash(), SUITE_LINK, *(word.replace("\\", "/") for word in words)],
+                              cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=False).returncode
+    if code != 0 or not os.path.isfile(program):
+        with open(log_path, encoding="utf-8", errors="replace") as log:
+            lines = [line for line in log if "error" in line.lower()]
+        print("".join(lines[-20:]), flush=True)
+        print("  %s did not build (%s)" % (name, log_path), flush=True)
+        return None
+    return program
+
+
 def cmd_cu_test(a):
     harness_unity.lowered_priority()
     unity = harness_unity.unity_folder(ROOT)
     suites = harness_unity.suite_dirs(ROOT, a.names, SUITES, ".cu")
     for suite_dir in suites:
         harness_unity.generate_runner(ROOT, suite_dir, unity, ".cu", RUNNER_OPTIONS)
-    names = [os.path.basename(suite_dir) for suite_dir in suites]
-    code = built(names)
+    code = engine_built()
+    if code != 0:
+        return code
     run = os.path.join(BUILD, "run")
     os.makedirs(run, exist_ok=True)
     env = harness_unity.suite_env()
@@ -162,10 +220,10 @@ def cmd_cu_test(a):
     tests = 0
     failures = 0
     failing = []
-    for name in names:
-        program = os.path.join(BUILD, "suites", name + suffix)
-        if not os.path.isfile(program):
-            print("  %s did not build" % name, flush=True)
+    for suite_dir in suites:
+        name = os.path.basename(suite_dir)
+        program = suite_linked(suite_dir, unity, suffix)
+        if program is None:
             failing.append(name)
             continue
         ran_tests, ran_failures, failed = harness_unity.program_ran(name, program, run, env)

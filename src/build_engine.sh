@@ -183,4 +183,7 @@ exact_types_split_devices_written "$OUT/orior_engine.devices"
 # The width of the exact integer of the engine, a flag a line. A program that links the engine compiles with these
 # flags, and its exact integers then have the size of the exact integers of the engine
 printf '%s\n' "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u" > "$OUT/orior_engine.exact"
+# The words that compile each .cu of the engine, a word a line. A program that compiles a source of the engine into
+# itself compiles it with these words, as the engine does
+printf '%s\n' "${CU_WORDS[@]}" > "$OUT/orior_engine.words"
 build_publish "$LIBRARY" || exit 1

@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# The link of one CUDA Unity suite with the engine. `harness.py cu test` runs this script with seven words. They are the top
+# of the tree, the folder of the engine, the program, the source of the suite and its runner. The last two are the object name
+# of the wrapped source and the source folder of Unity. The suite compiles with the words that the engine gives each .cu, in
+# orior_engine.words. It also takes the folders of the wrappers, the suite and Unity.
+set -u
+# A build names an object from the path of its source under the top of the tree.
+# Git's bash on Windows gives that top as a /d path. Each path here takes that form too.
+unix_path() { if command -v cygpath > /dev/null; then cygpath -u "$1"; else printf '%s\n' "$1"; fi; }
+TOP="$(unix_path "$1")"; ENGINE="$(unix_path "$2")"; PROGRAM="$(unix_path "$3")"; SUITE="$(unix_path "$4")"
+RUNNER="$(unix_path "$5")"; WRAPPED="$6"; UNITY="$(unix_path "$7")"
+source "$TOP/utils/tools/toolchain_where.sh"
+source "$TOP/includes/build_sources.sh"
+HOST_FLAGS=()
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        MSVC_BIN="$(toolchain_folder msvc cl)"
+        [ -n "$MSVC_BIN" ] || { echo "  this platform has no host compiler that nvcc accepts."; exit 1; }
+        HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor)
+        ;;
+    *) HOST_FLAGS=(-Xcompiler -fPIC) ;;
+esac
+exact_types_split_devices_read "$ENGINE/orior_engine.devices" || { echo "  the engine wrote no list of device objects"; exit 1; }
+OBJECTS=()
+while IFS= read -r object; do
+    case "$object" in
+        "" | */"$WRAPPED".obj | */"$WRAPPED".o) ;;
+        *) OBJECTS+=("$object") ;;
+    esac
+done < "$ENGINE/orior_engine.objects"
+WORDS=()
+while IFS= read -r word; do
+    [ -n "$word" ] && WORDS+=("$word")
+done < "$ENGINE/orior_engine.words"
+SUITE_FLAGS=(-I "$TOP" -I "$TOP/utils/test/src/cu/unit" -I "$TOP/utils/test/includes/unit" -I "$(dirname "$SUITE")" -I "$UNITY"
+             -DUNITY_INCLUDE_DOUBLE)
+EXACT_TYPES_EXTRA=("${SUITE_FLAGS[@]}" -DUNITY_NORETURN=_Noreturn)
+exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" "$UNITY/unity.c" \
+    "${PLATFORM_LINUX_PROGRAM[@]+"${PLATFORM_LINUX_PROGRAM[@]}"}" || exit 1
+PROCESS=("${EXACT_TYPES_OBJECTS[@]}")
+EXACT_TYPES_PROGRAM_FLAGS=("${WORDS[@]}" "${SUITE_FLAGS[@]}")
+rm -f "$PROGRAM"
+exact_types_split_link "$PROGRAM" "$SUITE" "$RUNNER" "${OBJECTS[@]}" "${PROCESS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
