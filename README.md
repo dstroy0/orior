@@ -4,6 +4,7 @@
 [![codeql](https://github.com/dstroy0/orior/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/dstroy0/orior/actions/workflows/codeql.yml)
 [![docs](https://github.com/dstroy0/orior/actions/workflows/docs.yml/badge.svg?branch=main)](https://github.com/dstroy0/orior/actions/workflows/docs.yml)
 [![sonarcloud](https://github.com/dstroy0/orior/actions/workflows/sonarcloud.yml/badge.svg?branch=main)](https://github.com/dstroy0/orior/actions/workflows/sonarcloud.yml)
+[![quality gate](https://sonarcloud.io/api/project_badges/measure?project=dstroy0_orior&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=dstroy0_orior)
 
 Orior is a data analysis engine. It is in C, CUDA and C++.
 
