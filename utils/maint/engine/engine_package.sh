@@ -9,6 +9,7 @@
 # architecture beside it, and engine.h with each header that it reaches. A README and the licenses go with them. The
 # headers keep their folders of the tree. A caller compiles its sources with the words of the file orior_engine.flags.
 # They are each include folder from the top of the package, and the width of the exact integer.
+set -eu
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 BUILT="$(cd "$1" && pwd)"
