@@ -93,7 +93,7 @@ static void noise_root_pattern(const int *values, const unsigned long long box[4
     for (unsigned long long cell = 0ULL; cell < cells; cell += 1ULL)
     {
         // a mean of lanes, rounded down, is a lane, which an int represents
-        pattern[cell] = (int)(sums[cell] / shared);
+        pattern[cell] = (shared != 0ULL) ? (int)(sums[cell] / shared) : 0;
     }
 }
 

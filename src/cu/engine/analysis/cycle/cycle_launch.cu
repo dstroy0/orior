@@ -28,18 +28,18 @@ extern "C" long cycle_key_load(const EngineKeyLayout *layout, CycleKey **key_out
     // below the caller holds that life: the persistent tier
     CycleKey *const key =
         (CycleKey *)platform_cell_taken(EMBED_SIZEOF(CycleKey), CYCLE_KEY_PLACE, PLATFORM_TIER_PERSISTENT);
-    int ok = CYCLE_CHECK(key != EMBED_NULL, key_out, error, ENGINE_ERROR_RESOURCE);
-    if (ok)
+    if (!CYCLE_CHECK(key != EMBED_NULL, key_out, error, ENGINE_ERROR_RESOURCE))
     {
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = EMBED_SIZEOF(CycleKey), .val = 0u);
+        return CYCLE_ERROR;
     }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = key, .bytes = EMBED_SIZEOF(CycleKey), .val = 0u);
     // The terms and the weights of the key are persistent cells of the pool of the device. The key holds them from its
     // load to its release, across every run. The weights hold one word past their count, every byte 0 at the take
     void *cell = EMBED_NULL;
     const unsigned long long term_bytes = (unsigned long long)layout->terms * EMBED_SIZEOF(DeviceTerm);
-    ok = ok && CYCLE_CHECK(tessera_job_persistent_taken(term_bytes, CYCLE_KEY_PLACE, &cell) &&
-                               tessera_job_crossed_into(cell, layout->term_table, term_bytes),
-                           layout, error, ENGINE_ERROR_RESOURCE);
+    int ok = CYCLE_CHECK(tessera_job_persistent_taken(term_bytes, CYCLE_KEY_PLACE, &cell) &&
+                             tessera_job_crossed_into(cell, layout->term_table, term_bytes),
+                         layout, error, ENGINE_ERROR_RESOURCE);
     // Explicit casts read each cell as the words that it holds
     key->device_terms = (ok != 0) ? (DeviceTerm *)cell : EMBED_NULL;
     ok = ok && CYCLE_CHECK(tessera_job_persistent_taken((layout->weight_count + 1ULL) * EMBED_SIZEOF(unsigned int),

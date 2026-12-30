@@ -347,7 +347,10 @@ extern "C" long engine_record_sweep(const EngineRecordSweep *request)
     run.count = request->count;
     run.device_out = device_out;
     ok = ok && (cycle_record_run(&run) == (long)request->count);
-    *request->sweep_microseconds = engine_clock_microseconds() - started;
+    if (request->sweep_microseconds != EMBED_NULL)
+    {
+        *request->sweep_microseconds = engine_clock_microseconds() - started;
+    }
     ok = ok &&
          ENGINE_CHECK(tessera_job_crossed_out(request->records, device_out, out_words * EMBED_SIZEOF(unsigned int)),
                       request->records, error, ENGINE_ERROR_RESOURCE);
