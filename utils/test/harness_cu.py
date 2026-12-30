@@ -41,7 +41,8 @@ ROOT = findroot.root()
 TREES = (("src/cu", "utils/test/src/cu/unit"), ("includes", "utils/test/includes/unit"))
 SUITES = tuple(suites for _, suites in TREES)
 WRAPPERS = os.path.join(ROOT, TREES[0][1])
-BUILD = os.path.join(ROOT, "build", "cu_unit")
+# A coverage build goes into a folder of its own. Its objects and their .gcno never mix with those of a plain build
+BUILD = os.path.join(ROOT, "build", "cu_unit" + ("-coverage" if os.environ.get("ORIOR_COVERAGE") else ""))
 SUFFIX = "_wrap.cu"
 # Unity's generator options for the runner of each suite here, which defines program_main for the process stage of the platform
 RUNNER_OPTIONS = os.path.join(TREES[0][1], "unity_runner.yml")

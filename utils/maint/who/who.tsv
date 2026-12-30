@@ -5813,3 +5813,7 @@ number	source
 0x16b7	utils/test/src/cu/unit/engine/analysis/residual/test_residual/unity_runner.cu
 0x16b8	utils/test/src/cu/unit/engine/nbody/contact_side/test_contact_side/test_contact_side.cu
 0x16b9	utils/test/src/cu/unit/engine/nbody/contact_side/test_contact_side/unity_runner.cu
+0x16ba	utils/test/src/cu/unit/engine/nbody/grow/test_grow/test_grow.cu
+0x16bb	utils/test/src/cu/unit/engine/nbody/grow/test_grow/unity_runner.cu
+0x16bc	utils/test/src/cu/unit/transpiler/rmc/test_code_generator_entries/test_code_generator_entries.cu
+0x16bd	utils/test/src/cu/unit/transpiler/rmc/test_code_generator_entries/unity_runner.cu
