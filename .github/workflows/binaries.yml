@@ -24,7 +24,7 @@ env:
   # The platform loads the cubin of the exact architecture of the device. The four are the Turing, Ampere, Ada and
   # Blackwell cards
   ARCHITECTURES: sm_75 sm_86 sm_89 sm_120
-  CUDA_RELEASE: "13.3"
+  CUDA_RELEASE: "13.5"
 
 jobs:
   build:
@@ -73,7 +73,7 @@ jobs:
         run: |
           $installer = "$env:RUNNER_TEMP\cuda.exe"
           Invoke-WebRequest "https://developer.download.nvidia.com/compute/cuda/$env:CUDA_RELEASE.0/network_installers/cuda_$env:CUDA_RELEASE.0_windows_network.exe" -OutFile $installer
-          $parts = 'nvcc', 'nvvm', 'crt', 'cudart', 'thrust' | ForEach-Object { "${_}_$env:CUDA_RELEASE" }
+          $parts = 'nvcc', 'nvvm', 'crt', 'cudart', 'cccl' | ForEach-Object { "${_}_$env:CUDA_RELEASE" }
           $ran = Start-Process $installer -ArgumentList (@('-s') + $parts) -Wait -PassThru
           if ($ran.ExitCode -ne 0) { throw "the installer of the toolkit exited $($ran.ExitCode)" }
           $toolkit = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v$env:CUDA_RELEASE"
