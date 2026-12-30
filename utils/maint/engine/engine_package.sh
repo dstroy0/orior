@@ -6,10 +6,9 @@
 #     engine_package.sh BUILT PACKAGE
 #
 # BUILT is the BUILD_OUT of src/build_engine.sh, and PACKAGE is a new folder. It gets the library, the cubin of each
-# architecture beside it, engine.h with each header that it reaches, a README and the licenses. The headers keep the folders of
-# the tree. A caller compiles its sources with the words of the file orior_engine.flags. They are each include folder
-# from the top of the package, and the width of the exact integer.
-set -eu
+# architecture beside it, and engine.h with each header that it reaches. A README and the licenses go with them. The
+# headers keep their folders of the tree. A caller compiles its sources with the words of the file orior_engine.flags.
+# They are each include folder from the top of the package, and the width of the exact integer.
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 BUILT="$(cd "$1" && pwd)"
