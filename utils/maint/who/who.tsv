@@ -5792,3 +5792,6 @@ number	source
 0x16a2	deps/export/utils/test/includes/formats/ac3/test_ac3/unity_runner.c
 0x16a3	deps/base/utils/test/includes/codecs/deflate/deflate_libdeflate_check.c
 0x16a4	deps/export/includes/codecs/deflate/deflate_libdeflate.c
+0x16a5	deps/base/utils/test/includes/formats/tiff/tiff_values_check.c
+0x16a6	deps/export/utils/test/includes/platform/windows/test_platform_windows/test_platform_windows.c
+0x16a7	deps/export/utils/test/includes/platform/windows/test_platform_windows/unity_runner.c
