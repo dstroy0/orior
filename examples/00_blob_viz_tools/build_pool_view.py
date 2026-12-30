@@ -240,245 +240,266 @@ def sparkline(values, width=110, height=28):
     return " ".join(points), low, top
 
 
+def cell(label, value, note=""):
+    extra = ('<div class="note">%s</div>' % note) if note else ""
+    return ('<div class="cell"><div class="label">%s</div>'
+            '<div class="value">%s</div>%s</div>' % (label, value, extra))
+
+
+def absent(label, why):
+    return ('<div class="cell gone"><div class="label">%s</div>'
+            '<div class="value">absent</div><div class="note">%s</div></div>' % (label, why))
+
+
+def share_spacing(totals):
+    """The hashes that one accepted share took on average, or 0 where the totals hold no share."""
+    return (totals["hashes"] / float(totals["accepted"])) if totals and totals["accepted"] else 0.0
+
+
+def banner_html(liveness):
+    """THE BANNER GOES FIRST, ABOVE EVERY FIGURE, because its whole job is to say whether the figures below it mean
+    anything right now. A banner at the bottom would put the caveat after the reader already believes the number."""
+    if liveness is None:
+        return ""
+    age = liveness.get("age")
+    if liveness.get("live"):
+        return ('<div class="live ok">MINING. The log was written %.0f s ago, so the '
+                'figures below are current.</div>' % (age or 0.0))
+    define = "unknown" if age is None else _define_age(age)
+    why = liveness.get("why") or "the log simply stopped being written"
+    return ('<div class="live stale">NOT MINING. The log has not been written for '
+            '<b>%s</b>, so every figure below is a HISTORICAL TOTAL and none of it is '
+            'current. The miner\'s last word was: <b>%s</b></div>'
+            % (define, _escape(why)))
+
+
+def device_section(telemetry):
+    """The cells of the device, its name, and the warning of an idle card."""
+    if not telemetry:
+        return [absent("device telemetry", "nvidia-smi did not answer")], "device unknown", ""
+    util = telemetry[GPU_UTILIZATION]
+    cells = [
+        cell("temperature", telemetry[GPU_TEMPERATURE] + " &deg;C"),
+        cell("power draw", telemetry[GPU_POWER]),
+        cell("utilization", util),
+        cell("SM clock", telemetry["clocks.sm"]),
+        cell("fan", telemetry["fan.speed"]),
+        cell("memory", telemetry["memory.used"] + " of " + telemetry["memory.total"]),
+    ]
+    idle_note = ""
+    try:
+        if float(util.replace("%", "").strip()) < 5.0:
+            idle_note = ('<p class="warn">Utilization is under five percent, so the card is '
+                         'idle and these readings are its resting state rather than its load. '
+                         'Nothing is mining.</p>')
+    except ValueError:
+        pass
+    return cells, telemetry["name"], idle_note
+
+
+def share_section(totals, mean_rate):
+    """The cells of the share counters and the note on their spread."""
+    if not totals:
+        return [absent("share counters", "miner_totals.txt not found")], ""
+    acceptance = (100.0 * totals["accepted"] / totals["submitted"]) if totals["submitted"] else 0.0
+    cells = [
+        cell("accepted", "%d" % totals["accepted"], "of %d submitted" % totals["submitted"]),
+        cell("rejected", "%d" % totals["rejected"],
+             "acceptance %.1f%%" % acceptance),
+        cell("total hashed", "%.2f TH" % (totals["hashes"] / 1e12)),
+        cell("mean rate", "%.0f MH/s" % (mean_rate / 1e6)),
+        cell("runs", "%d" % totals["runs"],
+             "%.2f hours lifetime" % (totals["seconds"] / 3600.0)),
+        cell("implied difficulty", "%.0f" % (share_spacing(totals) / (2.0 ** 32)),
+             "from the share spacing, not from the pool"),
+    ]
+    spread = (100.0 / math.sqrt(totals["accepted"])) if totals["accepted"] else 0.0
+    note = ('<p class="note wide">Share spacing is exponentially distributed, a mean '
+            'drawn from %d shares carries a spread of about %.0f percent. That is enough '
+            'to say the client works and not enough to state its rate; roughly nineteen '
+            'shares would bring it near twenty three percent.</p>'
+            % (totals["accepted"], spread))
+    return cells, note
+
+
+def chain_section(chain):
+    # The wait for a block belongs in the Win rate section, and this section does not repeat it. The --check run tests
+    # the bits route to it against the difficulty route.
+    if not chain:
+        return [absent("chain context", "the block corpus was not found")]
+    return [
+        cell("newest block read", "%d" % chain["height"],
+             "%d blocks in the corpus" % chain["count"]),
+        cell("difficulty", "%.3e" % chain["difficulty"]),
+        cell("leading zero bits", "%d" % chain["zeros"], "required by the target"),
+        cell("nonces per block", "%.3e" % chain["expected"]),
+    ]
+
+
+def achieved_cells(totals):
+    """What the accepted shares measure."""
+    spacing = share_spacing(totals)
+    if not (spacing and totals["seconds"]):
+        return [absent("share win rate", "no accepted shares recorded")]
+    per_hour = totals["accepted"] / (totals["seconds"] / 3600.0)
+    return [
+        cell("shares won", "%.2f / hour" % per_hour,
+             "%d over %.2f hours, measured"
+             % (totals["accepted"], totals["seconds"] / 3600.0)),
+        cell("hashes per share", "%.3e" % spacing),
+        cell("first try rate, achieved", ONE_IN % spacing,
+             "p = %.3e, measured from our own spacing"
+             % (1.0 / spacing)),
+    ]
+
+
+def easier_target_note(stated, totals):
+    """The warning where the pool's stated difficulty and the one that our shares imply are far apart."""
+    achieved_difficulty = share_spacing(totals) / (2.0 ** 32)
+    factor = (stated / achieved_difficulty) if achieved_difficulty > 0 else 1.0
+    if 0.67 <= factor <= 1.5:
+        return ""
+    return ('<p class="warn">The pool has us at share difficulty %.0f while '
+            'our own %d shares imply %.0f, a factor of %.1f. Those shares '
+            'were won under an easier target, so the achieved rate above is '
+            'history and the current row is the one to read. This is why '
+            'both are displayed.</p>'
+            % (stated, totals["accepted"], achieved_difficulty, factor))
+
+
+def stated_cells(pool, totals, mean_rate):
+    """What the pool says, and the warning where our own shares disagree with it.
+
+    WHAT THE POOL SAYS OUTRANKS WHAT THE MINER INFERS. The stated difficulty is the target that the miner works
+    against right now. The share spacing is what the miner achieved under whatever target the pool set at the time.
+    When they disagree, the stated one is current, and the page says so."""
+    cells = []
+    note = ""
+    if pool["difficulty"]:
+        stated_hashes = pool["difficulty"] * (2.0 ** 32)
+        cells.append(cell("pool share difficulty", "%.0f" % pool["difficulty"],
+                          "stated by the pool, not inferred"))
+        cells.append(cell("first try rate, current", ONE_IN % stated_hashes,
+                          "p = %.3e, exact from the stated target"
+                          % (1.0 / stated_hashes)))
+        if share_spacing(totals) and mean_rate > 0:
+            cells.append(cell("shares expected", "%.2f / hour" % (mean_rate * 3600.0 / stated_hashes),
+                              "at the stated target and the measured rate"))
+            note = easier_target_note(pool["difficulty"], totals)
+    if pool["worker"]:
+        cells.append(cell("worker", pool["worker"],
+                          ("%d threads" % pool["workers"]) if pool["workers"] else ""))
+    return cells, note
+
+
+def gap_html(chain, totals):
+    """THE GAP BETWEEN THE TWO WINS, COMPUTED AND NOT CLAIMED. The sentence reads the number that it describes: the
+    ratio of the two difficulties."""
+    share_difficulty = share_spacing(totals) / (2.0 ** 32)
+    if share_difficulty <= 0:
+        return ""
+    decades = math.log10(chain["difficulty"] / share_difficulty)
+    return ('<p class="warn">The two groups above are not the same event and are '
+            '%.1f orders of magnitude apart: the share target implied by our own '
+            'spacing is difficulty %.0f, the chain is at %.3e. A share is pool '
+            'bookkeeping and arrives in hours; a block is the chain and does not '
+            'arrive. Reading one as the other is the easiest mistake this page '
+            'invites.</p>' % (decades, share_difficulty, chain["difficulty"]))
+
+
+def block_section(chain, totals, mean_rate):
+    """The cells of a block win and their note."""
+    if not chain or mean_rate <= 0:
+        return [absent("block win rate", "no chain data or no measured rate")], ""
+    # THE FIRST TRY RATE LEADS THE GROUP. It is the only figure here with no telemetry and no rate in it. It is the
+    # probability that one nonce, the first one or the 10^23rd, is the answer. It falls straight out of the target.
+    # It is exact, and not measured.
+    #
+    # WHY FIRST IS THE SAME AS ANY. A nonce is a trial of a function with no order to exploit. SHA-256d gives no
+    # reason for nonce 0 to be luckier than nonce 2^31. The first try carries exactly the probability per nonce, and
+    # nothing about its place improves it. The whole value of a better machine is in MORE trials, and never in a
+    # better choice of the first one. The period probe in examples/00_blob_viz_tools/nonce_period.py looks for
+    # structure across nonces, and finds none, down to a limit of 1.83e-02.
+    per_nonce = float(chain["target"] + 1) / float(1 << 256)
+
+    # The win rate per block IS this miner's share of the network rate: one hash is one independent trial. The
+    # fraction of the trials that run here is the probability that the block goes to this miner. It is one number,
+    # and it gets one cell.
+    share_of_network = mean_rate / chain["network"]
+    per_block = share_of_network * BLOCK_REWARD
+    blocks_to_win = 1.0 / share_of_network
+    years_to_win = blocks_to_win * BLOCK_SECONDS / SECONDS_PER_YEAR
+    cells = [
+        cell("first try rate", ONE_IN % (1.0 / per_nonce),
+             "p = %.3e, exact from the target" % per_nonce),
+        cell("first tries a second", "%.3e" % mean_rate,
+             "each hash is an independent first try"),
+        cell("median nonces to a block", "%.3e" % (math.log(2.0) / per_nonce),
+             "half the time it lands sooner than this"),
+        cell("network hash rate", "%.3e H/s" % chain["network"],
+             "derived from the chain's own difficulty"),
+        cell("win rate per block", "%.3e" % share_of_network,
+             "our share of the network's hashes, which is the same number"),
+        cell("expected per block", "%.3e BTC" % per_block,
+             "at a %.3f BTC subsidy" % BLOCK_REWARD),
+        cell("expected per day", "%.3e BTC" % (per_block * BLOCKS_PER_DAY)),
+        cell("one block, expected wait", "%.2e years" % years_to_win,
+             "%.3e blocks, and the bits route agrees" % blocks_to_win),
+    ]
+    note = ('<p class="note wide">The network rate is not quoted from anywhere: difficulty '
+            'is defined a block arrives every ten minutes, so rate = difficulty times '
+            '2^32 over 600 comes straight out of a figure the chain publishes. Everything '
+            'in this block follows from that and from the measured local rate, and the '
+            'subsidy and the ten minutes are protocol constants.</p>'
+            '<p class="note wide">The first try rate is the probability that one nonce is '
+            'the answer, and it is the same for the first nonce as for any other: SHA-256d '
+            'gives no reason for one to be luckier, so being first buys nothing. The probe '
+            'in examples/00_blob_viz_tools/nonce_period.py went looking for structure across nonces that '
+            'would break that and found none down to 1.83e-02. A better machine wins by '
+            'running more trials, not by picking a better first one.</p>' + gap_html(chain, totals))
+    return cells, note
+
+
+def trace_html(rates):
+    points, low, top = sparkline(rates)
+    if not points:
+        return ""
+    return ('<svg viewBox="0 0 720 160" preserveAspectRatio="none" class="trace">'
+            '<polyline points="%s" /></svg>'
+            '<div class="note wide">%d samples, %.0f to %.0f MH/s. The trace is the steady '
+            'state, not a growth curve: no log in this tree reaches back to the engine\'s '
+            'early rates.</div>' % (points, len(rates), low, top))
+
+
 def render(telemetry, totals, rates, chain, pool=None, liveness=None):
     pool = pool or {"difficulty": None, "workers": None, "worker": None}
     mean_rate = (totals["hashes"] / totals["seconds"]) if totals and totals["seconds"] else 0.0
-    points, low, top = sparkline(rates)
+    cooking, device_name, idle_note = device_section(telemetry)
+    hitting, share_note = share_section(totals, mean_rate)
 
-    # THE BANNER GOES FIRST, ABOVE EVERY FIGURE, because its whole job is to say whether the figures below it mean
-    # anything right now. A banner at the bottom would put the caveat after the reader already believes the number.
-    banner = ""
-    if liveness is not None:
-        age = liveness.get("age")
-        if liveness.get("live"):
-            banner = ('<div class="live ok">MINING. The log was written %.0f s ago, so the '
-                      'figures below are current.</div>' % (age or 0.0))
-        else:
-            define = "unknown" if age is None else _define_age(age)
-            why = liveness.get("why") or "the log simply stopped being written"
-            banner = ('<div class="live stale">NOT MINING. The log has not been written for '
-                      '<b>%s</b>, so every figure below is a HISTORICAL TOTAL and none of it is '
-                      'current. The miner\'s last word was: <b>%s</b></div>'
-                      % (define, _escape(why)))
-
-    def cell(label, value, note=""):
-        extra = ('<div class="note">%s</div>' % note) if note else ""
-        return ('<div class="cell"><div class="label">%s</div>'
-                '<div class="value">%s</div>%s</div>' % (label, value, extra))
-
-    def absent(label, why):
-        return ('<div class="cell gone"><div class="label">%s</div>'
-                '<div class="value">absent</div><div class="note">%s</div></div>' % (label, why))
-
-    # --- device, the `Cooking` half ---------------------------------------------------------
-    if telemetry:
-        util = telemetry[GPU_UTILIZATION]
-        cooking = []
-        cooking.extend([
-            cell("temperature", telemetry[GPU_TEMPERATURE] + " &deg;C"),
-            cell("power draw", telemetry[GPU_POWER]),
-            cell("utilization", util),
-            cell("SM clock", telemetry["clocks.sm"]),
-            cell("fan", telemetry["fan.speed"]),
-            cell("memory", telemetry["memory.used"] + " of " + telemetry["memory.total"]),
-        ])
-        device_name = telemetry["name"]
-        idle_note = ""
-        try:
-            if float(util.replace("%", "").strip()) < 5.0:
-                idle_note = ('<p class="warn">Utilization is under five percent, so the card is '
-                             'idle and these readings are its resting state rather than its load. '
-                             'Nothing is mining.</p>')
-        except ValueError:
-            pass
-    else:
-        cooking = [absent("device telemetry", "nvidia-smi did not answer")]
-        device_name = "device unknown"
-        idle_note = ""
-
-    # --- shares, the `Hitting` half ---------------------------------------------------------
-    if totals:
-        acceptance = (100.0 * totals["accepted"] / totals["submitted"]) if totals["submitted"] else 0.0
-        per_share = (totals["hashes"] / totals["accepted"]) if totals["accepted"] else 0.0
-        implied = per_share / (2.0 ** 32) if per_share else 0.0
-        hitting = [
-            cell("accepted", "%d" % totals["accepted"], "of %d submitted" % totals["submitted"]),
-            cell("rejected", "%d" % totals["rejected"],
-                 "acceptance %.1f%%" % acceptance),
-            cell("total hashed", "%.2f TH" % (totals["hashes"] / 1e12)),
-            cell("mean rate", "%.0f MH/s" % (mean_rate / 1e6)),
-            cell("runs", "%d" % totals["runs"],
-                 "%.2f hours lifetime" % (totals["seconds"] / 3600.0)),
-            cell("implied difficulty", "%.0f" % implied,
-                 "from the share spacing, not from the pool"),
-        ]
-        spread = (100.0 / math.sqrt(totals["accepted"])) if totals["accepted"] else 0.0
-        share_note = ('<p class="note wide">Share spacing is exponentially distributed, a mean '
-                      'drawn from %d shares carries a spread of about %.0f percent. That is enough '
-                      'to say the client works and not enough to state its rate; roughly nineteen '
-                      'shares would bring it near twenty three percent.</p>'
-                      % (totals["accepted"], spread))
-    else:
-        hitting = [absent("share counters", "miner_totals.txt not found")]
-        share_note = ""
-
-    # --- chain -------------------------------------------------------------------------------
-    if chain:
-        chain_cells = [
-            cell("newest block read", "%d" % chain["height"],
-                 "%d blocks in the corpus" % chain["count"]),
-            cell("difficulty", "%.3e" % chain["difficulty"]),
-            cell("leading zero bits", "%d" % chain["zeros"], "required by the target"),
-            cell("nonces per block", "%.3e" % chain["expected"]),
-        ]
-        # The wait for a block belongs in the Win rate section below, and this section does not repeat it. The --check
-        # run tests the bits route to it against the difficulty route.
-    else:
-        chain_cells = [absent("chain context", "the block corpus was not found")]
-
-    # --- win rate ----------------------------------------------------------------------------
-    # TWO SCALES, CACHE_ENTRIES APART ON THE PAGE. A share and a block are both wins, and they are eleven orders of magnitude
-    # apart. They get separate groups, and not one interleaved grid. The reader then never has to check a label to know
-    # which world a figure lives in.
-    share_win = []
-    block_win = []
-    if totals and totals["accepted"] and totals["seconds"]:
-        per_share_hashes = totals["hashes"] / float(totals["accepted"])
-        per_hour = totals["accepted"] / (totals["seconds"] / 3600.0)
-        share_win.extend([
-            cell("shares won", "%.2f / hour" % per_hour,
-                "%d over %.2f hours, measured"
-                % (totals["accepted"], totals["seconds"] / 3600.0)),
-            cell("hashes per share", "%.3e" % per_share_hashes),
-            cell("first try rate, achieved", ONE_IN % per_share_hashes,
-                "p = %.3e, measured from our own spacing"
-                % (1.0 / per_share_hashes)),
-        ])
-    else:
-        share_win.append(absent("share win rate", "no accepted shares recorded"))
-
-    # WHAT THE POOL SAYS OUTRANKS WHAT THE MINER INFERS. The stated difficulty is the target that the miner works
-    # against right now. The spacing above is what the miner achieved under whatever target the pool set at the time.
-    # When they disagree, the stated one is current, and the page says so.
-    if pool["difficulty"]:
-        stated_hashes = pool["difficulty"] * (2.0 ** 32)
-        share_win.append(cell("pool share difficulty", "%.0f" % pool["difficulty"],
-                              "stated by the pool, not inferred"))
-        share_win.append(cell("first try rate, current", ONE_IN % stated_hashes,
-                              "p = %.3e, exact from the stated target"
-                              % (1.0 / stated_hashes)))
-        if totals and totals["accepted"] and mean_rate > 0:
-            expected_per_hour = mean_rate * 3600.0 / stated_hashes
-            share_win.append(cell("shares expected", "%.2f / hour" % expected_per_hour,
-                                  "at the stated target and the measured rate"))
-            achieved_difficulty = (totals["hashes"] / float(totals["accepted"])) / (2.0 ** 32)
-            if achieved_difficulty > 0:
-                factor = pool["difficulty"] / achieved_difficulty
-                if factor > 1.5 or factor < 0.67:
-                    share_note = (('<p class="warn">The pool has us at share difficulty %.0f while '
-                                   'our own %d shares imply %.0f, a factor of %.1f. Those shares '
-                                   'were won under an easier target, so the achieved rate above is '
-                                   'history and the current row is the one to read. This is why '
-                                   'both are displayed.</p>'
-                                   % (pool["difficulty"], totals["accepted"], achieved_difficulty,
-                                      factor)) + share_note)
-    if pool["worker"]:
-        share_win.append(cell("worker", pool["worker"],
-                              ("%d threads" % pool["workers"]) if pool["workers"] else ""))
-
-    if chain and mean_rate > 0:
-        # THE FIRST TRY RATE LEADS THE GROUP. It is the only figure here with no telemetry and no rate in it. It is the
-        # probability that one nonce, the first one or the 10^23rd, is the answer. It falls straight out of the target.
-        # It is exact, and not measured.
-        #
-        # WHY FIRST IS THE SAME AS ANY. A nonce is a trial of a function with no order to exploit. SHA-256d gives no
-        # reason for nonce 0 to be luckier than nonce 2^31. The first try carries exactly the probability per nonce, and
-        # nothing about its place improves it. The whole value of a better machine is in MORE trials, and never in a
-        # better choice of the first one. The period probe in examples/00_blob_viz_tools/nonce_period.py looks for
-        # structure across nonces, and finds none, down to a limit of 1.83e-02.
-        per_nonce = float(chain["target"] + 1) / float(1 << 256)
-        block_win.extend([
-            cell("first try rate", ONE_IN % (1.0 / per_nonce),
-                "p = %.3e, exact from the target" % per_nonce),
-            cell("first tries a second", "%.3e" % mean_rate,
-                "each hash is an independent first try"),
-            cell("median nonces to a block", "%.3e" % (math.log(2.0) / per_nonce),
-                "half the time it lands sooner than this"),
-        ])
-
-        # The win rate per block IS this miner's share of the network rate: one hash is one independent trial. The
-        # fraction of the trials that run here is the probability that the block goes to this miner. It is one number,
-        # and it gets one cell.
-        share_of_network = mean_rate / chain["network"]
-        per_block = share_of_network * BLOCK_REWARD
-        blocks_to_win = 1.0 / share_of_network
-        years_to_win = blocks_to_win * BLOCK_SECONDS / SECONDS_PER_YEAR
-        block_win.extend([
-            cell("network hash rate", "%.3e H/s" % chain["network"],
-                "derived from the chain's own difficulty"),
-            cell("win rate per block", "%.3e" % share_of_network,
-                "our share of the network's hashes, which is the same number"),
-            cell("expected per block", "%.3e BTC" % per_block,
-                "at a %.3f BTC subsidy" % BLOCK_REWARD),
-            cell("expected per day", "%.3e BTC" % (per_block * BLOCKS_PER_DAY)),
-            cell("one block, expected wait", "%.2e years" % years_to_win,
-                "%.3e blocks, and the bits route agrees" % blocks_to_win),
-        ])
-
-        # THE GAP BETWEEN THE TWO WINS, COMPUTED AND NOT CLAIMED. The sentence reads the number that it describes: the
-        # ratio of the two difficulties.
-        gap_text = ""
-        if totals and totals["accepted"]:
-            share_difficulty = (totals["hashes"] / float(totals["accepted"])) / (2.0 ** 32)
-            if share_difficulty > 0:
-                decades = math.log10(chain["difficulty"] / share_difficulty)
-                gap_text = ('<p class="warn">The two groups above are not the same event and are '
-                            '%.1f orders of magnitude apart: the share target implied by our own '
-                            'spacing is difficulty %.0f, the chain is at %.3e. A share is pool '
-                            'bookkeeping and arrives in hours; a block is the chain and does not '
-                            'arrive. Reading one as the other is the easiest mistake this page '
-                            'invites.</p>' % (decades, share_difficulty, chain["difficulty"]))
-
-        win_note = ('<p class="note wide">The network rate is not quoted from anywhere: difficulty '
-                    'is defined a block arrives every ten minutes, so rate = difficulty times '
-                    '2^32 over 600 comes straight out of a figure the chain publishes. Everything '
-                    'in this block follows from that and from the measured local rate, and the '
-                    'subsidy and the ten minutes are protocol constants.</p>'
-                    '<p class="note wide">The first try rate is the probability that one nonce is '
-                    'the answer, and it is the same for the first nonce as for any other: SHA-256d '
-                    'gives no reason for one to be luckier, so being first buys nothing. The probe '
-                    'in examples/00_blob_viz_tools/nonce_period.py went looking for structure across nonces that '
-                    'would break that and found none down to 1.83e-02. A better machine wins by '
-                    'running more trials, not by picking a better first one.</p>' + gap_text)
-    else:
-        block_win.append(absent("block win rate", "no chain data or no measured rate"))
-        win_note = ""
+    # TWO SCALES, CACHE_ENTRIES APART ON THE PAGE. A share and a block are both wins, and they are eleven orders of
+    # magnitude apart. They get separate groups, and not one interleaved grid. The reader then never has to check a
+    # label to know which world a figure lives in.
+    stated, stated_note = stated_cells(pool, totals, mean_rate)
+    block_win, win_note = block_section(chain, totals, mean_rate)
 
     scaling_rows = "".join(
         '<tr%s><td>%d</td><td>%.2f</td><td>%.3f</td></tr>'
         % (' class="best"' if count == 1 else "", count, total, ratio)
         for count, total, ratio in SCALING)
 
-    trace = ""
-    if points:
-        trace = ('<svg viewBox="0 0 720 160" preserveAspectRatio="none" class="trace">'
-                 '<polyline points="%s" /></svg>'
-                 '<div class="note wide">%d samples, %.0f to %.0f MH/s. The trace is the steady '
-                 'state, not a growth curve: no log in this tree reaches back to the engine\'s '
-                 'early rates.</div>' % (points, len(rates), low, top))
-
     return TEMPLATE % {
         "device": device_name,
-        "banner": banner,
+        "banner": banner_html(liveness),
         "cooking": "".join(cooking),
         "idle": idle_note,
         "hitting": "".join(hitting),
-        "share_note": share_note,
-        "chain": "".join(chain_cells),
-        "share_win": "".join(share_win),
+        "share_note": stated_note + share_note,
+        "chain": "".join(chain_section(chain)),
+        "share_win": "".join(achieved_cells(totals) + stated),
         "block_win": "".join(block_win),
         "win_note": win_note,
-        "trace": trace,
+        "trace": trace_html(rates),
         "scaling": scaling_rows,
     }
 

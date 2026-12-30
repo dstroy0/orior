@@ -7,8 +7,10 @@
 
 import contextlib
 import io
+import itertools
 import os
 import sys
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = HERE
@@ -18,6 +20,7 @@ sys.path[:0] = [os.path.dirname(HERE), os.path.join(ROOT, "examples", "00_blob_v
 
 import build_chart_view as chart  # noqa: E402
 import build_orrery_view as orrery  # noqa: E402
+import build_pool_view as pool  # noqa: E402
 from tally import Tally, main_ran  # noqa: E402
 
 TALLY = Tally()
@@ -110,11 +113,43 @@ def orrery_cases(folder):
                    "  of 2 bodies built, 1 recovered on all three axes, with 0 that match nothing"])
 
 
+# The CRC-32 of the text of the pages of every input of pool_cases, one after the other
+POOL_PAGES = 1704167178
+
+
+def pool_cases():
+    device = {"name": "card", "temperature.gpu": "40", "power.draw": "9 W", "utilization.gpu": "3 %", "clocks.sm": "1",
+              "fan.speed": "0", "memory.used": "1", "memory.total": "2"}
+    total = {"hashes": 5.0e15, "seconds": 7200.0, "accepted": 9, "submitted": 10, "rejected": 1, "runs": 2}
+    chain = {"height": 9, "count": 3, "difficulty": 1.2e14, "zeros": 78, "expected": 5e23, "target": 1 << 178,
+             "network": 9e20}
+    devices = (None, device, dict(device, **{"utilization.gpu": "90 %"}), dict(device, **{"utilization.gpu": "N/A"}))
+    totals = (None, total, dict(total, accepted=0), dict(total, seconds=0.0), dict(total, submitted=0))
+    pools = (None, {"difficulty": 1000.0, "workers": 4, "worker": "w"},
+             {"difficulty": 129348.0, "workers": None, "worker": "w"}, {"difficulty": None, "workers": None, "worker": None})
+    lives = (None, {"live": True, "age": 3.0}, {"live": False, "age": None}, {"live": False, "age": 9000.0, "why": "a<b"})
+    crc = 0
+    for each in itertools.product(devices, totals, ([], [1.0, 2.0, 5.0]), (None, chain), pools, lives):
+        crc = zlib.crc32(pool.render(*each).encode("utf-8"), crc)
+    TALLY.checked("pool: every page", crc, POOL_PAGES)
+    page = pool.render(None, None, [], None)
+    TALLY.checked("pool: absent cells", page.count(">absent<"), 5)
+    TALLY.true("pool: no banner", ("NOT MINING" not in page) and (">MINING" not in page))
+    TALLY.true("pool: the warning of a card at rest", "Utilization is under five percent" in pool.render(device, None, [], None))
+    page = pool.render(device, total, [], chain, pools[1], lives[3])
+    TALLY.true("pool: the word of the miner is escaped", "a&lt;b" in page)
+    TALLY.true("pool: shares", "4.50 / hour" in page)
+    TALLY.true("pool: an easier target", "were won under an easier target" in page)
+    page = pool.render(None, dict(total, hashes=0.0), [], chain)
+    TALLY.true("pool: shares with no hashes", "share win rate" in page)
+
+
 def main():
     folder = sys.argv[1]
     os.makedirs(folder, exist_ok=True)
     chart_cases(folder)
     orrery_cases(folder)
+    pool_cases()
     print("  viewers test: %d checks, %d failed" % (TALLY.checks, TALLY.failures))
     return 1 if TALLY.failures else 0
 
