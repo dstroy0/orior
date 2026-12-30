@@ -59,6 +59,25 @@ jobs:
           sudo apt-get install -y cuda-nvcc-12-6 cuda-cudart-dev-12-6 cuda-cccl-12-6
           echo "CUDA_PATH=/usr/local/cuda-12.6" >> "$GITHUB_ENV"
 
+      # Each suite that runs on the host, built with GCC's counters, and their counts as one report. The runner has no
+      # device, and --host leaves out the suites that need one. A suite that fails keeps its red mark here, and the scan
+      # still gets the counts of the others.
+      - name: Coverage of the host suites
+        timeout-minutes: 80
+        continue-on-error: true
+        run: |
+          python -m pip install --quiet gcovr
+          sudo ln -sf /usr/local/cuda-12.6/bin/nvcc /usr/local/bin/nvcc
+          python utils/test/harness.py build tessera
+          python utils/test/harness.py run --coverage --host -j 1
+
+      # The scanner refuses a report that is not there
+      - name: The report of the coverage
+        run: |
+          if [ -s build/sonarqube/coverage.xml ]; then
+            echo 'sonar.coverageReportPaths=build/sonarqube/coverage.xml' >> sonar-project.properties
+          fi
+
       # Each .c, .cu and .cpp of the folders of sources gets an entry as clang compiles it, and the analyzer
       # reads it. MMgr and embedded_types get no entry.
       - name: The compile database
