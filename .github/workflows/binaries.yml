@@ -1,0 +1,128 @@
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#
+# The engine built for Linux and Windows. A person starts it by hand. Each target gives one archive: the library, the
+# cubin of each architecture, engine.h with the headers that it reaches, and the licenses. The archive is an artifact
+# of the run. A run with a release_tag also puts the archives on the GitHub release of that tag.
+#
+# There is no target for macOS, because NVIDIA has no CUDA toolkit for it.
+
+name: binaries
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: The tag of the GitHub release that gets the archives, and none for artifacts alone
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # The platform loads the cubin of the exact architecture of the device. The four are the Turing, Ampere, Ada and
+  # Blackwell cards
+  ARCHITECTURES: sm_75 sm_86 sm_89 sm_120
+  CUDA_RELEASE: "13.3"
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64
+            os: ubuntu-24.04
+          - target: windows-x86_64
+            os: windows-2022
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Long paths
+        if: runner.os == 'Windows'
+        run: git config --system core.longpaths true
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: CUDA toolkit of Linux
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p build
+          wget -q -O build/cuda-keyring.deb https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i build/cuda-keyring.deb
+          sudo apt-get update
+          sudo apt-get install -y "cuda-nvcc-${CUDA_RELEASE/./-}" "cuda-cudart-dev-${CUDA_RELEASE/./-}" "cuda-cccl-${CUDA_RELEASE/./-}"
+          echo "CUDA_PATH=/usr/local/cuda-$CUDA_RELEASE" >> "$GITHUB_ENV"
+          echo "/usr/local/cuda-$CUDA_RELEASE/bin" >> "$GITHUB_PATH"
+
+      # The installer of the network gets only the parts that its words name
+      - name: CUDA toolkit of Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = "$env:RUNNER_TEMP\cuda.exe"
+          Invoke-WebRequest "https://developer.download.nvidia.com/compute/cuda/$env:CUDA_RELEASE.0/network_installers/cuda_$env:CUDA_RELEASE.0_windows_network.exe" -OutFile $installer
+          $parts = 'nvcc', 'nvvm', 'crt', 'cudart', 'cccl' | ForEach-Object { "${_}_$env:CUDA_RELEASE" }
+          $ran = Start-Process $installer -ArgumentList (@('-s') + $parts) -Wait -PassThru
+          if ($ran.ExitCode -ne 0) { throw "the installer of the toolkit exited $($ran.ExitCode)" }
+          $toolkit = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v$env:CUDA_RELEASE"
+          & "$toolkit\bin\nvcc.exe" --version
+          "CUDA_PATH=$toolkit" >> $env:GITHUB_ENV
+          "$toolkit\bin" >> $env:GITHUB_PATH
+
+      # $ARCHITECTURES stands bare, because each name in it is a word of its own
+      - name: The engine
+        run: BUILD_OUT="$PWD/build/engine" bash src/build_engine.sh $ARCHITECTURES
+
+      - name: The archive
+        run: |
+          name="orior-engine-${{ matrix.target }}"
+          bash utils/maint/engine/engine_package.sh build/engine "build/package/$name"
+          mkdir -p dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd build/package && 7z a -bso0 "../../dist/$name.zip" "$name")
+          else
+            tar -C build/package -czf "dist/$name.tar.gz" "$name"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orior-engine-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  # One job makes the release after both builds end. Two builds that make one release at one time can fail
+  release:
+    name: Attach to the GitHub release
+    if: ${{ inputs.release_tag != '' }}
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      # The tag comes through the environment, and its text cannot run as a command
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          gh release view "$RELEASE_TAG" || gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --generate-notes
+          gh release upload "$RELEASE_TAG" dist/* --clobber
