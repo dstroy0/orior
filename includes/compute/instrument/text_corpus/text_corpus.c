@@ -53,11 +53,11 @@ static void text_corpus_entry(void *context, const char *name, int folder)
         return;
     }
     const embed_word kept = bytes - TEXT_CORPUS_SUFFIX_BYTES;
-    const embed_iword prefix_differs = EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = walk->args->prefix,
-                                                  .bytes = walk->prefix_bytes);
-    const embed_iword suffix_differs = EMBED_CALL(memor.cmp, MemoriaCfg, .src = &name[kept],
-                                                  .other = text_corpus_suffix(walk->args),
-                                                  .bytes = TEXT_CORPUS_SUFFIX_BYTES);
+    const embed_iword prefix_differs =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = walk->args->prefix, .bytes = walk->prefix_bytes);
+    const embed_iword suffix_differs =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = &name[kept], .other = text_corpus_suffix(walk->args),
+                   .bytes = TEXT_CORPUS_SUFFIX_BYTES);
     if ((prefix_differs != 0) || (suffix_differs != 0))
     {
         return;
@@ -156,8 +156,8 @@ unsigned int text_corpus_symbols(const unsigned char *bytes, unsigned long long 
         else
         {
             unsigned long long taken = 0ULL;
-            const unsigned int symbol = utf8_character(
-                &(Utf8AtCfg){.text = (const char *)bytes, .at = at, .size = size, .length = &taken});
+            const unsigned int symbol =
+                utf8_character(&(Utf8AtCfg){.text = (const char *)bytes, .at = at, .size = size, .length = &taken});
             at += taken;
             at += ((symbol == '\r') && (at < size) && (bytes[at] == '\n')) ? 1ULL : 0ULL;
             symbols[count] = ((symbol == '\r') || (symbol == '\n')) ? (unsigned int)' ' : symbol;
@@ -296,7 +296,7 @@ void text_corpus_released(TextCorpus *corpus)
     }
     const unsigned int place = corpus->place;
     platform_cell_released(corpus->languages, place);
-    for (unsigned int at = corpus->text_count; at > 0u; at -= 1u)
+    for (unsigned int at = (corpus->texts != EMBED_NULL) ? corpus->text_count : 0u; at > 0u; at -= 1u)
     {
         platform_cell_released(corpus->texts[at - 1u].symbols, place);
     }
@@ -370,10 +370,9 @@ int text_corpus_file(const TextCorpusFileCfg *args)
     const unsigned long long most = ((args->cap != 0u) && (args->cap < size)) ? args->cap : size;
     const int fits = most <= 0xFFFFFFFFULL;
     // The caller keeps the symbols past this call: the persistent tier
-    unsigned int *const symbols =
-        fits ? (unsigned int *)platform_cell_taken(most * EMBED_SIZEOF(unsigned int), args->place,
-                                                   PLATFORM_TIER_PERSISTENT)
-             : EMBED_NULL;
+    unsigned int *const symbols = fits ? (unsigned int *)platform_cell_taken(most * EMBED_SIZEOF(unsigned int),
+                                                                             args->place, PLATFORM_TIER_PERSISTENT)
+                                       : EMBED_NULL;
     if (symbols != EMBED_NULL)
     {
         // Explicit cast to the width of a count, which `fits` holds the value to

@@ -107,6 +107,8 @@ static int entropy_numbers_put(VerbaLinea *line, const char *label, const GameTa
         whole = rest;
         rest = next;
     }
+    whole = (whole != 0u) ? whole : 1u;
+
     mmgr_line_put(line, "   over ");
     mmgr_line_decimal(line, covered / whole, 1u);
     if ((count / whole) != 1u)

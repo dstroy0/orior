@@ -46,15 +46,15 @@ static void comb_indices(embed_word count_fine, embed_i64 step, const embed_i64 
     for (embed_word at = 0u; at < characters; at += 1u)
     {
         acc += (double)pattern[at % pattern_count] * scale;
-        const embed_i64 lane = py_round(acc);
+        const embed_i64 lane_at = py_round(acc);
         // The lane is not negative.
-        if ((embed_word)lane >= count_fine)
+        if ((embed_word)lane_at >= count_fine)
         {
             break;
         }
-        if ((embed_word)lane > out->values[out->count - 1u])
+        if ((embed_word)lane_at > out->values[out->count - 1u])
         {
-            places_push(out, (embed_word)lane);
+            places_push(out, (embed_word)lane_at);
         }
     }
 }
@@ -87,15 +87,15 @@ static void metallic_indices(embed_word count_fine, embed_i64 step, embed_i64 me
     {
         const double bit = arith_floor((double)(at + 1u) * omega) - arith_floor((double)at * omega);
         acc += (bit != 0.0) ? long_gap : short_gap;
-        const embed_i64 lane = py_round(acc);
+        const embed_i64 lane_at = py_round(acc);
         // The lane is not negative.
-        if ((embed_word)lane >= count_fine)
+        if ((embed_word)lane_at >= count_fine)
         {
             break;
         }
-        if ((embed_word)lane > out->values[out->count - 1u])
+        if ((embed_word)lane_at > out->values[out->count - 1u])
         {
-            places_push(out, (embed_word)lane);
+            places_push(out, (embed_word)lane_at);
         }
     }
 }
@@ -115,12 +115,12 @@ static void antinode_indices(const MapPoint *fine, embed_word count, Places *out
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
-    for (embed_word lane = 1u; lane < count; lane += 1u)
+    for (embed_word lane_at = 1u; lane_at < count; lane_at += 1u)
     {
-        if ((fine[lane - 1u].w.im <= 0.0) != (fine[lane].w.im <= 0.0))
+        if ((fine[lane_at - 1u].w.im <= 0.0) != (fine[lane_at].w.im <= 0.0))
         {
             const embed_word near_lane =
-                (arith_abs(fine[lane].w.im) <= arith_abs(fine[lane - 1u].w.im)) ? lane : (lane - 1u);
+                (arith_abs(fine[lane_at].w.im) <= arith_abs(fine[lane_at - 1u].w.im)) ? lane_at : (lane_at - 1u);
             if (near_lane > out->values[out->count - 1u])
             {
                 places_push(out, near_lane);
@@ -147,11 +147,11 @@ static void extremum_indices(const MapPoint *fine, embed_word count, Places *out
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count, PLATFORM_TIER_PERSISTENT);
     places_push(out, 0u);
-    for (embed_word lane = 1u; (lane + 1u) < count; lane += 1u)
+    for (embed_word lane_at = 1u; (lane_at + 1u) < count; lane_at += 1u)
     {
-        if (((fine[lane].z - fine[lane - 1u].z) > 0.0) != ((fine[lane + 1u].z - fine[lane].z) > 0.0))
+        if (((fine[lane_at].z - fine[lane_at - 1u].z) > 0.0) != ((fine[lane_at + 1u].z - fine[lane_at].z) > 0.0))
         {
-            places_push(out, lane);
+            places_push(out, lane_at);
         }
     }
     places_push(out, count - 1u);
@@ -169,9 +169,9 @@ static embed_i64 wiggles_of(const Places *places, const MapPoint *fine)
     embed_i64 count = 0;
     for (embed_word at = 1u; (at + 1u) < places->count; at += 1u)
     {
-        const embed_word lane = places->values[at];
-        const int low = fine[lane].z < fine[lane - 1u].z;
-        if ((low && (fine[lane].z > 0.0)) || (!low && (fine[lane].z < 0.0)))
+        const embed_word lane_at = places->values[at];
+        const int low = fine[lane_at].z < fine[lane_at - 1u].z;
+        if ((low && (fine[lane_at].z > 0.0)) || (!low && (fine[lane_at].z < 0.0)))
         {
             count += 1;
         }
@@ -188,9 +188,9 @@ static void uniform_indices(embed_word count_fine, embed_word points, Places *ou
     // The places rise strictly below the fine count, and so that count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count_fine, PLATFORM_TIER_PERSISTENT);
-    for (embed_word lane = 0u; lane < count_fine; lane += step)
+    for (embed_word lane_at = 0u; lane_at < count_fine; lane_at += step)
     {
-        places_push(out, lane);
+        places_push(out, lane_at);
     }
 }
 
@@ -288,15 +288,15 @@ static void theta_indices(const MapPoint *fine, embed_word count, double rate, P
     // The places rise strictly below the count, and so the count bounds them. They last past this call until the
     // caller gives them back. No call below the caller holds that life: the persistent tier
     places_taken(out, count, PLATFORM_TIER_PERSISTENT);
-    for (embed_word lane = 0u; lane < count; lane += 1u)
+    for (embed_word lane_at = 0u; lane_at < count; lane_at += 1u)
     {
-        turing_parse_hex(fine[lane].low_text, &low);
+        turing_parse_hex(fine[lane_at].low_text, &low);
         z_sub(&low, &origin, &low);
         z_mul(&low, &exact.num, &lifted);
         z_mul(&mark_index, &unit_den, &mark);
         if (z_cmp(&lifted, &mark) >= 0)
         {
-            places_push(out, lane);
+            places_push(out, lane_at);
             z_floor_div(&lifted, &unit_den, &next);
             z_add(&next, &one, &mark_index);
         }
@@ -552,14 +552,14 @@ typedef struct
  * @note The drag is 1 where F does not turn, and below 0 where the clock runs back. The swell is the plane on the
  *       rise. The code reads phi, the arg of w, across the point before to the point after.
  */
-static Ripple ripple_at(const MapPoint *fine, embed_word count, const double *squares, embed_word lane)
+static Ripple ripple_at(const MapPoint *fine, embed_word count, const double *squares, embed_word lane_at)
 {
-    const embed_word low = (lane > 0u) ? (lane - 1u) : 0u;
-    const embed_word high = ((lane + 1u) < (count - 1u)) ? (lane + 1u) : (count - 1u);
+    const embed_word low = (lane_at > 0u) ? (lane_at - 1u) : 0u;
+    const embed_word high = ((lane_at + 1u) < (count - 1u)) ? (lane_at + 1u) : (count - 1u);
     const Complex before = fine[low].w;
     const Complex after = fine[high].w;
     const double dt = TWO_PI * (squares[high] - squares[low]);
-    const double clock = 0.5 * arith_log(squares[lane]);
+    const double clock = 0.5 * arith_log(squares[lane_at]);
     if ((c_abs(before) == 0.0) || (c_abs(after) == 0.0) || (dt == 0.0))
     {
         const Ripple still = {1.0, 0.0};
@@ -749,9 +749,9 @@ static int main_ripple(const char *binary, embed_i64 base, embed_i64 count, doub
         Listing fine;
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
-        for (embed_word lane = 1u; (lane + 1u) < fine.count; lane += 7u)
+        for (embed_word lane_at = 1u; (lane_at + 1u) < fine.count; lane_at += 7u)
         {
-            const Ripple ripple = ripple_at(fine.points, fine.count, squares, lane);
+            const Ripple ripple = ripple_at(fine.points, fine.count, squares, lane_at);
             const double swell = arith_abs(ripple.swell);
             gathered_put(&every_drags_gathered, &ripple.drag);
             gathered_put(&every_swells_gathered, &swell);
@@ -917,17 +917,17 @@ typedef struct
  * @param[in] clock theta' there.
  * @return          exp(i theta) F' at the point.
  */
-static Complex derivative_at(const MapPoint *fine, embed_word lane, double dt, double clock)
+static Complex derivative_at(const MapPoint *fine, embed_word lane_at, double dt, double clock)
 {
-    const Complex step = c_over(c_sub(fine[lane + 1u].w, fine[lane - 1u].w), 2.0 * dt);
-    return c_sub(step, c_mul(cx(0.0, clock), fine[lane].w));
+    const Complex step = c_over(c_sub(fine[lane_at + 1u].w, fine[lane_at - 1u].w), 2.0 * dt);
+    return c_sub(step, c_mul(cx(0.0, clock), fine[lane_at].w));
 }
 
 /** @brief Whether a fine point is a local minimum of |F|, as the Python tests it. */
-static int minimum_at(const MapPoint *fine, embed_word lane)
+static int minimum_at(const MapPoint *fine, embed_word lane_at)
 {
-    const double here = c_abs(fine[lane].w);
-    return (here < c_abs(fine[lane - 1u].w)) && (here <= c_abs(fine[lane + 1u].w));
+    const double here = c_abs(fine[lane_at].w);
+    return (here < c_abs(fine[lane_at - 1u].w)) && (here <= c_abs(fine[lane_at + 1u].w));
 }
 
 /**
@@ -961,23 +961,23 @@ static void pulses_of(const MapPoint *fine, embed_word count, const double *squa
                                                           platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT));
     out->count = 0u;
     out->capacity = count;
-    for (embed_word lane = 2u; (lane + 2u) < count; lane += 1u)
+    for (embed_word lane_at = 2u; (lane_at + 2u) < count; lane_at += 1u)
     {
-        if (!minimum_at(fine, lane))
+        if (!minimum_at(fine, lane_at))
         {
             continue;
         }
-        const double clock = 0.5 * arith_log(squares[lane]);
-        const double f_prime = c_abs(derivative_at(fine, lane, dt, clock));
+        const double clock = 0.5 * arith_log(squares[lane_at]);
+        const double f_prime = c_abs(derivative_at(fine, lane_at, dt, clock));
         if (f_prime == 0.0)
         {
             continue;
         }
-        const double delta = c_abs(fine[lane].w) / f_prime;
+        const double delta = c_abs(fine[lane_at].w) / f_prime;
         // The window is a small positive count of fine steps.
         const embed_i64 span = (embed_i64)arith_ceil((reach * delta) / dt);
         // The lanes are below 2^63.
-        const embed_i64 here = (embed_i64)lane;
+        const embed_i64 here = (embed_i64)lane_at;
         // The window reads at least one step on each side of the minimum, and its middle is the minimum.
         if ((span < 1) || (delta < (least * dt)) || ((delta * clock) >= 1.0) || ((here - span) < 1) ||
             ((here + span) > ((embed_i64)count - 2)))
@@ -1094,16 +1094,16 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
             platform_cell_cleared(fine.count + 1u, 1u, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
         for (embed_word pulse = 0u; pulse < pulses.count; pulse += 1u)
         {
-            for (embed_word lane = pulses.values[pulse].low; lane <= pulses.values[pulse].high; lane += 1u)
+            for (embed_word lane_at = pulses.values[pulse].low; lane_at <= pulses.values[pulse].high; lane_at += 1u)
             {
-                marks[lane] = 1u;
+                marks[lane_at] = 1u;
             }
             gathered_put(&pulses_gathered, &pulses.values[pulse]);
         }
         platform_cell_released(pulses.values, platform_place_g_program_owner);
-        for (embed_word lane = 0u; lane < fine.count; lane += 1u)
+        for (embed_word lane_at = 0u; lane_at < fine.count; lane_at += 1u)
         {
-            covered += marks[lane];
+            covered += marks[lane_at];
         }
         // The count of fine points fits a machine integer.
         total += (embed_i64)fine.count;
@@ -1119,11 +1119,11 @@ static int main_pulse(const char *binary, embed_i64 base, embed_i64 count, doubl
             inside += marks[dip];
             double low_drag = 0.0;
             double high_drag = 0.0;
-            for (embed_word lane = pair->first.before; lane <= pair->second.after; lane += 1u)
+            for (embed_word lane_at = pair->first.before; lane_at <= pair->second.after; lane_at += 1u)
             {
-                const double drag = ripple_at(fine.points, fine.count, squares, lane).drag;
-                low_drag = ((lane == pair->first.before) || (drag < low_drag)) ? drag : low_drag;
-                high_drag = ((lane == pair->first.before) || (drag > high_drag)) ? drag : high_drag;
+                const double drag = ripple_at(fine.points, fine.count, squares, lane_at).drag;
+                low_drag = ((lane_at == pair->first.before) || (drag < low_drag)) ? drag : low_drag;
+                high_drag = ((lane_at == pair->first.before) || (drag > high_drag)) ? drag : high_drag;
             }
             if (low_drag < 0.0)
             {
@@ -1478,30 +1478,30 @@ static int main_source(const char *binary, embed_i64 base, embed_i64 count, doub
         zeros_total += (embed_i64)zero_count(fine.points, fine.count);
         double *const squares = squares_of(at, fine.count);
         const double dt = TWO_PI * (squares[1] - squares[0]);
-        for (embed_word lane = 1u; (lane + 1u) < fine.count; lane += 1u)
+        for (embed_word lane_at = 1u; (lane_at + 1u) < fine.count; lane_at += 1u)
         {
-            const Complex w = fine.points[lane].w;
-            if (!minimum_at(fine.points, lane))
+            const Complex w = fine.points[lane_at].w;
+            if (!minimum_at(fine.points, lane_at))
             {
                 continue;
             }
-            const double clock = 0.5 * arith_log(squares[lane]);
+            const double clock = 0.5 * arith_log(squares[lane_at]);
             const Complex f_rel =
-                (c_abs(w) != 0.0) ? c_div(derivative_at(fine.points, lane, dt, clock), w) : cx(0.0, 0.0);
+                (c_abs(w) != 0.0) ? c_div(derivative_at(fine.points, lane_at, dt, clock), w) : cx(0.0, 0.0);
             if (c_zero(f_rel))
             {
                 continue;
             }
             const double delta = arith_copysign(1.0 / c_abs(f_rel), f_rel.im);
             Source source;
-            source.time = TWO_PI * squares[lane];
+            source.time = TWO_PI * squares[lane_at];
             source.delta = delta;
             source.clock_delta = arith_abs(delta) * clock;
             gathered_put(&sources_gathered, &source);
         }
-        for (embed_word lane = 0u; lane < fine.count; lane += 64u)
+        for (embed_word lane_at = 0u; lane_at < fine.count; lane_at += 64u)
         {
-            const double time = TWO_PI * squares[lane];
+            const double time = TWO_PI * squares[lane_at];
             gathered_put(&sample_gathered, &time);
         }
         Places idx = {EMBED_NULL, 0u, 0u};
@@ -1844,18 +1844,18 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         failed += run_listed(binary, &constants, at, fine_p, 1, &fine);
         double *const squares = squares_of(at, fine.count);
         const double dt = TWO_PI * (squares[1] - squares[0]);
-        for (embed_word lane = 1u; (lane + 1u) < fine.count; lane += 1u)
+        for (embed_word lane_at = 1u; (lane_at + 1u) < fine.count; lane_at += 1u)
         {
-            const Complex w = fine.points[lane].w;
-            if (!minimum_at(fine.points, lane) || (c_abs(w) == 0.0))
+            const Complex w = fine.points[lane_at].w;
+            if (!minimum_at(fine.points, lane_at) || (c_abs(w) == 0.0))
             {
                 continue;
             }
-            const double clock = 0.5 * arith_log(squares[lane]);
-            const Complex f_rel = c_div(derivative_at(fine.points, lane, dt, clock), w);
+            const double clock = 0.5 * arith_log(squares[lane_at]);
+            const Complex f_rel = c_div(derivative_at(fine.points, lane_at, dt, clock), w);
             if (!c_zero(f_rel) && ((clock / c_abs(f_rel)) < 1.0))
             {
-                const double time = TWO_PI * squares[lane];
+                const double time = TWO_PI * squares[lane_at];
                 gathered_put(&sources_gathered, &time);
             }
         }
@@ -2562,13 +2562,13 @@ static void figure_of(const MapPoint *fine, const double *squares, embed_word lo
         (count + 1u) * EMBED_SIZEOF(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
     Complex *const frame = (Complex *)map_memory(platform_cell_taken(
         (count + 1u) * EMBED_SIZEOF(Complex), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    for (embed_word lane = low; lane <= high; lane += 1u)
+    for (embed_word lane_at = low; lane_at <= high; lane_at += 1u)
     {
-        const double clock = 0.5 * arith_log(squares[lane]);
-        portrait[lane - low] = cx(fine[lane].z, slope_at(&fine[lane], clock) / clock);
-        track[lane - low] = fine[lane].w;
-        const double phase = -theta_at(TWO_PI * squares[lane]);
-        frame[lane - low] = c_mul(fine[lane].w, cx(arith_cos(phase), arith_sin(phase)));
+        const double clock = 0.5 * arith_log(squares[lane_at]);
+        portrait[lane_at - low] = cx(fine[lane_at].z, slope_at(&fine[lane_at], clock) / clock);
+        track[lane_at - low] = fine[lane_at].w;
+        const double phase = -theta_at(TWO_PI * squares[lane_at]);
+        frame[lane_at - low] = c_mul(fine[lane_at].w, cx(arith_cos(phase), arith_sin(phase)));
     }
     // The signs last past this call until shapes_free gives them back. No call below the caller holds that life: the
     // persistent tier
@@ -2650,9 +2650,9 @@ typedef struct
 } Complexes;
 
 /** @brief The coupling zeta = 1 + (F'/F) / (i theta') at a fine point. */
-static Complex coupling_at(const MapPoint *fine, const double *squares, embed_word lane)
+static Complex coupling_at(const MapPoint *fine, const double *squares, embed_word lane_at)
 {
-    return c_plus_real(1.0, c_div(fine[lane].ratio, cx(0.0, 0.5 * arith_log(squares[lane]))));
+    return c_plus_real(1.0, c_div(fine[lane_at].ratio, cx(0.0, 0.5 * arith_log(squares[lane_at]))));
 }
 
 /** @brief The distance of a coupling from 1, as abs(zeta - 1) of Python takes it. */
@@ -2666,9 +2666,9 @@ static Complex coupling_farthest(const MapPoint *fine, const double *squares, em
 {
     Complex best = coupling_at(fine, squares, low);
     double distance = off_one(best);
-    for (embed_word lane = low + 1u; lane <= high; lane += 1u)
+    for (embed_word lane_at = low + 1u; lane_at <= high; lane_at += 1u)
     {
-        const Complex value = coupling_at(fine, squares, lane);
+        const Complex value = coupling_at(fine, squares, lane_at);
         const double here = off_one(value);
         if (here > distance)
         {
@@ -2680,9 +2680,9 @@ static Complex coupling_farthest(const MapPoint *fine, const double *squares, em
 }
 
 /** @brief A source placed by the step of Newton from a fine point, t - F/F'. */
-static Complex newton_source(const MapPoint *fine, const double *squares, embed_word lane)
+static Complex newton_source(const MapPoint *fine, const double *squares, embed_word lane_at)
 {
-    return c_real_less(TWO_PI * squares[lane], c_div(cx(1.0, 0.0), fine[lane].ratio));
+    return c_real_less(TWO_PI * squares[lane_at], c_div(cx(1.0, 0.0), fine[lane_at].ratio));
 }
 
 /**
@@ -2813,9 +2813,9 @@ static void hermite_left(const MapPoint *fine, embed_word count, const double *s
     const embed_word low = miss->first.before;
     const embed_word high = miss->second.after;
     Complex least = coupling_at(fine, squares, low);
-    for (embed_word lane = low + 1u; lane <= high; lane += 1u)
+    for (embed_word lane_at = low + 1u; lane_at <= high; lane_at += 1u)
     {
-        const Complex value = coupling_at(fine, squares, lane);
+        const Complex value = coupling_at(fine, squares, lane_at);
         if (value.re < least.re)
         {
             least = value;
@@ -2847,14 +2847,14 @@ static void hermite_left(const MapPoint *fine, embed_word count, const double *s
     Range cosines = {0.0, 0.0};
     Range drags = {0.0, 0.0};
     Range swells = {0.0, 0.0};
-    for (embed_word lane = low; lane <= high; lane += 1u)
+    for (embed_word lane_at = low; lane_at <= high; lane_at += 1u)
     {
-        const double size = c_abs(fine[lane].w);
-        const Ripple ripple = ripple_at(fine, count, squares, lane);
-        const int first = lane == low;
+        const double size = c_abs(fine[lane_at].w);
+        const Ripple ripple = ripple_at(fine, count, squares, lane_at);
+        const int first = lane_at == low;
         range_take(&sizes, size, first);
-        range_take(&levels, (fine[lane].z - (2.0 * fine[lane].w.re)) / (2.0 * size), first);
-        range_take(&cosines, fine[lane].w.re / size, first);
+        range_take(&levels, (fine[lane_at].z - (2.0 * fine[lane_at].w.re)) / (2.0 * size), first);
+        range_take(&cosines, fine[lane_at].w.re / size, first);
         range_take(&drags, ripple.drag, first);
         range_take(&swells, ripple.swell, first);
     }
@@ -3033,24 +3033,24 @@ static void twist_tally_whole(TwistTally *tally)
  */
 static void twist_check(const MapPoint *fine, embed_word count, const double *squares, double dt, TwistTally *tally)
 {
-    for (embed_word lane = 1u; (lane + 1u) < count; lane += 97u)
+    for (embed_word lane_at = 1u; (lane_at + 1u) < count; lane_at += 97u)
     {
-        const Ripple ripple = ripple_at(fine, count, squares, lane);
+        const Ripple ripple = ripple_at(fine, count, squares, lane_at);
         const double course = arith_abs(degrees(arith_atan2(ripple.swell, ripple.drag)));
-        const Complex coupling = coupling_at(fine, squares, lane);
+        const Complex coupling = coupling_at(fine, squares, lane_at);
         gathered_put(&tally->courses_gathered, &course);
         gathered_put(&tally->coupling_gathered, &coupling);
-        const Complex before = fine[lane - 1u].w;
-        const Complex after = fine[lane + 1u].w;
+        const Complex before = fine[lane_at - 1u].w;
+        const Complex after = fine[lane_at + 1u].w;
         if ((c_abs(before) == 0.0) || (c_abs(after) == 0.0))
         {
             continue;
         }
         const Complex ratio = c_div(after, before);
-        const double clock = 0.5 * arith_log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[lane_at]);
         const Complex seen =
             c_sub(c_over(cx(arith_log(c_abs(after) / c_abs(before)), c_angle(ratio)), 2.0 * dt), cx(0.0, clock));
-        const double diff = c_abs(c_sub(fine[lane].ratio, seen)) / clock;
+        const double diff = c_abs(c_sub(fine[lane_at].ratio, seen)) / clock;
         gathered_put(&tally->diffs_gathered, &diff);
     }
 }
@@ -3068,18 +3068,18 @@ static void twist_check(const MapPoint *fine, embed_word count, const double *sq
  */
 static void twist_halves(const MapPoint *fine, embed_word count, const double *squares, double dt, TwistTally *tally)
 {
-    for (embed_word lane = 1u; (lane + 1u) < count; lane += 1u)
+    for (embed_word lane_at = 1u; (lane_at + 1u) < count; lane_at += 1u)
     {
-        if (!minimum_at(fine, lane) || c_zero(fine[lane].ratio))
+        if (!minimum_at(fine, lane_at) || c_zero(fine[lane_at].ratio))
         {
             continue;
         }
-        const Complex source = newton_source(fine, squares, lane);
+        const Complex source = newton_source(fine, squares, lane_at);
         const double delta = source.im;
-        const double clock = 0.5 * arith_log(squares[lane]);
+        const double clock = 0.5 * arith_log(squares[lane_at]);
         // The reach and the center are small counts of fine steps.
         const embed_i64 reach = (embed_i64)arith_ceil((3.0 * arith_abs(delta)) / dt);
-        const embed_i64 centre = (embed_i64)lane + py_round((source.re - (TWO_PI * squares[lane])) / dt);
+        const embed_i64 centre = (embed_i64)lane_at + py_round((source.re - (TWO_PI * squares[lane_at])) / dt);
         if (((arith_abs(delta) * clock) >= 1.0) || (reach < 4) || ((centre - reach) < 0) ||
             ((centre + reach) >= (embed_i64)count))
         {

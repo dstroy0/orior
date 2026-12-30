@@ -179,7 +179,7 @@ static void outlier_routes(const int *signal, const int *clean, NoiseRow *row)
         {
             sum += window[one];
         }
-        const int median = window[(count - 1u) / 2u];
+        const int median = window[(count != 0u) ? ((count - 1u) / 2u) : 0u];
         const ExactRational mean = exact_rational(sum, count);
         row->agree = row->agree && (median == noise_window_median(signal, OUTLIER_VALUES, at, OUTLIER_RADIUS, 1));
         row->splits = row->splits || (sum != ((long long)median * count));

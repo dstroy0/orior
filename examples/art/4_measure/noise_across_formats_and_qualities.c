@@ -316,8 +316,9 @@ static const EngineIngestTools s_quality_tools = {
 
 static int quality_member_order(const void *left, const void *right)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const QualityMember *)left)->name,
-                      .other = ((const QualityMember *)right)->name, .bytes = QUALITY_MEMBER);
+    const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = ((const QualityMember *)left)->name,
+                                         .other = ((const QualityMember *)right)->name, .bytes = QUALITY_MEMBER);
+    return (order > 0) - (order < 0);
 }
 
 // 1 where the `length` bytes of a name have `part` in them, in small letters or in capitals

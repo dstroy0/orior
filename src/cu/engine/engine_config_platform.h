@@ -96,6 +96,10 @@ extern "C"
 
     static inline int engine_packed_signed(const unsigned int *record, unsigned int offset, unsigned int bits)
     {
+        if (bits == 0u)
+        {
+            return 0;
+        }
         unsigned int value = 0u;
         for (unsigned int bit = 0u; bit < bits; bit += 1u)
         {

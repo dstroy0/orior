@@ -351,13 +351,13 @@ static int pcg64_btpe_below(const Pcg64Btpe *made, double place, double height)
         const double odds = made->chance / made->rest;
         const double scale = odds * (made->count + 1.0);
         double ratio = 1.0;
-        for (double at = made->middle + 1.0; at <= place; at += 1.0)
+        // the two heights are whole, and the walk takes one ratio for each step between them
+        const unsigned long long steps = (unsigned long long)apart;
+        const double least = (place < made->middle) ? place : made->middle;
+        for (unsigned long long step = 1ULL; step <= steps; step += 1ULL)
         {
-            ratio *= (scale / at) - odds;
-        }
-        for (double at = place + 1.0; at <= made->middle; at += 1.0)
-        {
-            ratio /= (scale / at) - odds;
+            const double factor = (scale / (least + (double)step)) - odds;
+            ratio = (place > made->middle) ? (ratio * factor) : (ratio / factor);
         }
         return height <= ratio;
     }

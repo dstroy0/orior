@@ -197,12 +197,12 @@ static unsigned long long word_web_members(const WordWebCfg *args, const unsigne
     {
         const WordWebRow *const one = &args->rows[row];
         const unsigned int form = row_form[row];
-        for (unsigned int concept = 0u; concept < one->concept_count; concept += 1u)
+        for (unsigned int concept_at = 0u; concept_at < one->concept_count; concept_at += 1u)
         {
             members[put] = (WordWebMember){.run = EMBED_NULL,
                                            .run_length = 0u,
                                            .type = WORD_WEB_CONCEPT,
-                                           .key = args->concepts[one->concept_at + concept],
+                                           .key = args->concepts[one->concept_at + concept_at],
                                            .form = form};
             put += 1ULL;
         }
@@ -335,7 +335,7 @@ int word_web_joined(const WordWebCfg *args)
         {
             return 0;
         }
-        // a concept for each key, a context, and a leading and a trailing run
+        // a concept_at for each key, a context, and a leading and a trailing run
         members_most += (unsigned long long)args->rows[row].concept_count + 3ULL;
     }
     if (args->row_count == 0u)

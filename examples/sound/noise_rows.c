@@ -77,7 +77,7 @@ void noise_places(ZetaTwister *twister, unsigned int count, unsigned int wanted,
         {
             pool[at] = at;
         }
-        for (unsigned int at = 0u; at < wanted; at += 1u)
+        for (unsigned int at = 0u; (at < wanted) && (at < count); at += 1u)
         {
             const unsigned int drawn = twister_below(twister, count - at);
             places[at] = pool[drawn];

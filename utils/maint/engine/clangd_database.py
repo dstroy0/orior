@@ -18,7 +18,8 @@
 # The scanner of the sonarcloud workflow reads the same entries. It gives --under for src, includes, examples and
 # evidence, so that the sources of those folders get an entry. A folder in --under does not give an entry to MMgr or
 # embedded_types, because each one has its own repository and scan. The workflow also gives --merge with the database
-# of the build wrapper, and --out with the file that the scanner reads. The bounds check of utils/maint/source reads C
+# of the build wrapper, and --out with the file that the scanner reads. It gives --no-headers, because a header alone
+# uses none of its own functions, and the scanner then reports each one as unused. The bounds check of utils/maint/source reads C
 # alone and gives --no-toolchain, which looks for no toolkit.
 import argparse
 import json
@@ -182,6 +183,8 @@ def arguments():
                         help="a folder from the top of the tree; only its sources get an entry")
     parser.add_argument("--merge", default="",
                         help="a database of a build; its entries stay, and a translation unit it does not have gets one")
+    parser.add_argument("--no-headers", action="store_true",
+                        help="no entry for a header, for a scanner that reads each header through the sources that include it")
     parser.add_argument("--no-toolchain", action="store_true",
                         help="look for no CUDA and no MSVC; a CUDA entry gets no toolkit, for a reader of C alone")
     return parser.parse_args()
@@ -247,6 +250,8 @@ def main():
     entries = []
     counts = {"cuda": 0, "c": 0, "c++": 0}
     for path in files:
+        if options.no_headers and path.endswith(".h"):
+            continue
         if bounds and (in_library(path) or not any(path.startswith(bound) for bound in bounds)):
             continue
         if path.endswith(".cpp"):

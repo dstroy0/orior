@@ -86,7 +86,7 @@ static void shells_element_put(VerbaLinea *line, unsigned int number)
     char label[ELEMENT_CELL];
     const unsigned int count = element_electrons(number, electrons);
     const ShellsReading reading = shells_read(electrons, count);
-    shells_label(&electrons[count - 1u], label);
+    shells_label(&electrons[(count != 0u) ? (count - 1u) : 0u], label);
     mmgr_line_put(line, "\n  ");
     mmgr_line_put_columns(line, element_symbol(number), 3u);
     mmgr_line_put(line, " Z=");

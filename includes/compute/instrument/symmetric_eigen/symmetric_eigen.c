@@ -82,7 +82,7 @@ int symmetric_eigen_values(double *matrix, unsigned int size, double *values)
 // of the matrix get the product of the reflections. The matrix is symmetric, and a column here is a row in memory
 static void eigen_tridiagonal(double *matrix, unsigned int size, double *values, double *beside)
 {
-    double *const last = &matrix[0];
+    const double *const last = &matrix[0];
     for (unsigned int at = 0u; at < size; at += 1u)
     {
         values[at] = last[((unsigned long long)at * size) + size - 1u];

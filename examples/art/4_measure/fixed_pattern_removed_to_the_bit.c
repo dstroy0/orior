@@ -232,6 +232,12 @@ int program_main(int argc, char **argv)
     picture_ratio_put(line, has, &dead, 3u);
     int ok = picture_routes(s_stack, PICTURE_VALUES, PICTURE_FRAME, &apart, &splits) &&
              picture_removed(s_stack, s_scene, PICTURE_VALUES, PICTURE_FRAME, &removal);
+    if (!ok)
+    {
+        // a stack that a step refuses has no removal to print
+        mmgr_line_put(line, "\n  the removal did not run\n");
+        return 1;
+    }
     mmgr_line_put(line, "\n  reject: batch and incremental routes agree bit-exact: ");
     mmgr_line_put(line, (apart == 0u) ? "True" : "False");
     mmgr_line_put(line, "\n  reject: the broken route splits from both (the check has teeth): ");

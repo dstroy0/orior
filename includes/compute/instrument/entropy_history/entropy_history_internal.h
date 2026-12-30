@@ -31,7 +31,7 @@ extern "C"
 
     // The windows of the request's extent, after a check of the request. ENTROPY_HISTORY_ERROR where the request has
     // no history, no volume or no `broken`, or where entropy_history_windows refuses the extent
-    long entropy_history_begun(const EntropyHistoryProjectRequest *request, unsigned long long *broken);
+    long entropy_history_begun(const EntropyHistoryProjectRequest *request, const unsigned long long *broken);
 
     // The close of a projection whose counts sit in the request's history. 0, or ENTROPY_HISTORY_ERROR where `ok` is 0
     // or a voxel broke its parity. At 0, the cloud holds each pair twice. The history then holds its extent, its

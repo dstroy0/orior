@@ -27,6 +27,10 @@ void picture_pattern(unsigned int frame, unsigned int amplitude, embed_u32 seed,
         pattern[at] = picture_between(&twister, -(int)amplitude, (int)amplitude);
         sum += pattern[at];
     }
+    if (size == 0)
+    {
+        return;
+    }
     const int shift = ((sum % size) < 0) ? ((sum / size) - 1) : (sum / size);
     for (unsigned int at = 0u; at < frame; at += 1u)
     {

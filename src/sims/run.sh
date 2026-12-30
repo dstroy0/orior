@@ -15,6 +15,7 @@ case "$SIM" in
         echo "  usage: run.sh nbody_lattice|knf_identity|noise_floor|noise_terms|noise_root|period_power|root_universal|povm_state|ka_psi|chaitin_omega|goodstein|pi_tower|pi_plane|omega_computer|floor_match|floor_track|fixed_pattern|classify_reject_recover [-- sim arguments]"
         exit 2
         ;;
+    *) ;;
 esac
 SIM_ARGUMENTS=()
 if [ "${1:-}" = "--" ]; then
@@ -60,6 +61,7 @@ case "$SIM" in
         [ -n "$FOLDER" ] || { echo "  no folder named $SIM under $SIMS_CU"; exit 2; }
         SOURCES=("$FOLDER"/*.cu)
         ;;
+    *) ;;
 esac
 NOISE_DETECTOR_SOURCES=("$NOISE_DETECTOR_CU"/noise_detector_{flicker,lines,lines_summary,neighbors,clips,pixels}.cu
                         "$NOISE_DETECTOR_CU"/noise_detector_{moments,ladder,crosstalk,structure,halves,root}.cu)
@@ -82,6 +84,7 @@ fi
 case "$SIM" in
     noise_root)
         MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu") ;;
+    *) ;;
 esac
 if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
     MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu")
@@ -104,14 +107,17 @@ fi
 # them beside the sims that lift or price a lattice
 case "$SIM" in
     root_universal|noise_root|floor_match|floor_track) HOST_SOURCES+=("$TOWER_HOST/tower_host.c") ;;
+    *) ;;
 esac
 case "$SIM" in
     root_universal|noise_root)
         HOST_SOURCES+=("$COMPRESSION/compression_context.c" "$COMPRESSION"/kcr_*.c "$DEFLATE/deflate_tokens.c") ;;
+    *) ;;
 esac
 # the noise detector's static voxels are C, which the host compiles beside the sim
 case "$SIM" in
     noise_terms|noise_floor|noise_root) HOST_SOURCES+=("$NOISE_DETECTOR_CU/noise_detector_static.c") ;;
+    *) ;;
 esac
 
 HOST_FLAGS=()
@@ -153,6 +159,7 @@ if [ "$SIM" = "knf_identity" ]; then
 fi
 case "$SIM" in
     noise_terms|noise_root|noise_floor) INCLUDES+=(-I "$NOISE_DETECTOR" -I "$NOISE_DETECTOR_CU") ;;
+    *) ;;
 esac
 # SIM_EXACT_LIMBS sets the exact integer's width in 32-bit limbs, a power of two, for every object the sim links
 WIDTH=()

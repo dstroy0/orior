@@ -32,7 +32,7 @@ long entropy_history_windows(const unsigned long long extent[4], EngineError *er
     return ENTROPY_HISTORY_CHECK(bounded, extent, error, ENGINE_ERROR_REQUEST) ? (long)windows : ENTROPY_HISTORY_ERROR;
 }
 
-long entropy_history_begun(const EntropyHistoryProjectRequest *request, unsigned long long *broken)
+long entropy_history_begun(const EntropyHistoryProjectRequest *request, const unsigned long long *broken)
 {
     if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
@@ -155,6 +155,7 @@ void entropy_history_report(const EngineHistory *history)
                                                 ? (first + ENGINE_HISTORY_WINDOW - 1ULL)
                                                 : (frames - 1ULL);
             const unsigned long long taken = last - first + 1ULL;
+            const unsigned long long read = ((taken * voxels) != 0ULL) ? (taken * voxels) : 1ULL;
             unsigned long long flips = 0ULL;
             const unsigned long long *const row = &history->history[(embed_word)(window * voxels)];
             for (unsigned long long voxel = 0ULL; voxel < voxels; voxel += 1ULL)
@@ -164,7 +165,7 @@ void entropy_history_report(const EngineHistory *history)
             {
                 VerbaLinea *const output_line = platform_line_out();
                 mmgr_line_put(output_line, " ");
-                mmgr_line_decimal_columns(output_line, (1000ULL * flips) / (taken * voxels), 5u);
+                mmgr_line_decimal_columns(output_line, (1000ULL * flips) / read, 5u);
                 platform_line_out_ended();
             }
         }

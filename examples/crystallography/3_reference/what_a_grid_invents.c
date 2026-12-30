@@ -63,7 +63,7 @@ static long long invents_below(ZetaTwister *twister, const OriorExactInteger *bo
         draw.sign = (exact_integer_bits(&draw) != 0u) ? 1 : 0;
     } while (orior_exact_compare(&draw, bound) >= 0);
     long long kept = 0LL;
-    for (unsigned int at = 0u; at < INVENTS_KEPT_BITS; at += 1u)
+    for (unsigned int at = 0u; (at < INVENTS_KEPT_BITS) && (at < bits); at += 1u)
     {
         const unsigned int bit = bits - 1u - at;
         kept = (kept * 2LL) + (long long)((draw.limb[bit / INVENTS_WORD_BITS] >> (bit % INVENTS_WORD_BITS)) & 1u);

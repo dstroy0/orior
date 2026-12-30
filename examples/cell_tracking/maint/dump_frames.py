@@ -30,7 +30,7 @@ def main():
     # the files go to a folder of the tree this tool works in, and each takes its name from its sample alone
     workspace = os.path.realpath(os.path.dirname(ROOT))
     out = os.path.realpath(args.out)
-    if os.path.commonpath([out, workspace]) != workspace:
+    if (out != workspace) and not out.startswith(workspace + os.sep):
         sys.stderr.write("the folder %s is outside %s\n" % (out, workspace))
         return 1
     os.makedirs(out, exist_ok=True)
@@ -40,7 +40,7 @@ def main():
             return 1
         stack_path = os.path.realpath(os.path.join(out, os.path.basename(name) + ".stack"))
         truth_path = os.path.realpath(os.path.join(out, os.path.basename(name) + ".truth"))
-        if os.path.commonpath([out, stack_path, truth_path]) != out:
+        if not (stack_path.startswith(out + os.sep) and truth_path.startswith(out + os.sep)):
             sys.stderr.write("the sample %r names a file outside %s\n" % (name, out))
             return 1
         volume = exact.open_frames(args.root, args.split, name)

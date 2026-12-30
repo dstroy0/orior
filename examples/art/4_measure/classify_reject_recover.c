@@ -102,7 +102,8 @@ static void classify_heard(void *context, const char *name, int folder)
 
 static int classify_name_order(const void *left, const void *right)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = CLASSIFY_NAME);
+    const embed_iword order = EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = CLASSIFY_NAME);
+    return (order > 0) - (order < 0);
 }
 
 static int classify_path(const char *folder, const char *name, char path[PICTURE_PATH])
@@ -189,6 +190,12 @@ static int classify_pattern_put(VerbaLinea *line, const char *label, const int *
     }
     const int ok = picture_routes(stack, PICTURE_VALUES, PICTURE_FRAME, &apart, &splits) &&
                    picture_removed(stack, truth, PICTURE_VALUES, PICTURE_FRAME, &removal);
+    if (!ok)
+    {
+        // a stack that a step refuses has no removal to print
+        mmgr_line_put(line, "the removal did not run.\n\n");
+        return 0;
+    }
     mmgr_line_put(line, "reject per-pixel mean -> subject == truth bit-exact: ");
     mmgr_line_put(line, removal.exact ? "True" : "False");
     mmgr_line_put(line, ", NRR ");
@@ -278,7 +285,7 @@ static int classify_controls(VerbaLinea *line)
 // a quotient rounded down, for a divisor above 0
 static long long classify_floor(long long part, long long whole)
 {
-    return (part / whole) - (((part % whole) < 0LL) ? 1LL : 0LL);
+    return (whole != 0LL) ? ((part / whole) - (((part % whole) < 0LL) ? 1LL : 0LL)) : 0LL;
 }
 
 // `values` as a gray PNG of 8 bits or 16 with the name `name`, and `number` in it where `numbered` is 1

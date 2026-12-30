@@ -96,7 +96,9 @@ static void cipher_repeated(const CipherCells *cells, unsigned int length)
     }
     for (unsigned int at = 0u; at < cells->corpus.count; at += 1u)
     {
-        cells->coded[at] = cells->low + (((cells->corpus.symbols[at] - cells->low) + key[at % length]) % cells->span);
+        cells->coded[at] =
+            cells->low +
+            (((cells->corpus.symbols[at] - cells->low) + ((length != 0u) ? key[at % length] : 0u)) % cells->span);
     }
 }
 

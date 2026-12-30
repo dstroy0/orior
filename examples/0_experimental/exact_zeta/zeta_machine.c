@@ -1399,7 +1399,8 @@ char *turing_listing_line(char *text, embed_word size, embed_word *at)
     }
     char *const line = &text[*at];
     // Explicit cast reads the found place as the bytes of the text
-    char *const feed = (char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = size - *at, .val = '\n');
+    const char *const feed =
+        (const char *)EMBED_CALL(memor.chr, MemoriaCfg, .src = line, .bytes = size - *at, .val = '\n');
     const embed_word end = (feed != EMBED_NULL) ? (embed_word)(feed - text) : size;
     text[end] = '\0';
     *at = end + 1u;

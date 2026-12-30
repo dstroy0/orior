@@ -167,7 +167,7 @@ int program_main(int argc, char **argv)
     {
         int present = 0;
         double given = 0.0;
-        double excesses[SEATING_DRAWS];
+        double excesses[SEATING_DRAWS] = {0.0};
         const unsigned int count = seating_read(folder, s_corpora[at], values, &present);
         if (!present)
         {

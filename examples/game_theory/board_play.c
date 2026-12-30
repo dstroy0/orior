@@ -121,11 +121,12 @@ static unsigned int board_chosen(const BoardMove *moves, unsigned int count, Boa
     }
     unsigned int left = twister_below(twister, tied) + 1u;
     unsigned int at = 0u;
-    for (; left > 0u; at += 1u)
+    for (; (left > 0u) && (at < count); at += 1u)
     {
         left -= (moves[at].turned == target) ? 1u : 0u;
     }
-    return moves[at - 1u].square;
+    // a side with a move has a tie of one at least, and the walk ends one past its move
+    return moves[(at != 0u) ? (at - 1u) : 0u].square;
 }
 
 unsigned int board_played(BoardArm black, BoardArm white, unsigned int seed, Board *last)

@@ -129,7 +129,7 @@ static int deposit_parts(const CrystalText *line, const DepositHeader *header, C
 
 // Each site of the deposit. With no `rows` the call counts them, and at most `room` of their names go into `names`.
 // With `rows` it fills them. The answer is the count, or -1 where a name passes its room
-static long long deposit_walked(CrystalDeposit *deposit, CrystalRow *rows, char (*names)[CRYSTAL_ELEMENT])
+static long long deposit_walked(const CrystalDeposit *deposit, CrystalRow *rows, char (*names)[CRYSTAL_ELEMENT])
 {
     unsigned long long at = 0ULL;
     long long count = 0LL;

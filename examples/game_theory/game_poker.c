@@ -223,7 +223,7 @@ PokerStrength poker_strength(const unsigned char *hand, unsigned int count)
         group_count += 1u;
         at += size;
     }
-    const int distinct = group_count == count;
+    const int distinct = (count != 0u) && (group_count == count);
     const int run = distinct && ((ranks[0] - ranks[count - 1u]) == (count - 1u));
     const int wheel = distinct && !run && poker_wheel(ranks, count);
     if (run || wheel)

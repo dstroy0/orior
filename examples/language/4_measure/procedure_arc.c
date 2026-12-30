@@ -160,7 +160,6 @@ static double arc_moved(const TextCorpusText *text)
     {
         const unsigned int count = arc_words(text, bytes, words);
         unsigned int distinct = 0u;
-        moved = DISPERSION_NONE;
         (void)EMBED_CALL(memor.sort, MemoriaCfg, .dst = words, .bytes = EMBED_SIZEOF(ArcWord), .scratch = &words[most],
                          .count = (embed_word)count, .order = arc_word_order);
         for (unsigned int at = 0u; at < count; at += 1u)

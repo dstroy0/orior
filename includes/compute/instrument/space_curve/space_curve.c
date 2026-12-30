@@ -84,7 +84,8 @@ int space_curve_ordered(const SpaceCurveCfg *args)
             cell[axis - 1u] = left % args->side;
             left /= args->side;
         }
-        if (args->curve == SPACE_CURVE_HILBERT)
+        // a side of one cell has no bit, and its curve no turn
+        if ((args->curve == SPACE_CURVE_HILBERT) && (bits != 0u))
         {
             space_curve_turned(cell, args->dims, 1u << (bits - 1u));
         }
