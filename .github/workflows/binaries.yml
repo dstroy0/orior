@@ -72,7 +72,7 @@ jobs:
         shell: pwsh
         run: |
           $installer = "$env:RUNNER_TEMP\cuda.exe"
-          Invoke-WebRequest "https://developer.download.nvidia.com/compute/cuda/$env:CUDA_RELEASE.0/network_installers/cuda_$env:CUDA_RELEASE.0_windows_network.exe" -OutFile $installer
+          Invoke-WebRequest "https://developer.download.nvidia.com/compute/cuda/$env:CUDA_RELEASE.1/network_installers/cuda_$env:CUDA_RELEASE.1_windows_x86_64_network.exe" -OutFile $installer
           $parts = 'nvcc', 'nvvm', 'crt', 'cudart', 'cccl' | ForEach-Object { "${_}_$env:CUDA_RELEASE" }
           $ran = Start-Process $installer -ArgumentList (@('-s') + $parts) -Wait -PassThru
           if ($ran.ExitCode -ne 0) { throw "the installer of the toolkit exited $($ran.ExitCode)" }
