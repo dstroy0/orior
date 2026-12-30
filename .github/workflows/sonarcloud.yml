@@ -97,7 +97,7 @@ jobs:
       # Each .c, .cu and .cpp of the folders of sources gets an entry as clang compiles it, and the analyzer
       # reads it. MMgr and embedded_types get no entry.
       - name: The compile database
-        run: python -I utils/maint/engine/clangd_database.py --under src --under includes --under examples --under evidence --no-headers --out build/sonarqube/compile_commands.json
+        run: python -I utils/maint/engine/clangd_database.py --no-toolchain --cuda-as-host --under src --under includes --under examples --under evidence --no-headers --out build/sonarqube/compile_commands.json
 
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8
