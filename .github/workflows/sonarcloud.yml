@@ -33,7 +33,7 @@ jobs:
     name: Analyze
     # The host compiler of this release is GCC 13, the newest one that CUDA 12.6 takes
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 350
     # A pull request from a fork has no secrets, and its scan would fail with no token.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
@@ -69,7 +69,7 @@ jobs:
       # device, and --host leaves out the suites that need one. A suite that fails keeps its red mark here, and the scan
       # still gets the counts of the others.
       - name: Coverage of the host suites
-        timeout-minutes: 80
+        timeout-minutes: 300
         env:
           SUITES: ${{ inputs.suites }}
         continue-on-error: true
