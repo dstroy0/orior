@@ -364,6 +364,14 @@
         "examples/c/cell_tracking"
       ]
     },
+    "examples_python": {
+      "desc": "The Python scripts of the examples on small inputs.",
+      "script": "utils/test/examples/python/python_test.sh",
+      "src": [],
+      "tests": [
+        "examples/python"
+      ]
+    },
     "sim_nbody_lattice": {
       "desc": "",
       "script": "src/sims/run.sh",

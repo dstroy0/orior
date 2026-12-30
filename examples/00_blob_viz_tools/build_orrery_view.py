@@ -310,61 +310,41 @@ def recover(curve, span, frames, bodies):
     return out
 
 
-def main():
-    argv = sys.argv[1:]
-    if "--help" in argv or "-h" in argv:
-        sys.stdout.write(__doc__)
-        sys.stdout.write("\n" + settings.usage() + "\n")
-        return 2
+# Six patches, at the two poles of each of three great circles at right angles. One patch sees only the bodies whose
+# orbit crosses its own line. With orbit planes drawn independently, that is a different few bodies for each patch.
+# A recovery from one patch, reported as the system, is the mistake that this makes impossible. The page prints what
+# each patch found on its own and what they found together. The gap between those measures what a move of the
+# observer is worth.
+PATCHES = (
+    ("+x", (1.0, 0.0, 0.0)),
+    ("-x", (-1.0, 0.0, 0.0)),
+    ("+y", (0.0, 1.0, 0.0)),
+    ("-y", (0.0, -1.0, 0.0)),
+    ("+z", (0.0, 0.0, 1.0)),
+    ("-z", (0.0, 0.0, -1.0)),
+)
 
-    opening = settings.collect(argv)
 
-    def option(flag, fallback, cast=str):
-        if flag in argv:
-            return cast(argv[argv.index(flag) + 1])
-        return fallback
+def option(argv, flag, fallback, cast=str):
+    """The word after `flag` through `cast`, or `fallback` where the command line does not hold the flag."""
+    if flag in argv:
+        return cast(argv[argv.index(flag) + 1])
+    return fallback
 
-    count = option("--bodies", 6, int)
-    frames = option("--frames", 512, int)
-    mode = option("--mode", "glow")
-    top = option("--degrees", 48, int)
-    tau = option("--tau", 0.0006, float)
-    seed = option("--seed", 11, int)
-    if mode not in ("glow", "shadow"):
-        sys.stderr.write("--mode takes glow or shadow\n")
-        return 2
-    if count < 1 or count > 12:
-        sys.stderr.write("--bodies sits between 1 and 12\n")
-        return 2
 
-    bodies = system(count, seed)
-
-    # Long enough that the slowest body crosses several times. A run cut to the inner periods recovers those, and
-    # reports the outer bodies as absent. That reads as a defect in the recovery, and is a defect in the run length.
-    span = 8.0 * max(body["period"] for body in bodies)
-
-    # Six patches, at the two poles of each of three great circles at right angles. One patch sees only the bodies whose
-    # orbit crosses its own line. With orbit planes drawn independently, that is a different few bodies for each patch.
-    # A recovery from one patch, reported as the system, is the mistake that this makes impossible. The page prints what
-    # each patch found on its own and what they found together. The gap between those measures what a move of the
-    # observer is worth.
-    patches = [
-        ("+x", (1.0, 0.0, 0.0)),
-        ("-x", (-1.0, 0.0, 0.0)),
-        ("+y", (0.0, 1.0, 0.0)),
-        ("-y", (0.0, -1.0, 0.0)),
-        ("+z", (0.0, 0.0, 1.0)),
-        ("-z", (0.0, 0.0, -1.0)),
-    ]
-
+def profiles_of(bodies, tau, top):
     profiles = {}
     for body in bodies:
         key = "%.4f" % body["radius"]
         if key not in profiles:
             profiles[key] = sphere_field.zonal_profile(body["radius"], tau, top, 241)
+    return profiles
 
+
+def patches_watched(bodies, frames, span, profiles):
+    """What each patch sees of the bodies and what the recovery finds in it."""
     watched = []
-    for name, patch in patches:
+    for name, patch in PATCHES:
         glow = watch_glow(bodies, frames, span, patch, profiles)
         shade = watch_shadow(bodies, frames, span, patch)
         seen = recover(glow, span, frames, bodies)
@@ -377,92 +357,79 @@ def main():
                 "transits": round(1.0 - min(shade), 6),
             }
         )
+    return watched
 
-    # Merged across every patch, and ranked by how many independent axes agree.
-    #
-    # Peak strength cannot tell a body from an artifact: on one patch a spurious peak can outscore a real body several
-    # times over. Strength says how loud a bin is. It does not say whether anything is there.
-    #
-    # Agreement does work. A body is somewhere, and every patch sees it swing. An artifact is a feature of one curve,
-    # which lives on one patch and dies on the next. Antipodal patches are not independent, because a great circle
-    # through a point runs through its opposite as well. The code therefore counts axes and never patches. Three of
-    # three is a body, and one of three is a number that came out of one arithmetic.
+
+def merged_into(merged, one, patch):
+    """`one`, which `patch` found, counted with the entry of `merged` near its period, or as a new entry."""
+    axis = patch[1]
+    match = next((already for already in merged
+                  if abs(already["period"] - one["period"]) < 0.08 * already["period"]), None)
+    if match is None:
+        merged.append(
+            {
+                "period": one["period"],
+                "radius": one["radius"],
+                "nearest": one["nearest"],
+                "off_by": one["off_by"],
+                "patches": [patch],
+                "axes": [axis],
+            }
+        )
+        return
+    if patch not in match["patches"]:
+        match["patches"].append(patch)
+    if axis not in match["axes"]:
+        match["axes"].append(axis)
+
+
+def together_found(watched):
+    """Merged across every patch, and ranked by how many independent axes agree.
+
+    Peak strength cannot tell a body from an artifact: on one patch a spurious peak can outscore a real body several
+    times over. Strength says how loud a bin is. It does not say whether anything is there.
+
+    Agreement does work. A body is somewhere, and every patch sees it swing. An artifact is a feature of one curve,
+    which lives on one patch and dies on the next. Antipodal patches are not independent, because a great circle
+    through a point runs through its opposite as well. The code therefore counts axes and never patches. Three of
+    three is a body, and one of three is a number that came out of one arithmetic."""
     merged = []
     for entry in watched:
-        axis = entry["name"][1]
         for one in entry["found"]:
-            match = None
-            for already in merged:
-                if abs(already["period"] - one["period"]) < 0.08 * already["period"]:
-                    match = already
-                    break
-            if match is None:
-                merged.append(
-                    {
-                        "period": one["period"],
-                        "radius": one["radius"],
-                        "nearest": one["nearest"],
-                        "off_by": one["off_by"],
-                        "patches": [entry["name"]],
-                        "axes": [axis],
-                    }
-                )
-            else:
-                if entry["name"] not in match["patches"]:
-                    match["patches"].append(entry["name"])
-                if axis not in match["axes"]:
-                    match["axes"].append(axis)
+            merged_into(merged, one, entry["name"])
     for one in merged:
         one["agree"] = len(one["axes"])
     merged.sort(key=lambda one: (-one["agree"], one["period"]))
+    return merged
 
-    curve = watched[4]["curve"]
-    found = merged
 
-    shipped = {}
-    for key in profiles:
-        shipped[key] = [round(one, 8) for one in profiles[key]]
+def off_truth(one, truth):
+    """How far the radius of `one` is from the nearest built radius."""
+    return min(abs(one["radius"] - was) for was in truth)
 
-    # What a ballistic reading must survive. Scattering buries the straight-through part as the exponential of the path
-    # in scattering lengths. The brightness that a shadow needs is that exponential. The page prints it, and the shadow
-    # mode stays honest as a clear-medium answer.
-    depths = [1.0, 4.0, 12.0, 30.0]
-    attenuation = [
-        {"lengths": one, "survives": "%.2e" % math.exp(-one)} for one in depths
-    ]
 
-    payload = {
-        "mode": mode,
-        "degrees": top,
-        "tau": tau,
-        "span": round(span, 5),
-        "frames": frames,
-        "bodies": bodies,
-        "profiles": shipped,
-        "curve": curve,
-        "watched": watched,
-        "found": found,
-        "attenuation": attenuation,
-        "settings": opening,
-    }
+def found_reported(bodies, found):
+    """The recovered radii by how many axes agree, and the count of the bodies that all three axes recovered."""
+    truth = [body["radius"] for body in bodies]
+    for level in (3, 2, 1):
+        band = [one for one in found if one["agree"] == level]
+        if band:
+            displayed = ["%.3f%s" % (one["radius"], "" if off_truth(one, truth) < 0.04 else "?") for one in band]
+            print("  seen on %d of 3 axes: %s" % (level, ", ".join(displayed)))
 
-    try:
-        page = generate_template.assemble(TEMPLATE, payload)
-    except generate_template.Refused as why:
-        sys.stderr.write("%s: %s\n" % (os.path.basename(TEMPLATE), why))
-        return 1
-    if page.count("</script>") < page.count("<script"):
-        sys.stderr.write("the template left a script open. The page would not run\n")
-        return 1
+    sure = [one for one in found if one["agree"] == 3]
+    caught = sum(1 for was in truth if any(abs(one["radius"] - was) < 0.04 for one in sure))
+    wrong = sum(1 for one in sure if off_truth(one, truth) >= 0.04)
+    print(
+        "  of %d bodies built, %d recovered on all three axes, with %d that match nothing"
+        % (len(bodies), caught, wrong)
+    )
 
-    out = out_path.resolve("orrery_view.html", option("--out", None))
-    with io.open(out, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(page)
 
-    print("%s" % out)
+def system_reported(bodies, frames, span, watched, found):
     print(
         "  %d bodies, %d steps over %.2f turns of the slowest"
-        % (count, frames, span / max(b["period"] for b in bodies))
+        % (len(bodies), frames, span / max(b["period"] for b in bodies))
     )
     print(
         "  built radii:     %s" % ", ".join("%.3f" % body["radius"] for body in bodies)
@@ -470,33 +437,83 @@ def main():
     for entry in watched:
         names = ", ".join("%.3f" % one["radius"] for one in entry["found"]) or "nothing"
         print("    patch %s found %d: %s" % (entry["name"], len(entry["found"]), names))
-    if not found:
+    if found:
+        found_reported(bodies, found)
+    else:
         print("  together:        none was above the noise")
-        return 0
 
-    truth = [body["radius"] for body in bodies]
-    for level in (3, 2, 1):
-        band = [one for one in found if one["agree"] == level]
-        if not band:
-            continue
-        displayed = []
-        for one in band:
-            near = min(abs(one["radius"] - was) for was in truth)
-            displayed.append("%.3f%s" % (one["radius"], "" if near < 0.04 else "?"))
-        print("  seen on %d of 3 axes: %s" % (level, ", ".join(displayed)))
 
-    sure = [one for one in found if one["agree"] == 3]
-    caught = 0
-    for was in truth:
-        if any(abs(one["radius"] - was) < 0.04 for one in sure):
-            caught += 1
-    wrong = sum(
-        1 for one in sure if min(abs(one["radius"] - was) for was in truth) >= 0.04
+def page_made(payload):
+    """The page of `payload`, or None where the template refuses it or leaves a script open."""
+    try:
+        page = generate_template.assemble(TEMPLATE, payload)
+    except generate_template.Refused as why:
+        sys.stderr.write("%s: %s\n" % (os.path.basename(TEMPLATE), why))
+        return None
+    if page.count("</script>") < page.count("<script"):
+        sys.stderr.write("the template left a script open. The page would not run\n")
+        return None
+    return page
+
+
+def main():
+    argv = sys.argv[1:]
+    if "--help" in argv or "-h" in argv:
+        sys.stdout.write(__doc__)
+        sys.stdout.write("\n" + settings.usage() + "\n")
+        return 2
+
+    opening = settings.collect(argv)
+    count = option(argv, "--bodies", 6, int)
+    frames = option(argv, "--frames", 512, int)
+    mode = option(argv, "--mode", "glow")
+    top = option(argv, "--degrees", 48, int)
+    tau = option(argv, "--tau", 0.0006, float)
+    seed = option(argv, "--seed", 11, int)
+    if mode not in ("glow", "shadow"):
+        sys.stderr.write("--mode takes glow or shadow\n")
+        return 2
+    if count < 1 or count > 12:
+        sys.stderr.write("--bodies sits between 1 and 12\n")
+        return 2
+
+    bodies = system(count, seed)
+
+    # Long enough that the slowest body crosses several times. A run cut to the inner periods recovers those, and
+    # reports the outer bodies as absent. That reads as a defect in the recovery, and is a defect in the run length.
+    span = 8.0 * max(body["period"] for body in bodies)
+    profiles = profiles_of(bodies, tau, top)
+    watched = patches_watched(bodies, frames, span, profiles)
+    found = together_found(watched)
+
+    # What a ballistic reading must survive. Scattering buries the straight-through part as the exponential of the path
+    # in scattering lengths. The brightness that a shadow needs is that exponential. The page prints it, and the shadow
+    # mode stays honest as a clear-medium answer.
+    depths = [1.0, 4.0, 12.0, 30.0]
+    page = page_made(
+        {
+            "mode": mode,
+            "degrees": top,
+            "tau": tau,
+            "span": round(span, 5),
+            "frames": frames,
+            "bodies": bodies,
+            "profiles": {key: [round(one, 8) for one in profile] for key, profile in profiles.items()},
+            "curve": watched[4]["curve"],
+            "watched": watched,
+            "found": found,
+            "attenuation": [{"lengths": one, "survives": "%.2e" % math.exp(-one)} for one in depths],
+            "settings": opening,
+        }
     )
-    print(
-        "  of %d bodies built, %d recovered on all three axes, with %d that match nothing"
-        % (len(bodies), caught, wrong)
-    )
+    if page is None:
+        return 1
+
+    out = out_path.resolve("orrery_view.html", option(argv, "--out", None))
+    with io.open(out, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(page)
+    print("%s" % out)
+    system_reported(bodies, frames, span, watched, found)
     return 0
 
 

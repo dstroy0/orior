@@ -207,94 +207,100 @@ def match(predicted, truth_nodes, truth_places):
     return matched
 
 
+def nodes_matched(chosen, truth):
+    """The true node that each chosen leaf met, by the time and the leaf."""
+    truth_by_time = truth.by_time()
+    became = {}
+    for time, picked in chosen.items():
+        keys = truth_by_time.get(time, [])
+        if picked and keys:
+            for at, identity in match(picked, keys, truth.nodes).items():
+                became[(time, picked[at]["leaf"])] = identity
+    return became
+
+
+def children_chosen(chosen, times):
+    """The chosen children of each chosen leaf in the frame after its own, by the time and the leaf."""
+    onward = dict(zip(times, times[1:]))
+    our_children = collections.defaultdict(set)
+    for time, picked in chosen.items():
+        later = onward.get(time)
+        if later is None:
+            continue
+        taken = {one["leaf"] for one in chosen.get(later, [])}
+        for node in picked:
+            kept = {child for child in node.get("children", [node["forward"]]) if (child >= 0) and (child in taken)}
+            if kept:
+                our_children[(time, node["leaf"])].update((later, child) for child in kept)
+    return our_children
+
+
+def edges_counted(our_children, became, truth_edges):
+    """The edges of ours that are true, and the ones that are false. An edge counts where the truth has an edge out of
+    its source or an edge into its target."""
+    leaves = {a for a, _ in truth_edges}
+    enters = {b for _, b in truth_edges}
+    right = wrong = 0
+    for source, targets in our_children.items():
+        a = became.get(source)
+        for target in targets:
+            b = became.get(target)
+            if (a, b) in truth_edges:
+                right += 1
+            elif (a in leaves) or (b in enters):
+                wrong += 1
+    return right, wrong
+
+
+def divisions_counted(our_children, became, truth_divisions):
+    """The divisions of ours that are true, the ones that are false, and the true ones that ours lack."""
+    ours = {became[parent]: frozenset(became[child] for child in children if child in became)
+            for parent, children in our_children.items()
+            if (len(children) > 1) and (parent in became)}
+    right = sum(1 for parent, children in ours.items() if truth_divisions.get(parent) == children)
+    return right, len(ours) - right, len(set(truth_divisions) - set(ours))
+
+
+def jaccard_of(right, wrong, missed):
+    every = right + wrong + missed
+    return (right / every) if every else 0.0
+
+
 def score(dumped, directory, policy, first=25, quiet=False, objects=False, names=None):
     names = truth_io.every(directory)[:first] if names is None else names
-    edge_tp = edge_fp = edge_fn = 0
-    division_tp = division_fp = division_fn = 0
+    edges = collections.Counter()
+    divisions = collections.Counter()
     predicted_total = 0
     truth_total = 0
-    per_sample = []
     for name in names:
         if name not in dumped:
             continue
         truth = truth_io.read(os.path.join(directory, name + ".geff"))
-        truth_by_time = truth.by_time()
         truth_edges = set(truth.edges)
-        truth_divisions = truth.divisions()
         frames = as_objects(dumped[name]) if objects else dumped[name]
         chosen = {time: policy(frames[time]) for time in frames}
-        predicted_here = sum(len(one) for one in chosen.values())
-        predicted_total += predicted_here
+        predicted_total += sum(len(one) for one in chosen.values())
         truth_total += estimated_nodes(name)
-        became = {}
-        for time, picked in chosen.items():
-            keys = truth_by_time.get(time, [])
-            if not picked or not keys:
-                continue
-            matched = match(picked, keys, truth.nodes)
-            for at, identity in matched.items():
-                became[(time, picked[at]["leaf"])] = identity
-        times = sorted(frames)
-        onward = {}
-        for at, time in enumerate(times[:-1]):
-            onward[time] = times[at + 1]
-        ours = set()
-        our_children = collections.defaultdict(set)
-        for time, picked in chosen.items():
-            later = onward.get(time)
-            if later is None:
-                continue
-            taken = {one["leaf"] for one in chosen.get(later, [])}
-            for node in picked:
-                for child in node.get("children", [node["forward"]]):
-                    if (child < 0) or (child not in taken):
-                        continue
-                    ours.add(((time, node["leaf"]), (later, child)))
-                    our_children[(time, node["leaf"])].add((later, child))
-        out_degree = collections.Counter()
-        in_degree = collections.Counter()
-        for a, b in truth_edges:
-            out_degree[a] += 1
-            in_degree[b] += 1
-        here_tp = 0
-        for source, target in ours:
-            a = became.get(source)
-            b = became.get(target)
-            out_valid = (a is not None) and (out_degree[a] > 0)
-            in_valid = (b is not None) and (in_degree[b] > 0)
-            if not (out_valid or in_valid):
-                continue
-            if (a is not None) and (b is not None) and ((a, b) in truth_edges):
-                here_tp += 1
-            else:
-                edge_fp += 1
-        edge_tp += here_tp
-        edge_fn += len(truth_edges) - here_tp
-        ours_divided = {became[parent]: frozenset(became[child] for child in children if child in became)
-                        for parent, children in our_children.items()
-                        if (len(children) > 1) and (parent in became)}
-        for parent, children in ours_divided.items():
-            if truth_divisions.get(parent) == children:
-                division_tp += 1
-            else:
-                division_fp += 1
-        division_fn += len(set(truth_divisions) - set(ours_divided))
-        per_sample.append((name, len(truth.nodes), predicted_here))
+        became = nodes_matched(chosen, truth)
+        our_children = children_chosen(chosen, sorted(frames))
+        right, wrong = edges_counted(our_children, became, truth_edges)
+        edges.update(TP=right, FP=wrong, FN=len(truth_edges) - right)
+        right, wrong, missed = divisions_counted(our_children, became, truth.divisions())
+        divisions.update(TP=right, FP=wrong, FN=missed)
 
-    jaccard = (edge_tp / (edge_tp + edge_fp + edge_fn)) if (edge_tp + edge_fp + edge_fn) else 0.0
+    jaccard = jaccard_of(edges["TP"], edges["FP"], edges["FN"])
     over = ((predicted_total - truth_total) / truth_total) if truth_total else 0.0
     adjusted = max(0.0, jaccard * (1.0 - (COUNT_WEIGHT * over)))
-    divisions = ((division_tp / (division_tp + division_fp + division_fn))
-                 if (division_tp + division_fp + division_fn) else 0.0)
-    final = adjusted + (DIVISION_WEIGHT * divisions)
+    divided = jaccard_of(divisions["TP"], divisions["FP"], divisions["FN"])
+    final = adjusted + (DIVISION_WEIGHT * divided)
     if not quiet:
         print("  nodes: predicted %d against %d true, %+.1f%% over" % (predicted_total, truth_total, 100 * over))
-        print("  edges: TP %d, FP %d, FN %d" % (edge_tp, edge_fp, edge_fn))
+        print("  edges: TP %d, FP %d, FN %d" % (edges["TP"], edges["FP"], edges["FN"]))
         print("  edge jaccard      %.6f" % jaccard)
         print("  node count factor %.6f" % (1.0 - (COUNT_WEIGHT * over)))
         print("  adjusted jaccard  %.6f" % adjusted)
         print("  divisions: TP %d, FP %d, FN %d, jaccard %.6f"
-              % (division_tp, division_fp, division_fn, divisions))
+              % (divisions["TP"], divisions["FP"], divisions["FN"], divided))
         print("  SCORE             %.6f" % final)
     return final, adjusted, jaccard, predicted_total, truth_total
 
