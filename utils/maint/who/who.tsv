@@ -5803,3 +5803,9 @@ number	source
 0x16ad	utils/test/src/cu/unit/engine/analysis/golden_bands/test_golden_bands/unity_runner.cu
 0x16ae	utils/test/src/cu/unit/engine/nbody/print_pair/test_print_pair/test_print_pair.cu
 0x16af	utils/test/src/cu/unit/engine/nbody/print_pair/test_print_pair/unity_runner.cu
+0x16b0	utils/test/src/cu/unit/engine/nbody/fingerprint/test_fingerprint/test_fingerprint.cu
+0x16b1	utils/test/src/cu/unit/engine/nbody/fingerprint/test_fingerprint/unity_runner.cu
+0x16b2	utils/test/src/cu/unit/engine/nbody/velocity/test_velocity/test_velocity.cu
+0x16b3	utils/test/src/cu/unit/engine/nbody/velocity/test_velocity/unity_runner.cu
+0x16b4	utils/test/src/cu/unit/transpiler/rmc/test_target_parse/test_target_parse.cu
+0x16b5	utils/test/src/cu/unit/transpiler/rmc/test_target_parse/unity_runner.cu
