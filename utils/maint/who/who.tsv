@@ -5966,3 +5966,5 @@ number	source
 0x1750	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_overlap/unity_runner.cu
 0x1751	utils/test/src/cu/unit/engine/render/test_raster_entry/test_raster_entry.cu
 0x1752	utils/test/src/cu/unit/engine/render/test_raster_entry/unity_runner.cu
+0x1753	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_pack/test_max_tree_device_pack.cu
+0x1754	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_pack/unity_runner.cu

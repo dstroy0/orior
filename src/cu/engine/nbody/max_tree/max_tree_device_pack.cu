@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_device_pack.cu: the bodies packed into records of whole limbs
-#include "compute/tessera/tessera_job.h"
-#include "platform/platform.h"
-#include "platform/platform_device.h"
 #include "../../engine_config.h"
+#include "compute/tessera/tessera_job.h"
 #include "max_tree.h"
 #include "max_tree_device_internal.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -20,6 +20,14 @@ static unsigned int max_tree_bits_for(unsigned long long bound)
     return bits;
 }
 
+// the bits of the product of the three bounds, 64 where a word does not hold it, as a moment is one word
+static unsigned int max_tree_bits_of(unsigned long long voxels, unsigned long long one, unsigned long long other)
+{
+    // each range is below 2^32, thus their product fits a word
+    const unsigned long long square = one * other;
+    return ((square != 0ULL) && (voxels > (~0ULL / square))) ? 64u : max_tree_bits_for(voxels * square);
+}
+
 extern "C" void max_tree_layout(unsigned int depth, unsigned int height, unsigned int width, unsigned int frames,
                                 unsigned int samples, MaxTreeLayout *layout)
 {
@@ -27,15 +35,15 @@ extern "C" void max_tree_layout(unsigned int depth, unsigned int height, unsigne
     const unsigned long long range[3] = {(depth > 0u) ? (depth - 1u) : 0u, (height > 0u) ? (height - 1u) : 0u,
                                          (width > 0u) ? (width - 1u) : 0u};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = layout, .bytes = EMBED_SIZEOF(*layout), .val = 0);
-    layout->bits[MAX_TREE_FIELD_MOMENT_ZZ] = max_tree_bits_for(voxels * range[0] * range[0]);
-    layout->bits[MAX_TREE_FIELD_MOMENT_YY] = max_tree_bits_for(voxels * range[1] * range[1]);
-    layout->bits[MAX_TREE_FIELD_MOMENT_XX] = max_tree_bits_for(voxels * range[2] * range[2]);
-    layout->bits[MAX_TREE_FIELD_MOMENT_ZY] = max_tree_bits_for(voxels * range[0] * range[1]);
-    layout->bits[MAX_TREE_FIELD_MOMENT_ZX] = max_tree_bits_for(voxels * range[0] * range[2]);
-    layout->bits[MAX_TREE_FIELD_MOMENT_YX] = max_tree_bits_for(voxels * range[1] * range[2]);
-    layout->bits[MAX_TREE_FIELD_SUM_Z] = max_tree_bits_for(voxels * range[0]);
-    layout->bits[MAX_TREE_FIELD_SUM_Y] = max_tree_bits_for(voxels * range[1]);
-    layout->bits[MAX_TREE_FIELD_SUM_X] = max_tree_bits_for(voxels * range[2]);
+    layout->bits[MAX_TREE_FIELD_MOMENT_ZZ] = max_tree_bits_of(voxels, range[0], range[0]);
+    layout->bits[MAX_TREE_FIELD_MOMENT_YY] = max_tree_bits_of(voxels, range[1], range[1]);
+    layout->bits[MAX_TREE_FIELD_MOMENT_XX] = max_tree_bits_of(voxels, range[2], range[2]);
+    layout->bits[MAX_TREE_FIELD_MOMENT_ZY] = max_tree_bits_of(voxels, range[0], range[1]);
+    layout->bits[MAX_TREE_FIELD_MOMENT_ZX] = max_tree_bits_of(voxels, range[0], range[2]);
+    layout->bits[MAX_TREE_FIELD_MOMENT_YX] = max_tree_bits_of(voxels, range[1], range[2]);
+    layout->bits[MAX_TREE_FIELD_SUM_Z] = max_tree_bits_of(voxels, range[0], 1ULL);
+    layout->bits[MAX_TREE_FIELD_SUM_Y] = max_tree_bits_of(voxels, range[1], 1ULL);
+    layout->bits[MAX_TREE_FIELD_SUM_X] = max_tree_bits_of(voxels, range[2], 1ULL);
     layout->bits[MAX_TREE_FIELD_PEAK] = max_tree_bits_for((voxels > 0ULL) ? (voxels - 1ULL) : 0ULL);
     layout->bits[MAX_TREE_FIELD_TOUCHES] = 6u;
     layout->bits[MAX_TREE_FIELD_MASS] = max_tree_bits_for(voxels);
