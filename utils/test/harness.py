@@ -59,8 +59,11 @@ files, or by its commit where the run pins one.
 
 Each suite's output goes to build/harness/<env>.log. A suite passes when
 its job exits 0, every "test exit N" line it printed is 0, and no check failed ("N checks, M
-failed"). A suite that prints "not run:" and no check line has the status NOT RUN. One that prints no
+failed"). A suite that prints "not run:" and no check line has the status NOT RUN. A suite that prints no
 check line and no exit line has the status NO CHECKS. The harness reports it, and never reads its silence as a pass.
+
+A suite on a run with --host has the status NO DEVICE where its first failed check says that it got no device. That
+status fails no run.
 
 An env holds:
 
@@ -712,7 +715,9 @@ def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=
     checks, failed, exits = harness_script.output_read(text)
     # a suite passes when the job exited 0, every "test exit" it printed is 0 and no check failed. A script that
     # built nothing and ran nothing prints no check line. The harness reports it, and never reads its silence as a pass
-    if rc != 0 or failed or any(exits):
+    if (rc != 0 or failed or any(exits)) and ("--host" in place) and not hung and harness_script.device_refused(text):
+        status = "NO DEVICE"
+    elif rc != 0 or failed or any(exits):
         status = "FAIL"
     elif checks == 0 and "not run:" in text:
         status = "NOT RUN"
@@ -731,8 +736,12 @@ def script_reads(e, setting, root=ROOT):
         return ("${%s:-}" % setting) in script.read()
 
 
+# the statuses that fail no run
+GOOD = ("PASS", "NOT RUN", "NO DEVICE")
+
+
 def script_report(path, results, secs):
-    failed = sum(1 for r in results if r[1] not in ("PASS", "NOT RUN"))
+    failed = sum(1 for r in results if r[1] not in GOOD)
     md = [
         "# Test Report",
         "",
@@ -817,8 +826,10 @@ def cmd_run(a):
             )
             if status != "PASS" or a.verbose:
                 print("    log: %s" % log)
-    bad = sorted(r[0] for r in results if r[1] not in ("PASS", "NOT RUN"))
-    print("\n%d/%d suites passed, %.0f s" % (total - len(bad), total, time.time() - t0))
+    bad = sorted(r[0] for r in results if r[1] not in GOOD)
+    count = {status: sum(1 for r in results if r[1] == status) for status in ("PASS", "NOT RUN", "NO DEVICE")}
+    print("\n%d of %d suites passed, %d not run, %d with no device, %d failed, %.0f s"
+          % (count["PASS"], total, count["NOT RUN"], count["NO DEVICE"], len(bad), time.time() - t0))
     if bad:
         print("not passed: " + " ".join(bad))
     if a.report_out:

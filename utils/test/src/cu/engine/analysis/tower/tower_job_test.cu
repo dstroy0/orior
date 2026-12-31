@@ -245,6 +245,12 @@ int program_main(int argc, char **argv)
     if ((lanes == EMBED_NULL) || (values == EMBED_NULL) || (lifted == EMBED_NULL) || (job == EMBED_NULL) ||
         (tables == EMBED_NULL) || (rebuilt == EMBED_NULL) || (rebuilt_job == EMBED_NULL))
     {
+        (void)job_test_check(0, "the pool holds the lattices of the test");
+        return 1;
+    }
+    int devices = 0;
+    if (job_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers") != 0u)
+    {
         return 1;
     }
     for (unsigned int at = 0u; at < JOB_TEST_LANES_MAX; at++)
@@ -260,6 +266,7 @@ int program_main(int argc, char **argv)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
     if (tower_reserve(JOB_TEST_LANES_MAX, JOB_TEST_EDGE_SIZE, &reserve_error) == 0)
     {
+        (void)job_test_check(0, "the tower takes its cells on the device");
         return 1;
     }
 

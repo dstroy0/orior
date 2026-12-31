@@ -16,6 +16,9 @@ ROOT = findroot.root()
 # the lines a suite's checks print as the harness reads them: "N checks, M failed" and "test exit N"
 CHECKS_LINE = re.compile(r"(\d+) checks, (\d+) failed")
 EXIT_LINE = re.compile(r"test exit (\d+)")
+# the first line of a check that failed, and what it says where a suite asked for a device and got none
+FAILED_LINE = re.compile(r"^\s*FAIL(?:ED)?\b.*$", re.MULTILINE)
+NO_DEVICE = re.compile(r"tessera: the (?:sim's job is requested|device's daemon admits the test's job)|the device's tessera daemon did not admit the test|FAIL a device answers$")
 
 
 def output_read(text):
@@ -26,6 +29,13 @@ def output_read(text):
         checks += int(m.group(1))
         failed += int(m.group(2))
     return checks, failed, [int(m.group(1)) for m in EXIT_LINE.finditer(text)]
+
+
+def device_refused(text):
+    """1 where the first check that failed says that the suite asked for a device and got none. A failure before it, a
+    build that failed and a suite that says nothing are no such answer."""
+    first = FAILED_LINE.search(text)
+    return first is not None and "build failed" not in text and "did not build" not in text and NO_DEVICE.search(first.group(0)) is not None
 
 
 def bash():
