@@ -122,11 +122,11 @@ static int noise_root_price(const NoiseRootRequest *request, const int *values, 
 
 extern "C" long noise_root_box(const NoiseRootRequest *request)
 {
-    const unsigned int place = request->place;
     if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
+    const unsigned int place = request->place;
     EngineError *const error = request->error;
     unsigned long long box[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     int inside =
