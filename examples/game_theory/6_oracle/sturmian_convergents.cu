@@ -339,8 +339,8 @@ static int sturmian_denominators(const GameInterval *slope, SturmianSet *set)
         lower = next;
         sturmian_add(set, lower);
         // the rest less its term, then its reciprocal: [low, high] - w becomes [1 / (high - w), 1 / (low - w)]
-        OriorExactInteger low_part;
-        OriorExactInteger high_part;
+        OriorExactInteger low_part = {};
+        OriorExactInteger high_part = {};
         OriorExactInteger shift;
         ok = game_multiply(&low_whole, &low_bottom, &shift) && game_subtract(&low_top, &shift, &low_part) &&
              game_multiply(&high_whole, &high_bottom, &shift) && game_subtract(&high_top, &shift, &high_part);
@@ -459,9 +459,9 @@ int program_main(int argc, char **argv)
         sim_check(&results, ok && known[slope].complete, "the interval of the slope decides each term of its fraction");
     }
     sim_check(&results, ok, "the nine slopes are intervals of exact integers");
-    GameProgram word;
-    GameProgram gather;
-    GameProgram lag;
+    GameProgram word = {};
+    GameProgram gather = {};
+    GameProgram lag = {};
     unsigned int word_steps[2];
     unsigned int lag_steps[DETECTOR_SUMS];
     ok = ok && sturmian_make_word(&word, word_steps, &error) && sturmian_make_gather(&gather, &error) &&
@@ -645,7 +645,7 @@ int program_main(int argc, char **argv)
         {
             const unsigned int longest = STURMIAN_WINDOWS[window];
             const unsigned long long base = (unsigned long long)slope * (1ULL + STURMIAN_DRAWS);
-            DetectorReading reading;
+            DetectorReading reading = {};
             ok = detector_detect(&lag_sums[base * (widest + 1ULL)], terms, longest, &reading);
             undecided += (ok && !reading.decided) ? 1ULL : 0ULL;
             SturmianRow *const row = &rows[(slope * STURMIAN_WINDOW_COUNT) + window];
@@ -654,7 +654,7 @@ int program_main(int argc, char **argv)
             orior_exact_zero(&row->floor.high);
             for (unsigned int draw = 1u; ok && (draw <= STURMIAN_DRAWS); draw += 1u)
             {
-                DetectorReading shuffled;
+                DetectorReading shuffled = {};
                 ok = detector_detect(&lag_sums[(base + draw) * (widest + 1ULL)], terms, longest, &shuffled);
                 undecided += (ok && !shuffled.decided) ? 1ULL : 0ULL;
                 if (ok && (shuffled.period != 0u))

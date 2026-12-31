@@ -137,7 +137,7 @@ static int game_round_ratio(const OriorExactInteger *numerator, const OriorExact
 {
     OriorExactInteger ten_power;
     OriorExactInteger work;
-    OriorExactInteger quotient;
+    OriorExactInteger quotient = {};
     OriorExactInteger remainder;
     int ok = game_power(10, places, &ten_power) && game_multiply(numerator, &ten_power, &work) &&
              (orior_exact_divide(&work, denominator, &quotient, &remainder) == ORIOR_EXACT_OK);
@@ -478,7 +478,7 @@ int program_main(int argc, char **argv)
         {
             cells *= side;
         }
-        GameProgram program;
+        GameProgram program = {};
         unsigned int loss = 0u;
         ok = nim_make(heaps, &program, &loss, &error);
         unsigned int *device_shared = EMBED_NULL;
@@ -615,8 +615,8 @@ int program_main(int argc, char **argv)
     }
     // Wythoff: the played-out grid against the closed form of 1907
     mmgr_line_put(line, "\nWythoff, losing positions (Wythoff 1907)\n");
-    GameProgram cell;
-    GameProgram flag;
+    GameProgram cell = {};
+    GameProgram flag = {};
     unsigned int cell_output = 0u;
     unsigned int flag_output = 0u;
     ok = ok && wythoff_make_cell(&cell, &cell_output, &error) && wythoff_make_flag(&flag, &flag_output, &error);

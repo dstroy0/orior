@@ -278,7 +278,7 @@ int program_main(int argc, char **argv)
                     at += 1ULL;
                 }
             }
-            DetectorReading found;
+            DetectorReading found = {};
             ok = width_send(&results, &detector, values, at) && width_read(&results, &detector, 1ULL, at, 24u, &found);
             char period_text[16];
             char margin_text[32];
@@ -350,7 +350,7 @@ int program_main(int argc, char **argv)
             swept += 1u;
         } while (width_next(chosen, size, 7u));
     }
-    SubtractionGames heaps;
+    SubtractionGames heaps = {};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = EMBED_SIZEOF(heaps), .val = 0);
     unsigned int own[64];
     ok = ok && subtraction_open(&results, &heaps, masks, swept, 7u, 3u, WIDTH_SEQUENCE, DETECTOR_SWEEP_LANES) &&

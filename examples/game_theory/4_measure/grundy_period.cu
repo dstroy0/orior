@@ -150,7 +150,7 @@ int program_main(int argc, char **argv)
     }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
-    GameProgram lag;
+    GameProgram lag = {};
     unsigned int lag_steps[DETECTOR_SUMS];
     int ok = detector_make_lag(width, &lag, lag_steps, &error);
     sim_check(&results, ok, "the lag program imprints, arranges and loads");
@@ -188,7 +188,7 @@ int program_main(int argc, char **argv)
         (unsigned int *)platform_cell_taken((embed_word)((series_max + 1ULL) * (GRUNDY_LAGS + 1ULL) * 2ULL * 4ULL),
                                             platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     // the Grundy sequence of every game and its exact period, on the record machine
-    SubtractionGames heaps;
+    SubtractionGames heaps = {};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &heaps, .bytes = EMBED_SIZEOF(heaps), .val = 0);
     ok = ok && (host_index != EMBED_NULL) && (period != EMBED_NULL) && (sums != EMBED_NULL) &&
          subtraction_open(&results, &heaps, masks, games, largest, most, GRUNDY_POSITIONS, lag_lanes) &&
@@ -384,7 +384,7 @@ int program_main(int argc, char **argv)
         orior_exact_zero(&floors[row].high);
         for (unsigned int draw = 0u; ok && (draw < GRUNDY_DRAWS); draw += 1u)
         {
-            DetectorReading shuffled;
+            DetectorReading shuffled = {};
             const unsigned long long one = games + ((unsigned long long)row * GRUNDY_DRAWS) + draw;
             ok = detector_detect(&lag_sums[one * (GRUNDY_LAGS + 1ULL)], GRUNDY_POSITIONS, widest, &shuffled);
             undecided += (ok && !shuffled.decided) ? 1ULL : 0ULL;

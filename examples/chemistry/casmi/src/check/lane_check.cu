@@ -106,6 +106,12 @@ static void lane_line_decimal(SimResults *results, const char *before, unsigned 
     mmgr_line_decimal(&results->line, value, 1u);
 }
 
+// the share of `part` in `whole`, in thousandths with the rest cut, and 0 of an empty whole
+static unsigned long long lane_per_mille(unsigned long long part, unsigned long long whole)
+{
+    return (whole != 0ULL) ? ((part * 1000ULL) / whole) : 0ULL;
+}
+
 static void lane_line_end(SimResults *results)
 {
     mmgr_line_ch(&results->line, '\n');
@@ -303,7 +309,7 @@ static int lane_round_trip(SimResults *results, const unsigned short *device_lan
     lane_line_decimal(results, ", chunks ", stream.chunks);
     lane_line_decimal(results, ", coded bits ", stream.bits);
     lane_line_decimal(results, " of raw ", lanes * 16ULL);
-    lane_line_decimal(results, ", that is ", (stream.bits * 1000ULL) / (lanes * 16ULL));
+    lane_line_decimal(results, ", that is ", lane_per_mille(stream.bits, lanes * 16ULL));
     mmgr_line_put(&results->line, " per mille, floored");
     lane_line_decimal(results, "; lift and code ", coded - lift_start);
     lane_line_decimal(results, " us, decode and lower ", lowered - coded);
@@ -883,7 +889,7 @@ static int lane_places(SimResults *results, const LaneColumn *column, const unsi
     lane_line_decimal(results, " represents ", unfit);
     lane_line_decimal(results, "; bits of k over the column ", k_bits);
     lane_line_decimal(results, " of raw ", values * 64ULL);
-    lane_line_decimal(results, ", that is ", (k_bits * 1000ULL) / (values * 64ULL));
+    lane_line_decimal(results, ", that is ", lane_per_mille(k_bits, values * 64ULL));
     mmgr_line_put(&results->line, " per mille, floored");
     lane_line_decimal(results, "; strtod of k e-p unlike the stored bits ", apart);
     lane_line_end(results);
@@ -913,6 +919,10 @@ static void lane_field(const unsigned int *record, unsigned int offset, unsigned
     {
         const unsigned int from = offset + bit;
         value->limb[bit / 32u] |= ((record[from / 32u] >> (from % 32u)) & 1u) << (bit % 32u);
+    }
+    if (bits == 0u)
+    {
+        return;
     }
     const unsigned int top = bits - 1u;
     const unsigned int negative = (value->limb[top / 32u] >> (top % 32u)) & 1u;
@@ -1204,7 +1214,7 @@ static int lane_unit_code(SimResults *results, const LaneColumn *column, const u
         lane_line_decimal(results, " bits, retained lanes coded ", coded_bits);
         lane_line_decimal(results, " bits; all ", *coded);
         lane_line_decimal(results, " of raw ", raw);
-        lane_line_decimal(results, ", that is ", (*coded * 1000ULL) / raw);
+        lane_line_decimal(results, ", that is ", lane_per_mille(*coded, raw));
         mmgr_line_put(&results->line, " per mille, floored");
         lane_line_end(results);
     }
@@ -1284,7 +1294,7 @@ static int lane_decimal_trips(SimResults *results, const LaneColumn *column, con
     {
         lane_line_decimal(results, "    the fewest bits on one unit: 10^-", fewest_unit);
         lane_line_decimal(results, ", ", fewest);
-        lane_line_decimal(results, " bits, that is ", (fewest * 1000ULL) / (values * 64ULL));
+        lane_line_decimal(results, " bits, that is ", lane_per_mille(fewest, values * 64ULL));
         mmgr_line_put(&results->line, " per mille of raw, floored");
         lane_line_end(results);
     }
@@ -1522,7 +1532,7 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         const unsigned long long base_raw = bases->values * 64ULL;
         lane_line_decimal(results, "    with the bases at their raw ", base_raw);
         lane_line_decimal(results, " bits: ", coded + base_raw);
-        lane_line_decimal(results, ", that is ", ((coded + base_raw) * 1000ULL) / (values * 64ULL));
+        lane_line_decimal(results, ", that is ", lane_per_mille(coded + base_raw, values * 64ULL));
         mmgr_line_put(&results->line, " per mille of the intensities' raw, floored");
         lane_line_end(results);
     }
@@ -1582,7 +1592,7 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         const unsigned long long base_raw = bases->values * 64ULL;
         lane_line_decimal(results, "    the fewest: on 1 / B, else 10^-", fewest_unit);
         lane_line_decimal(results, ", with the bases at their raw: ", fewest + base_raw);
-        lane_line_decimal(results, " bits, that is ", ((fewest + base_raw) * 1000ULL) / (values * 64ULL));
+        lane_line_decimal(results, " bits, that is ", lane_per_mille(fewest + base_raw, values * 64ULL));
         mmgr_line_put(&results->line, " per mille of the intensities' raw, floored");
         lane_line_end(results);
     }
@@ -1612,7 +1622,7 @@ static int lane_counts(SimResults *results, const LaneColumn *column, const Lane
         ok = lane_unit_code(results, column, second, form, &own);
         const unsigned long long base_raw = bases->values * 64ULL;
         lane_line_decimal(results, "    on its own places, with the bases at their raw: ", own + base_raw);
-        lane_line_decimal(results, " bits, that is ", ((own + base_raw) * 1000ULL) / (values * 64ULL));
+        lane_line_decimal(results, " bits, that is ", lane_per_mille(own + base_raw, values * 64ULL));
         mmgr_line_put(&results->line, " per mille of the intensities' raw, floored");
         lane_line_end(results);
     }
@@ -1839,11 +1849,11 @@ int program_main(int count, char **arguments)
             platform_cell_released(forward, platform_place_g_program_owner);
             lane_line_decimal(&results, "   the four planes alone: coded bits ", plane_bits);
             lane_line_decimal(&results, " of raw ", lanes * 16ULL);
-            lane_line_decimal(&results, ", that is ", (plane_bits * 1000ULL) / (lanes * 16ULL));
+            lane_line_decimal(&results, ", that is ", lane_per_mille(plane_bits, lanes * 16ULL));
             mmgr_line_put(&results.line, " per mille, floored");
             lane_line_end(&results);
             lane_line_decimal(&results, "   each plane at the fewer bits of the two: coded bits ", better_bits);
-            lane_line_decimal(&results, ", that is ", (better_bits * 1000ULL) / (lanes * 16ULL));
+            lane_line_decimal(&results, ", that is ", lane_per_mille(better_bits, lanes * 16ULL));
             mmgr_line_put(&results.line, " per mille, floored");
             lane_line_end(&results);
         }

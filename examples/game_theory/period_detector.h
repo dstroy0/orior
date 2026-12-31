@@ -213,7 +213,7 @@ static inline int detector_mark(const DetectorLagSums *sums, unsigned long long 
     OriorExactInteger square;
     ok = ok && game_multiply(&root, &root, &square);
     const int exact = ok && (orior_exact_compare(&square, &spread) == 0);
-    OriorExactInteger numerator;
+    OriorExactInteger numerator = {};
     OriorExactInteger shift;
     ok = ok && game_power(2, bits, &shift) && game_multiply(&count, &p_value, &numerator) &&
          game_multiply(&numerator, &shift, &numerator) && game_multiply(&numerator, &shift, &numerator);
