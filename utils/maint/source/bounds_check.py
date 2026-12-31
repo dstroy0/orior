@@ -114,7 +114,7 @@ def candidates():
             for name in sorted(names):
                 if not name.endswith(".c"):
                     continue
-                path = os.path.relpath(os.path.join(folder, name), ROOT)
+                path = os.path.relpath(os.path.join(folder, name), ROOT).replace(os.sep, "/")
                 text = open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read()
                 seen = {}
                 for match in START.finditer(text):
@@ -165,8 +165,8 @@ def database():
     for entry in json.load(open(DATABASE, encoding="utf-8")):
         words = entry.get("arguments") or entry["command"].split()
         path = os.path.normpath(os.path.join(entry["directory"], entry["file"]))
-        flags[os.path.relpath(path, ROOT)] = [word for word in words[1:] if not word.endswith((".c", ".o"))
-                                              and word not in ("-c", "-o")]
+        name = os.path.relpath(path, ROOT).replace(os.sep, "/")
+        flags[name] = [word for word in words[1:] if not word.endswith((".c", ".o")) and word not in ("-c", "-o")]
     return flags
 
 
