@@ -201,6 +201,17 @@ endif()
 set(ORIOR_RASTER_SOURCES engine/render/orior_raster.c engine/render/orior_raster_output.c ${ORIOR_QRY_MEMBER_SOURCES})
 set(ORIOR_RASTER_DEFINES "")
 if(CMAKE_CUDA_COMPILER)
+    # The architecture of the first GPU of this machine, and 86 on a machine with no GPU, as src/build_engine.sh has it.
+    # The word native gives an architecture there that platform_device.h does not know
+    if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+        execute_process(COMMAND nvidia-smi --query-gpu=compute_cap --format=csv,noheader
+                        OUTPUT_VARIABLE ORIOR_COMPUTE_CAPS ERROR_QUIET)
+        if(ORIOR_COMPUTE_CAPS MATCHES "^([0-9]+)[.]([0-9]+)")
+            set(CMAKE_CUDA_ARCHITECTURES ${CMAKE_MATCH_1}${CMAKE_MATCH_2})
+        else()
+            set(CMAKE_CUDA_ARCHITECTURES 86)
+        endif()
+    endif()
     enable_language(CUDA)
     # C++17, and on Windows C++20: nvcc's MSVC front end accepts the designated initializers of MMgr's calls from C++20,
     # where GCC accepts them as an extension
@@ -210,15 +221,6 @@ if(CMAKE_CUDA_COMPILER)
         set(CMAKE_CUDA_STANDARD 17)
     endif()
     set(CMAKE_CUDA_STANDARD_REQUIRED ON)
-    if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
-        # native asks the toolkit for the architecture this machine carries. A toolkit too old to
-        # know the keyword falls back to a concrete one.
-        if(CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL 11.5)
-            set(CMAKE_CUDA_ARCHITECTURES native)
-        else()
-            set(CMAKE_CUDA_ARCHITECTURES 86)
-        endif()
-    endif()
     list(APPEND ORIOR_RASTER_SOURCES engine/render/raster.cu engine/render/raster_entry.cu)
     list(APPEND ORIOR_RASTER_DEFINES ORIOR_RASTER_HAVE_CUDA=1)
     message(STATUS "orior_raster: device arm compiled in, architectures ${CMAKE_CUDA_ARCHITECTURES}")
