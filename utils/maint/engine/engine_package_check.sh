@@ -24,6 +24,11 @@ printf '%s\n' \
     '#include "engine.h"' \
     'int main()' \
     '{' \
+    '    // the pool of the host, which each program opens before its first call' \
+    '    if (platform_open(1ULL << 24u) == 0)' \
+    '    {' \
+    '        return 2;' \
+    '    }' \
     '    unsigned long long percent = 0ULL;' \
     '    unsigned long long tenth = 0ULL;' \
     '    engine_percent_of(1ULL, 8ULL, &percent, &tenth);' \
@@ -32,6 +37,7 @@ printf '%s\n' \
     '    const int right = (percent == 12ULL) && (tenth == 5ULL) && (unique == 3u) && (keys[0] == 1ULL) &&' \
     '                      (keys[1] == 3ULL) && (keys[2] == 7ULL);' \
     '    engine_resident_release();' \
+    '    platform_close();' \
     '    return right ? 0 : 1;' \
     '}' > package_check.cpp
 

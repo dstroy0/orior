@@ -76,6 +76,7 @@ ARCHES="$(for file in "$PACKAGE"/*.sm_*.cubin; do file="${file##*.sm_}"; echo "s
     printf '%s\n' '# The orior engine' '' \
         'Compile a source that includes engine.h with the words of orior_engine.flags, from this folder.' \
         'Compile it with optimization, as -O2 of GCC. With none, the program asks for functions that the library keeps.' \
+        'Call platform_open with the bytes of the memory pool before any other call, and platform_close after the last.' \
         'Keep each .cubin file beside the library. The platform loads the one of the architecture of the GPU.' \
         '' '## GPUs' '' "The package has the architectures $ARCHES. A GPU of another architecture does not run the engine."
     if [ -f "$PACKAGE/liborior_engine.so" ]; then
