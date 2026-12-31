@@ -99,6 +99,38 @@ extern "C"
 
     long tower_record_lower(const TowerRecordRequest *request);
 
+    // A turn of two orthogonal axes as a ruleset of the tower: three shears. The lows of a line are the values along
+    // the first axis, and its highs are those along the second. Each shear moves the values of one axis by a rounded
+    // multiple of those of the other. The first and the third move the lows down by the tangent of half the angle. The
+    // second moves the highs up by the sine of the angle.
+    //
+    // The tangent of half the angle is `part` / `whole`. A part above 0 turns the first axis toward the second. A part
+    // equal to the whole is a quarter turn, which is exact: (x, y) goes to (-y, x). An angle past a quarter turn is a
+    // quarter turn and a second turn.
+    //
+    // Each weight is over 2^shift. The turn of two integers is two integers, for each angle and shift. A lower with the
+    // same rules, on the host or as record steps, gives back the first two exactly. Where both values are at most
+    // 2^(shift - 4) in magnitude, each is within 3 of the exact turn.
+    //
+    // tower_record_lift over the extent 1, 1, 1 and 2 writes the turn of one pair as record steps. Each lane then holds
+    // a pair. tower_host_lift_by over one floor of a line turns each pair of neighbors in it.
+    //
+    // The call refuses a whole outside 1 to TOWER_ROTATION_WHOLE_MAX, and a part past the whole in magnitude. It also
+    // refuses a turn so small that a weight is 0 at its shift. A part of 0 is such a turn. 0, or TOWER_ERROR
+#define TOWER_ROTATION_STEPS 3u
+#define TOWER_ROTATION_WHOLE_MAX (1LL << 15)
+
+    typedef struct
+    {
+        int part;
+        int whole;
+        unsigned int shift;
+        TowerLiftingStep *rules;
+        EngineError *error;
+    } TowerRotationRequest;
+
+    long tower_rotation(const TowerRotationRequest *request);
+
 #ifdef __cplusplus
 }
 #endif

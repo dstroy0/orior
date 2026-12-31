@@ -12,7 +12,7 @@
 // lattice to a lane. The kernels' 5/3 is read against tower_lift and tower_lower lane for lane: on blocks of one to
 // four axes, odd extents and even, every volume's T equals tower_lift's crystal at every coefficient, and T^-1 run on
 // it equals tower_lower's rebuilt samples and the source, with no ruleset named and with the 5/3 named as its two
-// steps. Two rulesets the kernels do not run, the S transform and a four-tap predict, are read against a host
+// steps. Three rulesets that the kernels do not run are read against a host
 // oracle, which itself equals the kernels on the 5/3. For every ruleset, T read through T^-1 as one program returns
 // crystals drawn anywhere in the fields' widths. An operation F read through T^-1 (the block's sum, and its energy
 // along x, the sum of the squared differences of x neighbors) equals F on tower_lower's samples. Every program runs
@@ -33,7 +33,7 @@
 
 #define TOWER_TEST_BLOCKS 7u
 
-#define TOWER_TEST_RULESETS 4u
+#define TOWER_TEST_RULESETS 5u
 
 #define TOWER_TEST_SAMPLE_BITS 16u
 

@@ -49,11 +49,18 @@ static const TowerLiftingStep s_tower_test_s_transform[2] = {{TOWER_BAND_HIGH, -
 static const TowerLiftingStep s_tower_test_four_tap[2] = {
     {TOWER_BAND_HIGH, -1, 4u, {-1, 0, 1, 2}, {-1, 9, 9, -1}, 8u, 4u}, {TOWER_BAND_LOW, 1, 2u, {-1, 0}, {1, 1}, 2u, 2u}};
 
+// A turn of each pair by three shears, as tower_rotation gives it for the tangent 1 / 2 at a shift of 8. The lows go
+// down by 128 / 256 of the highs, the highs go up by 205 / 256 of the lows, and the lows go down again
+static const TowerLiftingStep s_tower_test_turn[3] = {{TOWER_BAND_LOW, -1, 1u, {0}, {128}, 128u, 8u},
+                                                      {TOWER_BAND_HIGH, 1, 1u, {0}, {205}, 128u, 8u},
+                                                      {TOWER_BAND_LOW, -1, 1u, {0}, {128}, 128u, 8u}};
+
 static const TowerTestRuleset s_tower_test_ruleset[TOWER_TEST_RULESETS] = {
     {"the kernels' 5/3, no ruleset named", EMBED_NULL, 0u, 1},
     {"the 5/3 named as its two steps", s_tower_test_five_three, 2u, 1},
     {"the S transform", s_tower_test_s_transform, 2u, 0},
-    {"a four-tap predict and the 5/3's update", s_tower_test_four_tap, 2u, 0}};
+    {"a four-tap predict and the 5/3's update", s_tower_test_four_tap, 2u, 0},
+    {"a turn by three shears", s_tower_test_turn, 3u, 0}};
 
 #define TOWER_TEST_VALUES (TOWER_TEST_VOLUMES * TOWER_TEST_LANES_MAX)
 
