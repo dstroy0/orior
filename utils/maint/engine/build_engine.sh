@@ -177,7 +177,8 @@ for target in orior_kernel orior_kernel_counted orior_raster orior_render \
               test_steer test_adversarial test_arm_agreement bench_steer_arms bench_raster \
               bench_exact_arms bench_exact bench_dispatch bench_coherence \
               bench_scaling_reads bench_scaling_cycles; do
-    if ! cmake --build "$build" --target "$target" >/dev/null 2>&1; then
+    if ! cmake --build "$build" --target "$target" > "$build/build_target.txt" 2>&1; then
+        grep -E "error|undefined|No such file" "$build/build_target.txt" | head -n 12 >&2
         echo "[!] target $target did not build" >&2
         exit 1
     fi
