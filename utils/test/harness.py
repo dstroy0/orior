@@ -324,14 +324,16 @@ def cmd_env_add(a):
         if envs and a.after not in envs:
             print("anchor env not found:", a.after)
             return 1
-        if not os.path.isfile(os.path.join(ROOT, *a.script.split("/"))):
+        if a.script and not os.path.isfile(os.path.join(ROOT, *a.script.split("/"))):
             print("no such script:", a.script)
             return 1
         values, wrong = settings(a.env)
         if values is None:
             print("not NAME=VALUE:", wrong)
             return 1
-        entry = {"desc": a.desc, "script": a.script, "src": [src_filter(p) for p in a.src], "tests": list(a.tests)}
+        # a suite names its script, or the words of the harness command that runs it (script_command)
+        runs = {"script": a.script} if a.script else {"harness": a.harness.split()}
+        entry = {"desc": a.desc, **runs, "src": [src_filter(p) for p in a.src], "tests": list(a.tests)}
         if values:
             entry["env"] = values
         if a.wsl:
@@ -897,7 +899,9 @@ def build_parser():
     p = env.add_parser("add", help="splice a new env into the matrix")
     p.add_argument("name")
     p.add_argument("--after", help="env to insert after, which only a matrix with no env goes without")
-    p.add_argument("--script", required=True, help="the suite's script, repository-relative")
+    runs = p.add_mutually_exclusive_group(required=True)
+    runs.add_argument("--script", help="the suite's script, repository-relative")
+    runs.add_argument("--harness", metavar="WORDS", help="the words of the harness command that runs the suite, such as 'cu test'")
     p.add_argument("--desc", default="")
     p.add_argument("--src", action="extend", nargs="+", default=[], help="sources it builds, under src/")
     p.add_argument("--tests", action="extend", nargs="+", default=[], help="test folders it runs, under utils/test/")

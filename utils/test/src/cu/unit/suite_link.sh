@@ -36,8 +36,15 @@ while IFS= read -r word; do
 done < "$ENGINE/orior_engine.words"
 SUITE_FLAGS=(-I "$TOP" -I "$TOP/utils/test/src/cu/unit" -I "$TOP/utils/test/includes/unit" -I "$(dirname "$SUITE")" -I "$UNITY"
              -DUNITY_INCLUDE_DOUBLE)
+# A program of Linux has no C library. Unity there takes its output and its jump from export (unity_config.h)
+UNITY_CALLS=()
+if [ "$(uname -s)" = Linux ]; then
+    SUPPORT="$TOP/deps/export/utils/test/support"
+    SUITE_FLAGS+=(-I "$SUPPORT" -DUNITY_INCLUDE_CONFIG_H)
+    UNITY_CALLS=("$SUPPORT/suite_jump.c")
+fi
 EXACT_TYPES_EXTRA=("${SUITE_FLAGS[@]}" -DUNITY_NORETURN=_Noreturn)
-exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" "$UNITY/unity.c" \
+exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" "$UNITY/unity.c" "${UNITY_CALLS[@]+"${UNITY_CALLS[@]}"}" \
     "${PLATFORM_LINUX_PROGRAM[@]+"${PLATFORM_LINUX_PROGRAM[@]}"}" || exit 1
 PROCESS=("${EXACT_TYPES_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=("${WORDS[@]}" "${SUITE_FLAGS[@]}")

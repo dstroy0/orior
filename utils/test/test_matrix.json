@@ -1671,6 +1671,21 @@
         "CYCLE_RECORD_REPORT": "1",
         "CYCLE_RECORD_HOST_C": "1"
       }
+    },
+    "cu_suites": {
+      "desc": "The Unity suites of the .cu sources, each linked with the host code of the engine. No suite launches a kernel.",
+      "harness": [
+        "cu",
+        "test"
+      ],
+      "src": [
+        "+<cu/engine/**>",
+        "+<../includes/compute/instrument/noise_detector/*>"
+      ],
+      "tests": [
+        "src/cu/unit",
+        "includes/unit"
+      ]
     }
   }
 }
