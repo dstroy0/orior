@@ -93,6 +93,16 @@ done
 # MMgr's line, which the engine writes its text through: its flags for every source, its sources among the portable ones
 source "$ENGINE/../../../utils/tools/toolchain_where.sh"
 source "$ENGINE/../../../includes/build_sources.sh"
+# A library of Linux takes the start of the platform for a library, and no C library (platform.sh). Its thread storage has
+# the model of such a library in each object. The split link below gives -shared itself. A coverage build keeps the link of
+# the system, since the counters have names of the C library, and no program loads its library
+LIBRARY_C_WORDS=("${PLATFORM_LINUX_LIBRARY_WORDS[@]+"${PLATFORM_LINUX_LIBRARY_WORDS[@]}"}")
+if [ "${#LIBRARY_C_WORDS[@]}" -gt 0 ]; then
+    HOST_FLAGS+=(-Xcompiler -ftls-model=initial-exec)
+    for word in "${PLATFORM_LINUX_LIBRARY_LINK[@]}"; do
+        [ "$word" = -shared ] || [ -n "${ORIOR_COVERAGE:-}" ] || LINK_FLAGS+=("$word")
+    done
+fi
 # the seal of the device and its job, which are in tessera
 MODULE_SOURCES+=("${TESSERA_SEAL_SOURCES[@]}")
 # every device compile of the program, the device line among them, compiles with no fused multiply-add
@@ -123,8 +133,8 @@ case "$(uname -s)" in
         EXACT_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
         ;;
     *)
-        PORTABLE_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${MODULE_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-        EXACT_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${EXACT_FLAGS[@]}")
+        PORTABLE_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${LIBRARY_C_WORDS[@]}" "${MODULE_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
+        EXACT_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${LIBRARY_C_WORDS[@]}" "${EXACT_FLAGS[@]}")
         ;;
 esac
 CU_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${DEFINES[@]}"
