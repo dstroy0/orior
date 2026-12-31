@@ -5974,3 +5974,5 @@ number	source
 0x1758	utils/test/src/cu/unit/engine/render/test_raster/unity_runner.cu
 0x1759	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_select/test_max_tree_select.cu
 0x175a	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_select/unity_runner.cu
+0x175b	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_slide/test_max_tree_device_slide.cu
+0x175c	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_slide/unity_runner.cu
