@@ -33,7 +33,8 @@ static void series_rule_polynomial_taken(SeriesRulePolynomial *polynomial, unsig
 }
 
 // the term of `power` and `value` put at the end of `polynomial`, which has room for it
-static void series_rule_term_pushed(SeriesRulePolynomial *polynomial, const SeriesRulePower *power, SimRational value)
+static void series_rule_term_pushed(SeriesRulePolynomial *polynomial, const SeriesRulePower *power,
+                                    const SimRational &value)
 {
     if (polynomial->count < polynomial->room)
     {
@@ -116,7 +117,7 @@ static void series_rule_polynomial_copied(const SeriesRulePolynomial *polynomial
     *out = made;
 }
 
-void series_rule_constant(SimRational value, SeriesRulePolynomial *out)
+void series_rule_constant(const SimRational &value, SeriesRulePolynomial *out)
 {
     const SeriesRulePower power = {{0u, 0u, 0u, 0u}};
     SeriesRulePolynomial made;
@@ -156,7 +157,7 @@ void series_rule_polynomial_sum(const SeriesRulePolynomial *left, const SeriesRu
     series_rule_polynomial_settled(&made, out);
 }
 
-static void series_rule_polynomial_scaled(const SeriesRulePolynomial *polynomial, SimRational factor,
+static void series_rule_polynomial_scaled(const SeriesRulePolynomial *polynomial, const SimRational &factor,
                                           SeriesRulePolynomial *out)
 {
     SeriesRulePolynomial made;

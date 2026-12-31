@@ -9,7 +9,7 @@ static GoodsteinNotation s_stack[GOODSTEIN_STACK_MAX];
 static unsigned int s_stack_top = 0u;
 
 // the run ended with `why`, as the forms pass the room of the sim
-static void goodstein_refused(const char *why)
+PLATFORM_NORETURN static void goodstein_refused(const char *why)
 {
     static const char s_head[] = "goodstein: ";
     platform_terminal_write(1, s_head, (unsigned long long)(EMBED_SIZEOF(s_head) - 1u));

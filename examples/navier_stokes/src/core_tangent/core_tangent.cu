@@ -124,14 +124,7 @@ static void core_tangent_sum(const CoreTangentPowers *left, const CoreTangentPow
     core_tangent_powers_replaced(out, &made);
 }
 
-// `add` summed into `into`, and the cells of `add` given back
-static void core_tangent_powers_into(CoreTangentPowers *into, CoreTangentPowers *add)
-{
-    core_tangent_sum(into, add, into);
-    core_tangent_powers_released(add);
-}
-
-static void core_tangent_scaled(const CoreTangentPowers *powers, SimRational factor, CoreTangentPowers *out)
+static void core_tangent_scaled(const CoreTangentPowers *powers, const SimRational &factor, CoreTangentPowers *out)
 {
     CoreTangentPowers made;
     core_tangent_powers_taken(&made, powers->count);
@@ -222,8 +215,8 @@ static void core_tangent_product(const CoreRadiusWeights *base, const CoreTangen
 }
 
 // (Z_b g)_j: -(c + 2 j) eta L g + L d g' + 8 h j eta d g, c = -2 b
-static void core_tangent_turned(const CoreTangentPowers *g, SimRational c, unsigned int j, const CoreRadiusScale *scale,
-                                CoreTangentPowers *out)
+static void core_tangent_turned(const CoreTangentPowers *g, const SimRational &c, unsigned int j,
+                                const CoreRadiusScale *scale, CoreTangentPowers *out)
 {
     const SimRational order_j = core_radius_number((long long)j, 1LL);
     const SimRational eta_turn = core_radius_number(-1LL, 1LL);
@@ -288,7 +281,7 @@ typedef struct
 } CoreTangentParts;
 
 // mu P + P_eta for mu fixed, P_eta where the slope is on
-static void core_tangent_slope_at(const CoreRadiusWeights *weights, SimRational mu, const CoreRadiusScale *scale,
+static void core_tangent_slope_at(const CoreRadiusWeights *weights, const SimRational &mu, const CoreRadiusScale *scale,
                                   const CoreTangentParts *parts, CoreRadiusWeights *out)
 {
     core_radius_scaled(weights, mu, out);
@@ -305,8 +298,9 @@ static void core_tangent_slope_at(const CoreRadiusWeights *weights, SimRational 
 
 // (Z_b g)_j for mu fixed: L d (mu g + g_eta), and the plain -(c + 2 j) eta L g + 8 h j eta d g where the plain terms
 // are on
-static void core_tangent_turned_at(const CoreRadiusWeights *g, SimRational c, unsigned int j, SimRational mu,
-                                   const CoreRadiusScale *scale, const CoreTangentParts *parts, CoreRadiusWeights *out)
+static void core_tangent_turned_at(const CoreRadiusWeights *g, const SimRational &c, unsigned int j,
+                                   const SimRational &mu, const CoreRadiusScale *scale, const CoreTangentParts *parts,
+                                   CoreRadiusWeights *out)
 {
     const SimRational minus = core_radius_number(-1LL, 1LL);
     const SimRational order_j = core_radius_number((long long)j, 1LL);
@@ -343,7 +337,7 @@ static void core_tangent_turned_at(const CoreRadiusWeights *g, SimRational c, un
 
 // the product of `left` and `right`, times `factor` where `scaled` is 1, which the call adds into `into`
 static void core_tangent_product_into(CoreRadiusWeights *into, const CoreRadiusWeights *left,
-                                      const CoreRadiusWeights *right, int scaled, SimRational factor)
+                                      const CoreRadiusWeights *right, int scaled, const SimRational &factor)
 {
     CoreRadiusWeights product;
     core_radius_product(left, right, &product);
@@ -361,8 +355,8 @@ static void core_tangent_product_into(CoreRadiusWeights *into, const CoreRadiusW
 }
 
 // `weights` times L, then eta, then `factor`: eta L g at the cut's scale
-static void core_tangent_eta_l(const CoreRadiusWeights *weights, const CoreRadiusScale *scale, SimRational factor,
-                               CoreRadiusWeights *out)
+static void core_tangent_eta_l(const CoreRadiusWeights *weights, const CoreRadiusScale *scale,
+                               const SimRational &factor, CoreRadiusWeights *out)
 {
     CoreRadiusWeights l;
     CoreRadiusWeights eta;
@@ -375,7 +369,7 @@ static void core_tangent_eta_l(const CoreRadiusWeights *weights, const CoreRadiu
 
 // `weights` through `first` and then times `factor`, summed into `into`: first is L or eta^2
 static void core_tangent_plain_into(CoreRadiusWeights *into, const CoreRadiusWeights *weights,
-                                    const CoreRadiusScale *scale, int square, SimRational factor)
+                                    const CoreRadiusScale *scale, int square, const SimRational &factor)
 {
     CoreRadiusWeights first;
     CoreRadiusWeights scaled;
@@ -393,8 +387,8 @@ static void core_tangent_plain_into(CoreRadiusWeights *into, const CoreRadiusWei
 }
 
 // the tangent's axial and swirl numerators at the point, order by order to `last`, for mu fixed, with the parts given
-static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int last, SimRational mu,
-                                 const CoreRadiusScale *scale, SimRational xi, const CoreTangentParts *parts,
+static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int last, const SimRational &mu,
+                                 const CoreRadiusScale *scale, const SimRational &xi, const CoreTangentParts *parts,
                                  CoreRadiusSequence *axial_at, CoreRadiusSequence *swirl_at)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
@@ -535,9 +529,10 @@ static void core_tangent_full_at(const CoreRadiusOrders *exact, unsigned int las
 }
 
 // the principal tangent at the point for mu fixed: the axial y_k and the swirl g_k to `last`
-static void core_tangent_principal_at(const CoreRadiusSequence &u, const CoreRadiusSequence &f, SimRational l_point,
-                                      SimRational d_point, SimRational eta_point, SimRational dd, unsigned int last,
-                                      SimRational mu, CoreRadiusSequence *axial_at, CoreRadiusSequence *swirl_at)
+static void core_tangent_principal_at(const CoreRadiusSequence &u, const CoreRadiusSequence &f,
+                                      const SimRational &l_point, const SimRational &d_point,
+                                      const SimRational &eta_point, const SimRational &dd, unsigned int last,
+                                      const SimRational &mu, CoreRadiusSequence *axial_at, CoreRadiusSequence *swirl_at)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
     const SimRational two = core_radius_number(2LL, 1LL);
@@ -596,7 +591,7 @@ static void core_tangent_principal_at(const CoreRadiusSequence &u, const CoreRad
 }
 
 // sum c_k t^k
-static SimRational core_tangent_sum_at(const CoreRadiusSequence &c, SimRational t)
+static SimRational core_tangent_sum_at(const CoreRadiusSequence &c, const SimRational &t)
 {
     SimRational sum = core_radius_number(0LL, 1LL);
     for (unsigned int k = c.count; k > 0u; k -= 1u)
@@ -691,7 +686,8 @@ static void core_tangent_series_derivative(const CoreRadiusSequence &series, uns
 }
 
 // factor times each coefficient
-static void core_tangent_series_scaled(const CoreRadiusSequence &series, SimRational factor, CoreRadiusSequence *out)
+static void core_tangent_series_scaled(const CoreRadiusSequence &series, const SimRational &factor,
+                                       CoreRadiusSequence *out)
 {
     CoreRadiusSequence scaled = CORE_TANGENT_NONE;
     core_radius_taken(&scaled, series.count, 1);
@@ -741,7 +737,7 @@ static void core_tangent_series_exponential(const CoreRadiusSequence &series, un
 
 // series / s to Y^reach, s = s_0 E^2 with E the root, E_0 = 1
 static void core_tangent_over_transport(const CoreRadiusSequence &series, const CoreRadiusSequence &root,
-                                        SimRational transport_zero, unsigned int reach, CoreRadiusSequence *out)
+                                        const SimRational &transport_zero, unsigned int reach, CoreRadiusSequence *out)
 {
     CoreRadiusSequence scaled = CORE_TANGENT_NONE;
     core_tangent_series_scaled(series, sim_rational_reciprocal(transport_zero), &scaled);
@@ -751,7 +747,7 @@ static void core_tangent_over_transport(const CoreRadiusSequence &series, const 
 }
 
 // the line "mu <mu>" of the record
-static void core_tangent_mu_recorded(PlatformFile *record, SimRational mu)
+static void core_tangent_mu_recorded(PlatformFile *record, const SimRational &mu)
 {
     PlatformText line;
     record_line_begun(&line);
@@ -761,7 +757,7 @@ static void core_tangent_mu_recorded(PlatformFile *record, SimRational mu)
 }
 
 // the line "  <power> <coefficient>" of the record
-static void core_tangent_power_recorded(PlatformFile *record, unsigned int power, SimRational coefficient)
+static void core_tangent_power_recorded(PlatformFile *record, unsigned int power, const SimRational &coefficient)
 {
     PlatformText line;
     record_line_begun(&line);
@@ -782,7 +778,7 @@ static void core_tangent_sequences_released(CoreRadiusSequence *const *sequences
 }
 
 // `u_v` and `f_v`, the base's along and spin read at `xi_v` to `reach`, each a cell of the temporary tier
-static void core_tangent_base_at(const CoreRadiusOrders *base, unsigned int reach, SimRational xi_v,
+static void core_tangent_base_at(const CoreRadiusOrders *base, unsigned int reach, const SimRational &xi_v,
                                  CoreRadiusSequence *u_v, CoreRadiusSequence *f_v)
 {
     core_radius_taken(u_v, reach + 1u, 1);
@@ -795,7 +791,7 @@ static void core_tangent_base_at(const CoreRadiusOrders *base, unsigned int reac
 }
 
 // `out` taken at `room` on the temporary tier, its first coefficient `first`
-static void core_tangent_series_begun(CoreRadiusSequence *out, unsigned int room, SimRational first)
+static void core_tangent_series_begun(CoreRadiusSequence *out, unsigned int room, const SimRational &first)
 {
     core_radius_taken(out, room, 1);
     core_radius_pushed(out, first);

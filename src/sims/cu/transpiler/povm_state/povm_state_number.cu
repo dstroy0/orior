@@ -3,7 +3,7 @@
 // povm_state_number.cu: exact numbers, frames and answers
 #include "povm_state_internal.h"
 
-static PovmNumber povm_number(SimRational rational, SimRational root)
+static PovmNumber povm_number(const SimRational &rational, const SimRational &root)
 {
     PovmNumber value;
     value.rational = rational;
@@ -16,19 +16,19 @@ PovmNumber povm_fraction(long long numerator, long long denominator)
     return povm_number(sim_rational(numerator, denominator), sim_rational(0LL, 1LL));
 }
 
-PovmNumber povm_number_sum(PovmNumber left, PovmNumber right)
+PovmNumber povm_number_sum(const PovmNumber &left, const PovmNumber &right)
 {
     return povm_number(sim_rational_sum(left.rational, right.rational), sim_rational_sum(left.root, right.root));
 }
 
-PovmNumber povm_number_difference(PovmNumber left, PovmNumber right)
+PovmNumber povm_number_difference(const PovmNumber &left, const PovmNumber &right)
 {
     return povm_number(sim_rational_difference(left.rational, right.rational),
                        sim_rational_difference(left.root, right.root));
 }
 
 // `(a + b sqrt 3)(c + d sqrt 3) = (ac + 3bd) + (ad + bc) sqrt 3`, from the relation that defines the square root
-PovmNumber povm_number_product(PovmNumber left, PovmNumber right)
+PovmNumber povm_number_product(const PovmNumber &left, const PovmNumber &right)
 {
     const SimRational roots = sim_rational_product(left.root, right.root);
     const SimRational rational = sim_rational_sum(sim_rational_product(left.rational, right.rational),
@@ -40,7 +40,7 @@ PovmNumber povm_number_product(PovmNumber left, PovmNumber right)
 
 // the sign of `a + b sqrt 3`, exactly. With opposite signs, the larger of `a^2` and `3 b^2` decides. They are never
 // equal unless both are 0, because `sqrt 3` is irrational
-int povm_number_sign(PovmNumber value)
+int povm_number_sign(const PovmNumber &value)
 {
     const int rational = sim_rational_sign(value.rational);
     const int root = sim_rational_sign(value.root);
@@ -59,12 +59,12 @@ int povm_number_sign(PovmNumber value)
 }
 
 // 1 and sqrt 3 are independent over Q. Two numbers are equal exactly when both parts are
-int povm_number_equal(PovmNumber left, PovmNumber right)
+int povm_number_equal(const PovmNumber &left, const PovmNumber &right)
 {
     return sim_rational_equal(left.rational, right.rational) && sim_rational_equal(left.root, right.root);
 }
 
-void povm_number_print(VerbaLinea *line, PovmNumber value)
+void povm_number_print(VerbaLinea *line, const PovmNumber &value)
 {
     const int root_sign = sim_rational_sign(value.root);
     if (root_sign == 0)
@@ -220,7 +220,7 @@ PovmNumber povm_cross(const PovmFrame *frame, const PovmNumber *answer, unsigned
     return total;
 }
 
-int povm_is_probability(PovmNumber value)
+int povm_is_probability(const PovmNumber &value)
 {
     return (povm_number_sign(value) >= 0) &&
            (povm_number_sign(povm_number_difference(povm_fraction(1LL, 1LL), value)) >= 0);

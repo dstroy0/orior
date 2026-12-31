@@ -43,7 +43,7 @@ static void record_limbs(VerbaLinea *line, const OriorExactInteger *value)
     }
 }
 
-void record_rational(VerbaLinea *line, SimRational value)
+void record_rational(VerbaLinea *line, const SimRational &value)
 {
     long long numerator = 0LL;
     long long denominator = 0LL;

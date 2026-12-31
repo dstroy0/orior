@@ -68,11 +68,11 @@ SimRational psi_rational_exact(const OriorExactInteger *numerator, const OriorEx
 
 void psi_value_zero(PsiValue *value);
 
-void psi_value_add_term(PsiValue *value, SimRational coefficient, unsigned long long exponent);
+void psi_value_add_term(PsiValue *value, const SimRational &coefficient, unsigned long long exponent);
 
-void psi_value_add(PsiValue *into, const PsiValue *from, SimRational scale);
+void psi_value_add(PsiValue *into, const PsiValue *from, const SimRational &scale);
 
-void psi_value_scale(PsiValue *value, SimRational scale);
+void psi_value_scale(PsiValue *value, const SimRational &scale);
 
 int psi_value_sign(const PsiValue *value, unsigned long long base);
 

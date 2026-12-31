@@ -56,17 +56,17 @@ typedef struct
 
 PovmNumber povm_fraction(long long numerator, long long denominator);
 
-PovmNumber povm_number_sum(PovmNumber left, PovmNumber right);
+PovmNumber povm_number_sum(const PovmNumber &left, const PovmNumber &right);
 
-PovmNumber povm_number_difference(PovmNumber left, PovmNumber right);
+PovmNumber povm_number_difference(const PovmNumber &left, const PovmNumber &right);
 
-PovmNumber povm_number_product(PovmNumber left, PovmNumber right);
+PovmNumber povm_number_product(const PovmNumber &left, const PovmNumber &right);
 
-int povm_number_sign(PovmNumber value);
+int povm_number_sign(const PovmNumber &value);
 
-int povm_number_equal(PovmNumber left, PovmNumber right);
+int povm_number_equal(const PovmNumber &left, const PovmNumber &right);
 
-void povm_number_print(VerbaLinea *line, PovmNumber value);
+void povm_number_print(VerbaLinea *line, const PovmNumber &value);
 
 void povm_frame_rational(PovmFrame *frame);
 
@@ -84,7 +84,7 @@ PovmNumber povm_weight(const PovmFrame *frame, unsigned int outcome, unsigned in
 
 PovmNumber povm_cross(const PovmFrame *frame, const PovmNumber *answer, unsigned int axis);
 
-int povm_is_probability(PovmNumber value);
+int povm_is_probability(const PovmNumber &value);
 
 int povm_valid(const PovmFrame *frame, const PovmNumber *answer);
 

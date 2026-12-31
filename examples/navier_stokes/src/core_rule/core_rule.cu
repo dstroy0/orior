@@ -59,7 +59,7 @@ static void core_rule_number(long long numerator, long long denominator, SeriesR
 }
 
 // a + b h
-static void core_rule_in_h(SimRational whole, SimRational part, SeriesRulePolynomial *out)
+static void core_rule_in_h(const SimRational &whole, const SimRational &part, SeriesRulePolynomial *out)
 {
     SeriesRulePolynomial constant = SERIES_RULE_NONE;
     SeriesRulePolynomial h = SERIES_RULE_NONE;

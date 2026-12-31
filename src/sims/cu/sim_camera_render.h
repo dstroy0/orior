@@ -16,7 +16,7 @@ static inline EMBED_HOST_DEVICE unsigned long long sim_thinned(unsigned long lon
                                                                unsigned int bits)
 {
     const unsigned long long per_word = 64ULL / bits;
-    const unsigned long long mask = (1ULL << bits) - 1ULL;
+    const unsigned long long mask_bits = (1ULL << bits) - 1ULL;
     unsigned long long retained = 0ULL;
     unsigned long long word = 0ULL;
     for (unsigned long long done = 0ULL; done < count; done += per_word)
@@ -26,7 +26,7 @@ static inline EMBED_HOST_DEVICE unsigned long long sim_thinned(unsigned long lon
         const unsigned long long taken = (left < per_word) ? left : per_word;
         for (unsigned long long electron = 0ULL; electron < taken; electron += 1ULL)
         {
-            retained += ((draw & mask) < numerator) ? 1ULL : 0ULL;
+            retained += ((draw & mask_bits) < numerator) ? 1ULL : 0ULL;
             draw >>= bits;
         }
         word += 1ULL;

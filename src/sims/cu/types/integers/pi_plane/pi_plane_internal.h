@@ -22,6 +22,7 @@
 // 4. Against chance: the sim takes every reading again on keyed Fisher-Yates shuffles of the bits. The shuffles keep
 //    the count of ones. The sim ranks pi's reading among theirs.
 
+#include "platform/platform.h"
 #include "sim.h"
 
 #define PLANE_BITS 16384u
@@ -147,7 +148,7 @@ typedef struct
     embed_word count;
 } PlaneRings;
 
-void plane_refused(const char *why);
+PLATFORM_NORETURN void plane_refused(const char *why);
 
 void *plane_taken(unsigned long long count, unsigned long long size, int ephemeral);
 

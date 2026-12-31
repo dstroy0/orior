@@ -22,7 +22,7 @@ PlatformFile *record_open(const char *cfg_path, const RunCfg *cfg, const char *m
 
 // `value` as text after the bytes of `line`: p/q in decimal, p alone where q is 1. Where a part passes a word, both
 // parts' limbs in hex from the highest, in brackets. Two values share a text only where they are equal
-void record_rational(VerbaLinea *line, SimRational value);
+void record_rational(VerbaLinea *line, const SimRational &value);
 
 // the bytes a line of the record grows to at max
 #define RECORD_LINE_MAX (1ULL << 26u)

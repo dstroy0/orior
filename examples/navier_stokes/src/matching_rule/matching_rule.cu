@@ -78,7 +78,7 @@ static void matching_rule_times3(const JetRule *left, const JetRule *middle, con
 }
 
 // `rule` times `factor`, summed into `into`, or taken from it where `sign` is -1
-static void matching_rule_added(JetRule *into, const JetRule *rule, SimRational factor, int sign)
+static void matching_rule_added(JetRule *into, const JetRule *rule, const SimRational &factor, int sign)
 {
     JetRule scaled = JET_RULE_NONE;
     jet_rule_scaled(rule, factor, &scaled);

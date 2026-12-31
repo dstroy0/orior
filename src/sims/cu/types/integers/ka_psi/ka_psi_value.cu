@@ -58,7 +58,7 @@ void psi_value_zero(PsiValue *value)
     value->count = 0u;
 }
 
-void psi_value_add_term(PsiValue *value, SimRational coefficient, unsigned long long exponent)
+void psi_value_add_term(PsiValue *value, const SimRational &coefficient, unsigned long long exponent)
 {
     if (sim_rational_sign(coefficient) == 0)
     {
@@ -99,7 +99,7 @@ void psi_value_add_term(PsiValue *value, SimRational coefficient, unsigned long 
 }
 
 // into += scale . from; into and from are distinct
-void psi_value_add(PsiValue *into, const PsiValue *from, SimRational scale)
+void psi_value_add(PsiValue *into, const PsiValue *from, const SimRational &scale)
 {
     for (unsigned int at = 0u; at < from->count; at += 1u)
     {
@@ -107,7 +107,7 @@ void psi_value_add(PsiValue *into, const PsiValue *from, SimRational scale)
     }
 }
 
-void psi_value_scale(PsiValue *value, SimRational scale)
+void psi_value_scale(PsiValue *value, const SimRational &scale)
 {
     for (unsigned int at = 0u; at < value->count; at += 1u)
     {
@@ -116,7 +116,7 @@ void psi_value_scale(PsiValue *value, SimRational scale)
 }
 
 // |head| . base^gap > tail, decided by bit lengths when the gap is wide and by an exact power otherwise
-static int psi_dominates(SimRational head, SimRational tail, unsigned long long gap, unsigned long long base,
+static int psi_dominates(SimRational head, const SimRational &tail, unsigned long long gap, unsigned long long base,
                          int *decided)
 {
     *decided = 1;

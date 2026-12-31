@@ -157,7 +157,7 @@ static JetRuleFactor jet_rule_factor(unsigned int place, long long a_numerator, 
 }
 
 // `factor` put at the end of `work`, which has room for it
-static void jet_rule_work_pushed(JetRuleWork *work, JetRuleFactor factor)
+static void jet_rule_work_pushed(JetRuleWork *work, const JetRuleFactor &factor)
 {
     if (work->count >= (EMBED_SIZEOF(work->factor) / EMBED_SIZEOF(work->factor[0])))
     {
@@ -270,7 +270,7 @@ static void jet_rule_taken(JetRule *rule, unsigned int room, int ephemeral)
 }
 
 // the term of `monomial` and `value` put at the end of `rule`, which has room for it
-static void jet_rule_term_pushed(JetRule *rule, const JetRuleMonomial *monomial, SimRational value)
+static void jet_rule_term_pushed(JetRule *rule, const JetRuleMonomial *monomial, const SimRational &value)
 {
     if (rule->count >= rule->room)
     {
@@ -351,7 +351,7 @@ static void jet_rule_settled(JetRule *made, JetRule *out)
 }
 
 // the expression of the one factor `factor`
-static void jet_rule_single(JetRuleFactor factor, JetRule *out)
+static void jet_rule_single(const JetRuleFactor &factor, JetRule *out)
 {
     JetRule made;
     jet_rule_taken(&made, JET_RULE_SPREAD, 1);
@@ -362,7 +362,7 @@ static void jet_rule_single(JetRuleFactor factor, JetRule *out)
     jet_rule_settled(&made, out);
 }
 
-void jet_rule_rational(SimRational value, JetRule *out)
+void jet_rule_rational(const SimRational &value, JetRule *out)
 {
     JetRule made;
     jet_rule_taken(&made, 1u, 1);
@@ -533,7 +533,7 @@ void jet_rule_sum(const JetRule *left, const JetRule *right, JetRule *out)
     jet_rule_settled(&made, out);
 }
 
-void jet_rule_scaled(const JetRule *rule, SimRational factor, JetRule *out)
+void jet_rule_scaled(const JetRule *rule, const SimRational &factor, JetRule *out)
 {
     JetRule made;
     jet_rule_taken(&made, JET_RULE_SPREAD * rule->count, 1);
@@ -575,7 +575,8 @@ void jet_rule_product(const JetRule *left, const JetRule *right, JetRule *out)
 }
 
 // the product with one factor's exponent lowered by 1, times `coefficient` times the exponent a + b h
-static void jet_rule_lowered(const JetRuleMonomial *monomial, unsigned int index, SimRational coefficient, JetRule *out)
+static void jet_rule_lowered(const JetRuleMonomial *monomial, unsigned int index, const SimRational &coefficient,
+                             JetRule *out)
 {
     const JetRuleFactor factor = monomial->factor[index];
     JetRule made;
@@ -593,15 +594,6 @@ static void jet_rule_lowered(const JetRuleMonomial *monomial, unsigned int index
                      sim_rational_product(coefficient, sim_rational(factor.b_numerator, factor.b_denominator)));
     }
     jet_rule_settled(&made, out);
-}
-
-// `left` times the product of the expressions `right` and `third`
-static void jet_rule_product_of(const JetRule *left, const JetRule *right, const JetRule *third, JetRule *out)
-{
-    JetRule both = JET_RULE_NONE;
-    jet_rule_product(right, third, &both);
-    jet_rule_product(left, &both, out);
-    jet_rule_released(&both);
 }
 
 // the derivative of one place's base in X, where `along_x`, or in eta

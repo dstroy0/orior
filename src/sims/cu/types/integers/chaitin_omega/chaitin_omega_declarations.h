@@ -36,6 +36,7 @@
 //   Omega <= the halted mass + the open mass + the closed mass past L,
 //
 // both exact dyadics, and each bit the two share is a bit of Omega.
+#include "platform/platform.h"
 #include "../../../../../cu/engine/analysis/cycle/cycle.h"
 #include "../../../../../cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../../../cu/engine/analysis/keymath/keymath.h"
@@ -149,7 +150,7 @@ typedef struct
     unsigned long long value[OMEGA_COUNTED + 1u];
 } OmegaMass;
 
-void omega_refused(const char *why);
+PLATFORM_NORETURN void omega_refused(const char *why);
 
 void *omega_taken(unsigned long long count, unsigned long long size, int ephemeral);
 

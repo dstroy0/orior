@@ -207,7 +207,7 @@ typedef struct
     unsigned long long count[OMEGA_COMPUTER_LENGTH_MAX + 1u][OMEGA_COMPUTER_LENGTH_MAX + 2u];
 } OmegaComputerCounts;
 
-static void omega_computer_refused(const char *why);
+PLATFORM_NORETURN static void omega_computer_refused(const char *why);
 
 static void *omega_computer_taken(unsigned long long count, unsigned long long size);
 

@@ -25,13 +25,13 @@ typedef CoreRadiusWeights CoreRadiusSequence;
 
 SimRational core_radius_number(long long numerator, long long denominator);
 
-SimRational core_radius_times(SimRational left, SimRational right);
+SimRational core_radius_times(const SimRational &left, const SimRational &right);
 
-SimRational core_radius_plus(SimRational left, SimRational right);
+SimRational core_radius_plus(const SimRational &left, const SimRational &right);
 
-SimRational core_radius_over(SimRational left, SimRational right);
+SimRational core_radius_over(const SimRational &left, const SimRational &right);
 
-SimRational core_radius_max(SimRational left, SimRational right);
+SimRational core_radius_max(const SimRational &left, const SimRational &right);
 
 // `weights` empty, with a cell of room for `room` rationals on the temporary tier, or on the persistent tier where
 // `ephemeral` is 0
@@ -44,7 +44,7 @@ void core_radius_released(CoreRadiusWeights *weights);
 void core_radius_copy(const CoreRadiusWeights *from, CoreRadiusWeights *to);
 
 // `value` put at the end of `weights`, which has room for it
-void core_radius_pushed(CoreRadiusWeights *weights, SimRational value);
+void core_radius_pushed(CoreRadiusWeights *weights, const SimRational &value);
 
 // the cell of `into` given back, and `made` in its place
 void core_radius_replaced(CoreRadiusWeights *into, CoreRadiusWeights *made);
@@ -53,7 +53,7 @@ void core_radius_replaced(CoreRadiusWeights *into, CoreRadiusWeights *made);
 int core_radius_unmet(void);
 
 // sum |c_m| rho^m
-SimRational core_radius_norm(const CoreRadiusWeights *weights, SimRational rho);
+SimRational core_radius_norm(const CoreRadiusWeights *weights, const SimRational &rho);
 
 // the constants of one ellipse and one bound of d f'; the cut a, the core bounded on |eta| <= a in xi = eta / a
 typedef struct
@@ -74,13 +74,13 @@ typedef struct
 // `out`, on the temporary tier, at a room it computes from its operands' counts.
 
 // `value` added at entry m of `into`, the entries from its count to m first 0, m below its room
-void core_radius_add(CoreRadiusWeights *into, unsigned int m, SimRational value);
+void core_radius_add(CoreRadiusWeights *into, unsigned int m, const SimRational &value);
 
 // room: the larger count
 void core_radius_sum(const CoreRadiusWeights *left, const CoreRadiusWeights *right, CoreRadiusWeights *out);
 
 // room: the count
-void core_radius_scaled(const CoreRadiusWeights *weights, SimRational factor, CoreRadiusWeights *out);
+void core_radius_scaled(const CoreRadiusWeights *weights, const SimRational &factor, CoreRadiusWeights *out);
 
 // eta T_0 = T_1, eta T_m = (T_(m+1) + T_(m-1)) / 2; room: the count and 1
 void core_radius_eta(const CoreRadiusWeights *weights, CoreRadiusWeights *out);
@@ -97,11 +97,11 @@ SimRational core_radius_half_square(const CoreRadiusScale *scale);
 // L = 1 - 2 h eta^2 = (1 - h a^2) - h a^2 T_2. With s = -1 the weights are a numerator's own and every operation is
 // exact; with s = +1 they are magnitudes, each minus represented as a plus, and the result bounds the magnitudes of the
 // exact one. Room: the count and 2
-void core_radius_l(const CoreRadiusWeights *weights, const CoreRadiusScale *scale, SimRational s,
+void core_radius_l(const CoreRadiusWeights *weights, const CoreRadiusScale *scale, const SimRational &s,
                    CoreRadiusWeights *out);
 
 // d = 1 - eta^2 = (1 - a^2 / 2) - (a^2 / 2) T_2, its minus represented as s; room: the count and 2
-void core_radius_d(const CoreRadiusWeights *weights, const CoreRadiusScale *scale, SimRational s,
+void core_radius_d(const CoreRadiusWeights *weights, const CoreRadiusScale *scale, const SimRational &s,
                    CoreRadiusWeights *out);
 
 // eta^2 = (a^2 / 2) (1 + T_2); room: the count and 2
@@ -112,24 +112,24 @@ void core_radius_eta_square(const CoreRadiusWeights *weights, const CoreRadiusSc
 void core_radius_slope(const CoreRadiusWeights *weights, CoreRadiusWeights *out);
 
 // d T_m' = m (T_(m-1) - T_(m+1)) / 2: at the feet the derivative moves weight one mode each way; room: the count and 1
-void core_radius_feet_slope(const CoreRadiusWeights *weights, SimRational s, CoreRadiusWeights *out);
+void core_radius_feet_slope(const CoreRadiusWeights *weights, const SimRational &s, CoreRadiusWeights *out);
 
 // T_a T_b = (T_(a+b) + T_|a-b|) / 2; room: the two counts less 1
 void core_radius_product(const CoreRadiusWeights *left, const CoreRadiusWeights *right, CoreRadiusWeights *out);
 
 // d g_eta = (1 / a) [(1 - xi^2) g_xi + (1 - a^2) xi^2 g_xi]: the feet's part moves weight one mode each way, and the
 // rest is 0 at a = 1; room: the count and 1
-void core_radius_d_slope(const CoreRadiusWeights *weights, const CoreRadiusScale *scale, SimRational s,
+void core_radius_d_slope(const CoreRadiusWeights *weights, const CoreRadiusScale *scale, const SimRational &s,
                          CoreRadiusWeights *out);
 
 // sum c_m T_m(eta) as weights in xi = eta / a: T_0 = 1, T_1 = a xi and T_(m+1) = 2 a xi T_m - T_(m-1), every
 // weight exact, and the weights themselves at a = 1; room: the count
-void core_radius_cut_weights(const CoreRadiusWeights *weights, SimRational cut, CoreRadiusWeights *out);
+void core_radius_cut_weights(const CoreRadiusWeights *weights, const SimRational &cut, CoreRadiusWeights *out);
 
 // the numerator of (Z_b g)_j over L^(2j+2) for g_j over L^(2j), c = -2 b > 0:
 // -(c + 2 j) eta L g + L d g' + 8 h j eta d g, its first sign s, eta = a xi; room: the count and 3
-void core_radius_turned_weights(const CoreRadiusWeights *g, SimRational c, unsigned int j, const CoreRadiusScale *scale,
-                                SimRational s, CoreRadiusWeights *out);
+void core_radius_turned_weights(const CoreRadiusWeights *g, const SimRational &c, unsigned int j,
+                                const CoreRadiusScale *scale, const SimRational &s, CoreRadiusWeights *out);
 
 // The witness by weights: with F_k = f_k / L^(2k), U_k = u_k / L^(2k), P_k = p_k / L^(2k) and v_k = w_k / L^(2k+2),
 // (L^-n)' = 4 h n eta L^(-n-1) and the system of core_rule.cu at order k times L^(2k+2) read
@@ -164,10 +164,10 @@ void core_radius_orders_released(CoreRadiusOrders *orders);
 
 // the least multiple of 1 / unit at or above `value`, for value >= 0: every operation on magnitudes is monotone, and a
 // bound rounded up stays a bound, stored in a length that does not grow with the order
-SimRational core_radius_up(SimRational value, const OriorExactInteger *unit);
+SimRational core_radius_up(const SimRational &value, const OriorExactInteger *unit);
 
 // the largest multiple of 1 / unit at or below `value`, for value >= 0: a lower bound rounded down stays a lower bound
-SimRational core_radius_down(SimRational value, const OriorExactInteger *unit);
+SimRational core_radius_down(const SimRational &value, const OriorExactInteger *unit);
 
 void core_radius_round_up(CoreRadiusWeights *weights, const OriorExactInteger *unit);
 
@@ -237,19 +237,19 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
 // rule. With s = +1 and the orders at their magnitudes, each new order bounds the magnitudes of the
 // exact one mode by mode. With a device and a unit the Cauchy sums are the device's, every weight they read a multiple
 // of 1 / unit. The orders have room for order + 2 orders
-void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned int order, const OriorExactInteger *unit,
-                        CoreRadiusDevice *device, CoreRadiusOrders *orders);
+void core_radius_extend(const CoreRadiusScale *scale, const SimRational &s, unsigned int order,
+                        const OriorExactInteger *unit, CoreRadiusDevice *device, CoreRadiusOrders *orders);
 
 // 1 where two orders' weights are the same, a 0 past either's last weight
 int core_radius_same(const CoreRadiusWeights *left, const CoreRadiusWeights *right);
 
 // sum c_m T_m(xi), the three-term rule taken from the top weight down, exact
-SimRational core_radius_value(const CoreRadiusWeights *weights, SimRational xi);
+SimRational core_radius_value(const CoreRadiusWeights *weights, const SimRational &xi);
 
 // the weights of every order to `order` from the data, given in eta and stored in xi, exact at s = -1 and magnitudes at
 // s = +1, read on no ellipse: they depend on h and the cut alone. The orders are taken here, with room for order + 2
 void core_radius_weights(const CoreRadiusScale *scale, const CoreRadiusWeights *angular, const CoreRadiusWeights *axial,
-                         const CoreRadiusWeights *pressure, unsigned int order, SimRational s,
+                         const CoreRadiusWeights *pressure, unsigned int order, const SimRational &s,
                          CoreRadiusOrders *orders);
 
 // the exact orders to `order` at their magnitudes, carried by magnitudes to `last`: every order a bound of the exact

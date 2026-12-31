@@ -67,7 +67,7 @@ extern "C" unsigned long long program_pool_bytes(int count, char **words)
 //     SIM_EXACT_LIMBS=256 bash examples/navier_stokes/run.sh core_radius examples/navier_stokes/cfg/core_radius.cfg
 
 // l [(c + 2 j) rho0 Delta + E (j + 1)], the bound of (Z_b f)_j with |2 b| = c
-static SimRational core_radius_turned(const CoreRadiusScale *scale, SimRational c, SimRational j)
+static SimRational core_radius_turned(const CoreRadiusScale *scale, const SimRational &c, const SimRational &j)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
     const SimRational two = core_radius_number(2LL, 1LL);
@@ -78,9 +78,9 @@ static SimRational core_radius_turned(const CoreRadiusScale *scale, SimRational 
 }
 
 // the witness: a, u, p and w to the order `order`
-static void core_radius_witness(const CoreRadiusScale *scale, SimRational a0, SimRational u0, SimRational p0,
-                                unsigned int order, CoreRadiusSequence *a, CoreRadiusSequence *u, CoreRadiusSequence *p,
-                                CoreRadiusSequence *w)
+static void core_radius_witness(const CoreRadiusScale *scale, const SimRational &a0, const SimRational &u0,
+                                const SimRational &p0, unsigned int order, CoreRadiusSequence *a, CoreRadiusSequence *u,
+                                CoreRadiusSequence *p, CoreRadiusSequence *w)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
     const SimRational two = core_radius_number(2LL, 1LL);
@@ -174,7 +174,7 @@ static void core_radius_weights_witness(const CoreRadiusScale *scale, const Core
 }
 
 // B_x = max over k <= order of x_k r^k (k + 1)
-static SimRational core_radius_max_scaled(const CoreRadiusSequence &sequence, SimRational r, unsigned int order)
+static SimRational core_radius_max_scaled(const CoreRadiusSequence &sequence, const SimRational &r, unsigned int order)
 {
     SimRational max = core_radius_number(0LL, 1LL);
     SimRational power = core_radius_number(1LL, 1LL);
@@ -205,7 +205,7 @@ static SimRational core_radius_harmonic(unsigned int n)
 // grows.
 static int core_radius_proof(const CoreRadiusScale *scale, const CoreRadiusSequence &a, const CoreRadiusSequence &u,
                              const CoreRadiusSequence &p, const CoreRadiusSequence &w, unsigned int order,
-                             SimRational r)
+                             const SimRational &r)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
     const SimRational two = core_radius_number(2LL, 1LL);
@@ -289,8 +289,8 @@ typedef struct
 } CoreRadiusFixed;
 
 // sum over k < split of weight(k) n_k r^k
-static SimRational core_radius_low(const CoreRadiusSequence &n, SimRational r, unsigned int split, SimRational alpha,
-                                   SimRational beta)
+static SimRational core_radius_low(const CoreRadiusSequence &n, const SimRational &r, unsigned int split,
+                                   const SimRational &alpha, const SimRational &beta)
 {
     SimRational sum = core_radius_number(0LL, 1LL);
     SimRational power = core_radius_number(1LL, 1LL);
@@ -305,7 +305,8 @@ static SimRational core_radius_low(const CoreRadiusSequence &n, SimRational r, u
 }
 
 // max over split <= k <= order of n_k r^k
-static SimRational core_radius_high(const CoreRadiusSequence &n, SimRational r, unsigned int split, unsigned int order)
+static SimRational core_radius_high(const CoreRadiusSequence &n, const SimRational &r, unsigned int split,
+                                    unsigned int order)
 {
     SimRational max = core_radius_number(0LL, 1LL);
     SimRational power = core_radius_number(1LL, 1LL);
@@ -343,7 +344,7 @@ typedef struct
 } CoreRadiusProof;
 
 // n_k r^k for k < split into `scaled`, its cell before given back and a cell of the temporary tier taken at split
-static void core_radius_below_split(const CoreRadiusSequence &n, SimRational r, unsigned int split,
+static void core_radius_below_split(const CoreRadiusSequence &n, const SimRational &r, unsigned int split,
                                     CoreRadiusSequence *scaled)
 {
     core_radius_released(scaled);
@@ -368,7 +369,7 @@ static void core_radius_proof_released(CoreRadiusProof *proof)
 static int core_radius_fixed_proof(const CoreRadiusScale *scale, const CoreRadiusFixed *fixed, unsigned int g0,
                                    const CoreRadiusSequence &nf, const CoreRadiusSequence &nu,
                                    const CoreRadiusSequence &np, const CoreRadiusSequence &nw, unsigned int order,
-                                   unsigned int split, SimRational r, CoreRadiusProof *proof)
+                                   unsigned int split, const SimRational &r, CoreRadiusProof *proof)
 {
     const SimRational zero = core_radius_number(0LL, 1LL);
     const SimRational one = core_radius_number(1LL, 1LL);
@@ -512,7 +513,7 @@ static void core_radius_lean_list(VerbaLinea *line, const CoreRadiusSequence &n)
 }
 
 // the line "<before><value><after>" after the bytes of `line`
-static void core_radius_lean_field(VerbaLinea *line, const char *before, SimRational value, const char *after)
+static void core_radius_lean_field(VerbaLinea *line, const char *before, const SimRational &value, const char *after)
 {
     mmgr_line_put(line, before);
     record_rational(line, value);
@@ -563,8 +564,8 @@ static void core_radius_lean(PlatformText *lean, const char *name, const char *t
 }
 
 // the line "    <first> <second> <third> <fourth>" of the record
-static void core_radius_four_recorded(PlatformFile *record, SimRational first, SimRational second, SimRational third,
-                                      SimRational fourth)
+static void core_radius_four_recorded(PlatformFile *record, const SimRational &first, const SimRational &second,
+                                      const SimRational &third, const SimRational &fourth)
 {
     PlatformText line;
     record_line_begun(&line);
@@ -580,7 +581,7 @@ static void core_radius_four_recorded(PlatformFile *record, SimRational first, S
 }
 
 // the line "  proved r <proved>, radius <radius>" of the record
-static void core_radius_proved_recorded(PlatformFile *record, SimRational proved, SimRational radius)
+static void core_radius_proved_recorded(PlatformFile *record, const SimRational &proved, const SimRational &radius)
 {
     PlatformText line;
     record_line_begun(&line);
@@ -592,7 +593,7 @@ static void core_radius_proved_recorded(PlatformFile *record, SimRational proved
 }
 
 // sum m |c_m| rho^m / (length sum |c_m| rho^m), 0 for weights all 0
-static SimRational core_radius_place(const CoreRadiusWeights &weights, SimRational rho, unsigned int length)
+static SimRational core_radius_place(const CoreRadiusWeights &weights, const SimRational &rho, unsigned int length)
 {
     SimRational moment = core_radius_number(0LL, 1LL);
     SimRational power = core_radius_number(1LL, 1LL);
@@ -612,7 +613,7 @@ static SimRational core_radius_place(const CoreRadiusWeights &weights, SimRation
 // record and the numbers it reads at r appended to `lean` as the witness `name`; the numbers and the norms in
 // `rate_proof` and `norms`, the rate in `rate_proof` 0 where no r is proved
 static SimRational core_radius_fixed_rate(const CoreRadiusScale *scale, const CoreRadiusOrders *orders, unsigned int g0,
-                                          unsigned int order, unsigned int split, SimRational step,
+                                          unsigned int order, unsigned int split, const SimRational &step,
                                           unsigned long long steps, PlatformFile *record, const char *name,
                                           const char *title, PlatformText *lean, CoreRadiusProof *rate_proof,
                                           CoreRadiusSequence *norms)
@@ -753,7 +754,7 @@ static SimRational core_radius_fixed_rate(const CoreRadiusScale *scale, const Co
 
 // F_low at X, from the data's weights, the norms to their order and the bound B_f past it
 static SimRational core_radius_angular_least(const CoreRadiusSequence &data, const CoreRadiusSequence &norms,
-                                             SimRational l, const CoreRadiusProof *proof, SimRational x)
+                                             const SimRational &l, const CoreRadiusProof *proof, const SimRational &x)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
     SimRational least = data.value[0];
@@ -778,13 +779,14 @@ static SimRational core_radius_angular_least(const CoreRadiusSequence &data, con
     return sim_rational_difference(least, core_radius_over(tail, sim_rational_difference(one, q)));
 }
 
-static SimRational core_radius_least(SimRational left, SimRational right)
+static SimRational core_radius_least(const SimRational &left, const SimRational &right)
 {
     return (sim_rational_sign(sim_rational_difference(left, right)) <= 0) ? left : right;
 }
 
 // the time left at which the speed at X reaches V, from V^2: 2 nu X F_low^2 / V^2, at max 1
-static SimRational core_radius_wall_speed(SimRational nu, SimRational x, SimRational least, SimRational speed_square)
+static SimRational core_radius_wall_speed(const SimRational &nu, const SimRational &x, const SimRational &least,
+                                          const SimRational &speed_square)
 {
     const SimRational square = core_radius_times(
         core_radius_times(core_radius_times(core_radius_number(2LL, 1LL), nu), x), core_radius_times(least, least));
@@ -792,7 +794,7 @@ static SimRational core_radius_wall_speed(SimRational nu, SimRational x, SimRati
 }
 
 // the n with 10^-(n+1) < tau <= 10^-n, for 0 < tau <= 1
-static unsigned int core_radius_decade(SimRational tau)
+static unsigned int core_radius_decade(const SimRational &tau)
 {
     const SimRational tenth = core_radius_number(1LL, 10LL);
     SimRational power = tenth;
@@ -806,7 +808,7 @@ static unsigned int core_radius_decade(SimRational tau)
 }
 
 // the times the radius at X halves from tau to the Planck time: the largest n with tau >= 4^n t_P
-static unsigned int core_radius_halves(SimRational tau, SimRational planck)
+static unsigned int core_radius_halves(const SimRational &tau, const SimRational &planck)
 {
     const SimRational four = core_radius_number(4LL, 1LL);
     SimRational power = core_radius_times(planck, four);
@@ -846,8 +848,8 @@ enum
 
 // the tail past `last` of sum c_k y^k (value), sum k c_k y^(k-1) (slope) or sum (k + 1) c_k y^k ((Y F)'), with
 // |c_k| <= B r^-k, q = y / r < 1, K = last + 1
-static SimRational core_radius_far_tail(unsigned int type, SimRational max, SimRational rate, SimRational y,
-                                        unsigned int last)
+static SimRational core_radius_far_tail(unsigned int type, const SimRational &max, const SimRational &rate,
+                                        const SimRational &y, unsigned int last)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
     const SimRational q = core_radius_over(y, rate);
@@ -879,8 +881,8 @@ static SimRational core_radius_far_tail(unsigned int type, SimRational max, SimR
 // a bound on [low, high], 0 <= low < high, of the series of `type`: the exact part at `low` moved by at max the width
 // times the bound of its slope, and the rest at max its magnitudes and the tail at `high`; lower at sign -1, upper at
 // +1
-static SimRational core_radius_series_bound(const CoreRadiusSeries *series, unsigned int type, SimRational low,
-                                            SimRational high, int sign)
+static SimRational core_radius_series_bound(const CoreRadiusSeries *series, unsigned int type, const SimRational &low,
+                                            const SimRational &high, int sign)
 {
     const SimRational zero = core_radius_number(0LL, 1LL);
     const SimRational one = core_radius_number(1LL, 1LL);
@@ -947,7 +949,7 @@ static SimRational core_radius_series_bound(const CoreRadiusSeries *series, unsi
 // and past those from the reached proof's tail. 1 where s_eff and (Y F)' are past 0 on [0, reach_y].
 static int core_radius_principal(const CoreRadiusScale *scale, const CoreRadiusOrders *exact,
                                  const CoreRadiusOrders *reached, unsigned int order, unsigned int reach,
-                                 const CoreRadiusProof *proof, SimRational reach_y, unsigned long long pieces,
+                                 const CoreRadiusProof *proof, const SimRational &reach_y, unsigned long long pieces,
                                  SimRational *vertex, SimRational *s_least, SimRational *grown_least)
 {
     const SimRational one = core_radius_number(1LL, 1LL);
@@ -1026,7 +1028,8 @@ typedef struct
 } CoreRadiusWall;
 
 // the wall "<before><share><after>" of the time left `tau`, the share left out where `share` is EMBED_NULL
-static CoreRadiusWall core_radius_wall(const char *before, const SimRational *share, const char *after, SimRational tau)
+static CoreRadiusWall core_radius_wall(const char *before, const SimRational *share, const char *after,
+                                       const SimRational &tau)
 {
     CoreRadiusWall wall;
     VerbaLinea name = {wall.name, EMBED_SIZEOF(wall.name), 0ULL};
@@ -1052,10 +1055,11 @@ static int core_radius_wall_order(const void *left, const void *right)
 // the walls of one medium in `walls`, and their count. The buffer `walls` has room for the mach shares and 4 more. The
 // wall with the max time left comes first, and walls of the same time left keep the order they come in. `room` has
 // the room of `walls`, and the sort writes it
-static unsigned int core_radius_walls(SimRational nu, SimRational x, SimRational least, SimRational sound,
-                                      SimRational spacing, SimRational relaxation, SimRational mass,
-                                      SimRational ionization, SimRational light, const CoreRadiusSequence &mach,
-                                      CoreRadiusWall *walls, CoreRadiusWall *room)
+static unsigned int core_radius_walls(const SimRational &nu, const SimRational &x, const SimRational &least,
+                                      const SimRational &sound, const SimRational &spacing,
+                                      const SimRational &relaxation, const SimRational &mass,
+                                      const SimRational &ionization, const SimRational &light,
+                                      const CoreRadiusSequence &mach, CoreRadiusWall *walls, CoreRadiusWall *room)
 {
     unsigned int count = 0u;
     for (unsigned int index = 0u; index < mach.count; index += 1u)
@@ -1096,7 +1100,7 @@ static unsigned int core_radius_walls(SimRational nu, SimRational x, SimRational
 // with the witness and r written to the record under `name`
 static SimRational core_radius_rate(const CoreRadiusScale *scale, const CoreRadiusSequence &a,
                                     const CoreRadiusSequence &u, const CoreRadiusSequence &p,
-                                    const CoreRadiusSequence &w, unsigned int order, SimRational step,
+                                    const CoreRadiusSequence &w, unsigned int order, const SimRational &step,
                                     unsigned long long steps, PlatformFile *record, const char *name)
 {
     // every B_x grows with r and 1 / r falls: where the proof is valid at r it is valid below r, and j is bisected
@@ -1155,7 +1159,7 @@ static void core_radius_witness_name(char *name, const char *ellipse, const char
 
 // the title "On E_rho0, rho0 = <rho0>[ in xi = eta / <cut>], <kind><order>." into `title`. The buffer `title` has
 // room for CORE_RADIUS_TITLE. The title names the cut where the ellipse is not whole
-static void core_radius_title(char *title, SimRational rho0, int whole, SimRational cut, const char *kind,
+static void core_radius_title(char *title, const SimRational &rho0, int whole, const SimRational &cut, const char *kind,
                               unsigned long long order)
 {
     VerbaLinea line = {title, CORE_RADIUS_TITLE, 0ULL};

@@ -383,9 +383,9 @@ static inline EngineSignum sim_content(const unsigned short *lanes, unsigned lon
     for (unsigned int word = 0u; word < (ENGINE_SIGNUM_BYTES / 8u); word += 1u)
     {
         unsigned long long running = sim_mix(key + word);
-        for (unsigned long long lane = word; lane < count; lane += (ENGINE_SIGNUM_BYTES / 8u))
+        for (unsigned long long lane_index = word; lane_index < count; lane_index += (ENGINE_SIGNUM_BYTES / 8u))
         {
-            running = sim_mix(running ^ lanes[lane]);
+            running = sim_mix(running ^ lanes[lane_index]);
         }
         for (unsigned int byte = 0u; byte < 8u; byte += 1u)
         {

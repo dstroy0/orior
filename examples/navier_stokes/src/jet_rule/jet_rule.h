@@ -78,7 +78,7 @@ typedef enum
 void jet_rule_released(JetRule *rule);
 
 void jet_rule_number(long long numerator, long long denominator, JetRule *out);
-void jet_rule_rational(SimRational value, JetRule *out);
+void jet_rule_rational(const SimRational &value, JetRule *out);
 void jet_rule_eta(JetRule *out);
 void jet_rule_h(JetRule *out);
 void jet_rule_over_l(JetRule *out);
@@ -105,7 +105,7 @@ void jet_rule_relate(unsigned int function, unsigned int order, const JetRule *v
 void jet_rule_sum(const JetRule *left, const JetRule *right, JetRule *out);
 void jet_rule_difference(const JetRule *left, const JetRule *right, JetRule *out);
 void jet_rule_product(const JetRule *left, const JetRule *right, JetRule *out);
-void jet_rule_scaled(const JetRule *rule, SimRational factor, JetRule *out);
+void jet_rule_scaled(const JetRule *rule, const SimRational &factor, JetRule *out);
 
 // d/dX and d/deta
 void jet_rule_x(const JetRule *rule, JetRule *out);

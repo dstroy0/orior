@@ -91,6 +91,7 @@
 //     next window. Bailey checks a result at position d with a run at d - 1 or d + 1 ("The BBP Algorithm for Pi",
 //     2006). Where the segment starts at a published position of Bailey, its head is his.
 
+#include "platform/platform.h"
 #include "embed_atomic.h"
 #include "sim.h"
 
@@ -209,7 +210,7 @@ int pi_tower_compare(const PiWide &left, const PiWide &right);
 
 unsigned long long pi_tower_word(const PiWide &value);
 
-void pi_tower_refused(const char *why);
+PLATFORM_NORETURN void pi_tower_refused(const char *why);
 
 void pi_tower_given(void *cell);
 

@@ -105,7 +105,7 @@ void series_rule_polynomial_released(SeriesRulePolynomial *polynomial);
 void series_rule_released(SeriesRule *rule);
 
 // the polynomial c, the variable alone, and their sum, difference and product
-void series_rule_constant(SimRational value, SeriesRulePolynomial *out);
+void series_rule_constant(const SimRational &value, SeriesRulePolynomial *out);
 void series_rule_variable(SeriesRuleVariable variable, SeriesRulePolynomial *out);
 void series_rule_polynomial_sum(const SeriesRulePolynomial *left, const SeriesRulePolynomial *right,
                                 SeriesRulePolynomial *out);

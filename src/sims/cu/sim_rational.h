@@ -115,7 +115,7 @@ static inline SimRational sim_rational(long long numerator, long long denominato
     return value;
 }
 
-static inline SimRational sim_rational_sum(SimRational left, SimRational right)
+static inline SimRational sim_rational_sum(const SimRational &left, const SimRational &right)
 {
     SimRational value;
     OriorExactInteger left_scaled;
@@ -134,12 +134,12 @@ static inline SimRational sim_rational_negative(SimRational value)
     return value;
 }
 
-static inline SimRational sim_rational_difference(SimRational left, SimRational right)
+static inline SimRational sim_rational_difference(const SimRational &left, const SimRational &right)
 {
     return sim_rational_sum(left, sim_rational_negative(right));
 }
 
-static inline SimRational sim_rational_product(SimRational left, SimRational right)
+static inline SimRational sim_rational_product(const SimRational &left, const SimRational &right)
 {
     SimRational value;
     sim_rational_status_check(sim_exact_product(&left.numerator, &right.numerator, &value.numerator) &&
@@ -148,7 +148,7 @@ static inline SimRational sim_rational_product(SimRational left, SimRational rig
     return value;
 }
 
-static inline SimRational sim_rational_reciprocal(SimRational value)
+static inline SimRational sim_rational_reciprocal(const SimRational &value)
 {
     if (value.numerator.sign == 0)
     {
@@ -167,7 +167,7 @@ static inline SimRational sim_rational_reciprocal(SimRational value)
 }
 
 // the denominator is positive. The numerator carries the sign
-static inline int sim_rational_sign(SimRational value)
+static inline int sim_rational_sign(const SimRational &value)
 {
     return (value.numerator.sign > 0) ? 1 : ((value.numerator.sign < 0) ? -1 : 0);
 }
@@ -181,7 +181,7 @@ static inline SimRational sim_rational_absolute(SimRational value)
     return value;
 }
 
-static inline int sim_rational_equal(SimRational left, SimRational right)
+static inline int sim_rational_equal(const SimRational &left, const SimRational &right)
 {
     OriorExactInteger left_cross;
     OriorExactInteger right_cross;
@@ -192,7 +192,7 @@ static inline int sim_rational_equal(SimRational left, SimRational right)
 }
 
 // a reduced fraction when it fits a word; wider, the exact value truncated to 12 places
-static inline void sim_rational_print(VerbaLinea *line, SimRational value)
+static inline void sim_rational_print(VerbaLinea *line, const SimRational &value)
 {
     long long numerator = 0LL;
     long long denominator = 1LL;
