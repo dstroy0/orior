@@ -193,6 +193,14 @@ int program_main(int word_count, char **words)
     rig.host = (unsigned short *)platform_cell_taken((embed_word)rig.lanes * EMBED_SIZEOF(unsigned short),
                                                      platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     tower_test_lanes(rig.host, rig.lanes, 0x0123456789ABCDEFULL);
+    int devices = 0;
+    if ((!platform_device_counted(&devices)) || (devices < 1))
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  FAIL a device answers\n");
+        platform_line_out_ended();
+        return 1;
+    }
     if (!platform_device_room_taken((embed_word)rig.lanes * EMBED_SIZEOF(unsigned short),
                                     platform_place_g_program_owner, 1, (void **)&rig.device_lanes))
     {

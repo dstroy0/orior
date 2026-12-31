@@ -19,7 +19,7 @@ source "$TOP/utils/maint/engine/tessera_build.sh"
 # it measures the device, and a host run leaves it out
 platform_device_choice "$@"
 if [ "$PLATFORM_RUN_HOST" = 1 ]; then
-    echo "  tessera_device_test: it measures the device, which a host run leaves out"
+    echo "  not run: this suite measures the device, and this run is on the host"
     exit 0
 fi
 build_stamp tessera_device_test
