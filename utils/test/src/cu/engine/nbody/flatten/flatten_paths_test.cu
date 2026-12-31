@@ -6,6 +6,7 @@
 // the signum of their magnitudes must equal those of the device path
 #include "codecs/obsignatio/obsignatio.h"
 #include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/flatten/flatten.h"
 
@@ -225,6 +226,8 @@ int program_main(int argc, char **argv)
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = flatten.background_orders, .src = BACKGROUND,
                .bytes = EMBED_SIZEOF(flatten.background_orders));
     flatten.error = &error;
+    int devices = 0;
+    failed += flatten_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
     failed += flatten_test_check(flatten_set(&flatten) != 0, "the flatten packs the bodies of each frame");
 
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);

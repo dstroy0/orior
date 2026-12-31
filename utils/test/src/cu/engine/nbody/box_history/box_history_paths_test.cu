@@ -6,6 +6,7 @@
 // disagreement, and the signum of the counts must equal the signum of the device path
 #include "codecs/obsignatio/obsignatio.h"
 #include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/box_history/box_history.h"
 
@@ -176,7 +177,9 @@ int program_main(int argc, char **argv)
     unsigned long long microseconds = 0ULL;
     const BoxHistoryRequest request = {&history,    BOX_TEST_BODIES, one->extents,
                                        one->counts, &disagreements,  &microseconds};
-    unsigned int failed = box_test_check(box_history_gather(&request) == 0L, "the box history gathers each box");
+    int devices = 0;
+    unsigned int failed = box_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
+    failed += box_test_check(box_history_gather(&request) == 0L, "the box history gathers each box");
     failed += box_test_check(disagreements == 0ULL, "the device finds no disagreement with its own walk");
     failed += box_test_check(EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->counts, .other = one->walked,
                                         .bytes = EMBED_SIZEOF(one->counts)) == 0,

@@ -7,6 +7,7 @@
 // of the device must equal those of the host, and their signum must equal the signum of the device path
 #include "codecs/obsignatio/obsignatio.h"
 #include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/analysis/shift_agreement/shift_agreement.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 
@@ -207,7 +208,8 @@ int program_main(int argc, char **argv)
         return 1;
     }
     unsigned long long signed_count = 0ULL;
-    unsigned int failed = 0u;
+    int devices = 0;
+    unsigned int failed = agreement_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
     for (unsigned int at = 0u; at < AGREEMENT_TEST_CASES; at++)
     {
         if (at == 1u)

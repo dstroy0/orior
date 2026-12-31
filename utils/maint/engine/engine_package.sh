@@ -81,7 +81,10 @@ ARCHES="$(for file in "$PACKAGE"/*.sm_*.cubin; do file="${file##*.sm_}"; echo "s
         '' '## GPUs' '' "The package has the architectures $ARCHES. A GPU of another architecture does not run the engine."
     if [ -f "$PACKAGE/liborior_engine.so" ]; then
         printf '%s\n' '' '## Limit on Linux' '' \
-            'This library does not reach a GPU on Linux. Its platform does not open the driver of CUDA there.'
+            'This library does not reach a GPU on Linux. Its platform does not open the driver of CUDA there.' \
+            '' '## Threads on Linux' '' \
+            'The threads that the library starts hold back every signal. Your program gets its signals on its own threads.' \
+            'Do not run your code on a thread of the library where that code has thread storage.'
     fi
 } > "$PACKAGE/README.md"
 

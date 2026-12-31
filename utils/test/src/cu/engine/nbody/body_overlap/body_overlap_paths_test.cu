@@ -8,6 +8,7 @@
 #include "codecs/obsignatio/obsignatio.h"
 #include "compute/tessera/tessera_job.h"
 #include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/body_overlap/body_overlap.h"
 
@@ -311,7 +312,8 @@ int program_main(int argc, char **argv)
         return 1;
     }
     unsigned long long signed_count = 0ULL;
-    unsigned int failed = 0u;
+    int devices = 0;
+    unsigned int failed = overlap_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
     static const int DRIFT_SMALL[3] = {1, -2, 2};
     static const int DRIFT_LARGE[3] = {-1, 3, -2};
     for (unsigned int at = 0u; at < OVERLAP_TEST_CASES; at++)

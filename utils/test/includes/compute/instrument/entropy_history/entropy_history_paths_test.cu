@@ -6,6 +6,7 @@
 #include "codecs/obsignatio/obsignatio.h"
 #include "../../../../../../includes/compute/instrument/entropy_history/entropy_history.h"
 #include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../src/cu/engine/engine.h"
 #include "entropy_history_case.h"
 
@@ -86,7 +87,9 @@ int program_main(int argc, char **argv)
     request.place = (unsigned int)platform_place_g_program_owner;
     request.error = &error;
     unsigned long long broken = 1ULL;
-    unsigned int failed =
+    int devices = 0;
+    unsigned int failed = entropy_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
+    failed +=
         entropy_test_check(entropy_history_project(&request, &broken) == 0L, "the entropy history projects the volume");
     failed += entropy_test_check((broken == 0ULL) && (history.windows == ENTROPY_TEST_WINDOWS),
                                  "the parity of each voxel holds over its windows");

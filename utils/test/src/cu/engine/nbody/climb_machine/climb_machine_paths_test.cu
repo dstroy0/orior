@@ -450,7 +450,8 @@ int program_main(int argc, char **argv)
     }
     // the frames that each round climbs. The second round keeps the last frame of the first
     static const unsigned int ROUNDS[CLIMB_TEST_ROUNDS][3] = {{0u, 1u, 2u}, {2u, 3u, 4u}};
-    unsigned int failed = 0u;
+    int devices = 0;
+    unsigned int failed = climb_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
     for (unsigned int mode = 0u; mode < CLIMB_TEST_MODES; mode++)
     {
         ClimbTestAnswer answers[CLIMB_TEST_PATHS];

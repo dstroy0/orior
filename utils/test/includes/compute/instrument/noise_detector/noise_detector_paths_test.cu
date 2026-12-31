@@ -9,6 +9,7 @@
 #include "codecs/obsignatio/obsignatio.h"
 #include "../../../../../../includes/compute/instrument/noise_detector/noise_detector.h"
 #include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../src/cu/engine/engine.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -229,7 +230,8 @@ int program_main(int argc, char **argv)
     noise_test_volume(70u, 14u, &volumes[NOISE_TEST_VALUES]);
     noise_test_paths(volumes, &volumes[NOISE_TEST_VALUES], readings, answers);
     noise_test_paths(&volumes[NOISE_TEST_VALUES], volumes, readings, answers);
-    unsigned int failed = 0u;
+    int devices = 0;
+    unsigned int failed = noise_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
     for (unsigned int path = 0u; path < NOISE_TEST_PATHS; path++)
     {
         const unsigned long long word = noise_test_signum(&answers[path]);

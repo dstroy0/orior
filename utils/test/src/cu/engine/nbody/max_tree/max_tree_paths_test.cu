@@ -53,9 +53,12 @@ static unsigned int paths_test_drawn(void)
     return s_seed;
 }
 
-// one check, printed as it passes or fails
+// the count of the checks, and one check, printed as it passes or fails
+static unsigned int s_checks = 0u;
+
 static unsigned int paths_test_check(int held, const char *what)
 {
+    s_checks += 1u;
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, (held != 0) ? "  ok   " : "  FAIL ");
     mmgr_line_put(output_line, what);
@@ -357,6 +360,8 @@ int program_main(int argc, char **argv)
     unsigned long long words[PATHS_TEST_PATHS] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
 
     unsigned int failed = paths_test_check(max_tree_retain_frames() == 1, "the max tree retains its frames");
+    int devices = 0;
+    failed += paths_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
     // the cells of the tree, taken once for the lattice and a body at most at each voxel, before the frames run
     EngineError reserve_error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &reserve_error, .bytes = EMBED_SIZEOF(reserve_error), .val = 0);
@@ -424,7 +429,9 @@ int program_main(int argc, char **argv)
     platform_cell_released(first, place);
     max_tree_resident_release();
     VerbaLinea *const output_line = platform_line_out();
-    mmgr_line_put(output_line, "  max tree paths test: 11 checks, ");
+    mmgr_line_put(output_line, "  max tree paths test: ");
+    mmgr_line_decimal(output_line, s_checks, 1u);
+    mmgr_line_put(output_line, " checks, ");
     mmgr_line_decimal(output_line, failed, 1u);
     mmgr_line_put(output_line, " failed\n");
     platform_line_out_ended();

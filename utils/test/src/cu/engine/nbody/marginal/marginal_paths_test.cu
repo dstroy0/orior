@@ -5,6 +5,7 @@
 // sums of the device must equal the sums of the host, and their signum must equal the signum of the device path
 #include "codecs/obsignatio/obsignatio.h"
 #include "platform/platform.h"
+#include "platform/platform_device.h"
 #include "../../../../../../../src/cu/engine/engine.h"
 #include "../../../../../../../src/cu/engine/nbody/marginal/marginal.h"
 
@@ -146,8 +147,10 @@ int program_main(int argc, char **argv)
     const embed_word question_bytes =
         (embed_word)MARGINAL_TEST_QUESTIONS * MARGINAL_SUMS * MARGINAL_LIMBS * EMBED_SIZEOF(unsigned int);
     const embed_word option_bytes = (embed_word)one->option_count * MARGINAL_LIMBS * EMBED_SIZEOF(unsigned int);
-    unsigned int failed = marginal_test_check((device == (long)MARGINAL_TEST_QUESTIONS) && (host == device),
-                                              "marginal_run and marginal_run_host answer each question");
+    int devices = 0;
+    unsigned int failed = marginal_test_check(platform_device_counted(&devices) && (devices >= 1), "a device answers");
+    failed += marginal_test_check((device == (long)MARGINAL_TEST_QUESTIONS) && (host == device),
+                                  "marginal_run and marginal_run_host answer each question");
     failed += marginal_test_check((EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->question_sums[0],
                                               .other = one->question_sums[1], .bytes = question_bytes) == 0) &&
                                       (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->option_sums[0],
