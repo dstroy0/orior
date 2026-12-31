@@ -136,7 +136,8 @@ def link_words(root):
     """The thin LTO link flags matching deps/export/includes/program/build_parts/lto_words.sh. The library is bitcode, and a suite links it through lld."""
     cache = os.path.join(root, "build", "lto_cache").replace("\\", "/")
     os.makedirs(cache, exist_ok=True)
-    words = ["-flto=thin"]
+    # the check of the calls of MMgr is off under LTO, as lto_words.sh of export has it
+    words = ["-flto=thin", "-DMMGR_CALL_CHECKS=0"]
     if sys.platform == "win32":
         return words + ["-fuse-ld=lld", "-Wl,/lldltocache:" + cache, "-Wl,/lldltocachepolicy:cache_size_bytes=8g"]
     if sys.platform == "darwin":
