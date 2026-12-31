@@ -18,7 +18,10 @@ case "$(uname -s)" in
             exit 1
         fi
         HOST_FLAGS=(-ccbin "$MSVC_BIN" -Xcompiler /Zc:preprocessor -Xcompiler -Z7)
-        LINK_FLAGS=(-Xlinker -DEBUG -Xlinker -OPT:REF -Xlinker -OPT:ICF)
+        # a process that loads the library opens the pool of the host through it (platform_device.h). The platform does not
+        # mark these two calls for export
+        LINK_FLAGS=(-Xlinker -DEBUG -Xlinker -OPT:REF -Xlinker -OPT:ICF -Xlinker -EXPORT:platform_open
+                    -Xlinker -EXPORT:platform_close)
         ;;
     *)
         LIBRARY="$OUT/liborior_engine.so"
