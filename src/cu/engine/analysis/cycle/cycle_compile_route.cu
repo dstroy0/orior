@@ -827,9 +827,9 @@ static unsigned long long cycle_codegen_bytes(const char *file, const TargetInfo
         const unsigned long long printer_run =
             (s_cycle_codegen_depth < CYCLE_CODEGEN_OWN_LANE) ? cycle_record_run_bytes(printer->out_limbs, lanes) : 0ULL;
         s_cycle_codegen_depth -= 1;
-        const unsigned long long lane = codegen_device_lane_bytes(
+        const unsigned long long record_lane_bytes = codegen_device_lane_bytes(
             layout, &text_rules, &counts, (model != EMBED_NULL) ? 1 : 0, records, lanes, printer_load, printer_run);
-        bytes = (lane > bytes) ? lane : bytes;
+        bytes = (record_lane_bytes > bytes) ? record_lane_bytes : bytes;
     }
     if (built != 0)
     {

@@ -2732,11 +2732,11 @@ static int knee_rung_verdicts(const KneeRung *own, const KneeRung *before, const
     unsigned int *const host = (unsigned int *)platform_cell_taken(
         (lanes * out_limbs + 1u) * EMBED_SIZEOF(unsigned int), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && (index != EMBED_NULL) && (device != EMBED_NULL) && (host != EMBED_NULL);
-    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        index[(lane * KNEE_LADDER_MEMBERS) + KNEE_LADDER_OWN] = (unsigned int)lane;
-        index[(lane * KNEE_LADDER_MEMBERS) + KNEE_LADDER_BEFORE] = before_index[lane];
-        index[(lane * KNEE_LADDER_MEMBERS) + KNEE_LADDER_AFTER] = after_index[lane];
+        index[(lane_index * KNEE_LADDER_MEMBERS) + KNEE_LADDER_OWN] = (unsigned int)lane_index;
+        index[(lane_index * KNEE_LADDER_MEMBERS) + KNEE_LADDER_BEFORE] = before_index[lane_index];
+        index[(lane_index * KNEE_LADDER_MEMBERS) + KNEE_LADDER_AFTER] = after_index[lane_index];
     }
     unsigned long long device_us = 0ULL;
     unsigned long long host_us = 0ULL;
@@ -2795,17 +2795,18 @@ static int knee_rung_verdicts(const KneeRung *own, const KneeRung *before, const
         engine_note_written(&engine_note);
     }
     ok = ok && same;
-    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
         for (unsigned int output = 0u; output < KNEE_LADDER_OUTPUTS; output += 1u)
         {
             const unsigned int verdict =
-                (knee_field_low(&device[lane * out_limbs], output_offset[output], output_bits[output]) != 0ULL) ? 1u
-                                                                                                                : 0u;
+                (knee_field_low(&device[lane_index * out_limbs], output_offset[output], output_bits[output]) != 0ULL)
+                    ? 1u
+                    : 0u;
             counted[output] += verdict;
             if (truthy[output] != EMBED_NULL)
             {
-                truthy[output][lane] = (unsigned char)verdict;
+                truthy[output][lane_index] = (unsigned char)verdict;
             }
         }
     }

@@ -1103,17 +1103,17 @@ static int rank_sift_adduct_fits(const CasmiAdduct *adduct)
 }
 
 // the set of a mask in the sets, which are in mask order; RANK_SIFT_SETS_MAX where no set has it
-static unsigned int rank_sift_set_of(unsigned int set_count, unsigned int mask)
+static unsigned int rank_sift_set_of(unsigned int set_count, unsigned int mask_bits)
 {
     unsigned int low = 0u;
     unsigned int high = set_count;
     while (low < high)
     {
         const unsigned int middle = low + ((high - low) / 2u);
-        low = (s_rank_sift_sets[middle].mask < mask) ? (middle + 1u) : low;
-        high = (s_rank_sift_sets[middle].mask < mask) ? high : middle;
+        low = (s_rank_sift_sets[middle].mask < mask_bits) ? (middle + 1u) : low;
+        high = (s_rank_sift_sets[middle].mask < mask_bits) ? high : middle;
     }
-    return ((low < set_count) && (s_rank_sift_sets[low].mask == mask)) ? low : RANK_SIFT_SETS_MAX;
+    return ((low < set_count) && (s_rank_sift_sets[low].mask == mask_bits)) ? low : RANK_SIFT_SETS_MAX;
 }
 
 // Each query peak's intensity on the device, I = m 2^s, the intensity on its row's least power of two. The answer is
@@ -1656,7 +1656,7 @@ PLATFORM_DEVICE_KERNEL(rank_sift_lanes_kernel, const RankSiftStreamed *streamed,
         const RankSiftStreamed one = streamed[each];
         for (unsigned int at = threadIdx.x; at <= one.peaks; at += blockDim.x)
         {
-            const unsigned long long lane = (unsigned long long)one.first + at;
+            const unsigned long long lane_index = (unsigned long long)one.first + at;
             const unsigned long long stored = (at == 0u) ? one.precursor : mz[one.mz_first + (at - 1u)];
             const unsigned long long biased = (stored >> RANK_MANTISSA_BITS) & RANK_EXPONENT_MASK;
             const unsigned long long fraction = stored & ((1ULL << RANK_MANTISSA_BITS) - 1ULL);
@@ -1664,14 +1664,14 @@ PLATFORM_DEVICE_KERNEL(rank_sift_lanes_kernel, const RankSiftStreamed *streamed,
             // the exponent is below 2^11, and a mantissa below 2^53 fills its low word and 21 bits of the next
             const unsigned int exponent =
                 (mantissa == 0ULL) ? RANK_UNIT_EXPONENT : (unsigned int)((biased != 0ULL) ? biased : 1ULL);
-            unsigned int *const record = &targets[lane * RANK_SIFT_TARGET_LIMBS];
+            unsigned int *const record = &targets[lane_index * RANK_SIFT_TARGET_LIMBS];
             record[0] = (unsigned int)(mantissa & 0xFFFFFFFFULL);
             record[1] = (unsigned int)(mantissa >> 32u);
             record[2] = exponent;
             // the lane is below the piece's lanes, which fit unsigned int
-            index[3ULL * lane] = (unsigned int)lane;
-            index[(3ULL * lane) + 1ULL] = piece_record + one.mode;
-            index[(3ULL * lane) + 2ULL] = one.mode;
+            index[3ULL * lane_index] = (unsigned int)lane_index;
+            index[(3ULL * lane_index) + 1ULL] = piece_record + one.mode;
+            index[(3ULL * lane_index) + 2ULL] = one.mode;
         }
     }
 }
@@ -2659,8 +2659,8 @@ static void rank_sift_line_double(SimResults *results, const char *before, unsig
     }
     const unsigned int shift = RANK_UNIT_EXPONENT - exponent;
     // the shift is at most 60. Thus the fraction is below 2^60 and ten times it below 2^64
-    const unsigned long long mask = (shift >= 64u) ? ~0ULL : ((1ULL << shift) - 1ULL);
-    unsigned long long fraction = mantissa & mask;
+    const unsigned long long mask_bits = (shift >= 64u) ? ~0ULL : ((1ULL << shift) - 1ULL);
+    unsigned long long fraction = mantissa & mask_bits;
     rank_line_decimal(results, before, mantissa >> shift);
     if (fraction != 0ULL)
     {
@@ -2670,7 +2670,7 @@ static void rank_sift_line_double(SimResults *results, const char *before, unsig
     {
         fraction *= 10ULL;
         rank_line_decimal(results, "", fraction >> shift);
-        fraction &= mask;
+        fraction &= mask_bits;
     }
 }
 
@@ -5031,9 +5031,9 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
         const unsigned long long intensity_first = set->intensity.row_start[spectrum];
         for (unsigned long long peak = peak_first[each]; peak < peak_first[each + 1ULL]; peak += 1ULL)
         {
-            const unsigned long long lane = query_count + peak;
+            const unsigned long long lane_index = query_count + peak;
             const unsigned long long stored = rank_value(&set->mz, mz_first + (peak - peak_first[each]));
-            rank_sift_target_put(stored, &targets[lane * RANK_SIFT_TARGET_LIMBS]);
+            rank_sift_target_put(stored, &targets[lane_index * RANK_SIFT_TARGET_LIMBS]);
             unsigned long long mantissa = 0ULL;
             unsigned int exponent = 0u;
             rank_double(rank_value(&set->intensity, intensity_first + (peak - peak_first[each])), &mantissa, &exponent);
@@ -5042,9 +5042,9 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
             rank_double(stored, &mz_mantissa, &mz_exponent);
             peak_lit[peak] = (unsigned char)((mantissa != 0ULL) && (mz_mantissa != 0ULL));
             // the lane, the piece record of the query's mode and the mode, each below 2^32
-            bound_index[3ULL * lane] = (unsigned int)lane;
-            bound_index[(3ULL * lane) + 1ULL] = piece_record + query_mode;
-            bound_index[(3ULL * lane) + 2ULL] = query_mode;
+            bound_index[3ULL * lane_index] = (unsigned int)lane_index;
+            bound_index[(3ULL * lane_index) + 1ULL] = piece_record + query_mode;
+            bound_index[(3ULL * lane_index) + 2ULL] = query_mode;
         }
     }
     unsigned long long bound_microseconds = 0ULL;
@@ -5054,19 +5054,21 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
                         &bound_microseconds);
     const RankField least_field = rank_output(&bound, 0u);
     const RankField most_field = rank_output(&bound, 1u);
-    for (unsigned long long lane = 0ULL; ok && (lane < bound_lanes); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; ok && (lane_index < bound_lanes); lane_index += 1ULL)
     {
         OriorExactInteger least;
         OriorExactInteger most;
-        rank_field_read(&bound_out[lane * bound_limbs], least_field, &least);
-        rank_field_read(&bound_out[lane * bound_limbs], most_field, &most);
+        rank_field_read(&bound_out[lane_index * bound_limbs], least_field, &least);
+        rank_field_read(&bound_out[lane_index * bound_limbs], most_field, &most);
         const unsigned long long precursor_first = query_count + peak_total;
-        unsigned int *const low = (lane < query_count)       ? &query_low[lane * limbs]
-                                  : (lane < precursor_first) ? &peak_low[(lane - query_count) * limbs]
-                                                             : &precursor_low[(lane - precursor_first) * limbs];
-        unsigned int *const high = (lane < query_count)       ? &query_high[lane * limbs]
-                                   : (lane < precursor_first) ? &peak_high[(lane - query_count) * limbs]
-                                                              : &precursor_high[(lane - precursor_first) * limbs];
+        unsigned int *const low = (lane_index < query_count) ? &query_low[lane_index * limbs]
+                                  : (lane_index < precursor_first)
+                                      ? &peak_low[(lane_index - query_count) * limbs]
+                                      : &precursor_low[(lane_index - precursor_first) * limbs];
+        unsigned int *const high = (lane_index < query_count) ? &query_high[lane_index * limbs]
+                                   : (lane_index < precursor_first)
+                                       ? &peak_high[(lane_index - query_count) * limbs]
+                                       : &precursor_high[(lane_index - precursor_first) * limbs];
         rank_mass_exact(&least, low, limbs);
         rank_mass_exact(&most, high, limbs);
         rank_mass_of(1LL, mass_room, limbs);

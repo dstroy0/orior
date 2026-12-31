@@ -77,9 +77,9 @@ static RunPart s_parts[RUN_PARTS];
 
 static unsigned int s_part_count = 0u;
 
-// What the noise of this set of data reads by (compression_table.md). Its transfer curves give a gain of at max 1.162 and
-// a read variance near 2.5. A still voxel then stays under 0.6 of the bound of a quiet one at every level. The curves
-// fit from the mean 40 to below 200
+// What the noise of this set of data reads by (compression_table.md). Its transfer curves give a gain of at max 1.162
+// and a read variance near 2.5. A still voxel then stays under 0.6 of the bound of a quiet one at every level. The
+// curves fit from the mean 40 to below 200
 static const NoiseSettings TRACK_NOISE_SETTINGS = {4ULL, 32ULL, 4ULL, 40u, 200u};
 
 // The loader of the noise detector: the crystal of a sample from the set, its root taken and set aside. The crystal
@@ -551,10 +551,10 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = EMBED_SIZEOF(error), .val = 0);
     int ok = (run_pair_encode(fields, &record, &error) != ENGINE_ERROR) && (index != EMBED_NULL) &&
              (weight != EMBED_NULL) && (flattened->bodies <= 0xFFFFFFFFULL);
-    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        index[2u * lane] = (unsigned int)lane;
-        index[(2u * lane) + 1u] = (unsigned int)lane;
+        index[2u * lane_index] = (unsigned int)lane_index;
+        index[(2u * lane_index) + 1u] = (unsigned int)lane_index;
     }
     unsigned long long sweep = 0ULL;
     const EngineRecordSweep itself = {
@@ -562,13 +562,13 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
         &error};
     ok = ok && (engine_record_sweep(&itself) == (long)flattened->bodies);
     unsigned long long short_of_ceiling = 0ULL;
-    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        short_of_ceiling += ((unsigned long long)weight[lane] != PRINT_PAIR_CEILING) ? 1ULL : 0ULL;
+        short_of_ceiling += ((unsigned long long)weight[lane_index] != PRINT_PAIR_CEILING) ? 1ULL : 0ULL;
     }
-    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        index[(2u * lane) + 1u] = (unsigned int)(lanes - 1u - lane);
+        index[(2u * lane_index) + 1u] = (unsigned int)(lanes - 1u - lane_index);
     }
     unsigned int *const host =
         ok ? (unsigned int *)platform_cell_taken((lanes + 1u) * EMBED_SIZEOF(unsigned int),
@@ -599,10 +599,11 @@ static int run_pair_proof(const FlattenResident *flattened, const unsigned int *
          (engine_record_host(&encode_request, &across_host) == (long)flattened->bodies);
     unsigned long long differ = 0ULL;
     unsigned long long lightest = PRINT_PAIR_CEILING;
-    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        differ += (weight[lane] != host[lane]) ? 1ULL : 0ULL;
-        lightest = ((unsigned long long)weight[lane] < lightest) ? (unsigned long long)weight[lane] : lightest;
+        differ += (weight[lane_index] != host[lane_index]) ? 1ULL : 0ULL;
+        lightest =
+            ((unsigned long long)weight[lane_index] < lightest) ? (unsigned long long)weight[lane_index] : lightest;
     }
     if (ok)
     {
@@ -708,10 +709,10 @@ static int run_steer_proof(const FlattenResident *flattened, const unsigned int 
          (engine_record_host(&encode_request, &host_run) == (long)flattened->bodies);
     unsigned long long truthy = 0ULL;
     unsigned long long differ = 0ULL;
-    for (embed_word lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (embed_word lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        truthy += (verdict[lane] != 0u) ? 1ULL : 0ULL;
-        differ += (verdict[lane] != host[lane]) ? 1ULL : 0ULL;
+        truthy += (verdict[lane_index] != 0u) ? 1ULL : 0ULL;
+        differ += (verdict[lane_index] != host[lane_index]) ? 1ULL : 0ULL;
     }
     if (ok)
     {
@@ -798,15 +799,15 @@ static int run_vocabulary_proof(const FlattenResident *flattened, const unsigned
     unsigned long long differ = 0ULL;
     for (unsigned long long body = 0ULL; ok && (body < flattened->bodies); body += 1ULL)
     {
-        const unsigned int *const lane = &device[body * out_limbs];
-        const int sign = engine_packed_signed(lane, 0u, 2u);
-        const int above = engine_packed_signed(lane, 2u, 2u);
-        const int below = engine_packed_signed(lane, 4u, 2u);
+        const unsigned int *const lane_index = &device[body * out_limbs];
+        const int sign = engine_packed_signed(lane_index, 0u, 2u);
+        const int above = engine_packed_signed(lane_index, 2u, 2u);
+        const int below = engine_packed_signed(lane_index, 4u, 2u);
         const int band = engine_packed_signed(&prints[body * print_limbs], band_offset, band_bits);
         order[sign + 1] += 1ULL;
         broken += ((above != ((sign < 0) ? 1 : 0)) || (below != -above)) ? 1ULL : 0ULL;
         against_print += ((band != 0) && (((band < 0) ? -1 : 1) != sign)) ? 1ULL : 0ULL;
-        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = lane, .other = &host[body * out_limbs],
+        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = lane_index, .other = &host[body * out_limbs],
                               .bytes = out_limbs * EMBED_SIZEOF(unsigned int)) != 0)
                       ? 1ULL
                       : 0ULL;
@@ -975,9 +976,10 @@ static int run_fingerprint(const RunInputs *inputs)
                                                           EMBED_SIZEOF(unsigned int),
                                                       platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
                 : EMBED_NULL;
-    for (unsigned long long lane = 0ULL; (reversed != EMBED_NULL) && (lane < flattened.bodies); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; (reversed != EMBED_NULL) && (lane_index < flattened.bodies);
+         lane_index += 1ULL)
     {
-        reversed[lane] = (unsigned int)(flattened.bodies - 1ULL - lane);
+        reversed[lane_index] = (unsigned int)(flattened.bodies - 1ULL - lane_index);
     }
     unsigned long long gather_sweep = 0ULL;
     const EngineRecordSweep through = {
@@ -986,10 +988,10 @@ static int run_fingerprint(const RunInputs *inputs)
     const int gather = (reversed != EMBED_NULL) && (gathered != EMBED_NULL) &&
                        (engine_record_sweep(&through) == (long)flattened.bodies);
     unsigned long long misplaced = 0ULL;
-    for (unsigned long long lane = 0ULL; gather && (lane < flattened.bodies); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; gather && (lane_index < flattened.bodies); lane_index += 1ULL)
     {
-        misplaced += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &gathered[lane * out_limbs],
-                                 .other = &records[(flattened.bodies - 1ULL - lane) * out_limbs],
+        misplaced += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &gathered[lane_index * out_limbs],
+                                 .other = &records[(flattened.bodies - 1ULL - lane_index) * out_limbs],
                                  .bytes = out_limbs * EMBED_SIZEOF(unsigned int)) != 0)
                          ? 1ULL
                          : 0ULL;

@@ -61,12 +61,13 @@ __device__ __forceinline__ static void cycle_multiply_add(unsigned int weight, u
         : "r"(weight), "r"(sample));
 }
 
-__device__ static inline void cycle_place_at(const CycleLaunch &launch, unsigned long long lane, CyclePlace &place)
+__device__ static inline void cycle_place_at(const CycleLaunch &launch, unsigned long long lane_index,
+                                             CyclePlace &place)
 {
-    place.lane = lane;
-    place.atom = lane / launch.voxels;
+    place.lane = lane_index;
+    place.atom = lane_index / launch.voxels;
     place.atom_start = place.atom * launch.voxels;
-    place.within = lane - place.atom_start;
+    place.within = lane_index - place.atom_start;
     const unsigned long long line = place.within / launch.extent[2];
     place.digit[2] = place.within - (line * launch.extent[2]);
     place.digit[0] = line / launch.extent[1];

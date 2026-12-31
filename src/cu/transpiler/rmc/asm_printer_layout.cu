@@ -281,10 +281,10 @@ int asm_printer_host(const AsmPrinterRuleset *text_rules, const MachineInstr *it
     for (unsigned long long record = 0ULL; record < record_count; record += 1ULL)
     {
         asm_printer_first(run.records, record, first);
-        for (unsigned long long lane = 0ULL; lane < run.record_lanes[record]; lane += 1ULL)
+        for (unsigned long long lane_index = 0ULL; lane_index < run.record_lanes[record]; lane_index += 1ULL)
         {
             // a record's number is below 2^31
-            run.index[first + lane] = (unsigned int)record;
+            run.index[first + lane_index] = (unsigned int)record;
         }
         first += run.record_lanes[record];
     }
@@ -306,9 +306,9 @@ int asm_printer_host(const AsmPrinterRuleset *text_rules, const MachineInstr *it
     // the one output, the byte, lies at its step's offset in each lane's record
     const unsigned int offset = text_rules->program.layout.step_table[text_rules->program.key.output[0]].out_offset;
     platform_text_reset(text);
-    for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; lane_index < lanes; lane_index += 1ULL)
     {
-        const unsigned int byte = asm_printer_byte(&run.out[lane * out_limbs], out_limbs, offset);
+        const unsigned int byte = asm_printer_byte(&run.out[lane_index * out_limbs], out_limbs, offset);
         if (byte != 0u)
         {
             // the byte is one of the text's, below 256

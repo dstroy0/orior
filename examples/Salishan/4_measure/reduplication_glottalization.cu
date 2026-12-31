@@ -306,14 +306,14 @@ int program_main(int count, char **arguments)
     const StageWhole one = stage_whole(1ULL);
     for (unsigned long long at = 0ULL; ok && (at < language_count); at += 1ULL)
     {
-        unsigned long long lane = at * run;
+        unsigned long long lane_index = at * run;
         for (unsigned long long root = 0ULL; root < languages[at].count; root += 1ULL)
         {
             const unsigned long long root_at = languages[at].first + root;
             const DoubledRoot *const doubled = &input.root[root_at];
-            for (unsigned long long verdict = 0ULL; verdict < doubled->count; verdict += 1ULL, lane += 1ULL)
+            for (unsigned long long verdict = 0ULL; verdict < doubled->count; verdict += 1ULL, lane_index += 1ULL)
             {
-                unsigned int *record = &records[lane * limbs];
+                unsigned int *record = &records[lane_index * limbs];
                 const unsigned int field = (input.verdict[doubled->first + verdict] != 0u) ? 0u : 1u;
                 stage_put(record, tally_stage.program.field_offset[field], 1u, one);
                 if ((verdict == 0ULL) && (first_of_paper[root_at] != 0u))

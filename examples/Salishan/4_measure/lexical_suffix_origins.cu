@@ -578,8 +578,8 @@ int program_main(int count, char **arguments)
         {
             for (unsigned long long at = 0ULL; at < language_count; at += 1ULL)
             {
-                const unsigned long long lane = (which * runs + run) * language_count + at;
-                stage_put(&pass_records[lane * pass_limbs], pass_stage.program.field_offset[0],
+                const unsigned long long lane_index = (which * runs + run) * language_count + at;
+                stage_put(&pass_records[lane_index * pass_limbs], pass_stage.program.field_offset[0],
                           pass_stage.program.field_bits[0], counts(tested[which], run, at));
             }
         }
@@ -670,7 +670,7 @@ int program_main(int count, char **arguments)
         suffix_larger_program(count_bits + 1u, &stage->program);
         StageTable out = {EMBED_NULL, 0ULL, 0u};
         ok = ok && stage_rows(&job, stage, &rows, &out, &error);
-        unsigned long long lane = 0ULL;
+        unsigned long long lane_index = 0ULL;
         for (unsigned int which = 0u; ok && (which < 2u); which += 1u)
         {
             unsigned long long next = 0ULL;
@@ -678,8 +678,8 @@ int program_main(int count, char **arguments)
             {
                 if ((at + 1ULL) < left_count[which])
                 {
-                    left[which][next] = stage_row(&out, lane)[0];
-                    lane += 1ULL;
+                    left[which][next] = stage_row(&out, lane_index)[0];
+                    lane_index += 1ULL;
                 }
                 else
                 {

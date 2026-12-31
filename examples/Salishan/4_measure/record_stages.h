@@ -503,12 +503,12 @@ static int stage_rows(SimResults *job, Stage *stage, const StageTable *rows, Sta
     const unsigned int limbs = (stage->program.record_bits + 31u) / 32u;
     unsigned int *const records = (unsigned int *)stage_cell(rows->rows * limbs, EMBED_SIZEOF(unsigned int));
     ok = ok && (records != EMBED_NULL);
-    for (unsigned long long lane = 0ULL; ok && (lane < rows->rows); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; ok && (lane_index < rows->rows); lane_index += 1ULL)
     {
         for (unsigned int field = 0u; field < stage->program.fields; field += 1u)
         {
-            stage_put(&records[lane * limbs], stage->program.field_offset[field], stage->program.field_bits[field],
-                      stage_row(rows, lane)[field]);
+            stage_put(&records[lane_index * limbs], stage->program.field_offset[field],
+                      stage->program.field_bits[field], stage_row(rows, lane_index)[field]);
         }
     }
     unsigned int *out = EMBED_NULL;
@@ -520,13 +520,13 @@ static int stage_rows(SimResults *job, Stage *stage, const StageTable *rows, Sta
     }
     stage_cell_released(records);
     ok = ok && stage_table_taken(outputs, rows->rows, stage->program.output_count);
-    for (unsigned long long lane = 0ULL; ok && (lane < rows->rows); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; ok && (lane_index < rows->rows); lane_index += 1ULL)
     {
         for (unsigned int at = 0u; at < stage->program.output_count; at += 1u)
         {
             const DeviceRecordStep *step = &stage->layout.step_table[stage->program.outputs[at]];
-            stage_row(outputs, lane)[at] =
-                stage_take(&out[lane * stage->layout.out_limbs], step->out_offset, step->out_bits);
+            stage_row(outputs, lane_index)[at] =
+                stage_take(&out[lane_index * stage->layout.out_limbs], step->out_offset, step->out_bits);
         }
     }
     stage_cell_released(out);
@@ -632,15 +632,15 @@ static inline int stage_order_read(StageOrder *order, const int *signs)
     unsigned long long *const room = (unsigned long long *)stage_cell(count, EMBED_SIZEOF(unsigned long long));
     order->sorted = (unsigned long long *)stage_cell(count, EMBED_SIZEOF(unsigned long long));
     const int taken = (table != EMBED_NULL) && (room != EMBED_NULL) && (order->sorted != EMBED_NULL);
-    unsigned long long lane = order->first_lane;
+    unsigned long long lane_index = order->first_lane;
     for (unsigned long long one = 0ULL; taken && (one < count); one += 1ULL)
     {
         order->sorted[one] = one;
         for (unsigned long long two = one + 1ULL; two < count; two += 1ULL)
         {
-            table[one * count + two] = signs[lane];
-            table[two * count + one] = -signs[lane];
-            lane += 1ULL;
+            table[one * count + two] = signs[lane_index];
+            table[two * count + one] = -signs[lane_index];
+            lane_index += 1ULL;
         }
     }
     if (taken)
@@ -683,23 +683,23 @@ static inline int stage_compare(SimResults *job, Stage *stage, const char *name,
                           &stage->program);
     StageTable rows;
     int ok = stage_table_taken(&rows, count, 6u);
-    for (unsigned long long lane = 0ULL; ok && (lane < count); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; ok && (lane_index < count); lane_index += 1ULL)
     {
-        const int with = margined[lane];
-        StageWhole *const row = stage_row(&rows, lane);
-        row[0] = xs[lane].num;
-        row[1] = xs[lane].den;
-        row[2] = ys[lane].num;
-        row[3] = ys[lane].den;
+        const int with = margined[lane_index];
+        StageWhole *const row = stage_row(&rows, lane_index);
+        row[0] = xs[lane_index].num;
+        row[1] = xs[lane_index].den;
+        row[2] = ys[lane_index].num;
+        row[3] = ys[lane_index].den;
         row[4] = with ? m_num : one;
         row[5] = with ? m_den : one;
     }
     StageTable outputs;
     ok = ok && stage_rows(job, stage, &rows, &outputs, error);
     const DeviceRecordStep *step = ok ? &stage->layout.step_table[stage->program.outputs[0]] : EMBED_NULL;
-    for (unsigned long long lane = 0ULL; ok && (lane < outputs.rows); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; ok && (lane_index < outputs.rows); lane_index += 1ULL)
     {
-        signs[lane] = stage_sign(stage_row(&outputs, lane)[0], step->out_bits);
+        signs[lane_index] = stage_sign(stage_row(&outputs, lane_index)[0], step->out_bits);
     }
     stage_table_released(&outputs);
     stage_table_released(&rows);

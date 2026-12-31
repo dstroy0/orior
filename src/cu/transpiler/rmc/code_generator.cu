@@ -268,9 +268,9 @@ static int code_generator_appended(PlatformArray *to, const PlatformArray *from)
 // The items `decide` decides put after those `items` holds: counted with no items first, then the list grown by that
 // count once and decided into its end. 1, or 0 where the pool cannot meet the room
 template <typename Decide>
-static int code_generator_decided_after(MachineFunction *lane, PlatformArray *items, const Decide &decide)
+static int code_generator_decided_after(MachineFunction *lane_function, PlatformArray *items, const Decide &decide)
 {
-    MachineFunction counting = *lane;
+    MachineFunction counting = *lane_function;
     counting.items = EMBED_NULL;
     counting.capacity = 0ULL;
     counting.count = 0ULL;
@@ -280,12 +280,12 @@ static int code_generator_decided_after(MachineFunction *lane, PlatformArray *it
     {
         return 0;
     }
-    lane->items = (MachineInstr *)platform_array_at(items, held);
-    lane->capacity = counting.count;
-    lane->count = 0ULL;
-    decide(lane);
-    lane->items = EMBED_NULL;
-    lane->capacity = 0ULL;
+    lane_function->items = (MachineInstr *)platform_array_at(items, held);
+    lane_function->capacity = counting.count;
+    lane_function->count = 0ULL;
+    decide(lane_function);
+    lane_function->items = EMBED_NULL;
+    lane_function->capacity = 0ULL;
     return 1;
 }
 
@@ -293,9 +293,9 @@ static int code_generator_decided_after(MachineFunction *lane, PlatformArray *it
 // It then decides them into as many items as it counted, and the lane goes on from the second as from one decision. 1,
 // or 0 where the pool cannot meet the items
 template <typename Decide>
-static int code_generator_decided(MachineFunction *lane, PlatformArray *items, const Decide &decide)
+static int code_generator_decided(MachineFunction *lane_function, PlatformArray *items, const Decide &decide)
 {
-    MachineFunction counting = *lane;
+    MachineFunction counting = *lane_function;
     counting.items = EMBED_NULL;
     counting.capacity = 0ULL;
     counting.count = 0ULL;
@@ -305,12 +305,12 @@ static int code_generator_decided(MachineFunction *lane, PlatformArray *items, c
     {
         return 0;
     }
-    lane->items = (MachineInstr *)items->cell;
-    lane->capacity = counting.count;
-    lane->count = 0ULL;
-    decide(lane);
-    lane->items = EMBED_NULL;
-    lane->capacity = 0ULL;
+    lane_function->items = (MachineInstr *)items->cell;
+    lane_function->capacity = counting.count;
+    lane_function->count = 0ULL;
+    decide(lane_function);
+    lane_function->items = EMBED_NULL;
+    lane_function->capacity = 0ULL;
     return 1;
 }
 
@@ -582,8 +582,8 @@ static void code_generator_decision_ended(CodeGeneratorDecision *decision)
 
 // The body split into states by `model`, into the body's part of `decision`, and its opening into the body-open
 // part. `report` gets how the split went. 1, or 0 where the pool cannot meet a list
-static int code_generator_scheduled_body(const CodeGenerator *generator, MachineFunction *lane, unsigned int steps,
-                                         const ScheduleModel *model, ScheduleReport *report,
+static int code_generator_scheduled_body(const CodeGenerator *generator, MachineFunction *lane_function,
+                                         unsigned int steps, const ScheduleModel *model, ScheduleReport *report,
                                          CodeGeneratorDecision *decision)
 {
     // each form's cost; an error's label for the opening and one for each step at max, and each loop the steps
@@ -593,7 +593,7 @@ static int code_generator_scheduled_body(const CodeGenerator *generator, Machine
         (MachineOperand *)platform_cell_cleared((unsigned long long)steps + 1ULL, EMBED_SIZEOF(MachineOperand),
                                                 platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int *const dispatch_state = code_generator_words((unsigned long long)steps + 1ULL, 0u);
-    unsigned int *const loop_state = code_generator_words((unsigned long long)lane->loops + 1ULL, 0u);
+    unsigned int *const loop_state = code_generator_words((unsigned long long)lane_function->loops + 1ULL, 0u);
     int ok = (dispatch_error != EMBED_NULL) && (dispatch_state != EMBED_NULL) && (loop_state != EMBED_NULL);
     if (ok != 0)
     {
@@ -604,28 +604,29 @@ static int code_generator_scheduled_body(const CodeGenerator *generator, Machine
         schedule.dispatch_state = dispatch_state;
         schedule.dispatch_max = steps + 1u;
         schedule.loop_state = loop_state;
-        schedule.loop_count = lane->loops;
+        schedule.loop_count = lane_function->loops;
         const unsigned int writes = costs.writes;
         const unsigned int ports = costs.ports;
         const PlatformArray *const parts[3] = {&decision->parts[CODE_GENERATOR_OPENED],
                                                &decision->parts[CODE_GENERATOR_STEPPED],
                                                &decision->parts[CODE_GENERATOR_CLOSED]};
-        ok = code_generator_decided(
-            lane, &decision->parts[CODE_GENERATOR_BODY], [&schedule, writes, ports, &parts](MachineFunction *deciding) {
-                codegen_schedule_open(deciding, &schedule, writes, ports);
-                for (unsigned int part = 0u; part < 3u; part += 1u)
-                {
-                    for (unsigned long long at = 0ULL; at < parts[part]->count; at += 1ULL)
-                    {
-                        codegen_schedule_instr(deciding, &schedule,
-                                               (const MachineInstr *)platform_array_at(parts[part], at));
-                    }
-                }
-                codegen_schedule_close(deciding, &schedule);
-            });
+        ok = code_generator_decided(lane_function, &decision->parts[CODE_GENERATOR_BODY],
+                                    [&schedule, writes, ports, &parts](MachineFunction *deciding) {
+                                        codegen_schedule_open(deciding, &schedule, writes, ports);
+                                        for (unsigned int part = 0u; part < 3u; part += 1u)
+                                        {
+                                            for (unsigned long long at = 0ULL; at < parts[part]->count; at += 1ULL)
+                                            {
+                                                codegen_schedule_instr(
+                                                    deciding, &schedule,
+                                                    (const MachineInstr *)platform_array_at(parts[part], at));
+                                            }
+                                        }
+                                        codegen_schedule_close(deciding, &schedule);
+                                    });
         const unsigned int states = schedule.state;
         ok = ok &&
-             code_generator_decided(lane, &decision->parts[CODE_GENERATOR_BODY_OPEN],
+             code_generator_decided(lane_function, &decision->parts[CODE_GENERATOR_BODY_OPEN],
                                     [states](MachineFunction *deciding) { codegen_body_open(deciding, 1, states); });
         report->states = schedule.state;
         report->max = schedule.max;
@@ -718,47 +719,47 @@ int CodeGenerator::decide(const EngineRecordLayout *layout, const ScheduleModel 
     program.atom_reader = decision.atom_reader;
     program.scratch = decision.scratch;
     program.scalars = ruleset_scalars(rules);
-    MachineFunction lane{};
-    lane.program = &program;
+    MachineFunction lane_function{};
+    lane_function.program = &program;
     // the lane's opening takes %t0 and %w0 before any step does
-    lane.temps_max = 1u;
-    lane.wides_max = 1u;
+    lane_function.temps_max = 1u;
+    lane_function.wides_max = 1u;
     // the steps, each from the loop number the steps before it left
     for (unsigned int at = 0u; (ok != 0) && (at < steps); at += 1u)
     {
         int stepped = 0;
         ok = code_generator_decided_after(
-            &lane, &decision.parts[CODE_GENERATOR_STEPPED],
+            &lane_function, &decision.parts[CODE_GENERATOR_STEPPED],
             [at, &stepped](MachineFunction *deciding) { stepped = codegen_step(deciding, at); });
         ok = ok && (stepped != 0);
-        decision.errors[at] = lane.errors;
+        decision.errors[at] = lane_function.errors;
         // a 64-bit temporary takes two words
-        decision.step_words[at] = lane.temps + (2u * lane.wides);
+        decision.step_words[at] = lane_function.temps + (2u * lane_function.wides);
     }
     // the loops that the steps wrote, which the device counts by a scan of the loops of each step
-    const unsigned int step_loops = lane.loops;
+    const unsigned int step_loops = lane_function.loops;
     // the lane calls nothing; it uses places in shared memory only where its ruleset gives shared 1
     *places =
         (code_generator_text_order(rules->shared, "1", PLATFORM_TEXT_TO_TERMINATOR) == 0) ? layout->file_limbs : 0u;
     const unsigned int place_count = *places;
     const unsigned int *const error = decision.errors;
-    const unsigned int tables = lane.tables;
-    ok = ok && code_generator_decided(&lane, &decision.parts[CODE_GENERATOR_NOTED],
+    const unsigned int tables = lane_function.tables;
+    ok = ok && code_generator_decided(&lane_function, &decision.parts[CODE_GENERATOR_NOTED],
                                       [](MachineFunction *deciding) { codegen_note(deciding); });
-    ok = ok && code_generator_decided(&lane, &decision.parts[CODE_GENERATOR_OPENING_LANE],
+    ok = ok && code_generator_decided(&lane_function, &decision.parts[CODE_GENERATOR_OPENING_LANE],
                                       [](MachineFunction *deciding) { codegen_instr0(deciding, OPCODE_LANE_OPEN); });
-    ok = ok && code_generator_decided(&lane, &decision.parts[CODE_GENERATOR_DECLARATIONS],
+    ok = ok && code_generator_decided(&lane_function, &decision.parts[CODE_GENERATOR_DECLARATIONS],
                                       [atoms](MachineFunction *deciding) { codegen_declare(deciding, atoms); });
-    ok = ok && code_generator_decided(&lane, &decision.parts[CODE_GENERATOR_OPENED],
+    ok = ok && code_generator_decided(&lane_function, &decision.parts[CODE_GENERATOR_OPENED],
                                       [error, tables, place_count](MachineFunction *deciding) {
                                           codegen_open(deciding, error, tables, place_count);
                                       });
-    ok = ok && code_generator_decided(&lane, &decision.parts[CODE_GENERATOR_CLOSED],
+    ok = ok && code_generator_decided(&lane_function, &decision.parts[CODE_GENERATOR_CLOSED],
                                       [error](MachineFunction *deciding) { codegen_close(deciding, error); });
     // the body's forms in the text's order, between the forms that open it and those that end the lane
     if ((ok != 0) && (model == EMBED_NULL))
     {
-        ok = code_generator_decided(&lane, &decision.parts[CODE_GENERATOR_BODY_OPEN],
+        ok = code_generator_decided(&lane_function, &decision.parts[CODE_GENERATOR_BODY_OPEN],
                                     [](MachineFunction *deciding) { codegen_body_open(deciding, 0, 0u); });
         ok = ok &&
              code_generator_appended(&decision.parts[CODE_GENERATOR_BODY], &decision.parts[CODE_GENERATOR_OPENED]) &&
@@ -767,11 +768,11 @@ int CodeGenerator::decide(const EngineRecordLayout *layout, const ScheduleModel 
     }
     else if (ok != 0)
     {
-        ok = code_generator_scheduled_body(this, &lane, steps, model, report, &decision);
+        ok = code_generator_scheduled_body(this, &lane_function, steps, model, report, &decision);
     }
-    ok = ok && code_generator_decided(&lane, &decision.parts[CODE_GENERATOR_ENDING],
+    ok = ok && code_generator_decided(&lane_function, &decision.parts[CODE_GENERATOR_ENDING],
                                       [](MachineFunction *deciding) { codegen_end(deciding); });
-    ok = ok && (lane.broken == 0u);
+    ok = ok && (lane_function.broken == 0u);
     // the header's place, which no form of the ruleset writes
     MachineInstr header{};
     header.form = ASM_PRINTER_ALL_ONES;

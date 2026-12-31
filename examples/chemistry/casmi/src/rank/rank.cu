@@ -363,7 +363,7 @@ int rank_group_sum(SimResults *results, const char *name, RankField value, unsig
             rank_cells_given(work, 3u);
             return 0;
         }
-        unsigned long long lane = 0ULL;
+        unsigned long long lane_index = 0ULL;
         widest = 0ULL;
         for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
         {
@@ -371,17 +371,17 @@ int rank_group_sum(SimResults *results, const char *name, RankField value, unsig
             const unsigned long long group_lanes = (counted == 0ULL) ? 1ULL : counted;
             for (unsigned long long at = 0ULL; at < count[group]; at += 1ULL)
             {
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &plane[at % 3ULL][(lane + (at / 3ULL)) * limbs],
+                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &plane[at % 3ULL][(lane_index + (at / 3ULL)) * limbs],
                            .src = &source[(unsigned long long)entry[first[group] + at] * limbs],
                            .bytes = limbs * EMBED_SIZEOF(unsigned int));
             }
             for (unsigned long long each = 0ULL; (each < group_lanes) && (each < count[group]); each += 1ULL)
             {
-                entry[first[group] + each] = (unsigned int)(lane + each);
+                entry[first[group] + each] = (unsigned int)(lane_index + each);
             }
             count[group] = (count[group] == 0ULL) ? 0ULL : group_lanes;
             widest = (count[group] > widest) ? count[group] : widest;
-            lane += group_lanes;
+            lane_index += group_lanes;
         }
         const unsigned int out_limbs = sum.layout.out_limbs;
         unsigned int *const next = (unsigned int *)rank_cell((lanes + 1ULL) * out_limbs, EMBED_SIZEOF(unsigned int), 1);
@@ -487,15 +487,15 @@ static int rank_group_best(SimResults *results, const char *name, const RankMach
             rank_cells_given(work, 5u);
             return 0;
         }
-        unsigned long long lane = 0ULL;
+        unsigned long long lane_index = 0ULL;
         for (unsigned long long group = 0ULL; group < groups->group_count; group += 1ULL)
         {
             const unsigned long long pairs = count[group] / 2ULL;
             for (unsigned long long pair = 0ULL; pair < pairs; pair += 1ULL)
             {
-                const int sign = rank_field_sign(&signs[lane * out_limbs], sign_field);
-                entry[first[group] + pair] = (sign >= 0) ? index[2ULL * lane] : index[(2ULL * lane) + 1ULL];
-                lane += 1ULL;
+                const int sign = rank_field_sign(&signs[lane_index * out_limbs], sign_field);
+                entry[first[group] + pair] = (sign >= 0) ? index[2ULL * lane_index] : index[(2ULL * lane_index) + 1ULL];
+                lane_index += 1ULL;
             }
             if ((count[group] % 2ULL) != 0ULL)
             {
@@ -1417,14 +1417,14 @@ int rank_run(SimResults *results, int count, char **arguments)
             ok = ok && rank_sweep(results, "window", &window, window_in, window_bodies, index, lanes, signs,
                                   &window_tally.microseconds);
             window_tally.lanes += lanes;
-            unsigned long long lane = 0ULL;
+            unsigned long long lane_index = 0ULL;
             for (unsigned long long local = 0ULL; ok && (local < taken); local += 1ULL)
             {
                 const unsigned int formula_entry = window_query[local];
                 inside_first[formula_entry] = inside_used;
                 for (unsigned long long candidate = 0ULL; candidate < formula_count; candidate += 1ULL)
                 {
-                    const unsigned int *const record = &signs[lane * window.layout.out_limbs];
+                    const unsigned int *const record = &signs[lane_index * window.layout.out_limbs];
                     const int high = rank_field_sign(record, window_high);
                     const int low = rank_field_sign(record, window_low);
                     window_mixed += ((high == 0) || (low == 0)) ? 1ULL : 0ULL;
@@ -1437,7 +1437,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                         inside_used += ok ? 1ULL : 0ULL;
                         inside_count[formula_entry] += ok ? 1ULL : 0ULL;
                     }
-                    lane += 1ULL;
+                    lane_index += 1ULL;
                 }
             }
             rank_cell_released(signs);
@@ -1837,14 +1837,14 @@ int rank_run(SimResults *results, int count, char **arguments)
                 unsigned long long local = 0ULL;
                 for (unsigned long long matched_at = 0ULL; ok && (matched_at < retained); matched_at += 1ULL)
                 {
-                    const unsigned long long lane = matched_lanes[matched_at];
-                    while (lane >= lane_first[local + 1ULL])
+                    const unsigned long long lane_index = matched_lanes[matched_at];
+                    while (lane_index >= lane_first[local + 1ULL])
                     {
                         local += 1ULL;
                     }
                     const unsigned int spectrum = chunk[local];
                     const unsigned long long query_peak =
-                        query_first + ((lane - lane_first[local]) / chunk_peaks[local]);
+                        query_first + ((lane_index - lane_first[local]) / chunk_peaks[local]);
                     if (spectrum != open_spectrum)
                     {
                         const unsigned int query_at = (unsigned int)each;

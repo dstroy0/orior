@@ -34,8 +34,8 @@ CODEGEN_CORE unsigned int asm_printer_core_program(AsmPrinterCoreBuild *build)
             asm_printer_core_step(build, ENGINE_RECORD_FIELD, ASM_PRINTER_FIELD_PLACEHOLDER(placeholder, 3u), 0u);
     }
     // the byte's place in its part, below 2^31 as the layout bounds the lanes, limited to one word
-    const unsigned int lane = asm_printer_core_step(build, ENGINE_RECORD_LANE, 0u, 0u);
-    const unsigned int apart = asm_printer_core_step(build, ENGINE_RECORD_DIFFERENCE, lane, first);
+    const unsigned int lane_index = asm_printer_core_step(build, ENGINE_RECORD_LANE, 0u, 0u);
+    const unsigned int apart = asm_printer_core_step(build, ENGINE_RECORD_DIFFERENCE, lane_index, first);
     const unsigned int place = asm_printer_core_step(build, ENGINE_RECORD_WRAP, apart, 32u);
     // the part's pieces
     const unsigned int part_row = asm_printer_core_step(build, ENGINE_RECORD_PRODUCT, part, rows);

@@ -30,9 +30,9 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
             qasm_gate_records(gate, records);
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = gate_records, .src = records, .bytes = record_bytes);
         }
-        for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
+        for (unsigned long long lane_index = 0ULL; lane_index < lanes; lane_index += 1ULL)
         {
-            qasm_lane_index(gate, lane, &space->index[lane * members]);
+            qasm_lane_index(gate, lane_index, &space->index[lane_index * members]);
         }
         CycleRecordHostRequest run;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &run, .bytes = EMBED_SIZEOF(run), .val = 0);
@@ -55,10 +55,11 @@ static int qasm_sweep(QasmSpace *space, const QasmProgram *programs, const QasmG
             return 0;
         }
         int fits = 1;
-        for (unsigned long long lane = 0ULL; lane < lanes; lane += 1ULL)
+        for (unsigned long long lane_index = 0ULL; lane_index < lanes; lane_index += 1ULL)
         {
-            fits &= qasm_repack_lane(space->out, out_limbs, program->out_offset[0], program->out_bits[0],
-                                     program->out_offset[1], program->out_bits[1], lane, (long long *)space->state);
+            fits &=
+                qasm_repack_lane(space->out, out_limbs, program->out_offset[0], program->out_bits[0],
+                                 program->out_offset[1], program->out_bits[1], lane_index, (long long *)space->state);
         }
         return QASM_CHECK(fits != 0, gate, error, ENGINE_ERROR_LOGIC);
     }

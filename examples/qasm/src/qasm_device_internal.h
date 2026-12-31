@@ -88,16 +88,16 @@ QASM_BOTH int qasm_field_fits(long long value)
 
 // a lane's two outputs narrowed into its canonical amplitude; 0 where either does not fit
 QASM_BOTH int qasm_repack_lane(const unsigned int *out, unsigned int out_limbs, unsigned int offset0,
-                               unsigned int bits0, unsigned int offset1, unsigned int bits1, unsigned long long lane,
-                               long long *state)
+                               unsigned int bits0, unsigned int offset1, unsigned int bits1,
+                               unsigned long long lane_index, long long *state)
 {
-    const unsigned int *const record = &out[lane * out_limbs];
+    const unsigned int *const record = &out[lane_index * out_limbs];
     long long re = 0;
     long long im = 0;
     const int fits = qasm_output_read(record, offset0, bits0, &re) && qasm_output_read(record, offset1, bits1, &im) &&
                      qasm_field_fits(re) && qasm_field_fits(im);
-    state[2ULL * lane] = (fits != 0) ? re : 0;
-    state[(2ULL * lane) + 1ULL] = (fits != 0) ? im : 0;
+    state[2ULL * lane_index] = (fits != 0) ? re : 0;
+    state[(2ULL * lane_index) + 1ULL] = (fits != 0) ? im : 0;
     return fits;
 }
 

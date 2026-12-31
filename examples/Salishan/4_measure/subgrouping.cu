@@ -476,7 +476,7 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
         group_add_program(stage_widest(widths, 2ULL * row_count), &stage->program);
         StageTable out = {EMBED_NULL, 0ULL, 0u};
         ok = ok && stage_rows(job, stage, &rows, &out, error);
-        unsigned long long lane = 0ULL;
+        unsigned long long lane_index = 0ULL;
         for (unsigned int group = 0u; ok && (group < GROUP_MEANS); group += 1u)
         {
             unsigned long long next = 0ULL;
@@ -484,8 +484,8 @@ static int group_means(SimResults *job, const GroupGroups *groups, StageRational
             {
                 if ((at + 1ULL) < left[group])
                 {
-                    copied[group][next] = stage_pair_of(stage_row(&out, lane));
-                    lane += 1ULL;
+                    copied[group][next] = stage_pair_of(stage_row(&out, lane_index));
+                    lane_index += 1ULL;
                 }
                 else
                 {

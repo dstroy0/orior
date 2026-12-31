@@ -430,10 +430,10 @@ static int lane_reading(SimResults *results, const LaneColumn *column)
         }
         unsigned long long reading_value = 0ULL;
         unsigned long long max = 0ULL;
-        for (unsigned int lane = 0u; lane < 65536u; lane += 1u)
+        for (unsigned int lane_index = 0u; lane_index < 65536u; lane_index += 1u)
         {
-            reading_value += (tally[lane] != 0ULL) ? 1ULL : 0ULL;
-            max = (tally[lane] > max) ? tally[lane] : max;
+            reading_value += (tally[lane_index] != 0ULL) ? 1ULL : 0ULL;
+            max = (tally[lane_index] > max) ? tally[lane_index] : max;
         }
         lane_line_decimal(results, "    plane ", plane);
         lane_line_decimal(results, ": distinct lanes ", reading_value);
@@ -462,9 +462,10 @@ static int lane_rank_edge(const unsigned short *plane, unsigned long long values
         keys[plane[value]] += 1ULL;
     }
     // the key: the count's complement below 2^40 above the lane; the order is the usual first, then the lane
-    for (unsigned int lane = 0u; lane < LANE_CHECK_EDGE_ENTRIES; lane += 1u)
+    for (unsigned int lane_index = 0u; lane_index < LANE_CHECK_EDGE_ENTRIES; lane_index += 1u)
     {
-        keys[lane] = ((((1ULL << 40u) - 1ULL) - keys[lane]) << LANE_CHECK_EDGE_BITS) | (unsigned long long)lane;
+        keys[lane_index] =
+            ((((1ULL << 40u) - 1ULL) - keys[lane_index]) << LANE_CHECK_EDGE_BITS) | (unsigned long long)lane_index;
     }
     const int sorted = radix_sort_keys(keys, LANE_CHECK_EDGE_ENTRIES);
     for (unsigned int rank = 0u; (sorted != 0) && (rank < LANE_CHECK_EDGE_ENTRIES); rank += 1u)

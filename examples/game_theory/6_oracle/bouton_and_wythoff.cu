@@ -359,10 +359,10 @@ static int wythoff_play(SimResults *results, const GameProgram *cell, const Game
         for (unsigned int row = first; row <= last; row += 1u)
         {
             const unsigned int column = diagonal - row;
-            const unsigned int lane = row - first;
-            index[(3u * lane) + 0u] = row;
-            index[(3u * lane) + 1u] = side + column;
-            index[(3u * lane) + 2u] = (2u * side) + ((row + side) - 1u - column);
+            const unsigned int lane_index = row - first;
+            index[(3u * lane_index) + 0u] = row;
+            index[(3u * lane_index) + 1u] = side + column;
+            index[(3u * lane_index) + 2u] = (2u * side) + ((row + side) - 1u - column);
         }
         ok = sim_status_check(results, !platform_device_crossed_into(device_index, index, lanes * 3ULL * 4ULL),
                               "cell index sent");

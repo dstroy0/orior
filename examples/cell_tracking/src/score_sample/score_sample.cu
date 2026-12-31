@@ -303,9 +303,9 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
     const unsigned int *const bits = rules->velocity_encode_request->output_bits;
     unsigned int agree[ENGINE_AXES + 1u] = {0u, 0u, 0u, 0u};
     unsigned int differ = 0u;
-    for (unsigned int lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (unsigned int lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        const unsigned int *const record = &device[(embed_word)lane * out_limbs];
+        const unsigned int *const record = &device[(embed_word)lane_index * out_limbs];
         for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
         {
             agree[axis] +=
@@ -313,7 +313,7 @@ static int score_velocity_sweep(const char *sample, const char *pass, const Tree
         }
         agree[ENGINE_AXES] +=
             (unsigned int)score_field_truthy(record, offset[VELOCITY_ALL_AGREE], bits[VELOCITY_ALL_AGREE]);
-        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(embed_word)lane * out_limbs],
+        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(embed_word)lane_index * out_limbs],
                               .bytes = out_limbs * EMBED_SIZEOF(unsigned int)) != 0)
                       ? 1u
                       : 0u;
@@ -605,14 +605,14 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
     const unsigned int *const bits = rules->division_encode_request->output_bits;
     unsigned int output_true[DIVISION_OUTPUTS] = {0u, 0u, 0u};
     unsigned int differ = 0u;
-    for (unsigned int lane = 0u; ok && (lane < lanes); lane += 1u)
+    for (unsigned int lane_index = 0u; ok && (lane_index < lanes); lane_index += 1u)
     {
-        const unsigned int *const record = &device[(embed_word)lane * out_limbs];
+        const unsigned int *const record = &device[(embed_word)lane_index * out_limbs];
         for (unsigned int output = 0u; output < DIVISION_OUTPUTS; output += 1u)
         {
             output_true[output] += (unsigned int)score_field_truthy(record, offset[output], bits[output]);
         }
-        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(embed_word)lane * out_limbs],
+        differ += (EMBED_CALL(memor.cmp, MemoriaCfg, .src = record, .other = &host[(embed_word)lane_index * out_limbs],
                               .bytes = out_limbs * EMBED_SIZEOF(unsigned int)) != 0)
                       ? 1u
                       : 0u;
@@ -666,9 +666,9 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
         const unsigned int parent_body = frame_first[frame] + (unsigned int)parent_leaf;
         const unsigned int child_body = frame_first[frame + 1u] + (unsigned int)child_leaf;
         const unsigned int sibling_body = frame_first[frame + 1u] + (unsigned int)sibling_leaf;
-        for (unsigned int lane = 0u; lane < lanes; lane += 1u)
+        for (unsigned int lane_index = 0u; lane_index < lanes; lane_index += 1u)
         {
-            const unsigned int *const triple = &index[DIVISION_MEMBERS * lane];
+            const unsigned int *const triple = &index[DIVISION_MEMBERS * lane_index];
             const int same =
                 (triple[0] == parent_body) && (((triple[1] == child_body) && (triple[2] == sibling_body)) ||
                                                ((triple[1] == sibling_body) && (triple[2] == child_body)));
@@ -677,7 +677,7 @@ static int score_division(const char *sample, const TreeFrame *frames, unsigned 
                 among += 1u;
                 for (unsigned int output = 0u; output < DIVISION_OUTPUTS; output += 1u)
                 {
-                    truth_true[output] += (unsigned int)score_field_truthy(&device[(embed_word)lane * out_limbs],
+                    truth_true[output] += (unsigned int)score_field_truthy(&device[(embed_word)lane_index * out_limbs],
                                                                            offset[output], bits[output]);
                 }
             }
@@ -1964,11 +1964,11 @@ static int score_contact_side(const char *sample, const TreeFrame *frames, unsig
             {
                 continue;
             }
-            unsigned int *const lane = &pairs[(embed_word)contacts * 2u * CONTACT_SIDE_MEMBERS];
-            lane[0] = frame_first[frame] + one;
-            lane[1] = frame_first[frame] + other;
-            lane[2] = frame_first[frame + 1u] + (unsigned int)one_after;
-            lane[3] = frame_first[frame + 1u] + (unsigned int)other_after;
+            unsigned int *const lane_index = &pairs[(embed_word)contacts * 2u * CONTACT_SIDE_MEMBERS];
+            lane_index[0] = frame_first[frame] + one;
+            lane_index[1] = frame_first[frame] + other;
+            lane_index[2] = frame_first[frame + 1u] + (unsigned int)one_after;
+            lane_index[3] = frame_first[frame + 1u] + (unsigned int)other_after;
             sides[(embed_word)contacts * CONTACT_SIDE_MEMBERS] = 2u * contacts;
             sides[((embed_word)contacts * CONTACT_SIDE_MEMBERS) + 1u] = (2u * contacts) + 1u;
             landed_together += (one_after == other_after) ? 1u : 0u;
