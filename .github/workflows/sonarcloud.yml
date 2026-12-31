@@ -84,7 +84,12 @@ jobs:
           sudo systemctl start tessera.socket
           # $SUITES stands bare, because each name in it is a word of its own
           python utils/test/harness.py run $SUITES --coverage --host && ran=0 || ran=$?
-          tail -n 4 build/harness/*.log
+          # the first errors of each log, and its end
+          for log in build/harness/*.log; do
+            echo "==> $log <=="
+            grep -hE "error[: ]|fatal|undefined reference|FAIL|did not build|build failed" "$log" | cut -c1-300 | head -n 12 || true
+            tail -n 4 "$log"
+          done
           exit "$ran"
 
       # The scanner refuses a report that is not there
