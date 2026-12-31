@@ -756,7 +756,6 @@ utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_agree.c	2
 utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_draw.c	3
 utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_internal.h	2
 utils/test/src/cu/engine/nbody/max_tree/max_tree_objects_test.cu	1
-utils/test/src/cu/engine/render/orior_raster_reduce_test.c	1
 utils/test/src/cu/engine/render/raster_device_test.cu	2
 utils/test/src/cu/transpiler/rmc/codegen_test.cu	8
 utils/test/src/cu/transpiler/rmc/codegen_test.sh	2

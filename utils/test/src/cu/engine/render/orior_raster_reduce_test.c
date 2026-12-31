@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_raster_reduce_test.c: the host raster and volume reduce a 0 byte the way the device's identity seed does
-#include "platform/platform.h"
 #include "embed_types.h"
 #include "orior_raster.h"
+#include "platform/platform.h"
 
 static unsigned int s_checks = 0u;
 static unsigned int s_failed = 0u;
@@ -47,7 +47,7 @@ int program_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     // Eight alignments of a 2-byte needle over nine bytes. Positioned in rows over two cells, cell 0 takes the bytes 0,
-    // 9, 7, 5 and cell 1 takes 0, 3, 4, 6, a 0 arriving first in each. Positioned in slabs over two voxels, voxel 0
+    // 9, 7, 5 and cell 1 takes 0, 3, 4, 6. A 0 comes first in each. Positioned in slabs over two voxels, voxel 0
     // takes 0, 7, 0, 4 and voxel 1 takes 9, 5, 3, 6
     const embed_u8 corpus[9] = {0u, 9u, 7u, 5u, 0u, 3u, 4u, 6u, 1u};
     const embed_u8 needle[2] = {1u, 1u};
@@ -77,6 +77,23 @@ int program_main(int argc, char **argv)
     // the eight alignments land on cells 0, 2, ..., 14; of those, two contain the byte 0
     reduce_check((rendered != 0) && (empty == 10u) && (wide[2] == 9u), "a raster wider than its alignments", empty,
                  wide[2]);
+    // the products are 2^64 and 2^65 + 1, which a word holds as 0 and as 1
+    pixels[0] = 77u;
+    const OriorRasterConfig zero = {(embed_word)1u << 32u, (embed_word)1u << 32u, ORIOR_LAYOUT_ROWS,
+                                    ORIOR_CHANNEL_BYTE,    ORIOR_REDUCE_MIN,      1u};
+    const OriorRasterConfig one = {3u, 0xAAAAAAAAAAAAAAABULL, ORIOR_LAYOUT_ROWS, ORIOR_CHANNEL_BYTE, ORIOR_REDUCE_MIN,
+                                   1u};
+    rendered = orior_raster_host(pixels, &zero, corpus, 9u, needle, 2u, EMBED_NULL, 0u) +
+               orior_raster_host(pixels, &one, corpus, 9u, needle, 2u, EMBED_NULL, 0u);
+    reduce_check((rendered == 0) && (pixels[0] == 77u), "a raster of more cells than a word counts is refused",
+                 (unsigned int)rendered, pixels[0]);
+    voxels[0] = 77u;
+    volume.width = 3u;
+    volume.height = 0xAAAAAAAAAAAAAAABULL;
+    volume.depth = 1u;
+    rendered = orior_volume_render_host(voxels, &volume, corpus, 9u, needle, 2u, EMBED_NULL, 0u, EMBED_NULL);
+    reduce_check((rendered == 0) && (voxels[0] == 77u), "a volume of more voxels than a word counts is refused",
+                 (unsigned int)rendered, voxels[0]);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  orior_raster reduce test: ");

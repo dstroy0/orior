@@ -5964,3 +5964,5 @@ number	source
 0x174e	utils/test/includes/unit/compute/instrument/orior/test_orior_scan/unity_runner.cu
 0x174f	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_overlap/test_max_tree_device_overlap.cu
 0x1750	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_overlap/unity_runner.cu
+0x1751	utils/test/src/cu/unit/engine/render/test_raster_entry/test_raster_entry.cu
+0x1752	utils/test/src/cu/unit/engine/render/test_raster_entry/unity_runner.cu

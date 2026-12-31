@@ -27,8 +27,8 @@
  *
  * HOST AND DEVICE PRODUCE THE SAME BYTES. That is the contract, and it is gradeable and not
  * aspirational: the raster is integer valued throughout. Agreement is exact and a difference of
- * one in one pixel is a defect. This is the same contract deps/base/includes/base/exact_types/integers/arm.h states for the arms,
- * applied for the same reason.
+ * one in one pixel is a defect. This is the same contract deps/base/includes/base/exact_types/integers/arm.h states for
+ * the arms, applied for the same reason.
  *
  * @note Downsampling takes the MINIMUM death level over the alignments mapping to a pixel. Minimum
  *       is associative and commutative. A sequential host reduction and a parallel device one
@@ -51,6 +51,25 @@ extern "C"
 
 /** @brief Value a pixel carries when no alignment mapped to it. */
 #define ORIOR_RASTER_EMPTY 0u
+
+    /**
+     * @brief The cells of a block of `width` by `height` by `depth`. A sheet has a depth of 1.
+     *
+     * @param[in] width  Cells across.
+     * @param[in] height Rows.
+     * @param[in] depth  Slabs.
+     * @return           The count, or 0 where an extent is 0 or where an embed_word does not hold the count.
+     */
+    static inline embed_word orior_raster_cells(embed_word width, embed_word height, embed_word depth)
+    {
+        const embed_word most = ~(embed_word)0u;
+        if ((width == 0u) || (height == 0u) || (depth == 0u) || (height > (most / width)) ||
+            (depth > (most / (width * height))))
+        {
+            return 0u;
+        }
+        return width * height * depth;
+    }
 
     /**
      * @brief How an alignment index becomes a pixel position.

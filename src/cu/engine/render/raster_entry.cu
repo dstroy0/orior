@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // raster_entry.cu: the device entry points
 #include "compute/tessera/tessera_job.h"
+#include "embed_types.h"
 #include "platform/platform.h"
 #include "platform/platform_device.h"
-#include "embed_types.h"
 #include "raster_cuda_internal.h"
 
 // the owner that the cells of the renderer in the pool of the device count to
@@ -45,6 +45,8 @@ static int raster_cells_taken(TesseraJobCells *list, embed_word cells, unsigned 
 {
     void *cell[6] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int ok =
+        // the bytes of the staging fit a word
+        (cells <= (~0ULL / EMBED_SIZEOF(unsigned int))) &&
         tessera_job_cells_room(list, (unsigned long long)cells * EMBED_SIZEOF(unsigned int), &cell[0]) &&
         tessera_job_cells_room(list, EMBED_SIZEOF(int), &cell[1]) &&
         tessera_job_cells_in(list, corpus, corpus_len, &cell[2]) &&
@@ -104,8 +106,7 @@ extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *co
     (void)census;
 
     if ((voxels == EMBED_NULL) || (config == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) ||
-        (config->width == 0u) || (config->height == 0u) || (config->depth == 0u) || (needle_len == 0u) ||
-        (needle_len > corpus_len))
+        (needle_len == 0u) || (needle_len > corpus_len))
     {
         return 0;
     }
@@ -118,7 +119,11 @@ extern "C" int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *co
         return 0;
     }
 
-    const embed_word cells = config->width * config->height * config->depth;
+    const embed_word cells = orior_raster_cells(config->width, config->height, config->depth);
+    if (cells == 0u)
+    {
+        return 0;
+    }
     const embed_word alignments = (corpus_len - needle_len) + 1u;
 
     unsigned long long occurrences[256];
@@ -182,7 +187,7 @@ extern "C" int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *co
                                    const OriorRasterProbe *probes, embed_word probe_count)
 {
     if ((pixels == EMBED_NULL) || (config == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) ||
-        (config->width == 0u) || (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
+        (needle_len == 0u) || (needle_len > corpus_len))
     {
         return 0;
     }
@@ -195,7 +200,11 @@ extern "C" int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *co
         return 0;
     }
 
-    const embed_word cells = config->width * config->height;
+    const embed_word cells = orior_raster_cells(config->width, config->height, 1u);
+    if (cells == 0u)
+    {
+        return 0;
+    }
     const embed_word alignments = (corpus_len - needle_len) + 1u;
 
     /* The host builds the census and uploads it. It is one pass over the corpus either way, and a

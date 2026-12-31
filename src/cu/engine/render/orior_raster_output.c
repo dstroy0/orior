@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_raster_output.c: the PGM, the volume and the device entry points
-#include "file_defs/qry/writer/qry_member.h"
-#include "platform/platform.h"
 #include "embed_types.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "orior_raster_internal.h"
+#include "platform/platform.h"
 
 // The bytes of a PGM header at max. The header is "P5\n", then two counts of 20 digits at max with a space between.
 // Then come "\n255\n" and the terminator of the line
@@ -15,17 +15,17 @@
 
 int orior_raster_write_pgm(const char *path, const embed_u8 *pixels, embed_word width, embed_word height)
 {
-    if ((path == EMBED_NULL) || (pixels == EMBED_NULL) || (width == 0u) || (height == 0u))
+    if ((path == EMBED_NULL) || (pixels == EMBED_NULL))
     {
         return 0;
     }
 
-    // A size that an embed_word does not count has no file
-    if (height > (~(embed_word)0u / width))
+    // a size that an embed_word does not count has no file
+    const embed_word cells = orior_raster_cells(width, height, 1u);
+    if (cells == 0u)
     {
         return 0;
     }
-    const embed_word cells = width * height;
     // the file in one cell of the temporary tier, at the count of its bytes: the header, then the pixels
     const unsigned long long bytes = (unsigned long long)ORIOR_RASTER_PGM_HEAD_BYTES + cells;
     char *const file =
@@ -91,12 +91,11 @@ embed_word orior_volume_cell_for(const OriorVolumeConfig *config, embed_word ali
     const embed_word depth = config->depth;
     // A volume with no cells, or with more cells than an embed_word counts, has no block to map into. Its product would
     // wrap, and a wrap to 0 would divide by zero below
-    if ((width == 0u) || (height == 0u) || (depth == 0u) || (height > (~(embed_word)0u / width)) ||
-        (depth > (~(embed_word)0u / (width * height))))
+    const embed_word cells = orior_raster_cells(width, height, depth);
+    if (cells == 0u)
     {
         return 0u;
     }
-    const embed_word cells = width * height * depth;
 
     // Out of range folds back into the block. Every layout below is a bijection on `[0, cells)`,
     // and an alignment count above the block size must land at some place. A wrap keeps the map
@@ -179,8 +178,7 @@ int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, 
     (void)census_in;
 
     if ((voxels == EMBED_NULL) || (config == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) ||
-        (config->width == 0u) || (config->height == 0u) || (config->depth == 0u) || (needle_len == 0u) ||
-        (needle_len > corpus_len))
+        (needle_len == 0u) || (needle_len > corpus_len))
     {
         return 0;
     }
@@ -189,7 +187,11 @@ int orior_volume_render_host(embed_u8 *voxels, const OriorVolumeConfig *config, 
         return 0;
     }
 
-    const embed_word cells = config->width * config->height * config->depth;
+    const embed_word cells = orior_raster_cells(config->width, config->height, config->depth);
+    if (cells == 0u)
+    {
+        return 0;
+    }
     // which cells an alignment reached; a cell nothing reaches writes ORIOR_RASTER_EMPTY
     embed_u8 *const filled =
         (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
@@ -250,14 +252,17 @@ int orior_volume_render(embed_u8 *voxels, const OriorVolumeConfig *config, const
 
 int orior_volume_write_raw(const char *path, const embed_u8 *voxels, const OriorVolumeConfig *config)
 {
-    if ((path == EMBED_NULL) || (voxels == EMBED_NULL) || (config == EMBED_NULL) || (config->width == 0u) ||
-        (config->height == 0u) || (config->depth == 0u))
+    if ((path == EMBED_NULL) || (voxels == EMBED_NULL) || (config == EMBED_NULL))
     {
         return 0;
     }
 
     // the voxels are one block already, and they go whole to the run's writer
-    const embed_word cells = config->width * config->height * config->depth;
+    const embed_word cells = orior_raster_cells(config->width, config->height, config->depth);
+    if (cells == 0u)
+    {
+        return 0;
+    }
     if (qry_member_written(path, voxels, cells) == 0ULL)
     {
         return 0;

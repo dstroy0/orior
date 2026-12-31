@@ -720,6 +720,17 @@
         "src/cu/engine/render"
       ]
     },
+    "raster_host": {
+      "desc": "The host arm of the renderer. The minimum keeps a 0 byte in a sheet and in a volume, and a cell with no arrival is empty. The arm refuses a sheet or a volume of more cells than a word counts.",
+      "script": "utils/test/src/cu/engine/render/orior_raster_reduce_test.sh",
+      "src": [
+        "+<cu/engine/render/orior_raster.*>",
+        "+<cu/engine/render/orior_raster_output.c>"
+      ],
+      "tests": [
+        "src/cu/engine/render"
+      ]
+    },
     "marginal_paths": {
       "desc": "The path of the marginals on the device, with the engine linked into the program. Seeded questions of sources and options run through marginal_run and through marginal_run_host. The sums of the device equal the sums of the host, are not 0, and equal the signum of the device path.",
       "script": "utils/test/src/cu/engine/nbody/marginal/marginal_paths_test.sh",

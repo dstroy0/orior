@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // orior_raster.c: the raster on the host
-#include "platform/platform.h"
 #include "embed_types.h"
 #include "orior_raster_internal.h"
+#include "platform/platform.h"
 
 /**
  * @brief Gray value for an alignment that died at `level`, or passed every probe.
@@ -192,7 +192,7 @@ int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const e
                       embed_word probe_count)
 {
     if ((pixels == EMBED_NULL) || (config == EMBED_NULL) || (corpus == EMBED_NULL) || (needle == EMBED_NULL) ||
-        (config->width == 0u) || (config->height == 0u) || (needle_len == 0u) || (needle_len > corpus_len))
+        (needle_len == 0u) || (needle_len > corpus_len))
     {
         return 0;
     }
@@ -201,7 +201,11 @@ int orior_raster_host(embed_u8 *pixels, const OriorRasterConfig *config, const e
         return 0;
     }
 
-    const embed_word cells = config->width * config->height;
+    const embed_word cells = orior_raster_cells(config->width, config->height, 1u);
+    if (cells == 0u)
+    {
+        return 0;
+    }
     // which cells an alignment reached; a cell nothing reaches writes ORIOR_RASTER_EMPTY
     embed_u8 *const filled =
         (embed_u8 *)platform_cell_cleared((unsigned long long)(cells), (unsigned long long)(1u),
