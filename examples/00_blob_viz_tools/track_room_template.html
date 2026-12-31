@@ -176,9 +176,9 @@ function harmonics(x, y, z) {
 }
 const DEGREE_OF = [0, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3];
 
-function build(room) {
-  const [depth, height, width] = room.shape;
-  const C = room.cellCount, F = room.frameCount;
+// The frames of the room: the time of each, whether it follows the one before, its lag, and the cells it holds.
+function buildFrames(room) {
+  const F = room.frameCount;
   const frameFirst = new Uint32Array(F), frameCells = new Uint32Array(F), follows = new Uint8Array(F), times = new Uint32Array(F);
   const lags = [];
   for (let f = 0; f < F; f++) {
@@ -187,10 +187,12 @@ function build(room) {
     lags.push([whole(room.frames[o + 2]), whole(room.frames[o + 3]), whole(room.frames[o + 4])]);
     frameFirst[f] = room.frames[o + 5]; frameCells[f] = room.frames[o + 6];
   }
-  const frameOfCell = new Uint32Array(C);
-  for (let f = 0; f < F; f++) frameOfCell.fill(f, frameFirst[f], frameFirst[f] + frameCells[f]);
+  return { frameFirst, frameCells, follows, times, lags };
+}
 
-  // Shapes: center and the Cholesky factor of the covariance, in the drawing's axes x, y, 4z.
+// Shapes: center and the Cholesky factor of the covariance, in the drawing's axes x, y, 4z.
+function buildShapes(room) {
+  const C = room.cellCount;
   const shape = new Float32Array(C * 12), size = new Float64Array(C), bodies = new Uint32Array(C), membrane = new Float64Array(C);
   for (let c = 0; c < C; c++) {
     const o = c * CELL, v = k => Number(room.cells[o + k]);
@@ -204,8 +206,12 @@ function build(room) {
     shape.set([mx, my, 4 * mz, l00, l10, l20, 0, l11, l21, 0, 0, l22], c * 12);
     size[c] = v(0); bodies[c] = v(10); membrane[c] = v(11);
   }
+  return { shape, size, bodies, membrane };
+}
 
-  // Links as global cell indices.
+// Links as global cell indices.
+function buildLinks(room, frameFirst) {
+  const C = room.cellCount;
   const childStart = new Uint32Array(C + 1), childList = new Uint32Array(room.linkCount), parents = new Uint16Array(C);
   for (let k = 0; k < room.linkCount; k++) childStart[frameFirst[room.links[3 * k]] + room.links[3 * k + 1] + 1]++;
   for (let c = 0; c < C; c++) childStart[c + 1] += childStart[c];
@@ -215,57 +221,111 @@ function build(room) {
     childList[fill[source]++] = child;
     parents[child]++;
   }
+  return { childStart, childList, parents };
+}
 
-  // The membrane's contact potential as spherical harmonic coefficients: each contact is a zonal cap of solid angle
-  // 4 pi f toward the neighbor, f its share of the membrane, expanded to degree 3 and rotated by the addition theorem.
+// One contact of `self` with `other`: its share of the membrane, and the cap of potential it turns toward.
+function addContact(self, other, faces, parts) {
+  const { potential, crowding, neighbors, shape, membrane } = parts;
+  const share = membrane[self] > 0 ? faces / membrane[self] : 0;
+  crowding[self] = Math.min(1, crowding[self] + share);
+  neighbors[self]++;
+  let dx = shape[other * 12] - shape[self * 12], dy = shape[other * 12 + 1] - shape[self * 12 + 1], dz = shape[other * 12 + 2] - shape[self * 12 + 2];
+  const length = Math.hypot(dx, dy, dz) || 1; dx /= length; dy /= length; dz /= length;
+  const cosine = Math.max(-1, Math.min(1, 1 - 2 * share)), p = legendre(cosine, 4);
+  const g = [(1 - cosine) / 2, (p[0] - p[2]) / 2, (p[1] - p[3]) / 2, (p[2] - p[4]) / 2];
+  const y = harmonics(dx, dy, dz);
+  for (let m = 0; m < 16; m++) { const l = DEGREE_OF[m]; potential[self * 16 + m] += g[l] * (4 * Math.PI / (2 * l + 1)) * y[m]; }
+}
+
+// The membrane's contact potential as spherical harmonic coefficients: each contact is a zonal cap of solid angle
+// 4 pi f toward the neighbor, f its share of the membrane, expanded to degree 3 and rotated by the addition theorem.
+function buildPotential(room, frameFirst, shape, membrane) {
+  const C = room.cellCount, F = room.frameCount;
   const potential = new Float32Array(C * 16), crowding = new Float32Array(C), neighbors = new Uint16Array(C);
+  const parts = { potential, crowding, neighbors, shape, membrane };
   for (let f = 0; f < F; f++) {
     const first = room.frames[f * FRAME + 9], count = room.frames[f * FRAME + 10];
     for (let k = first; k < first + count; k++) {
       const a = frameFirst[f] + room.contacts[3 * k], b = frameFirst[f] + room.contacts[3 * k + 1], faces = room.contacts[3 * k + 2];
-      for (const [self, other] of [[a, b], [b, a]]) {
-        const share = membrane[self] > 0 ? faces / membrane[self] : 0;
-        crowding[self] = Math.min(1, crowding[self] + share);
-        neighbors[self]++;
-        let dx = shape[other * 12] - shape[self * 12], dy = shape[other * 12 + 1] - shape[self * 12 + 1], dz = shape[other * 12 + 2] - shape[self * 12 + 2];
-        const length = Math.hypot(dx, dy, dz) || 1; dx /= length; dy /= length; dz /= length;
-        const cosine = Math.max(-1, Math.min(1, 1 - 2 * share)), p = legendre(cosine, 4);
-        const g = [(1 - cosine) / 2, (p[0] - p[2]) / 2, (p[1] - p[3]) / 2, (p[2] - p[4]) / 2];
-        const y = harmonics(dx, dy, dz);
-        for (let m = 0; m < 16; m++) { const l = DEGREE_OF[m]; potential[self * 16 + m] += g[l] * (4 * Math.PI / (2 * l + 1)) * y[m]; }
-      }
+      for (const [self, other] of [[a, b], [b, a]]) addContact(self, other, faces, parts);
     }
   }
+  return { potential, crowding, neighbors };
+}
 
-  // Named cells, failing cells and their true targets, from the answer key.
+// The cell that the answer key names for the node `s`, and the mark that makes it a named cell.
+function nameCell(room, s, parts) {
+  const { frameFirst, frameOfTime, nodeCell, type } = parts;
+  const o = s * NODE, f = frameOfTime.get(room.nodes[o + 2]), local = room.nodes[o + 6];
+  if (f === undefined || local < 0) return;
+  nodeCell[s] = frameFirst[f] + local;
+  type[nodeCell[s]] = Math.max(type[nodeCell[s]], 1);
+}
+
+// One step of the answer key: the tally of its frame, and where it fails, the cell at fault and the true target.
+function readEdge(room, e, parts) {
+  const { frameOfTime, nodeCell, type, failures, ghosts, tallies } = parts;
+  const o = e * EDGE_RECORD, source = room.edges[o], target = room.edges[o + 1], status = room.edges[o + 2];
+  const f = frameOfTime.get(room.nodes[source * NODE + 2]);
+  if (f === undefined) return;
+  tallies[f][status]++;
+  if (status === 0) return;
+  failures.push(e);
+  if (nodeCell[source] >= 0) type[nodeCell[source]] = 2;
+  if (nodeCell[target] >= 0) ghosts[f].push(nodeCell[target]);
+}
+
+// Named cells, failing cells and their true targets, from the answer key.
+function buildKey(room, frameFirst, times) {
+  const C = room.cellCount, F = room.frameCount;
   const type = new Uint8Array(C);
   const nodeCell = new Int32Array(room.nodeCount).fill(-1), frameOfTime = new Map();
   for (let f = 0; f < F; f++) frameOfTime.set(times[f], f);
-  for (let s = 0; s < room.nodeCount; s++) {
-    const o = s * NODE, f = frameOfTime.get(room.nodes[o + 2]), local = room.nodes[o + 6];
-    if (f !== undefined && local >= 0) { nodeCell[s] = frameFirst[f] + local; type[nodeCell[s]] = Math.max(type[nodeCell[s]], 1); }
-  }
+  const named = { frameFirst, frameOfTime, nodeCell, type };
+  for (let s = 0; s < room.nodeCount; s++) nameCell(room, s, named);
   const failures = [], ghosts = Array.from({ length: F }, () => []), tallies = Array.from({ length: F }, () => [0, 0, 0, 0, 0]);
-  for (let e = 0; e < room.edgeCount; e++) {
-    const o = e * EDGE_RECORD, source = room.edges[o], target = room.edges[o + 1], status = room.edges[o + 2];
-    const f = frameOfTime.get(room.nodes[source * NODE + 2]);
-    if (f === undefined) continue;
-    tallies[f][status]++;
-    if (status === 0) continue;
-    failures.push(e);
-    if (nodeCell[source] >= 0) type[nodeCell[source]] = 2;
-    if (nodeCell[target] >= 0) ghosts[f].push(nodeCell[target]);
-  }
+  const steps = { frameOfTime, nodeCell, type, failures, ghosts, tallies };
+  for (let e = 0; e < room.edgeCount; e++) readEdge(room, e, steps);
   failures.sort((x, y) => room.nodes[room.edges[x * EDGE_RECORD] * NODE + 2] - room.nodes[room.edges[y * EDGE_RECORD] * NODE + 2]);
+  return { type, nodeCell, frameOfTime, failures, ghosts, tallies };
+}
 
-  // Instances: every cell of a frame once per child it continues into, cells that end, cells of the next frame
-  // that begin, and each failing step's true target. One record: from shape, to shape, style, potential.
+// The records that the frame `f` needs. A cell takes one for each child it continues into, or one where it ends.
+// A cell of the next frame takes one where it begins, and each true target takes one.
+function frameInstances(f, parts) {
+  const { frameCount, frameFirst, frameCells, follows, childStart, parents, ghosts } = parts;
   let total = 0;
-  for (let f = 0; f < F; f++) {
-    for (let c = frameFirst[f]; c < frameFirst[f] + frameCells[f]; c++) total += Math.max(1, childStart[c + 1] - childStart[c]);
-    if (f + 1 < F && follows[f]) for (let c = frameFirst[f + 1]; c < frameFirst[f + 1] + frameCells[f + 1]; c++) if (parents[c] === 0) total++;
-    total += ghosts[f].length;
+  for (let c = frameFirst[f]; c < frameFirst[f] + frameCells[f]; c++) total += Math.max(1, childStart[c + 1] - childStart[c]);
+  if (f + 1 < frameCount && follows[f]) {
+    for (let c = frameFirst[f + 1]; c < frameFirst[f + 1] + frameCells[f + 1]; c++) if (parents[c] === 0) total++;
   }
+  return total + ghosts[f].length;
+}
+
+// The records of the frame `f`, in order: each cell with its children, the cells that begin, and the true targets.
+function putFrame(f, put, parts) {
+  // style: type (0 cell, 1 named, 2 failing, 3 true target), mode (0 continues, 1 ends, 2 begins, 3 appears), crowding, seed
+  const { frameCount, frameFirst, frameCells, follows, childStart, childList, parents, ghosts, type, crowding } = parts;
+  const next = f + 1 < frameCount && follows[f];
+  for (let c = frameFirst[f]; c < frameFirst[f] + frameCells[f]; c++) {
+    const seed = (c * 0.6180339887) % 1;
+    if (childStart[c + 1] === childStart[c]) { put(c, c, [type[c], next ? 1 : 0, crowding[c], seed], c); continue; }
+    for (let k = childStart[c]; k < childStart[c + 1]; k++) put(c, childList[k], [type[c], 0, crowding[c], seed], c);
+  }
+  if (next) for (let c = frameFirst[f + 1]; c < frameFirst[f + 1] + frameCells[f + 1]; c++) {
+    if (parents[c] === 0) put(c, c, [type[c], 2, crowding[c], (c * 0.6180339887) % 1], c);
+  }
+  for (const c of ghosts[f]) put(c, c, [3, 3, crowding[c], (c * 0.6180339887) % 1], c);
+}
+
+// Instances: every cell of a frame once per child it continues into, cells that end, cells of the next frame
+// that begin, and each failing step's true target. One record: from shape, to shape, style, potential.
+function buildInstances(room, parts) {
+  const F = room.frameCount;
+  const { shape, potential } = parts;
+  let total = 0;
+  for (let f = 0; f < F; f++) total += frameInstances(f, parts);
   const instances = new Float32Array(total * STRIDE), instanceFirst = new Uint32Array(F), instanceCount = new Uint32Array(F);
   let at = 0;
   const put = (from, to, style, cell) => {
@@ -276,29 +336,42 @@ function build(room) {
     instances.set(potential.subarray(cell * 16, cell * 16 + 16), o + 28);
     at++;
   };
-  // style: type (0 cell, 1 named, 2 failing, 3 true target), mode (0 continues, 1 ends, 2 begins, 3 appears), crowding, seed
   for (let f = 0; f < F; f++) {
     instanceFirst[f] = at;
-    const next = f + 1 < F && follows[f];
-    for (let c = frameFirst[f]; c < frameFirst[f] + frameCells[f]; c++) {
-      const seed = (c * 0.6180339887) % 1;
-      if (childStart[c + 1] === childStart[c]) { put(c, c, [type[c], next ? 1 : 0, crowding[c], seed], c); continue; }
-      for (let k = childStart[c]; k < childStart[c + 1]; k++) put(c, childList[k], [type[c], 0, crowding[c], seed], c);
-    }
-    if (next) for (let c = frameFirst[f + 1]; c < frameFirst[f + 1] + frameCells[f + 1]; c++) {
-      if (parents[c] === 0) put(c, c, [type[c], 2, crowding[c], (c * 0.6180339887) % 1], c);
-    }
-    for (const c of ghosts[f]) put(c, c, [3, 3, crowding[c], (c * 0.6180339887) % 1], c);
+    putFrame(f, put, parts);
     instanceCount[f] = at - instanceFirst[f];
   }
+  return { instances, instanceFirst, instanceCount };
+}
 
-  // Lines and points, static, one range per frame.
+// One step of the answer key drawn in the frame `f`: its two nodes, the move between them, and the links of a
+// cell at fault.
+function drawEdge(room, e, f, parts) {
+  const { center, segment, pointData, childStart, childList, nodeCell, frameOfTime } = parts;
+  const o = e * EDGE_RECORD, source = room.edges[o], target = room.edges[o + 1], status = room.edges[o + 2];
+  if (frameOfTime.get(room.nodes[source * NODE + 2]) !== f) return;
+  const node = s => [room.nodes[s * NODE + 5], room.nodes[s * NODE + 4], 4 * room.nodes[s * NODE + 3]];
+  const a = node(source), b = node(target);
+  pointData.push(...a, 1, 1, 1, 0.95, ...b, ...(status === 0 ? [1, 1, 1] : [0.25, 0.89, 0.54]), 0.95);
+  segment(a, b, [0.25, 0.89, 0.54], status === 0 ? 0.3 : 0.95);
+  if (status !== 0 && nodeCell[source] >= 0) {
+    const c = nodeCell[source];
+    for (let k = childStart[c]; k < childStart[c + 1]; k++) segment(center(c), center(childList[k]), [1, 0.29, 0.24], 0.95);
+  }
+}
+
+// Lines and points, static, one range per frame.
+function buildLines(room, parts) {
+  const { frameFirst, frameCells, childStart, childList, type, nodeCell, frameOfTime, shape } = parts;
+  const [depth, height, width] = room.shape;
+  const F = room.frameCount;
   const lineData = [], pointData = [], linkRange = [], edgeRange = [], pointRange = [];
   const center = c => [shape[c * 12], shape[c * 12 + 1], shape[c * 12 + 2]];
   const segment = (a, b, color, alpha) => lineData.push(...a, ...color, alpha, ...b, ...color, alpha);
   const corners = [[0, 0, 0], [width, 0, 0], [width, height, 0], [0, height, 0], [0, 0, 4 * depth], [width, 0, 4 * depth], [width, height, 4 * depth], [0, height, 4 * depth]];
   [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]].forEach(([a, b]) => segment(corners[a], corners[b], [0.35, 0.4, 0.5], 0.35));
   const boxCount = lineData.length / 7;
+  const drawn = { center, segment, pointData, childStart, childList, nodeCell, frameOfTime };
   for (let f = 0; f < F; f++) {
     let start = lineData.length / 7;
     for (let c = frameFirst[f]; c < frameFirst[f] + frameCells[f]; c++)
@@ -306,25 +379,26 @@ function build(room) {
     linkRange.push([start, lineData.length / 7 - start]);
     start = lineData.length / 7;
     const pointStart = pointData.length / 7;
-    for (let e = 0; e < room.edgeCount; e++) {
-      const o = e * EDGE_RECORD, source = room.edges[o], target = room.edges[o + 1], status = room.edges[o + 2];
-      if (frameOfTime.get(room.nodes[source * NODE + 2]) !== f) continue;
-      const node = s => [room.nodes[s * NODE + 5], room.nodes[s * NODE + 4], 4 * room.nodes[s * NODE + 3]];
-      const a = node(source), b = node(target);
-      pointData.push(...a, 1, 1, 1, 0.95, ...b, ...(status === 0 ? [1, 1, 1] : [0.25, 0.89, 0.54]), 0.95);
-      segment(a, b, [0.25, 0.89, 0.54], status === 0 ? 0.3 : 0.95);
-      if (status !== 0 && nodeCell[source] >= 0) {
-        const c = nodeCell[source];
-        for (let k = childStart[c]; k < childStart[c + 1]; k++) segment(center(c), center(childList[k]), [1, 0.29, 0.24], 0.95);
-      }
-    }
+    for (let e = 0; e < room.edgeCount; e++) drawEdge(room, e, f, drawn);
     edgeRange.push([start, lineData.length / 7 - start]);
     pointRange.push([pointStart, pointData.length / 7 - pointStart]);
   }
+  return { lines: new Float32Array(lineData), boxCount, linkRange, edgeRange, points: new Float32Array(pointData), pointRange };
+}
 
+function build(room) {
+  const { frameFirst, frameCells, follows, times, lags } = buildFrames(room);
+  const { shape, size, bodies, membrane } = buildShapes(room);
+  const { childStart, childList, parents } = buildLinks(room, frameFirst);
+  const { potential, crowding, neighbors } = buildPotential(room, frameFirst, shape, membrane);
+  const { type, nodeCell, frameOfTime, failures, ghosts, tallies } = buildKey(room, frameFirst, times);
+  const parts = { frameCount: room.frameCount, frameFirst, frameCells, follows, childStart, childList, parents, ghosts,
+    type, crowding, shape, potential, nodeCell, frameOfTime };
+  const { instances, instanceFirst, instanceCount } = buildInstances(room, parts);
+  const { lines, boxCount, linkRange, edgeRange, points, pointRange } = buildLines(room, parts);
   return { room, shape, size, bodies, membrane, crowding, neighbors, type, times, follows, lags, frameFirst, frameCells, childStart, childList,
     nodeCell, frameOfTime, failures, tallies, instances, instanceFirst, instanceCount,
-    lines: new Float32Array(lineData), boxCount, linkRange, edgeRange, points: new Float32Array(pointData), pointRange };
+    lines, boxCount, linkRange, edgeRange, points, pointRange };
 }
 
 // ---- the device ---------------------------------------------------------------------------------------
@@ -614,42 +688,32 @@ function frameAndStep() {
   return { frame, step: frame < last && built.follows[frame] ? state.clock - frame : 0 };
 }
 
-function draw(now) {
-  const width = Math.floor(canvas.clientWidth * devicePixelRatio), height = Math.floor(canvas.clientHeight * devicePixelRatio);
-  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-  gl.viewport(0, 0, canvas.width, canvas.height);
-  gl.clearColor(0.067, 0.082, 0.11, 1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  const built = state.built;
-  if (!built) return;
-  const elapsed = Math.min(0.1, (now - state.last) / 1000);
-  state.last = now;
-  if (state.rate > 0) {
-    state.clock = Math.min(state.clock + state.rate * elapsed, built.times.length - 1);
-    if (state.clock >= built.times.length - 1) setRate(0);
-    syncClock();
-  }
-  updateCamera();
-  const { frame, step } = frameAndStep();
-  const reach = Number.parseFloat(controls.reach.value);
-  gl.enable(gl.BLEND);
-  gl.disable(gl.DEPTH_TEST);
+// The clock moved by the time since the last frame. It stops at the last frame of the room.
+function advanceClock(built, elapsed) {
+  if (state.rate <= 0) return;
+  state.clock = Math.min(state.clock + state.rate * elapsed, built.times.length - 1);
+  if (state.clock >= built.times.length - 1) setRate(0);
+  syncClock();
+}
 
-  if (image.superimposed && image.width > 0) {
-    const z = 4 * Number.parseInt(controls.sliceZ.value, 10);
-    gl.bindBuffer(gl.ARRAY_BUFFER, device.planeBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, z, 0, 0, image.width, 0, z, 1, 0, 0, image.height, z, 0, 1, image.width, image.height, z, 1, 1]), gl.DYNAMIC_DRAW);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(PLANE.made);
-    gl.uniformMatrix4fv(PLANE.uniforms.viewProjection, false, viewProjection);
-    gl.uniform1f(PLANE.uniforms.opacity, Number.parseFloat(controls.imageOpacity.value));
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, device.texture);
-    gl.uniform1i(PLANE.uniforms.image, 0);
-    gl.bindVertexArray(device.planeVao);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  }
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+// The slice of the image laid in the room, where the view superimposes it.
+function drawPlane() {
+  if (!image.superimposed || image.width <= 0) return;
+  const z = 4 * Number.parseInt(controls.sliceZ.value, 10);
+  gl.bindBuffer(gl.ARRAY_BUFFER, device.planeBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, z, 0, 0, image.width, 0, z, 1, 0, 0, image.height, z, 0, 1, image.width, image.height, z, 1, 1]), gl.DYNAMIC_DRAW);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(PLANE.made);
+  gl.uniformMatrix4fv(PLANE.uniforms.viewProjection, false, viewProjection);
+  gl.uniform1f(PLANE.uniforms.opacity, Number.parseFloat(controls.imageOpacity.value));
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, device.texture);
+  gl.uniform1i(PLANE.uniforms.image, 0);
+  gl.bindVertexArray(device.planeVao);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
 
+// The box of the room, the links of the frame, and the steps of the answer key.
+function drawLines(built, frame, reach) {
   gl.useProgram(LINES.made);
   gl.uniformMatrix4fv(LINES.uniforms.viewProjection, false, viewProjection);
   gl.uniform3fv(LINES.uniforms.focus, camera.target);
@@ -658,7 +722,10 @@ function draw(now) {
   if (controls.showBox.checked) gl.drawArrays(gl.LINES, 0, built.boxCount);
   if (controls.showLinks.checked && built.linkRange[frame][1] > 0) gl.drawArrays(gl.LINES, built.linkRange[frame][0], built.linkRange[frame][1]);
   if (controls.showEdges.checked && built.edgeRange[frame][1] > 0) gl.drawArrays(gl.LINES, built.edgeRange[frame][0], built.edgeRange[frame][1]);
+}
 
+// The cells of the frame, and the coat of strands over them.
+function drawCells(built, frame, step, now, reach) {
   const shared = (p) => {
     gl.useProgram(p.made);
     gl.uniformMatrix4fv(p.uniforms.viewProjection, false, viewProjection);
@@ -683,14 +750,40 @@ function draw(now) {
     gl.uniform1f(COAT.uniforms.strands, strands);
     gl.drawArraysInstanced(gl.LINES, 0, 2 * strands, count);
   }
+}
 
-  if (controls.showEdges.checked && built.pointRange[frame][1] > 0) {
-    gl.useProgram(POINTS.made);
-    gl.uniformMatrix4fv(POINTS.uniforms.viewProjection, false, viewProjection);
-    gl.uniform1f(POINTS.uniforms.scale, 2600 * devicePixelRatio);
-    gl.bindVertexArray(device.pointVao);
-    gl.drawArrays(gl.POINTS, built.pointRange[frame][0], built.pointRange[frame][1]);
-  }
+// The nodes of the answer key, as points.
+function drawPoints(built, frame) {
+  if (!controls.showEdges.checked || built.pointRange[frame][1] <= 0) return;
+  gl.useProgram(POINTS.made);
+  gl.uniformMatrix4fv(POINTS.uniforms.viewProjection, false, viewProjection);
+  gl.uniform1f(POINTS.uniforms.scale, 2600 * devicePixelRatio);
+  gl.bindVertexArray(device.pointVao);
+  gl.drawArrays(gl.POINTS, built.pointRange[frame][0], built.pointRange[frame][1]);
+}
+
+function draw(now) {
+  const width = Math.floor(canvas.clientWidth * devicePixelRatio), height = Math.floor(canvas.clientHeight * devicePixelRatio);
+  if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+  gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.clearColor(0.067, 0.082, 0.11, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  const built = state.built;
+  if (!built) return;
+  const elapsed = Math.min(0.1, (now - state.last) / 1000);
+  state.last = now;
+  advanceClock(built, elapsed);
+  updateCamera();
+  const { frame, step } = frameAndStep();
+  const reach = Number.parseFloat(controls.reach.value);
+  gl.enable(gl.BLEND);
+  gl.disable(gl.DEPTH_TEST);
+
+  drawPlane();
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  drawLines(built, frame, reach);
+  drawCells(built, frame, step, now, reach);
+  drawPoints(built, frame);
   gl.bindVertexArray(null);
 
   if (frame !== state.lastFrame || state.focus !== state.lastFocus) { updateReadings(frame); state.lastFrame = frame; state.lastFocus = state.focus; }
@@ -699,14 +792,14 @@ function draw(now) {
 
 // ---- readings, written only when the frame or the focus changes ---------------------------------------
 
-function updateReadings(frame) {
-  const b = state.built, room = b.room;
+// The readings of the frame: what it holds, what it links, and the score of the answer key up to it.
+function frameRows(b, frame) {
   const tally = b.tallies[frame];
   const running = [0, 0, 0, 0, 0];
   for (let f = 0; f <= frame; f++) for (let k = 0; k < 5; k++) running[k] += b.tallies[f][k];
   let links = 0;
   for (let c = b.frameFirst[frame]; c < b.frameFirst[frame] + b.frameCells[frame]; c++) links += b.childStart[c + 1] - b.childStart[c];
-  const rows = [
+  return [
     ["sample", state.sample],
     ["frame", b.follows[frame] && frame + 1 < b.times.length ? `${b.times[frame]} → ${b.times[frame + 1]}` : `${b.times[frame]}`],
     ["cells held", b.frameCells[frame]],
@@ -720,23 +813,31 @@ function updateReadings(frame) {
     ["right so far", running[0]],
     ["wrong so far", running[1] + running[2] + running[3]],
   ];
-  if (state.focus >= 0) {
-    const e = b.failures[state.focus], o = e * EDGE_RECORD;
-    const source = room.edges[o], target = room.edges[o + 1];
-    const node = s => [room.nodes[s * NODE + 3], room.nodes[s * NODE + 4], room.nodes[s * NODE + 5]];
-    const from = node(source), to = node(target);
-    const cell = b.nodeCell[source], truth = b.nodeCell[target];
-    const children = cell >= 0 ? Array.from(b.childList.subarray(b.childStart[cell], b.childStart[cell + 1])) : [];
-    rows.push(["", ""], ["focused failure", `${state.focus + 1} of ${b.failures.length}`], ["status", STATUS[room.edges[o + 2]]],
-      ["source node z y x", from.join(" ")], ["target node z y x", to.join(" ")],
-      ["true step", to.map((v, k) => v - from[k]).join(" ")],
-      ["peak carried by", [room.edges[o + 3], room.edges[o + 4], room.edges[o + 5]].join(" ")],
-      ["cell", cell >= 0 ? `${b.size[cell]} voxels, ${b.bodies[cell]} bodies` : "not held"],
-      ["membrane", cell >= 0 ? `${b.membrane[cell]} faces` : ""],
-      ["in contact", cell >= 0 ? `${Math.round(100 * b.crowding[cell])}% with ${b.neighbors[cell]} cells` : ""],
-      ["true target", truth >= 0 ? `${b.size[truth]} voxels, ${b.bodies[truth]} bodies` : "not held"],
-      ["linked to", children.length ? children.map(c => `${c === truth ? "true " : ""}${b.size[c]}v/${b.bodies[c]}b`).join(", ") : "nothing"]);
-  }
+}
+
+// The readings of the failure in focus: its two nodes, the true step, and the cell that holds the step.
+function failureRows(b, room) {
+  const e = b.failures[state.focus], o = e * EDGE_RECORD;
+  const source = room.edges[o], target = room.edges[o + 1];
+  const node = s => [room.nodes[s * NODE + 3], room.nodes[s * NODE + 4], room.nodes[s * NODE + 5]];
+  const from = node(source), to = node(target);
+  const cell = b.nodeCell[source], truth = b.nodeCell[target];
+  const children = cell >= 0 ? Array.from(b.childList.subarray(b.childStart[cell], b.childStart[cell + 1])) : [];
+  return [["", ""], ["focused failure", `${state.focus + 1} of ${b.failures.length}`], ["status", STATUS[room.edges[o + 2]]],
+    ["source node z y x", from.join(" ")], ["target node z y x", to.join(" ")],
+    ["true step", to.map((v, k) => v - from[k]).join(" ")],
+    ["peak carried by", [room.edges[o + 3], room.edges[o + 4], room.edges[o + 5]].join(" ")],
+    ["cell", cell >= 0 ? `${b.size[cell]} voxels, ${b.bodies[cell]} bodies` : "not held"],
+    ["membrane", cell >= 0 ? `${b.membrane[cell]} faces` : ""],
+    ["in contact", cell >= 0 ? `${Math.round(100 * b.crowding[cell])}% with ${b.neighbors[cell]} cells` : ""],
+    ["true target", truth >= 0 ? `${b.size[truth]} voxels, ${b.bodies[truth]} bodies` : "not held"],
+    ["linked to", children.length ? children.map(c => `${c === truth ? "true " : ""}${b.size[c]}v/${b.bodies[c]}b`).join(", ") : "nothing"]];
+}
+
+function updateReadings(frame) {
+  const b = state.built, room = b.room;
+  const rows = frameRows(b, frame);
+  if (state.focus >= 0) rows.push(...failureRows(b, room));
   document.getElementById("readingTable").tBodies[0].innerHTML = rows.map(([name, value]) => name === "" ? `<tr class="gap"><td></td><td></td></tr>` : `<tr><td>${name}</td><td>${value}</td></tr>`).join("");
 }
 
