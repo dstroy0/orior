@@ -15,18 +15,27 @@ extern "C"
 {
 #endif
 
-    void engine_percent_of(unsigned long long numerator, unsigned long long denominator, unsigned long long *percent,
-                           unsigned long long *tenth);
+    // A library that the build marks with ENGINE_BUILD_DLL gives the process that loads it each call below
+#if defined(ENGINE_BUILD_DLL) && ENGINE_BUILD_DLL && defined(_WIN32)
+#define ENGINE_EXPORT __declspec(dllexport)
+#else
+#define ENGINE_EXPORT
+#endif
 
-    int engine_order_keys(const void *left, const void *right);
+    ENGINE_EXPORT void engine_percent_of(unsigned long long numerator, unsigned long long denominator,
+                                         unsigned long long *percent, unsigned long long *tenth);
 
-    unsigned int engine_sort_unique(unsigned long long *keys, unsigned int count);
+    ENGINE_EXPORT int engine_order_keys(const void *left, const void *right);
 
-    long engine_key_encode(const EngineStep *steps, unsigned int count, CycleKey **key, EngineError *error);
+    ENGINE_EXPORT unsigned int engine_sort_unique(unsigned long long *keys, unsigned int count);
 
-    void engine_key_release(CycleKey *key);
+    ENGINE_EXPORT long engine_key_encode(const EngineStep *steps, unsigned int count, CycleKey **key,
+                                         EngineError *error);
 
-    long engine_record_encode(const EngineRecordRequest *request, CycleRecord **record, EngineError *error);
+    ENGINE_EXPORT void engine_key_release(CycleKey *key);
+
+    ENGINE_EXPORT long engine_record_encode(const EngineRecordRequest *request, CycleRecord **record,
+                                            EngineError *error);
 
     typedef struct
     {
@@ -40,7 +49,7 @@ extern "C"
         EngineError *error;
     } EngineRecordSweep;
 
-    long engine_record_sweep(const EngineRecordSweep *request);
+    ENGINE_EXPORT long engine_record_sweep(const EngineRecordSweep *request);
 
     // The device bytes of a record of a program before it loads, each cell as platform_cell_bytes counts it. They come
     // from the encode and the layout of the host for the same program:
@@ -60,30 +69,32 @@ extern "C"
 
     // the device bytes of a record of `request` into `bytes`. ENGINE_ERROR where the host does not encode or lay out
     // the program, as engine_record_encode would refuse it
-    long engine_record_bytes(const EngineRecordRequest *request, EngineRecordBytes *bytes, EngineError *error);
+    ENGINE_EXPORT long engine_record_bytes(const EngineRecordRequest *request, EngineRecordBytes *bytes,
+                                           EngineError *error);
 
     // The device bytes of a sweep of `request` over a record of `record`, each cell as platform_cell_bytes counts it.
     // They are the records, each member that no member before it shares, the index, and the cells of the run. The call
     // does not read request->record
-    unsigned long long engine_record_sweep_bytes(const EngineRecordBytes *record, const EngineRecordSweep *request);
+    ENGINE_EXPORT unsigned long long engine_record_sweep_bytes(const EngineRecordBytes *record,
+                                                               const EngineRecordSweep *request);
 
-    long engine_record_host(const EngineRecordRequest *request, const EngineRecordSweep *sweep);
+    ENGINE_EXPORT long engine_record_host(const EngineRecordRequest *request, const EngineRecordSweep *sweep);
 
-    long engine_residual(const EngineResidualRequest *request, const unsigned int **device_residual);
+    ENGINE_EXPORT long engine_residual(const EngineResidualRequest *request, const unsigned int **device_residual);
 
     // the fewest limbs that hold the residual of the request and its sign. The call refuses a request past
     // ENGINE_RESIDUAL_LIMBS
-    unsigned long long engine_residual_limbs(const EngineResidualRequest *request);
+    ENGINE_EXPORT unsigned long long engine_residual_limbs(const EngineResidualRequest *request);
 
     // the device bytes that engine_residual allocates for the request: its lanes, and its residual in the limbs of the
     // request. Then the check where the engine proves it, and the planes of the unit sweep where the sweep runs
-    unsigned long long engine_residual_bytes(const EngineResidualRequest *request);
+    ENGINE_EXPORT unsigned long long engine_residual_bytes(const EngineResidualRequest *request);
 
     // The lanes, the residual and the check of engine_residual_bytes, taken once for the request. engine_residual takes
     // them at its own request where nothing holds them. A job of several requests calls this first, with its widest
     // request. The call refuses a later request that needs more than the cells contain, and it takes nothing again. 0,
     // or ENGINE_ERROR with request->error set
-    long engine_residual_reserve(const EngineResidualRequest *request);
+    ENGINE_EXPORT long engine_residual_reserve(const EngineResidualRequest *request);
 
     // frees what the engine allocates on the device between calls:
     //
@@ -92,7 +103,7 @@ extern "C"
     // - the pools of the tower and of compression
     //
     // A job calls it before it releases. It allocates no device bytes of its own after
-    void engine_resident_release(void);
+    ENGINE_EXPORT void engine_resident_release(void);
 
     typedef struct
     {
@@ -115,10 +126,10 @@ extern "C"
 
     // the device bytes that engine_residual_planes takes for the request: its planes, its residual, and the planes of
     // the unit sweep. The call does not read request->planes. 0 for a request with no voxels or no bits
-    unsigned long long engine_residual_planes_bytes(const EngineResidualPlanesRequest *request);
+    ENGINE_EXPORT unsigned long long engine_residual_planes_bytes(const EngineResidualPlanesRequest *request);
 
-    long engine_residual_planes(const EngineResidualPlanesRequest *request, const unsigned int **device_residual,
-                                unsigned int *limbs);
+    ENGINE_EXPORT long engine_residual_planes(const EngineResidualPlanesRequest *request,
+                                              const unsigned int **device_residual, unsigned int *limbs);
 
     typedef struct
     {
@@ -130,7 +141,7 @@ extern "C"
         EngineError *error;
     } EngineBodiesRequest;
 
-    long engine_frame_bodies(const EngineBodiesRequest *request, EngineLeaves *leaves);
+    ENGINE_EXPORT long engine_frame_bodies(const EngineBodiesRequest *request, EngineLeaves *leaves);
 
     typedef struct
     {
@@ -140,7 +151,7 @@ extern "C"
         unsigned long long levels;
     } EngineBodiesResults;
 
-    void engine_bodies_results(EngineBodiesResults *results);
+    ENGINE_EXPORT void engine_bodies_results(EngineBodiesResults *results);
 
     typedef struct
     {
@@ -152,9 +163,9 @@ extern "C"
         unsigned long long sweep_microseconds;
     } EngineResidualResults;
 
-    void engine_residual_results(EngineResidualResults *results);
+    ENGINE_EXPORT void engine_residual_results(EngineResidualResults *results);
 
-    void engine_group_voxels(const EngineGroupRequest *request);
+    ENGINE_EXPORT void engine_group_voxels(const EngineGroupRequest *request);
 
     typedef struct
     {
@@ -177,26 +188,27 @@ extern "C"
         EngineSetReport *report;
     } EngineIngestRequest;
 
-    long engine_ingest_set(const EngineIngestRequest *request);
+    ENGINE_EXPORT long engine_ingest_set(const EngineIngestRequest *request);
 
-    int engine_ingest_print(const EngineIngestRequest *request, VerbaLinea *out);
+    ENGINE_EXPORT int engine_ingest_print(const EngineIngestRequest *request, VerbaLinea *out);
 
-    int engine_prove_print(const EngineSetRequest *request, VerbaLinea *out);
+    ENGINE_EXPORT int engine_prove_print(const EngineSetRequest *request, VerbaLinea *out);
 
-    long engine_iapx_prove_set(const EngineSetRequest *request);
+    ENGINE_EXPORT long engine_iapx_prove_set(const EngineSetRequest *request);
 
-    long engine_iapx_load(const char *set, const char *sample, unsigned long long extent[4], unsigned short **volume,
-                          EngineSignum *root, EngineSideBytes *side, EngineError *error);
+    ENGINE_EXPORT long engine_iapx_load(const char *set, const char *sample, unsigned long long extent[4],
+                                        unsigned short **volume, EngineSignum *root, EngineSideBytes *side,
+                                        EngineError *error);
 
     // the crystal of a sample of a set read, checked against its seal, rebuilt and put back as its parent's array
-    long engine_view_open(const char *set, const char *sample, EngineView *view, EngineError *error);
+    ENGINE_EXPORT long engine_view_open(const char *set, const char *sample, EngineView *view, EngineError *error);
 
     // The bridge from a crystal to its parent: each member of the parent written again under `folder` by its name,
     // byte for byte. The call checks each member's bytes and CRC-32 against the source's before it writes it, and
     // refuses a name that would leave the folder. On Windows it writes each character that Windows refuses in a name
-    // as U+F000 plus the character (deps/arto/includes/compute/entry/entry_names.h). A parent whose format has no bridge yet is
-    // an error
-    long engine_parent_write(const char *set, const char *sample, const char *folder, EngineError *error);
+    // as U+F000 plus the character (deps/arto/includes/compute/entry/entry_names.h). A parent whose format has no
+    // bridge yet is an error
+    ENGINE_EXPORT long engine_parent_write(const char *set, const char *sample, const char *folder, EngineError *error);
 
     typedef struct
     {
@@ -204,19 +216,22 @@ extern "C"
         unsigned int reuse;
     } EngineEntropySetRequest;
 
-    long engine_entropy_set(const EngineEntropySetRequest *request);
+    ENGINE_EXPORT long engine_entropy_set(const EngineEntropySetRequest *request);
 
-    long engine_entropy_cloud(const char *path, unsigned int *windows, unsigned long long *cloud, EngineError *error);
+    ENGINE_EXPORT long engine_entropy_cloud(const char *path, unsigned int *windows, unsigned long long *cloud,
+                                            EngineError *error);
 
-    long engine_entropy_history_read(const char *path, EngineHistory *history, EngineError *error);
+    ENGINE_EXPORT long engine_entropy_history_read(const char *path, EngineHistory *history, EngineError *error);
 
-    void engine_entropy_history_release(EngineHistory *history);
+    ENGINE_EXPORT void engine_entropy_history_release(EngineHistory *history);
 
-    long engine_bodies_write(const char *set, const char *sample, EngineBodyTable *table, EngineError *error);
+    ENGINE_EXPORT long engine_bodies_write(const char *set, const char *sample, EngineBodyTable *table,
+                                           EngineError *error);
 
-    long engine_bodies_read(const char *set, const char *sample, EngineBodyTable *table, EngineError *error);
+    ENGINE_EXPORT long engine_bodies_read(const char *set, const char *sample, EngineBodyTable *table,
+                                          EngineError *error);
 
-    void engine_bodies_release(EngineBodyTable *table);
+    ENGINE_EXPORT void engine_bodies_release(EngineBodyTable *table);
 
 #ifdef __cplusplus
 }

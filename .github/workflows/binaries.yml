@@ -109,6 +109,10 @@ jobs:
             tar -C build/package -czf "dist/$name.tar.gz" "$name"
           fi
 
+      # The archive unpacked outside the tree, and a program that uses the engine from it
+      - name: The archive works
+        run: bash utils/maint/engine/engine_package_check.sh dist/orior-engine-* "$RUNNER_TEMP/package_check"
+
       - uses: actions/upload-artifact@v4
         with:
           name: orior-engine-${{ matrix.target }}

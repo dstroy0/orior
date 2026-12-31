@@ -25,7 +25,7 @@ tree_path()
 }
 
 copied=0
-for file in "$BUILT"/orior_engine.dll "$BUILT"/liborior_engine.so "$BUILT"/*.sm_*.cubin; do
+for file in "$BUILT"/orior_engine.{dll,lib} "$BUILT"/liborior_engine.so "$BUILT"/*.sm_*.cubin; do
     [ -f "$file" ] || continue
     cp "$file" "$PACKAGE/"
     copied=$((copied + 1))
@@ -75,6 +75,7 @@ ARCHES="$(for file in "$PACKAGE"/*.sm_*.cubin; do file="${file##*.sm_}"; echo "s
 {
     printf '%s\n' '# The orior engine' '' \
         'Compile a source that includes engine.h with the words of orior_engine.flags, from this folder.' \
+        'Compile it with optimization, as -O2 of GCC. With none, the program asks for functions that the library keeps.' \
         'Keep each .cubin file beside the library. The platform loads the one of the architecture of the GPU.' \
         '' '## GPUs' '' "The package has the architectures $ARCHES. A GPU of another architecture does not run the engine."
     if [ -f "$PACKAGE/liborior_engine.so" ]; then
