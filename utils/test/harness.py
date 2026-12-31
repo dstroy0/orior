@@ -65,6 +65,9 @@ check line and no exit line has the status NO CHECKS. The harness reports it, an
 A suite on a run with --host has the status NO DEVICE where its first failed check says that it got no device. That
 status fails no run.
 
+A suite on a run with --build-only has the status BUILT where its script prints the program that it built. That status
+fails no run either.
+
 An env holds:
 
     `desc`    what the suite proves.
@@ -723,6 +726,8 @@ def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=
         status = "FAIL"
     elif checks == 0 and "not run:" in text:
         status = "NOT RUN"
+    elif checks == 0 and not exits and os.environ.get("HARNESS_BUILD_ONLY") and "\n  built " in "\n" + text:
+        status = "BUILT"
     elif checks == 0 and not exits:
         status = "NO CHECKS"
     else:
@@ -739,7 +744,7 @@ def script_reads(e, setting, root=ROOT):
 
 
 # the statuses that fail no run
-GOOD = ("PASS", "NOT RUN", "NO DEVICE")
+GOOD = ("PASS", "NOT RUN", "NO DEVICE", "BUILT")
 
 
 def script_report(path, results, secs):
@@ -829,9 +834,9 @@ def cmd_run(a):
             if status != "PASS" or a.verbose:
                 print("    log: %s" % log)
     bad = sorted(r[0] for r in results if r[1] not in GOOD)
-    count = {status: sum(1 for r in results if r[1] == status) for status in ("PASS", "NOT RUN", "NO DEVICE")}
-    print("\n%d of %d suites passed, %d not run, %d with no device, %d failed, %.0f s"
-          % (count["PASS"], total, count["NOT RUN"], count["NO DEVICE"], len(bad), time.time() - t0))
+    count = {status: sum(1 for r in results if r[1] == status) for status in GOOD}
+    print("\n%d of %d suites passed, %d not run, %d with no device, %d built alone, %d failed, %.0f s"
+          % (count["PASS"], total, count["NOT RUN"], count["NO DEVICE"], count["BUILT"], len(bad), time.time() - t0))
     if bad:
         print("not passed: " + " ".join(bad))
     if a.report_out:

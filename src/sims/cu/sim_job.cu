@@ -9,14 +9,6 @@
 #include "codecs/obsignatio/obsignatio.h"
 #include "compute/tessera/tessera.h"
 
-#if defined(_WIN32)
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include "platform/posix/posix_kernel.h"
-#endif
-
 #define SIM_JOB_RUNNING_MICROSECONDS 2000000ULL
 #define SIM_JOB_SWEEP_MICROSECONDS 20000ULL
 
