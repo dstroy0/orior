@@ -9,8 +9,11 @@
 // the zeros after the text, which a compare of whole words can read
 #define DEPOSIT_TAIL 8ULL
 #define DEPOSIT_NO_COLUMN 0xFFFFFFFFu
-#define DEPOSIT_RIGHT_ANGLE 90.0
-#define DEPOSIT_ANGLE_SLACK 0.01
+// A right angle in degrees. An angle is right to a hundredth of a degree, which has two places
+#define DEPOSIT_RIGHT_ANGLE 90LL
+#define DEPOSIT_ANGLE_PLACES 2u
+// the most places at which a right angle fits the 63 bits of a decimal. An angle with more places is below 10 degrees
+#define DEPOSIT_ANGLE_PLACES_MOST 17u
 // the columns of a site: the three fractions, the element, the occupancy and the flag
 #define DEPOSIT_COLUMNS 6u
 #define DEPOSIT_ELEMENT 3u
@@ -278,13 +281,26 @@ CrystalAnswer crystal_cell(const CrystalDeposit *deposit, ExactDecimal parameter
     return answer;
 }
 
+// 1 where the angle is from 89.99 to 90.01 degrees, both among them. Every number here is whole
+static int deposit_right(const ExactDecimal *angle)
+{
+    const unsigned int places = (angle->places > DEPOSIT_ANGLE_PLACES) ? angle->places : DEPOSIT_ANGLE_PLACES;
+    long long units = 0LL;
+    if ((places > DEPOSIT_ANGLE_PLACES_MOST) || !exact_decimal_at(angle, places, &units))
+    {
+        return 0;
+    }
+    const long long right = DEPOSIT_RIGHT_ANGLE * exact_decimal_ten(places);
+    const long long slack = exact_decimal_ten(places - DEPOSIT_ANGLE_PLACES);
+    return (units >= (right - slack)) && (units <= (right + slack));
+}
+
 int crystal_right_angled(const ExactDecimal parameters[CRYSTAL_PARAMETERS])
 {
     int right = 1;
     for (unsigned int at = EXACT_PERIOD_AXES; at < CRYSTAL_PARAMETERS; at += 1u)
     {
-        const double apart = exact_decimal_value(&parameters[at]) - DEPOSIT_RIGHT_ANGLE;
-        right = right && (apart <= DEPOSIT_ANGLE_SLACK) && (apart >= -DEPOSIT_ANGLE_SLACK);
+        right = right && deposit_right(&parameters[at]);
     }
     return right;
 }

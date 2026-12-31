@@ -203,6 +203,25 @@ static void test_mixed(void)
     crystal_deposit_released(&deposit);
 }
 
+// 1 where the gate takes a cell of two right angles and the angle of `units` at `places`
+static int test_angle(long long units, unsigned int places)
+{
+    const ExactDecimal parameters[CRYSTAL_PARAMETERS] = {{5LL, 0u},  {5LL, 0u},  {5LL, 0u},
+                                                         {90LL, 0u}, {90LL, 0u}, {units, places}};
+    return crystal_right_angled(parameters);
+}
+
+static void test_angles(void)
+{
+    test_check(test_angle(90LL, 0u) && test_angle(9001LL, 2u) && test_angle(8999LL, 2u) && test_angle(9001000LL, 5u),
+               "a right angle, to a hundredth of a degree on each side");
+    test_check(!test_angle(90011LL, 3u) && !test_angle(89989LL, 3u) && !test_angle(120LL, 0u) && !test_angle(-90LL, 0u),
+               "an angle past the hundredth is not right");
+    test_check(test_angle(9000000000000000000LL, 17u) && !test_angle(9000000000000000000LL, 18u) &&
+                   !test_angle(9223372036854775807LL, 0u) && !test_angle(-9223372036854775807LL, 17u),
+               "an angle at the width of the decimal");
+}
+
 int program_main(int argc, char **argv)
 {
     (void)argc;
@@ -211,6 +230,7 @@ int program_main(int argc, char **argv)
     test_rocksalt();
     test_operations();
     test_mixed();
+    test_angles();
     VerbaLinea *const line = platform_line_out();
     mmgr_line_put(line, "  crystal: ");
     mmgr_line_decimal(line, s_test.checks, 1u);

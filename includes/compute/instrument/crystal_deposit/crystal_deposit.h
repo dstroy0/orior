@@ -68,7 +68,7 @@ void crystal_deposit_released(CrystalDeposit *deposit);
 // The parameters of the cell as numbers. CRYSTAL_ABSENT where one is not there or is no plain decimal
 CrystalAnswer crystal_cell(const CrystalDeposit *deposit, ExactDecimal parameters[CRYSTAL_PARAMETERS]);
 
-// 1 where the three angles are right ones, to a hundredth of a degree
+// 1 where each of the three angles is from 89.99 to 90.01 degrees, and both of those are right. The compare is exact
 int crystal_right_angled(const ExactDecimal parameters[CRYSTAL_PARAMETERS]);
 
 // The tests of crystal_points in their order, and the first one that a deposit does not pass. A cell with no right
