@@ -206,6 +206,29 @@ def suite_linked(suite_dir, unity, suffix):
     return program
 
 
+def suite_tried(suite_dir, unity, suffix, run, env):
+    """One link and one run of a suite: its tests, its failures, and whether the suite failed."""
+    program = suite_linked(suite_dir, unity, suffix)
+    if program is None:
+        return 0, 0, True
+    return harness_unity.program_ran(os.path.basename(suite_dir), program, run, env)
+
+
+def suite_judged(suite_dir, unity, suffix, run, env):
+    """The result of a suite on a host that can have faulty memory. It has the tests, the failures, whether the suite failed, and
+    whether its runs differ. A suite that fails once has to pass two more times, else the failure stands. The runners of CI
+    set CI, and there the first run alone decides."""
+    result = suite_tried(suite_dir, unity, suffix, run, env)
+    if not result[2] or os.environ.get("CI"):
+        return (*result, False)
+    for _ in range(2):
+        print("  %s: failed, runs again" % os.path.basename(suite_dir), flush=True)
+        again = suite_tried(suite_dir, unity, suffix, run, env)
+        if again[2]:
+            return (*again, False)
+    return (*again, True)
+
+
 def cmd_cu_test(a):
     harness_unity.lowered_priority()
     unity = harness_unity.unity_folder(ROOT)
@@ -222,17 +245,18 @@ def cmd_cu_test(a):
     tests = 0
     failures = 0
     failing = []
+    unsteady = []
     for suite_dir in suites:
         name = os.path.basename(suite_dir)
-        program = suite_linked(suite_dir, unity, suffix)
-        if program is None:
-            failing.append(name)
-            continue
-        ran_tests, ran_failures, failed = harness_unity.program_ran(name, program, run, env)
+        ran_tests, ran_failures, failed, differs = suite_judged(suite_dir, unity, suffix, run, env)
         tests += ran_tests
         failures += ran_failures
         if failed:
             failing.append(name)
+        if differs:
+            unsteady.append(name)
+    if unsteady:
+        print("cu test: %d suites failed once and then passed twice: %s" % (len(unsteady), ", ".join(unsteady)), flush=True)
     return harness_unity.totals_printed(len(suites), tests, failures, failing, "cu") or code
 
 
