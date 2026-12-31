@@ -47,6 +47,20 @@ int survey_starts(const char *text, const char *start);
 // a text cut to `most` bytes, and a number, each with spaces after it up to `columns`
 void survey_text_put(VerbaLinea *line, const char *text, unsigned int most, unsigned int columns);
 void survey_count_put(VerbaLinea *line, unsigned long long count, unsigned int columns);
+// The letters of a text, and those of them that are in its own script
+typedef struct
+{
+    unsigned int own;
+    unsigned int letters;
+} SurveyShare;
+
+// -1, 0 or 1, as the first share is below the second, equal to it or above it. Both sides are whole. A text with no
+// letter has the share 0
+int survey_share_order(const SurveyShare *one, const SurveyShare *other);
+
+// the share as a value to print
+double survey_share_value(const SurveyShare *share);
+
 void survey_value_put(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns);
 // a number with spaces before it up to `columns`
 void survey_value_right_put(VerbaLinea *line, double value, unsigned int decimals, unsigned int columns);

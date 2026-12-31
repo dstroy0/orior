@@ -28,8 +28,8 @@
 #define FAMILIES_ARMS 2u
 #define FAMILIES_RANKS 64u
 #define FAMILIES_BARE_RANKS 26u
-// the least share of Latin letters in a text that the second reading takes
-#define FAMILIES_LATIN_LEAST 0.8
+// the least share of Latin letters in a text that the second reading takes, in hundredths
+#define FAMILIES_LATIN_LEAST 80u
 #define FAMILIES_TEXTS_LEAST 8u
 #define FAMILIES_LANGUAGES_LEAST 6u
 // how many wrong languages, joins and characters of the tree the report prints
@@ -86,7 +86,10 @@ static int families_webs(const TextCorpus *corpus, const FamiliesReading *readin
     for (unsigned int at = 0u; (kept >= 0) && (at < corpus->text_count); at += 1u)
     {
         const TextCorpusText *const text = &corpus->texts[at];
-        if (reading->bare && (text_marks_latin_share(text->symbols, text->count) < FAMILIES_LATIN_LEAST))
+        unsigned int letters = 0u;
+        const unsigned int latin = reading->bare ? text_marks_latin(text->symbols, text->count, &letters) : 0u;
+        if (reading->bare && ((letters == 0u) || (((unsigned long long)latin * 100ULL) <
+                                                  ((unsigned long long)letters * FAMILIES_LATIN_LEAST))))
         {
             continue;
         }

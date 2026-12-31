@@ -233,7 +233,8 @@ void corpus_gate_released(CorpusGateText *text)
     text->count = 0u;
 }
 
-double corpus_gate_share(const unsigned int *symbols, unsigned int count, unsigned int scripts, unsigned int *letters)
+unsigned int corpus_gate_own(const unsigned int *symbols, unsigned int count, unsigned int scripts,
+                             unsigned int *letters)
 {
     unsigned int own = 0u;
     unsigned int held = 0u;
@@ -245,7 +246,13 @@ double corpus_gate_share(const unsigned int *symbols, unsigned int count, unsign
         own += (letter && ((scripts & UNICODE_SCRIPT_BIT(found.script)) != 0u)) ? 1u : 0u;
     }
     *letters = held;
-    return (held != 0u) ? ((double)own / (double)held) : 0.0;
+    return own;
+}
+
+int corpus_gate_reaches(unsigned int own, unsigned int letters, unsigned int hundredths)
+{
+    // both sides are whole, and below 2^39
+    return ((unsigned long long)own * 100ULL) >= ((unsigned long long)letters * hundredths);
 }
 
 int corpus_gate_checked(CorpusGateText *text, const char *path, int clean)
@@ -256,14 +263,13 @@ int corpus_gate_checked(CorpusGateText *text, const char *path, int clean)
         text->answer = CORPUS_GATE_UNKNOWN;
         return 1;
     }
-    unsigned int letters = 0u;
-    text->share = corpus_gate_share(text->symbols, text->count, scripts, &letters);
-    if ((letters < CORPUS_GATE_LETTERS) || (text->share >= CORPUS_GATE_WHOLE))
+    text->own = corpus_gate_own(text->symbols, text->count, scripts, &text->letters);
+    if ((text->letters < CORPUS_GATE_LETTERS) || corpus_gate_reaches(text->own, text->letters, CORPUS_GATE_WHOLE))
     {
-        text->answer = (letters < CORPUS_GATE_LETTERS) ? CORPUS_GATE_SHORT : CORPUS_GATE_PURE;
+        text->answer = (text->letters < CORPUS_GATE_LETTERS) ? CORPUS_GATE_SHORT : CORPUS_GATE_PURE;
         return 1;
     }
-    const int low = text->share < CORPUS_GATE_FLOOR;
+    const int low = !corpus_gate_reaches(text->own, text->letters, CORPUS_GATE_FLOOR);
     if (clean)
     {
         text->count = corpus_gate_cut(text->symbols, text->count, scripts);
@@ -315,12 +321,13 @@ void corpus_gate_note_put(VerbaLinea *line, const char *path, const CorpusGateTe
     }
     mmgr_line_put(line,
                   ((text->answer == CORPUS_GATE_REFUSED) || (text->answer == CORPUS_GATE_CUT_LOW)) ? ": only " : ": ");
-    mmgr_line_fixed(line, text->share, 3u, 0u, EMBED_FALSE);
+    // the share as text. A text with an answer past this point has letters
+    mmgr_line_fixed(line, (double)text->own / (double)text->letters, 3u, 0u, EMBED_FALSE);
     mmgr_line_put(line, " its own writing");
     if (text->answer == CORPUS_GATE_REFUSED)
     {
         mmgr_line_put(line, ", below ");
-        mmgr_line_fixed(line, CORPUS_GATE_FLOOR, 2u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(line, (double)CORPUS_GATE_FLOOR / 100.0, 2u, 0u, EMBED_FALSE);
         mmgr_line_put(line, ", errored");
     }
     if (text->answer == CORPUS_GATE_LEFT)

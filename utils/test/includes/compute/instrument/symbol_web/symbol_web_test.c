@@ -482,7 +482,8 @@ static void test_marks(void)
     }
     test_check(same, "a text in the twenty-six letters");
     static const unsigned int mixed[] = {0xC9u, 0x0416u, '9', ' '};
-    test_check(text_marks_latin_share(mixed, 4u) == 0.5, "the share of Latin letters");
+    unsigned int all = 0u;
+    test_check((text_marks_latin(mixed, 4u, &all) == 1u) && (all == 2u), "the count of Latin letters");
 }
 
 static void test_gloss(const char *folder)

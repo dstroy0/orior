@@ -79,9 +79,9 @@ unsigned int text_marks_bare(const unsigned int *symbols, unsigned int count, un
     return held;
 }
 
-double text_marks_latin_share(const unsigned int *symbols, unsigned int count)
+unsigned int text_marks_latin(const unsigned int *symbols, unsigned int count, unsigned int *letters)
 {
-    unsigned int letters = 0u;
+    unsigned int held = 0u;
     unsigned int latin = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
@@ -89,8 +89,9 @@ double text_marks_latin_share(const unsigned int *symbols, unsigned int count)
         unsigned int lower[2];
         (void)unicode_form_parts(symbols[at], parts);
         (void)unicode_lower(parts[0], lower);
-        letters += (unicode_class(symbols[at]).type == UNICODE_TYPE_LETTER) ? 1u : 0u;
+        held += (unicode_class(symbols[at]).type == UNICODE_TYPE_LETTER) ? 1u : 0u;
         latin += ((lower[0] >= 'a') && (lower[0] <= 'z')) ? 1u : 0u;
     }
-    return (letters != 0u) ? ((double)latin / (double)letters) : 0.0;
+    *letters = held;
+    return latin;
 }

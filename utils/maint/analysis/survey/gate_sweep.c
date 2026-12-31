@@ -22,7 +22,7 @@
 #define SWEEP_FOLDER "build/corpora"
 #define SWEEP_FILE "build/corpus_manifest.csv"
 #define SWEEP_CAP 400000u
-#define SWEEP_CLEAN 0.90
+#define SWEEP_CLEAN 90u
 #define SWEEP_NAME 34u
 #define SWEEP_NAMED 24u
 // the bytes of the file that one corpus can have
@@ -49,9 +49,8 @@ typedef struct
 {
     const char *name;
     const char *language;
-    double share;
+    SurveyShare share;
     SweepVerdict verdict;
-    unsigned int letters;
 } SweepRow;
 
 unsigned long long program_pool_bytes(int count, char **words)
@@ -66,24 +65,24 @@ static int sweep_order(const void *left, const void *right)
 {
     const SweepRow *const one = (const SweepRow *)left;
     const SweepRow *const other = (const SweepRow *)right;
-    return (one->share < other->share) ? -1 : ((one->share > other->share) ? 1 : 0);
+    return survey_share_order(&one->share, &other->share);
 }
 
-static SweepVerdict sweep_verdict(double share, unsigned int letters)
+static SweepVerdict sweep_verdict(const SurveyShare *share)
 {
-    if (letters < CORPUS_GATE_LETTERS)
+    if (share->letters < CORPUS_GATE_LETTERS)
     {
         return SWEEP_SHORT;
     }
-    if (share < CORPUS_GATE_FLOOR)
+    if (!corpus_gate_reaches(share->own, share->letters, CORPUS_GATE_FLOOR))
     {
         return SWEEP_ERROR;
     }
-    if (share < SWEEP_CLEAN)
+    if (!corpus_gate_reaches(share->own, share->letters, SWEEP_CLEAN))
     {
         return SWEEP_CUT;
     }
-    return (share < CORPUS_GATE_WHOLE) ? SWEEP_WATCH : SWEEP_PASS;
+    return corpus_gate_reaches(share->own, share->letters, CORPUS_GATE_WHOLE) ? SWEEP_PASS : SWEEP_WATCH;
 }
 
 // one corpus as a row. 0 where the text does not read
@@ -105,8 +104,8 @@ static int sweep_checked(const char *name, SweepRow *row)
         return 0;
     }
     row->language = corpus_gate_language(name);
-    row->share = corpus_gate_share(symbols, count, scripts, &row->letters);
-    row->verdict = sweep_verdict(row->share, row->letters);
+    row->share.own = corpus_gate_own(symbols, count, scripts, &row->share.letters);
+    row->verdict = sweep_verdict(&row->share);
     platform_cell_released(symbols, SURVEY_PLACE);
     return 1;
 }
@@ -127,11 +126,11 @@ static int sweep_written(const SweepRow *rows, unsigned int count)
         mmgr_line_ch(&words, ',');
         mmgr_line_put(&words, rows[at].language);
         mmgr_line_ch(&words, ',');
-        mmgr_line_fixed(&words, rows[at].share, 4u, 0u, EMBED_FALSE);
+        mmgr_line_fixed(&words, survey_share_value(&rows[at].share), 4u, 0u, EMBED_FALSE);
         mmgr_line_ch(&words, ',');
         mmgr_line_put(&words, s_verdicts[rows[at].verdict]);
         mmgr_line_ch(&words, ',');
-        mmgr_line_decimal(&words, rows[at].letters, 1u);
+        mmgr_line_decimal(&words, rows[at].share.letters, 1u);
         mmgr_line_ch(&words, '\n');
     }
     const int formed = mmgr_line_ok(&words);
@@ -181,7 +180,7 @@ static void sweep_named_put(VerbaLinea *line, const SweepRow *sorted, unsigned i
             mmgr_line_put(line, "    ");
             survey_text_put(line, sorted[at].name, SWEEP_NAME, SWEEP_NAME + 1u);
             mmgr_line_put_columns(line, sorted[at].language, 13u);
-            survey_value_put(line, sorted[at].share, 3u, 0u);
+            survey_value_put(line, survey_share_value(&sorted[at].share), 3u, 0u);
             mmgr_line_ch(line, '\n');
         }
     }

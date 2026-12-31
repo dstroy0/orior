@@ -16,12 +16,12 @@
 
 #define REPORT_FOLDER "build/corpora"
 #define REPORT_CAP 400000u
-#define REPORT_CLEAN 0.90
+#define REPORT_CLEAN 90u
 #define REPORT_NAME 34u
 
 typedef struct
 {
-    double share;
+    SurveyShare share;
     const char *name;
     const char *language;
 } ReportRow;
@@ -39,7 +39,7 @@ static int report_order(const void *left, const void *right)
 {
     const ReportRow *const one = (const ReportRow *)left;
     const ReportRow *const other = (const ReportRow *)right;
-    return (one->share < other->share) ? -1 : ((one->share > other->share) ? 1 : 0);
+    return survey_share_order(&one->share, &other->share);
 }
 
 static int report_wanted(const char *name)
@@ -53,17 +53,17 @@ static int report_wanted(const char *name)
     return wanted;
 }
 
-static const char *report_verdict(double share)
+static const char *report_verdict(const SurveyShare *share)
 {
-    if (share < CORPUS_GATE_FLOOR)
+    if (!corpus_gate_reaches(share->own, share->letters, CORPUS_GATE_FLOOR))
     {
         return "below the floor, would error";
     }
-    if (share < REPORT_CLEAN)
+    if (!corpus_gate_reaches(share->own, share->letters, REPORT_CLEAN))
     {
         return "carries other writing";
     }
-    return (share < CORPUS_GATE_WHOLE) ? "a little other writing" : "";
+    return corpus_gate_reaches(share->own, share->letters, CORPUS_GATE_WHOLE) ? "" : "a little other writing";
 }
 
 // The share of one corpus into the next row. 1, or 0 where the text does not read
@@ -72,16 +72,16 @@ static int report_checked(const char *name, unsigned int scripts, ReportRow *row
     char path[SURVEY_PATH];
     unsigned int *symbols = EMBED_NULL;
     unsigned int symbol_count = 0u;
-    unsigned int letters = 0u;
+    SurveyShare share = {0u, 0u};
     if (!survey_path(REPORT_FOLDER, name, path) ||
         !text_corpus_file(&(TextCorpusFileCfg){
             .path = path, .cap = REPORT_CAP, .place = SURVEY_PLACE, .symbols = &symbols, .count = &symbol_count}))
     {
         return 0;
     }
-    const double share = corpus_gate_share(symbols, symbol_count, scripts, &letters);
+    share.own = corpus_gate_own(symbols, symbol_count, scripts, &share.letters);
     platform_cell_released(symbols, SURVEY_PLACE);
-    if (letters >= CORPUS_GATE_LETTERS)
+    if (share.letters >= CORPUS_GATE_LETTERS)
     {
         rows[*count] = (ReportRow){.share = share, .name = name, .language = corpus_gate_language(name)};
         *count += 1u;
@@ -103,11 +103,13 @@ static void report_put(VerbaLinea *line, const ReportRow *rows, unsigned int cou
         mmgr_line_put(line, "  ");
         survey_text_put(line, rows[at].name, REPORT_NAME, REPORT_NAME + 1u);
         mmgr_line_put_columns(line, rows[at].language, 13u);
-        survey_value_put(line, rows[at].share, 3u, 10u);
-        mmgr_line_put(line, report_verdict(rows[at].share));
+        survey_value_put(line, survey_share_value(&rows[at].share), 3u, 10u);
+        mmgr_line_put(line, report_verdict(&rows[at].share));
         mmgr_line_ch(line, '\n');
-        low += (rows[at].share < CORPUS_GATE_FLOOR) ? 1u : 0u;
-        mixed += ((rows[at].share >= CORPUS_GATE_FLOOR) && (rows[at].share < REPORT_CLEAN)) ? 1u : 0u;
+        const int floor = corpus_gate_reaches(rows[at].share.own, rows[at].share.letters, CORPUS_GATE_FLOOR);
+        const int clean = corpus_gate_reaches(rows[at].share.own, rows[at].share.letters, REPORT_CLEAN);
+        low += floor ? 0u : 1u;
+        mixed += (floor && !clean) ? 1u : 0u;
     }
     mmgr_line_put(line, "\n  ");
     mmgr_line_decimal(line, low, 1u);

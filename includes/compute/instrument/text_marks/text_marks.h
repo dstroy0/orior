@@ -38,8 +38,8 @@ int text_marks_off(const TextMarksCfg *args);
 // its letters. The count of the code points
 unsigned int text_marks_bare(const unsigned int *symbols, unsigned int count, unsigned int *bare);
 
-// the letters of the twenty-six for each letter of the text, 0 where the text has no letter
-double text_marks_latin_share(const unsigned int *symbols, unsigned int count);
+// the count of the letters of a text that are in the twenty-six, and the count of all its letters into `letters`
+unsigned int text_marks_latin(const unsigned int *symbols, unsigned int count, unsigned int *letters);
 
 EMBED_END_DECLS
 #endif

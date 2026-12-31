@@ -15,10 +15,11 @@
 
 EMBED_BEGIN_DECLS
 
-// The least share of its own script that a text must have. A text below it is not the language that it claims
-#define CORPUS_GATE_FLOOR 0.55
-// the share from which a text is whole, and no call cuts it
-#define CORPUS_GATE_WHOLE 0.98
+// The least share of its own script that a text must have, in hundredths. A text below it is not the language that it
+// claims
+#define CORPUS_GATE_FLOOR 55u
+// the share from which a text is whole, in hundredths, and no call cuts it
+#define CORPUS_GATE_WHOLE 98u
 // the least letters that a check needs
 #define CORPUS_GATE_LETTERS 500u
 
@@ -34,14 +35,15 @@ typedef enum
     CORPUS_GATE_LEFT        // above the floor, and left as it is
 } CorpusGateAnswer;
 
-// The text that the gate gives, `count` code points at `symbols`, with the share of its own script before a cut. The
-// symbols are a cell of the owner at `place`, which corpus_gate_released gives back
+// The text that the gate gives, `count` code points at `symbols`. Before a cut, `own` of its `letters` are in its own
+// script. The symbols are a cell of the owner at `place`, which corpus_gate_released gives back
 typedef struct
 {
     CorpusGateAnswer answer;
     unsigned int *symbols;
     unsigned int count;
-    double share;
+    unsigned int own;
+    unsigned int letters;
     unsigned int place;
 } CorpusGateText;
 
@@ -72,8 +74,12 @@ unsigned int corpus_gate_scripts(const char *path);
 // the language that the name of the file gives, or EMBED_NULL where the table has none
 const char *corpus_gate_language(const char *path);
 
-// The share of the letters of a text that are in `scripts`, and the count of its letters into `letters`
-double corpus_gate_share(const unsigned int *symbols, unsigned int count, unsigned int scripts, unsigned int *letters);
+// the count of the letters of a text that are in `scripts`, and the count of all its letters into `letters`
+unsigned int corpus_gate_own(const unsigned int *symbols, unsigned int count, unsigned int scripts,
+                             unsigned int *letters);
+
+// 1 where `own` letters of `letters` are at `hundredths` of them, or above. A text with no letter reaches each share
+int corpus_gate_reaches(unsigned int own, unsigned int letters, unsigned int hundredths);
 
 // Every symbol outside `scripts` that is a letter, and every run of spaces, made one space, in place. No space stays at
 // either end. The count of the symbols that stay

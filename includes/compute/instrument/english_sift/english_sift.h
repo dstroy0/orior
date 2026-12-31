@@ -17,8 +17,9 @@
 
 EMBED_BEGIN_DECLS
 
-// the share of its marks that a line of writing has as letters, and the bits between two references that decide a line
-#define ENGLISH_LETTERS 0.5
+// the share of its marks that a line of writing has as letters, in hundredths, and the bits between two references that
+// decide a line
+#define ENGLISH_LETTERS 50u
 #define ENGLISH_MARGIN 0.5
 
 // One line of a file with no line end. `symbols` are its code points. `bytes` are the UTF-8 of the line with no white

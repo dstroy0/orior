@@ -156,3 +156,17 @@ void survey_value_right_put(VerbaLinea *line, double value, unsigned int decimal
     }
     mmgr_line_put(line, cell);
 }
+
+int survey_share_order(const SurveyShare *one, const SurveyShare *other)
+{
+    const unsigned long long whole = (one->letters != 0u) ? one->letters : 1ULL;
+    const unsigned long long other_whole = (other->letters != 0u) ? other->letters : 1ULL;
+    const unsigned long long left = one->own * other_whole;
+    const unsigned long long right = other->own * whole;
+    return (left < right) ? -1 : ((left > right) ? 1 : 0);
+}
+
+double survey_share_value(const SurveyShare *share)
+{
+    return (share->letters != 0u) ? ((double)share->own / (double)share->letters) : 0.0;
+}

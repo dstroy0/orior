@@ -136,7 +136,9 @@ int english_writing(const EnglishLine *line)
         marks += unicode_space(line->symbols[at]) ? 0u : 1u;
         letters += (unicode_class(line->symbols[at]).type == UNICODE_TYPE_LETTER) ? 1u : 0u;
     }
-    return (marks >= ENGLISH_MARKS_LEAST) && (((double)letters / (double)marks) >= ENGLISH_LETTERS);
+    // both sides are whole, and below 2^39
+    return (marks >= ENGLISH_MARKS_LEAST) &&
+           (((unsigned long long)letters * 100ULL) >= ((unsigned long long)marks * ENGLISH_LETTERS));
 }
 
 int english_file_added(const char *path, unsigned int place, BytePairs *pairs, unsigned int *lines)
