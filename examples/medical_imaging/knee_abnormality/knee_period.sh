@@ -112,7 +112,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement 
     PORTABLE_SOURCES+=("$(build_path "$portable")"/*.c)
 done
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE_SOURCES+=("$ENGINE/../../../deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE_SOURCES+=("$ENGINE/../../../deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,change,crystal,error}.c)
 PORTABLE_SOURCES+=("$ENGINE/../../../includes/compute/instrument/entropy_history/entropy_history.c")
 PORTABLE_SOURCES+=("$ENGINE/../../../deps/arto/includes/compute/period/period.c")
 PORTABLE_SOURCES+=("$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/export/includes/base/whole_file/whole_file.c" "${PLATFORM_QRY_RUN[@]}"

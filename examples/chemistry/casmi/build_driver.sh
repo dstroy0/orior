@@ -112,7 +112,7 @@ for module in cu/engine/nbody/body_overlap cu/engine/analysis/shift_agreement ..
 done
 PORTABLE+=("${EXACT_TYPES_INTEGERS[@]}")
 # the member reader of a query file, which the ruleset reader reads the blob of a ruleset through
-PORTABLE+=("$ENGINE/../../../deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+PORTABLE+=("$ENGINE/../../../deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,change,crystal,error}.c)
 PORTABLE+=("$ENGINE/../../../includes/compute/instrument/entropy_history/entropy_history.c")
 PORTABLE+=("$ROOT/src/parquet/parquet.c" "$ROOT/src/mass/mass.c" "$TOP/deps/base/includes/file_defs/qry/writer"/*.c "$TOP/deps/base/includes/file_defs/ksg/ksg_seal.c" "$TOP/deps/export/includes/base/whole_file/whole_file.c"
     "${PLATFORM_QRY_RUN[@]}" "$TOP/deps/base/includes/file_defs/qry/qry_read.c"

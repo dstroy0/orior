@@ -152,6 +152,8 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
     KrepFileRead *const file = &read;
     read.bytes = EMBED_NULL;
     read.mapped = 0;
+    // the give-back below runs even where no take did, and it reads this cell
+    read.cell = EMBED_NULL;
     unsigned int head[FLATTEN_HEAD_LIMBS] = {0u, 0u, 0u, 0u, 0u};
     int ok =
         FLATTEN_CHECK(named, set, error, ENGINE_ERROR_REQUEST) &&

@@ -158,7 +158,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching c
     done
 done
 # the crystal's bridges, which arto links too (deps/arto/includes/compute/entry). entry_device.cu comes in through MODULES
-C_SOURCES+=("$TOP/deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,crystal,error}.c)
+C_SOURCES+=("$TOP/deps/arto/includes/compute/entry"/entry_{files,zarr,source,listing,seal,change,crystal,error}.c)
 # the history's shared C. Its folder is no portable folder, since its host body would collide with the device one
 C_SOURCES+=("$TOP/includes/compute/instrument/entropy_history/entropy_history.c")
 # the period's shared C, for the same reason: its host body would collide with the device one
