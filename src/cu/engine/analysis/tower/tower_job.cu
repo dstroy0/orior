@@ -105,9 +105,9 @@ __device__ int tower_lift_staged(const void *job_record, const PlatformDeviceGri
                 continue;
             }
             step.axis = axis;
-            tower_forward_span(job->coefficients, s_tower_scratch, step, job->flag, first, jump);
+            tower_forward_span(job->coefficients, s_tower_scratch, &step, job->flag, first, jump);
             grid.sync();
-            tower_copy_span(s_tower_scratch, job->coefficients, step, first, jump);
+            tower_copy_span(s_tower_scratch, job->coefficients, &step, first, jump);
             grid.sync();
         }
         // the edges of the next floor act on the approximation that this level made
@@ -348,9 +348,9 @@ __device__ int tower_lower_staged(const void *job_record, const PlatformDeviceGr
                 continue;
             }
             step.axis = axis - 1u;
-            tower_inverse_span(job->coefficients, s_tower_scratch, step, first, jump);
+            tower_inverse_span(job->coefficients, s_tower_scratch, &step, first, jump);
             grid.sync();
-            tower_copy_span(s_tower_scratch, job->coefficients, step, first, jump);
+            tower_copy_span(s_tower_scratch, job->coefficients, &step, first, jump);
             grid.sync();
         }
         // the edges that the lift ran before the lifting of this level

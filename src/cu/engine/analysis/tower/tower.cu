@@ -24,7 +24,7 @@ static TowerResident s_tower_resident;
 PLATFORM_DEVICE_KERNEL(tower_forward_kernel, const int *from, int *to, TowerStep step, unsigned int *overflow)
 #if defined(__CUDACC__)
 {
-    tower_forward_span(from, to, step, overflow, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
+    tower_forward_span(from, to, &step, overflow, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                        (unsigned long long)gridDim.x * blockDim.x);
 }
 #endif
@@ -32,7 +32,7 @@ PLATFORM_DEVICE_KERNEL(tower_forward_kernel, const int *from, int *to, TowerStep
 PLATFORM_DEVICE_KERNEL(tower_inverse_kernel, const int *from, int *to, TowerStep step)
 #if defined(__CUDACC__)
 {
-    tower_inverse_span(from, to, step, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
+    tower_inverse_span(from, to, &step, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                        (unsigned long long)gridDim.x * blockDim.x);
 }
 #endif
@@ -40,7 +40,7 @@ PLATFORM_DEVICE_KERNEL(tower_inverse_kernel, const int *from, int *to, TowerStep
 PLATFORM_DEVICE_KERNEL(tower_copy_kernel, const int *from, int *to, TowerStep step)
 #if defined(__CUDACC__)
 {
-    tower_copy_span(from, to, step, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
+    tower_copy_span(from, to, &step, ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x,
                     (unsigned long long)gridDim.x * blockDim.x);
 }
 
