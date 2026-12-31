@@ -69,11 +69,14 @@ done
 { printf '%s\n' "${FOLDERS[@]}" | awk '!seen[$0]++'; cat "$BUILT/orior_engine.exact"; } > "$PACKAGE/orior_engine.flags"
 cp -r "$TOP/LICENSE" "$TOP/LICENSES" "$PACKAGE/"
 
+ARCHES="$(for file in "$PACKAGE"/*.sm_*.cubin; do file="${file##*.sm_}"; echo "sm_${file%.cubin}"; done | paste -sd' ')"
+
 # What a user of the archive reads first
 {
     printf '%s\n' '# The orior engine' '' \
         'Compile a source that includes engine.h with the words of orior_engine.flags, from this folder.' \
-        'Keep each .cubin file beside the library. The platform loads the one of the architecture of the GPU.'
+        'Keep each .cubin file beside the library. The platform loads the one of the architecture of the GPU.' \
+        '' '## GPUs' '' "The package has the architectures $ARCHES. A GPU of another architecture does not run the engine."
     if [ -f "$PACKAGE/liborior_engine.so" ]; then
         printf '%s\n' '' '## Limit on Linux' '' \
             'This library does not reach a GPU on Linux. Its platform does not open the driver of CUDA there.'

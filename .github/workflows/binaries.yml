@@ -21,9 +21,9 @@ permissions:
   contents: read
 
 env:
-  # The platform loads the cubin of the exact architecture of the device. The four are the Turing, Ampere, Ada and
-  # Blackwell cards
-  ARCHITECTURES: sm_75 sm_86 sm_89 sm_120
+  # The platform loads the cubin of the exact architecture of the device. The three are the Turing, Ampere and Ada
+  # cards. The nvlink of CUDA 13.3 and of 13.5 crashes on the device link of the engine for sm_120, the Blackwell cards
+  ARCHITECTURES: sm_75 sm_86 sm_89
   CUDA_RELEASE: "13.5"
 
 jobs:
