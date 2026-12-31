@@ -193,13 +193,10 @@ def _distance():
 
     held = []
     for gap in range(top + 1):
-        values = []
-        for degree in range(top + 1):
-            for other in range(top + 1):
-                if abs(degree - other) == gap:
-                    values.append(transfer[degree, other])
-        if values:
-            held.append((gap, sum(values) / len(values)))
+        # each pair of degrees `gap` apart. A gap up to the top degree always has one
+        values = [transfer[degree, other]
+                  for degree in range(top + 1) for other in range(top + 1) if abs(degree - other) == gap]
+        held.append((gap, sum(values) / len(values)))
 
     base = held[0][1] if held else 1.0
     for gap, mean in held:

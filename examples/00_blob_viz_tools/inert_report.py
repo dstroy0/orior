@@ -102,6 +102,20 @@ def report(text, name=None, stream=None):
     return absent or []
 
 
+def _say_pages(say):
+    """What each built page beside this tool lacks, one line for a page."""
+    pages = sorted(one for one in os.listdir(HERE) if one.endswith("_view.html"))
+    if pages:
+        say("  the built pages beside this tool")
+    for one in pages:
+        with io.open(os.path.join(HERE, one), encoding="utf-8", newline="") as handle:
+            absent, why = inert_of(handle.read())
+        if absent is None:
+            say("    %-24s unreadable: %s" % (one, why))
+        else:
+            say("    %-24s %s" % (one, ", ".join(absent) if absent else "carries everything"))
+
+
 def _check():
     lines = []
     failed = 0
@@ -143,17 +157,7 @@ def _check():
         failed += 1
     say("")
 
-    pages = sorted(one for one in os.listdir(HERE) if one.endswith("_view.html"))
-    if pages:
-        say("  the built pages beside this tool")
-        for one in pages:
-            with io.open(os.path.join(HERE, one), encoding="utf-8", newline="") as handle:
-                absent, why = inert_of(handle.read())
-            if absent is None:
-                say("    %-24s unreadable: %s" % (one, why))
-            else:
-                say("    %-24s %s" % (one, ", ".join(absent) if absent else "carries everything"))
-
+    _say_pages(say)
     sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
     return failed
 

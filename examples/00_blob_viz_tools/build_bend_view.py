@@ -331,6 +331,16 @@ def chain_halves(blocks):
     return even[:size], odd[:size]
 
 
+def departure_row(row_counter, count):
+    """The departure of the flip rate of each output bit of one round from a half, over `count` headers."""
+    row = []
+    for output_word in range(8):
+        counts = counter_values(row_counter[output_word])
+        for shift in range(31, -1, -1):
+            row.append(counts[shift] / count - 0.5)
+    return row
+
+
 def chain_departures(blocks, seed, word=3):
     """Signed flip rate departure per round and per output bit, over real headers.
 
@@ -357,16 +367,7 @@ def chain_departures(blocks, seed, word=3):
                 if flipped:
                     add_to_counter(row_counter[output_word], flipped)
 
-    count = float(len(blocks))
-    out = []
-    for index in range(ROUNDS):
-        row = []
-        for output_word in range(8):
-            counts = counter_values(counters[index][output_word])
-            for shift in range(31, -1, -1):
-                row.append(counts[shift] / count - 0.5)
-        out.append(row)
-    return out
+    return [departure_row(row_counter, float(len(blocks))) for row_counter in counters]
 
 
 def source_basis(top, directions):

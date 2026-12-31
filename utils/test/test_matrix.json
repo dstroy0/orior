@@ -372,6 +372,14 @@
         "examples/python"
       ]
     },
+    "examples_python_checks": {
+      "desc": "The checks that the scripts of the blob viewers hold for themselves, each one run as its script with --check.",
+      "script": "utils/test/examples/python/checks_test.sh",
+      "src": [],
+      "tests": [
+        "examples/python"
+      ]
+    },
     "sim_nbody_lattice": {
       "desc": "",
       "script": "src/sims/run.sh",

@@ -99,37 +99,40 @@ def on_orthoplex(dims, draw):
 MAKERS = {"sphere": on_sphere, "cube": on_cube, "orthoplex": on_orthoplex}
 
 
-def host_pack(shape, dims, fraction, candidates, seed):
-    """The same protocol on the host: measure the typical separation, then pack at a fraction of it."""
-    draw = random.Random(seed)
-    maker = MAKERS[shape]
-    sample = [maker(dims, draw) for _ in range(1500)]
-
+def usual_gap(sample, dims):
+    """The middle separation of 1200 pairs of the sample."""
     gaps = []
     for step in range(1200):
         one = sample[(step * 7919) % len(sample)]
         two = sample[(step * 104729 + 13) % len(sample)]
         gaps.append(math.sqrt(sum((one[at] - two[at]) ** 2 for at in range(dims))))
     gaps.sort()
-    usual = gaps[len(gaps) // 2]
+    return gaps[len(gaps) // 2]
+
+
+def nearer_than(point, other, dims, limit):
+    """True where the square of the distance is below `limit`. It stops at the first axis that passes it."""
+    total = 0.0
+    for at in range(dims):
+        step = point[at] - other[at]
+        total += step * step
+        if total >= limit:
+            return False
+    return total < limit
+
+
+def host_pack(shape, dims, fraction, candidates, seed):
+    """The same protocol on the host: measure the typical separation, then pack at a fraction of it."""
+    draw = random.Random(seed)
+    maker = MAKERS[shape]
+    usual = usual_gap([maker(dims, draw) for _ in range(1500)], dims)
     gap = fraction * usual
     limit = gap * gap
 
     retained = []
     for _ in range(candidates):
         point = maker(dims, draw)
-        clear = True
-        for other in retained:
-            total = 0.0
-            for at in range(dims):
-                step = point[at] - other[at]
-                total += step * step
-                if total >= limit:
-                    break
-            if total < limit:
-                clear = False
-                break
-        if clear:
+        if not any(nearer_than(point, other, dims, limit) for other in retained):
             retained.append(point)
     return gap, usual, len(retained)
 

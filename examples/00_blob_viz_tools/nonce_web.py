@@ -163,6 +163,12 @@ def _check():
     return failed
 
 
+def high_of(values):
+    """The value that 97.5 of 100 of the values are at or below."""
+    ranked = sorted(values)
+    return ranked[int(0.975 * (len(ranked) - 1))]
+
+
 def main(argv):
     if "--help" in argv or "-h" in argv:
         sys.stdout.write(__doc__)
@@ -190,17 +196,10 @@ def main(argv):
     for length in (40, 44, 48):
         for rarity in (60, max(60, len(values) // 20)):
             live_ns, live_largest = components(values, width, length, rarity)
-            null_ns = []
-            null_largest = []
-            for draw in range(draws):
-                units = random_units(len(values), leading, nonce_weight, 1000 + draw)
-                ns, largest = components(units, width, length, rarity)
-                null_ns.append(ns)
-                null_largest.append(largest)
-            null_ns.sort()
-            null_largest.sort()
-            high_ns = null_ns[int(0.975 * (len(null_ns) - 1))]
-            high_largest = null_largest[int(0.975 * (len(null_largest) - 1))]
+            null = [components(random_units(len(values), leading, nonce_weight, 1000 + draw), width, length, rarity)
+                    for draw in range(draws)]
+            high_ns = high_of(ns for ns, _largest in null)
+            high_largest = high_of(largest for _ns, largest in null)
             verdict = "OVER" if (live_ns > high_ns or live_largest > high_largest) else "in band"
             print("  %6d %8d %20s %24s %10s"
                   % (length, rarity, "%d (null <=%d)" % (live_ns, high_ns),

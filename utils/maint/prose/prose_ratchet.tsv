@@ -67,7 +67,7 @@ examples/00_blob_viz_tools/exact_qubits.py	33
 examples/00_blob_viz_tools/frame_audit.py	27
 examples/00_blob_viz_tools/funnel_coherence.py	10
 examples/00_blob_viz_tools/gpu_pack.py	20
-examples/00_blob_viz_tools/graph_machine.py	22
+examples/00_blob_viz_tools/graph_machine.py	21
 examples/00_blob_viz_tools/grid_error.py	38
 examples/00_blob_viz_tools/hhl_nested.py	34
 examples/00_blob_viz_tools/inert_report.py	14

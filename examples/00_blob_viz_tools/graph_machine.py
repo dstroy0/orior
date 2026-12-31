@@ -203,10 +203,21 @@ class GraphMachine(object):
         for one in range(self.qubits):
             for two in range(one + 1, self.qubits):
                 if self.edges[one, two]:
-                    for at in range(width):
-                        if (at >> one) & 1 and (at >> two) & 1:
-                            state[at] = -state[at]
+                    turn_where_both(state, one, two)
         return state
+
+
+def turn_where_both(state, one, two):
+    """The sign of each amplitude turned whose place has both bits `one` and `two`."""
+    both = (1 << one) | (1 << two)
+    for at in range(len(state)):
+        if at & both == both:
+            state[at] = -state[at]
+
+
+def gf2_pivot(work, column, row):
+    """The first row from `row` on with a bit in `column`, or None."""
+    return next((at for at in range(row, work.shape[0]) if work[at, column]), None)
 
 
 def gf2_rank(block):
@@ -218,14 +229,10 @@ def gf2_rank(block):
     """
     work = block.copy() % 2
     rows, columns = work.shape
-    rank = 0
+    # the rows with a pivot so far, which the rank counts
     row = 0
     for column in range(columns):
-        pivot = None
-        for at in range(row, rows):
-            if work[at, column]:
-                pivot = at
-                break
+        pivot = gf2_pivot(work, column, row)
         if pivot is None:
             continue
         work[[row, pivot]] = work[[pivot, row]]
@@ -233,10 +240,9 @@ def gf2_rank(block):
             if at != row and work[at, column]:
                 work[at] = (work[at] + work[row]) % 2
         row += 1
-        rank += 1
         if row == rows:
             break
-    return rank
+    return row
 
 
 def entropy_from_state(state, retain, qubits):
