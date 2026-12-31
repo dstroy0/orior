@@ -3,8 +3,8 @@
 #include "key_schedule.h"
 #include "key_schedule_core.h"
 
-#include "platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
 #define KEY_SCHEDULE_CHECK(condition_, evacaddr_, error_, type_)                                                       \
     engine_error_check((condition_), (type_), ENGINE_MODULE_KEY_SCHEDULE, (unsigned int)__LINE__,                      \
@@ -12,6 +12,12 @@
 
 // the owner that the cells of the key schedule count to
 #define KEY_SCHEDULE_PLACE ((unsigned int)platform_place_g_engine_owner)
+
+// the weights of a row are fewer than this
+#define KEY_SCHEDULE_ROW_WEIGHTS (1ULL << 30u)
+
+// the most that the layout stores as a count of bits or of planes
+#define KEY_SCHEDULE_COUNT_MAX 0x7FFFFFFFULL
 
 static const unsigned int KEY_SCHEDULE_SWEEP_AXES[ENGINE_AXES] = {0u, 2u, 1u};
 
@@ -59,7 +65,12 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
         for (unsigned int axis = 0u; axis < ENGINE_AXES; axis += 1u)
         {
             const EngineKeyRow *const row = &key->term[index].row[axis];
-            if (!KEY_SCHEDULE_CHECK((row->taps * row->limbs) < (1ULL << 30u), row, error, ENGINE_ERROR_REQUEST))
+            // The check bounds each factor before the product, and each growth before the sum of the bits. No word
+            // of the two overflows
+            if (!KEY_SCHEDULE_CHECK((row->taps < KEY_SCHEDULE_ROW_WEIGHTS) && (row->limbs < KEY_SCHEDULE_ROW_WEIGHTS) &&
+                                        ((row->taps * row->limbs) < KEY_SCHEDULE_ROW_WEIGHTS) &&
+                                        (row->growth_bits <= KEY_SCHEDULE_COUNT_MAX),
+                                    row, error, ENGINE_ERROR_REQUEST))
             {
                 key_schedule_release(layout);
                 return KEY_SCHEDULE_ERROR;
@@ -77,7 +88,7 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
     unsigned long long weight_at = 0ULL;
     unsigned long long widest = 0ULL;
     unsigned int columns = 0u;
-    unsigned int planes = 0u;
+    unsigned long long planes = 0ULL;
     unsigned long long range[3] = {0ULL, 0ULL, 0ULL};
     for (unsigned int index = 0u; index < count; index += 1u)
     {
@@ -111,13 +122,14 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
             range[out->axis] = (half > range[out->axis]) ? half : range[out->axis];
             if (sweep < (ENGINE_AXES - 1u))
             {
-                out->out_plane = planes;
+                // the check after the loop refuses a count of planes past an unsigned int
+                out->out_plane = (unsigned int)planes;
                 planes += out->out_limbs;
             }
             in_limbs = out->out_limbs;
             in_plane = out->out_plane;
         }
-        if (!KEY_SCHEDULE_CHECK(term->shift <= 0x7FFFFFFFULL, &term->shift, error, ENGINE_ERROR_REQUEST))
+        if (!KEY_SCHEDULE_CHECK(term->shift <= KEY_SCHEDULE_COUNT_MAX, &term->shift, error, ENGINE_ERROR_REQUEST))
         {
             key_schedule_release(layout);
             return KEY_SCHEDULE_ERROR;
@@ -126,7 +138,8 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
         widest = ((bits + term->shift) > widest) ? (bits + term->shift) : widest;
     }
     const unsigned long long lane_bits = widest + key_schedule_count_growth_bits((unsigned long long)count) + 1ULL;
-    if (!KEY_SCHEDULE_CHECK(lane_bits <= 0x7FFFFFFFULL, key, error, ENGINE_ERROR_REQUEST))
+    if (!KEY_SCHEDULE_CHECK((lane_bits <= KEY_SCHEDULE_COUNT_MAX) && (planes <= KEY_SCHEDULE_COUNT_MAX), key, error,
+                            ENGINE_ERROR_REQUEST))
     {
         key_schedule_release(layout);
         return KEY_SCHEDULE_ERROR;
@@ -135,7 +148,7 @@ extern "C" long key_schedule_layout(const EngineKey *key, EngineKeyLayout *layou
     layout->terms = count;
     layout->bits = (unsigned int)lane_bits;
     layout->columns = columns;
-    layout->planes = planes;
+    layout->planes = (unsigned int)planes;
     for (unsigned int axis = 0u; axis < 3u; axis += 1u)
     {
         layout->range[axis] = range[axis];
