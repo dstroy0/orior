@@ -5883,3 +5883,4 @@ number	source
 0x16fd	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_ladder/test_noise_detector_ladder.cu
 0x16fe	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_root/test_noise_detector_root.cu
 0x16ff	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_root/unity_runner.cu
+0x1700	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_ladder/unity_runner.cu
