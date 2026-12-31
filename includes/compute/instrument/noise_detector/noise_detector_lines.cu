@@ -193,7 +193,7 @@ long noise_lines_sample(const unsigned short *volume, const unsigned long long e
     const unsigned long long depth = extent[1];
     const unsigned long long height = extent[2];
     const unsigned long long width = extent[3];
-    const unsigned long long voxels = depth * height * width;
+    const unsigned long long voxels = noise_frame_voxels(extent);
     const unsigned long long plane_voxels = height * width;
     const unsigned long long longer = (height > width) ? height : width;
     // Every member square sum fits a word, and a plane's sum and level sum fit theirs. A plane's squared row sums total

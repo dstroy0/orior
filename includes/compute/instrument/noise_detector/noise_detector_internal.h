@@ -36,6 +36,19 @@ static_assert((NOISE_FLICKER_CELLS * EMBED_SIZEOF(unsigned long long)) <= 49152u
 // the widest squared difference less its neighbor's: each frame difference lies in [-65535, 65535]
 #define NOISE_WIDEST_SQUARE (131070ULL * 131070ULL)
 
+// The voxels of a frame of `extent`, or 0 where an axis is 0 or the count passes a word. Each pass refuses a volume
+// with no voxel, and thus one that no word counts
+static inline unsigned long long noise_frame_voxels(const unsigned long long extent[4])
+{
+    unsigned long long voxels = 1ULL;
+    for (unsigned int axis = 1u; axis < 4u; axis += 1u)
+    {
+        const int fits = (extent[axis] != 0ULL) && (voxels <= (~0ULL / extent[axis]));
+        voxels = (fits != 0) ? (voxels * extent[axis]) : 0ULL;
+    }
+    return voxels;
+}
+
 // the first level bin that a reading of the settings pools, and the bin past its last
 EMBED_HOST_DEVICE static inline unsigned int noise_first_bin(const NoiseSettings *settings)
 {

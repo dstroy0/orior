@@ -91,7 +91,7 @@ long noise_flicker_sample(const unsigned short *volume, const unsigned long long
                           unsigned long long sums[NOISE_FLICKER_CELLS], unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long voxels = noise_frame_voxels(extent);
     const unsigned long long width = extent[3];
     // every sum is at max one sample's pairs times the widest square, and so is every total the summary forms
     const int bounded = (frames >= 2ULL) && (voxels != 0ULL) && (width != 0ULL) && (frames <= (~0ULL / voxels)) &&

@@ -16,6 +16,7 @@ extern void test_a_falling_ladder_keeps_a_positive_denominator(void);
 extern void test_a_volume_of_one_block_is_refused(void);
 extern void test_a_volume_of_too_many_frames_is_refused(void);
 extern void test_a_volume_with_no_voxel_is_refused(void);
+extern void test_a_volume_whose_count_of_voxels_passes_a_word_is_refused(void);
 extern void test_two_blocks_at_one_level_are_refused(void);
 extern void test_a_volume_that_never_changes_is_refused(void);
 extern void test_settings_that_are_not_valid_are_refused(void);
@@ -108,6 +109,8 @@ extern "C" int program_main(int argc, char** argv)
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_volume_with_no_voxel_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_volume_whose_count_of_voxels_passes_a_word_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_two_blocks_at_one_level_are_refused");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_volume_that_never_changes_is_refused");
@@ -133,11 +136,12 @@ extern "C" int program_main(int argc, char** argv)
   run_test(test_a_volume_of_one_block_is_refused, "test_a_volume_of_one_block_is_refused", 148);
   run_test(test_a_volume_of_too_many_frames_is_refused, "test_a_volume_of_too_many_frames_is_refused", 154);
   run_test(test_a_volume_with_no_voxel_is_refused, "test_a_volume_with_no_voxel_is_refused", 160);
-  run_test(test_two_blocks_at_one_level_are_refused, "test_two_blocks_at_one_level_are_refused", 166);
-  run_test(test_a_volume_that_never_changes_is_refused, "test_a_volume_that_never_changes_is_refused", 173);
-  run_test(test_settings_that_are_not_valid_are_refused, "test_settings_that_are_not_valid_are_refused", 180);
-  run_test(test_a_call_with_no_volume_or_extent_is_refused, "test_a_call_with_no_volume_or_extent_is_refused", 186);
-  run_test(test_a_call_with_no_place_for_the_answer_or_the_error_is_refused, "test_a_call_with_no_place_for_the_answer_or_the_error_is_refused", 192);
+  run_test(test_a_volume_whose_count_of_voxels_passes_a_word_is_refused, "test_a_volume_whose_count_of_voxels_passes_a_word_is_refused", 166);
+  run_test(test_two_blocks_at_one_level_are_refused, "test_two_blocks_at_one_level_are_refused", 174);
+  run_test(test_a_volume_that_never_changes_is_refused, "test_a_volume_that_never_changes_is_refused", 181);
+  run_test(test_settings_that_are_not_valid_are_refused, "test_settings_that_are_not_valid_are_refused", 188);
+  run_test(test_a_call_with_no_volume_or_extent_is_refused, "test_a_call_with_no_volume_or_extent_is_refused", 194);
+  run_test(test_a_call_with_no_place_for_the_answer_or_the_error_is_refused, "test_a_call_with_no_place_for_the_answer_or_the_error_is_refused", 200);
 
   return UNITY_END();
 }

@@ -268,7 +268,7 @@ extern "C" long noise_clips_volume(const unsigned short *volume, const unsigned 
 extern "C" unsigned long long noise_read_bytes(NoiseRead read, const unsigned long long extent[4])
 {
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long voxels = noise_frame_voxels(extent);
     const unsigned long long lanes = platform_cell_bytes(frames * voxels * EMBED_SIZEOF(unsigned short));
     const unsigned long long word = EMBED_SIZEOF(unsigned long long);
     if (read == NOISE_READ_LINES)

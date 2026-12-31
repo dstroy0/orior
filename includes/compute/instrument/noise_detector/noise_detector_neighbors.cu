@@ -104,7 +104,7 @@ long noise_neighbors_sample(const unsigned short *volume, const unsigned long lo
                             unsigned long long sums[NOISE_NEIGHBORS_CELLS], unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long voxels = noise_frame_voxels(extent);
     // every sum is at max one sample's pairs times the widest product, 65535 squared
     const int bounded = (frames >= 2ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels)) &&
                         ((frames * voxels) <= (~0ULL / (65535ULL * 65535ULL)));

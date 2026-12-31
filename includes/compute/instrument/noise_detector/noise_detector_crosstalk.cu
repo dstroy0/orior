@@ -89,7 +89,7 @@ extern "C" long noise_crosstalk_volume(const unsigned short *volume, const unsig
         return NOISE_DETECTOR_ERROR;
     }
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long voxels = noise_frame_voxels(extent);
     // every sum is at max one sample's pairs times the widest product, 65535 squared
     const int bounded = (frames >= 2ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels)) &&
                         ((frames * voxels) <= (~0ULL / (65535ULL * 65535ULL)));
@@ -233,7 +233,7 @@ extern "C" long noise_charge_series(const unsigned short *bias, const unsigned s
         return NOISE_DETECTOR_ERROR;
     }
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long voxels = noise_frame_voxels(extent);
     // every sum is at max a series' voxel-frames times the widest square, 65535 squared, and twice the frame
     // differences is below 2^64 with it
     const int bounded = (frames >= 2ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels)) &&

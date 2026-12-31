@@ -163,6 +163,14 @@ void test_a_volume_with_no_voxel_is_refused(void)
     refused(read_volume());
 }
 
+void test_a_volume_whose_count_of_voxels_passes_a_word_is_refused(void)
+{
+    // the product is 2^65 + 1, which a word holds as 1
+    s_extent[2] = 0xAAAAAAAAAAAAAAABULL;
+    s_extent[3] = 3ULL;
+    refused(read_volume());
+}
+
 void test_two_blocks_at_one_level_are_refused(void)
 {
     second_block(10u);

@@ -12,7 +12,7 @@ static long noise_ladder_sample(const unsigned short *volume, const unsigned lon
                                 unsigned int place, EngineError *error)
 {
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long voxels = noise_frame_voxels(extent);
     const unsigned long long blocks = frames / NOISE_MOMENT_BLOCK;
     const unsigned long long square = NOISE_MOMENT_RANGE * NOISE_MOMENT_RANGE;
     const unsigned long long fourth = square * square;

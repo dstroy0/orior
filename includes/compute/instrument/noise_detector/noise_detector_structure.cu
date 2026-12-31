@@ -146,7 +146,7 @@ extern "C" long noise_structure_volume(const unsigned short *volume, const unsig
         return NOISE_DETECTOR_ERROR;
     }
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
+    const unsigned long long voxels = noise_frame_voxels(extent);
     const unsigned long long width = extent[3];
     int bounded =
         (frames >= 2ULL) && (frames <= 65536ULL) && (width >= 2ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels));
