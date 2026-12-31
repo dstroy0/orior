@@ -5952,3 +5952,5 @@ number	source
 0x1742	utils/test/src/cu/unit/engine/analysis/tower/test_tower_rotation/test_tower_rotation.cu
 0x1743	utils/test/src/cu/unit/engine/analysis/tower/test_tower_rotation/unity_runner.cu
 0x1744	utils/test/src/cu/unit/engine/analysis/tower/tower_rotation_wrap.cu
+0x1745	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_pixels/test_noise_detector_pixels.cu
+0x1746	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_pixels/unity_runner.cu

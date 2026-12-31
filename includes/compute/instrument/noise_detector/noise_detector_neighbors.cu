@@ -261,12 +261,12 @@ static int noise_neighbors_rows(PlatformText *table, const char *name,
 
 extern "C" long noise_neighbors_set(const NoiseSetRequest *request)
 {
-    const unsigned int place = request->place;
     if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const unsigned int place = request->place;
     char path[ENGINE_PATH_CAPACITY];
     path[0] = '\0';
     // the table zero until it begins, which a text ends as it is

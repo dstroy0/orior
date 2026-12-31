@@ -293,12 +293,12 @@ static int noise_flicker_rows(PlatformText *table, const char *name, const unsig
 
 extern "C" long noise_flicker_set(const NoiseSetRequest *request)
 {
-    const unsigned int place = request->place;
     if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const unsigned int place = request->place;
     const NoiseSettings *const settings = request->settings;
     char path[ENGINE_PATH_CAPACITY];
     path[0] = '\0';

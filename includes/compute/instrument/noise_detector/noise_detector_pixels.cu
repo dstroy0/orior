@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_detector_pixels.cu: the noise table and pixel noise
-#include "platform/platform.h"
+#include "file_defs/qry/writer/qry_member.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
-#include "file_defs/qry/writer/qry_member.h"
+#include "platform/platform.h"
 
 int noise_table_open(const char *set, const char *file, const char *header, char path[ENGINE_PATH_CAPACITY],
                      PlatformText *table, unsigned int place, EngineError *error)
@@ -33,12 +33,12 @@ int noise_table_closed(PlatformText *table, const char *path, int whole, EngineE
 
 extern "C" long noise_clips_set(const NoiseSetRequest *request)
 {
-    const unsigned int place = request->place;
     if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const unsigned int place = request->place;
     const NoiseSettings *const settings = request->settings;
     static const char *const files[NOISE_CLIPS_TABLES] = {"noise_clips.tsv", "noise_values.tsv", "noise_spikes.tsv"};
     static const char *const headers[NOISE_CLIPS_TABLES] = {
@@ -129,6 +129,16 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
 
 #define NOISE_PIXEL_CELLS(plane_voxels_) ((plane_voxels_) * NOISE_PIXEL_HALVES * NOISE_PIXEL_SUMS)
 
+// 1 where the volume has two frames and a voxel, and a word holds the squares of a pixel. They total at max the
+// voxel-frames of the sample times 65535 squared
+static int noise_pixels_bounded(const unsigned long long extent[4])
+{
+    const unsigned long long frames = extent[0];
+    const unsigned long long voxels = noise_frame_voxels(extent);
+    return (frames >= 2ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels)) &&
+           ((frames * voxels) <= (~0ULL / (65535ULL * 65535ULL)));
+}
+
 // Every camera pixel's static voxels in each half of the z planes. The code counts them, sums their values over the
 // frames, and squares and sums their frame differences. A voxel's pixel is its (y, x). Every z plane of a light sheet
 // stack is one exposure of the same pixels. A fixed pattern, a hot pixel or a dust shadow repeats in both halves, and
@@ -139,15 +149,9 @@ static long noise_pixels_sample(const unsigned short *volume, const unsigned lon
 {
     const unsigned long long frames = extent[0];
     const unsigned long long depth = extent[1];
+    // the caller bounds the extent (noise_pixels_bounded), thus no product wraps
     const unsigned long long plane_voxels = extent[2] * extent[3];
     const unsigned long long voxels = depth * plane_voxels;
-    // a pixel's squares total at max the sample's voxel-frames times 65535 squared
-    const int bounded = (frames >= 2ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels)) &&
-                        ((frames * voxels) <= (~0ULL / (65535ULL * 65535ULL)));
-    if (!NOISE_DETECTOR_CHECK(bounded, extent, error, ENGINE_ERROR_REQUEST))
-    {
-        return NOISE_DETECTOR_ERROR;
-    }
     unsigned char *const mask =
         (unsigned char *)platform_cell_taken((embed_word)voxels, place, PLATFORM_TIER_TEMPORARY);
     int ok = NOISE_DETECTOR_CHECK(mask != EMBED_NULL, &mask, error, ENGINE_ERROR_RESOURCE) &&
@@ -232,12 +236,12 @@ static int noise_pixels_rows(PlatformText *table, const char *name, const unsign
 
 extern "C" long noise_pixels_set(const NoiseSetRequest *request)
 {
-    const unsigned int place = request->place;
     if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
     {
         return NOISE_DETECTOR_ERROR;
     }
     EngineError *const error = request->error;
+    const unsigned int place = request->place;
     const NoiseSettings *const settings = request->settings;
     char path[ENGINE_PATH_CAPACITY];
     // the table zero until it begins, which a text ends as it is
@@ -267,8 +271,9 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
         unsigned long long extent[4] = {0ULL, 0ULL, 0ULL, 0ULL};
         unsigned short *volume = EMBED_NULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
-                                  ENGINE_ERROR_REQUEST);
-        const unsigned long long cells = NOISE_PIXEL_CELLS(extent[2] * extent[3]);
+                                  ENGINE_ERROR_REQUEST) &&
+             NOISE_DETECTOR_CHECK(noise_pixels_bounded(extent), extent, error, ENGINE_ERROR_REQUEST);
+        const unsigned long long cells = (ok != 0) ? NOISE_PIXEL_CELLS(extent[2] * extent[3]) : 0ULL;
         // the maps grow to the widest plane the set contains
         if (ok && (cells > max_cells))
         {
