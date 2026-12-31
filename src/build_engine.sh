@@ -60,7 +60,7 @@ fi
 [ -f "$EXACT_ROOT_EXPORT/exact_integer.h" ] || { echo "  build failed: no exact_integer.h under $EXACT_ROOT_EXPORT"; exit 1; }
 EXACT_FLAGS=(-I "$EXACT_ROOT_EXPORT" -I "$EXACT_ROOT" "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u")
 
-DEFINES=(-DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
+DEFINES=(-DENGINE_BUILD_DLL=1 -DBODY_OVERLAP_BUILD_DLL=1 -DHEAVIEST_MATCHING_BUILD_DLL=1
          -DSHIFT_AGREEMENT_BUILD_DLL=1)
 MODULES=(../deps/base/includes/formats/stack ../deps/base/includes/file_defs/krep ../deps/base/includes/codecs/kcr
          cu/engine/analysis/tower ../includes/compute/instrument/entropy_history
