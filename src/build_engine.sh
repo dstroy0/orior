@@ -94,6 +94,16 @@ source "$TOP/includes/build_sources.sh"
 EXACT_TYPES_DEVICE_EXTRA=(-fmad=false)
 # the exact sources reach MMgr and embedded_types through their own headers
 EXACT_FLAGS+=("${FILE_DEFS_MMGR_FLAGS[@]}")
+# A library of Linux takes the start of the platform for a library, and no C library (platform.sh). Its thread storage has
+# the model of such a library in each object. The split link below gives -shared itself. A coverage build keeps the link of
+# the system, since the counters have names of the C library, and no program loads its library
+LIBRARY_C_WORDS=("${PLATFORM_LINUX_LIBRARY_WORDS[@]+"${PLATFORM_LINUX_LIBRARY_WORDS[@]}"}")
+if [ "${#LIBRARY_C_WORDS[@]}" -gt 0 ]; then
+    HOST_FLAGS+=(-Xcompiler -ftls-model=initial-exec)
+    for word in "${PLATFORM_LINUX_LIBRARY_LINK[@]}"; do
+        [ "$word" = -shared ] || [ -n "${ORIOR_COVERAGE:-}" ] || LINK_FLAGS+=("$word")
+    done
+fi
 MODULE_INCLUDES+=("${FILE_DEFS_MMGR_FLAGS[@]}")
 MODULE_SOURCES=("$TOP/src/cu/engine"/engine_{record,residual,report,history}.cu)
 for module in "${MODULES[@]}"; do
@@ -120,8 +130,8 @@ case "$(uname -s)" in
         EXACT_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${EXACT_FLAGS[@]}")
         ;;
     *)
-        C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${MODULE_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
-        EXACT_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${EXACT_FLAGS[@]}")
+        C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${LIBRARY_C_WORDS[@]}" "${MODULE_INCLUDES[@]}" "${EXACT_FLAGS[@]}")
+        EXACT_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -g -fPIC "${LIBRARY_C_WORDS[@]}" "${EXACT_FLAGS[@]}")
         ;;
 esac
 CU_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "$CU_STANDARD" -O2 -fmad=false -rdc=true "${GENCODE[@]}" "${DEFINES[@]}"
@@ -169,8 +179,14 @@ COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
 echo "  compiled $COMPILED of ${#OBJECTS[@]} objects, $SHARED_OBJECTS_JOBS at once, in $(( $(date +%s) - BEGAN )) s; the rest were current"
 
 # The objects of the engine, a line each, for a program that links the engine into itself. On Windows the library gives a
-# program only the calls that the engine marks for export
-printf '%s\n' "${OBJECTS[@]}" > "$OUT/orior_engine.objects"
+# program only the calls that the engine marks for export. The program has a start of its own. The list thus leaves out the
+# start of the library and the string shim beside it
+for object in "${OBJECTS[@]}"; do
+    case "$object" in
+        *linux_library.c.o | *mmgr_string_shim.c.o) ;;
+        *) printf '%s\n' "$object" ;;
+    esac
+done > "$OUT/orior_engine.objects"
 # the device object of each of them for each architecture, which the device link of such a program takes
 exact_types_split_devices_written "$OUT/orior_engine.devices"
 # The width of the exact integer of the engine, a flag a line. A program that links the engine compiles with these
