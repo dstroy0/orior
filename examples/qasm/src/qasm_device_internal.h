@@ -14,14 +14,6 @@
 #include "../../../src/cu/engine/analysis/key_schedule/key_schedule.h"
 #include "../../../src/cu/engine/analysis/keymath/keymath.h"
 
-#if defined(_WIN32)
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include "platform/posix/posix_kernel.h"
-#endif
-
 // A circuit runs as one sweep of the record machine per gate. Each amplitude is a lane; its program reads the
 // amplitudes the gate mixes into it through the index, and one gate record (a row of the matrix, a diagonal entry,
 // or a power of i) chosen by the same index. The outputs are narrowed back into the canonical state after each

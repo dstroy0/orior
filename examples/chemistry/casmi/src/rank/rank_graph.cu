@@ -17,7 +17,6 @@
 // - same: two graphs are the same where a map of atoms keeps each atom's element, hydrogens, charge and aromatic
 //   mark, and each bond's order. Only graphs of one shape and one certificate of refined colors go to the full test.
 
-#include <limits.h>
 
 #include "platform/platform.h"
 #include "embed_types.h"
@@ -1668,8 +1667,8 @@ PLATFORM_DEVICE_KERNEL(rank_graph_pair_kernel, const RankGraphCompact *graphs, c
         }
         if (threadIdx.x == 0u)
         {
-            lowest = INT_MAX;
-            highest = INT_MIN;
+            lowest = 0x7FFFFFFF;
+            highest = -0x7FFFFFFF - 1;
             // the pairs of edits, at most one of them a chain taken off, whose sum is inside the range
             unsigned int count = 0u;
             unsigned int total = 0u;
