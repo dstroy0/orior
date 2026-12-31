@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_select.cu: admission, gather, count and scatter
+#include "max_tree_device_internal.h"
 #include "platform/platform.h"
 #include "platform/platform_device.h"
-#include "max_tree_device_internal.h"
 
 PLATFORM_DEVICE_KERNEL(max_tree_select_kernel, const unsigned int *residual, unsigned int voxels, unsigned int *admits)
 #if defined(__CUDACC__)
@@ -176,7 +176,9 @@ extern "C" int max_tree_order_agrees(const unsigned int *residual, unsigned int 
         (unsigned long long)((embed_word)blocks * MAX_TREE_BUCKETS * EMBED_SIZEOF(unsigned int)),
         (unsigned int)platform_place_g_engine_owner, PLATFORM_TIER_TEMPORARY);
     ok = ok && MAX_TREE_CHECK(counts != EMBED_NULL, &counts, error, ENGINE_ERROR_RESOURCE);
-    for (unsigned int at = 0u; (ok != 0) && (at < MAX_TREE_KEY_BYTES); at += 1u)
+    // an order of no voxel has no block to sort, and the driver refuses a launch of no block
+    const unsigned int sorted_bytes = (selected_count != 0u) ? MAX_TREE_KEY_BYTES : 0u;
+    for (unsigned int at = 0u; (ok != 0) && (at < sorted_bytes); at += 1u)
     {
         PLATFORM_DEVICE_LAUNCH(max_tree_count_kernel, blocks, MAX_TREE_BLOCK, 0u, device_residual, device_order,
                                selected_count, at, device_counts);
