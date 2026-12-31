@@ -34,10 +34,10 @@
  *       disagreement, and blame the scan for what was an allocation failure.
  */
 
-#include "platform/platform.h"
 #include "compute/tessera/tessera_job.h"
 #include "embed_types.h"
 #include "orior.h"
+#include "platform/platform.h"
 
 #include "platform/platform_device.h"
 /** @brief Threads for each block. 256 suits every device that this builds for, with no tune. */
@@ -53,7 +53,7 @@
  * @param[in,out] located   Where the call sums the count [BORROWS].
  */
 PLATFORM_DEVICE_KERNEL(scan_kernel, const unsigned char *corpus, embed_word alignments, const unsigned char *alive,
-                       unsigned char wanted, embed_word offset, unsigned int *located)
+                       unsigned char wanted, embed_word offset, unsigned long long *located)
 #if defined(__CUDACC__)
 {
     const embed_word at = (embed_word)blockIdx.x * (embed_word)blockDim.x + (embed_word)threadIdx.x;
@@ -67,7 +67,7 @@ PLATFORM_DEVICE_KERNEL(scan_kernel, const unsigned char *corpus, embed_word alig
     }
     if (corpus[at + offset] == wanted)
     {
-        atomicAdd(located, 1u);
+        atomicAdd(located, 1ULL);
     }
 }
 #endif
@@ -157,11 +157,11 @@ extern "C" embed_word orior_steer_truthy_after_cuda(const embed_u8 *corpus, embe
     void *cell[3] = {EMBED_NULL, EMBED_NULL, EMBED_NULL};
     int ok = tessera_job_cells_in(&cells, host_corpus, (unsigned long long)corpus_bytes, &cell[0]) &&
              tessera_job_cells_in(&cells, host_alive, (unsigned long long)alignments, &cell[1]) &&
-             tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned int), &cell[2]);
+             tessera_job_cells_room(&cells, EMBED_SIZEOF(unsigned long long), &cell[2]);
     // Explicit casts read each cell as the bytes and the count that it holds
     const unsigned char *const device_corpus = (const unsigned char *)cell[0];
     const unsigned char *const device_alive = (const unsigned char *)cell[1];
-    unsigned int *const device_located = (unsigned int *)cell[2];
+    unsigned long long *const device_located = (unsigned long long *)cell[2];
     if (ok != 0)
     {
         const unsigned int blocks =
@@ -170,8 +170,9 @@ extern "C" embed_word orior_steer_truthy_after_cuda(const embed_u8 *corpus, embe
                                (unsigned char)wanted, offset, device_located);
         ok = (platform_device_waited()) && (platform_device_waited());
     }
-    unsigned int host_count = 0u;
-    ok = ok && tessera_job_crossed_out(&host_count, device_located, EMBED_SIZEOF(unsigned int));
+    // the count is as wide as that of a host arm
+    unsigned long long host_count = 0ULL;
+    ok = ok && tessera_job_crossed_out(&host_count, device_located, EMBED_SIZEOF(unsigned long long));
     tessera_job_cells_given(&cells);
     const embed_word answer = (ok != 0) ? (embed_word)host_count : (embed_word)-1;
 

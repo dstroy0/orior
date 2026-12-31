@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_device_overlap.cu: the overlap of two frames, stepped through the levels of each
-#include "compute/tessera/tessera_job.h"
-#include "platform/platform.h"
-#include "platform/platform_device.h"
 #include "../../engine_config.h"
+#include "compute/tessera/tessera_job.h"
 #include "max_tree.h"
 #include "max_tree_device_internal.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -151,27 +151,29 @@ extern "C" long max_tree_overlap(const MaxTreeOverlapRequest *request)
     }
     EngineError *const error = request->error;
     const MaxTreeResident *const resident = &g_max_tree_resident;
-    int valid =
-        MAX_TREE_CHECK((request->step_count != EMBED_NULL) && (request->steps != EMBED_NULL), request, error,
-                       ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((resident->retaining_frames != 0) && (resident->frame_ready[0] != 0u) &&
-                           (resident->frame_ready[1] != 0u) && (resident->last_depth != 0u),
-                       resident, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->earlier_level_count == 0u) || (request->earlier_levels != EMBED_NULL),
-                       &request->earlier_levels, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->later_level_count == 0u) || (request->later_levels != EMBED_NULL),
-                       &request->later_levels, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->probe_counts[0] == 0u) || (request->probe_voxels[0] != EMBED_NULL),
-                       &request->probe_voxels[0], error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->probe_counts[1] == 0u) || (request->probe_voxels[1] != EMBED_NULL),
-                       &request->probe_voxels[1], error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK(((request->probe_counts[0] + request->probe_counts[1]) == 0u) || (request->probes != EMBED_NULL),
-                       &request->probes, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->link_count == 0u) ||
-                           ((request->probe_links != EMBED_NULL) && (request->links_present != EMBED_NULL)),
-                       &request->probe_links, error, ENGINE_ERROR_REQUEST) &&
-        MAX_TREE_CHECK((request->earlier_level_count + request->later_level_count) <= request->step_capacity,
-                       &request->step_capacity, error, ENGINE_ERROR_REQUEST);
+    int valid = MAX_TREE_CHECK((request->step_count != EMBED_NULL) && (request->steps != EMBED_NULL), request, error,
+                               ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK((resident->retaining_frames != 0) && (resident->frame_ready[0] != 0u) &&
+                                   (resident->frame_ready[1] != 0u) && (resident->last_depth != 0u),
+                               resident, error, ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK((request->earlier_level_count == 0u) || (request->earlier_levels != EMBED_NULL),
+                               &request->earlier_levels, error, ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK((request->later_level_count == 0u) || (request->later_levels != EMBED_NULL),
+                               &request->later_levels, error, ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK((request->probe_counts[0] == 0u) || (request->probe_voxels[0] != EMBED_NULL),
+                               &request->probe_voxels[0], error, ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK((request->probe_counts[1] == 0u) || (request->probe_voxels[1] != EMBED_NULL),
+                               &request->probe_voxels[1], error, ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK(((request->probe_counts[0] == 0u) && (request->probe_counts[1] == 0u)) ||
+                                   (request->probes != EMBED_NULL),
+                               &request->probes, error, ENGINE_ERROR_REQUEST) &&
+                MAX_TREE_CHECK((request->link_count == 0u) ||
+                                   ((request->probe_links != EMBED_NULL) && (request->links_present != EMBED_NULL)),
+                               &request->probe_links, error, ENGINE_ERROR_REQUEST) &&
+                // two counts of 32 bits have their sum in 64
+                MAX_TREE_CHECK(((unsigned long long)request->earlier_level_count + request->later_level_count) <=
+                                   request->step_capacity,
+                               &request->step_capacity, error, ENGINE_ERROR_REQUEST);
     const embed_word voxels = resident->voxels;
     for (unsigned int frame = 0u; (valid != 0) && (frame < 2u); frame += 1u)
     {

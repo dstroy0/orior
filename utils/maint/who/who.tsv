@@ -5960,3 +5960,7 @@ number	source
 0x174a	utils/test/src/cu/unit/engine/nbody/climb_machine/test_climb_machine_score/unity_runner.cu
 0x174b	utils/test/src/cu/unit/engine/runtime/schedule/test_schedule/test_schedule.cu
 0x174c	utils/test/src/cu/unit/engine/runtime/schedule/test_schedule/unity_runner.cu
+0x174d	utils/test/includes/unit/compute/instrument/orior/test_orior_scan/test_orior_scan.cu
+0x174e	utils/test/includes/unit/compute/instrument/orior/test_orior_scan/unity_runner.cu
+0x174f	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_overlap/test_max_tree_device_overlap.cu
+0x1750	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_overlap/unity_runner.cu
