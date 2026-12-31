@@ -806,6 +806,17 @@
         "includes/compute/instrument/exact_rational"
       ]
     },
+    "share_row": {
+      "desc": "The rows of shares on the host: the squares of their distances as fractions, the distances between two integers, the nearest row, and each row against the mean of the others of each label, all held to an oracle cell by cell.",
+      "script": "utils/test/includes/compute/instrument/share_row/share_row_test.sh",
+      "src": [
+        "+<../includes/compute/instrument/share_row/*>",
+        "+<../includes/compute/instrument/exact_rational/*>"
+      ],
+      "tests": [
+        "includes/compute/instrument/share_row"
+      ]
+    },
     "element_ledger": {
       "desc": "The table of the elements on the host: the symbols both ways, the electrons of each neutral atom, and the signatures of the columns.",
       "script": "utils/test/includes/compute/instrument/element_ledger/element_ledger_test.sh",
