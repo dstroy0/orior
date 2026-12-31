@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // engine_history.cu: the history and the public entry points
 #include "base/error_frame/error_note.h"
-#include "platform/platform.h"
 #include "engine_internal.h"
 #include "memoria_operor/memoria_operor.h"
+#include "platform/platform.h"
 
 static int entry_history_same(const EngineHistory *one, const EngineHistory *other)
 {
@@ -127,12 +127,18 @@ extern "C" long engine_entropy_set(const EngineEntropySetRequest *request)
 
         EngineHistory read;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &read, .bytes = EMBED_SIZEOF(read), .val = 0);
-        ok = ok && ENGINE_IO(engine_directories_make(path, 0) != 0, path, error) &&
-             krep_history_write(path, &history, error) && krep_history_read(path, &read, 1u, error) &&
+        const int written = ok && ENGINE_IO(engine_directories_make(path, 0) != 0, path, error) &&
+                            krep_history_write(path, &history, error);
+        ok = written && krep_history_read(path, &read, 1u, error) &&
              ENGINE_CHECK(entry_history_same(&history, &read) != 0, &read, error, ENGINE_ERROR_LOGIC);
         krep_history_release(&read);
         if (ok == 0)
         {
+            // a file that does not read back as the history does not stay for a later pass to use
+            if (written != 0)
+            {
+                (void)platform_file_removed(path);
+            }
             {
                 EngineNote engine_note;
                 engine_note_begun(&engine_note);
@@ -249,7 +255,9 @@ extern "C" long engine_bodies_write(const char *set, const char *sample, EngineB
     const int same =
         (ok != 0) &&
         ENGINE_CHECK(
-            (back.bodies == table->bodies) && (back.crc == table->crc) &&
+            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.extent, .other = table->extent,
+                        .bytes = EMBED_SIZEOF(back.extent)) == 0) &&
+                (back.frames == table->frames) && (back.bodies == table->bodies) && (back.crc == table->crc) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.frame_start, .other = table->frame_start,
                             .bytes = (embed_word)(table->frames + 1ULL) * EMBED_SIZEOF(unsigned long long)) == 0) &&
                 (EMBED_CALL(memor.cmp, MemoriaCfg, .src = back.words, .other = table->words,
