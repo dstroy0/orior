@@ -53,8 +53,10 @@ source "$TOP/utils/tools/toolchain_where.sh"
 source "$TOP/includes/build_sources.sh"
 # the device objects of the engine, which the device link of the program takes with its objects
 exact_types_split_devices_read "${OBJECTS_LIST%.objects}.devices" || { echo "  build failed: the engine wrote no list of device objects"; exit 1; }
-# the process stage of the platform: main, which calls program_main. The engine holds the rest of the platform
-exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" || exit 1
+# The process stage of the platform: main, which calls program_main. On Linux it is also the start of a program with no
+# C library (PLATFORM_LINUX_PROGRAM). The engine holds the rest of the platform
+exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" \
+    "${PLATFORM_LINUX_PROGRAM[@]+"${PLATFORM_LINUX_PROGRAM[@]}"}" || exit 1
 PROCESS_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
 INCLUDES=(-I "$TOP/src/cu/engine" -I "$TOP/deps/base/includes/codecs/crc" "${FILE_DEFS_MMGR_FLAGS[@]}")
 rm -f "$BINARY"
