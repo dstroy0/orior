@@ -4,7 +4,6 @@
 #define RESIDUAL_SURVEY_H
 
 #include "embed_types.h"
-#include <stddef.h>
 
 // The survey of this run turned on. Until this call, survey_residual reads nothing
 void survey_on(void);

@@ -26,14 +26,6 @@
 #include "../../../transpiler/rmc/code_generator.h"
 #include "../../../transpiler/rmc/codegen_device.h"
 
-#if defined(_WIN32)
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#else
-#include "platform/posix/posix_kernel.h"
-#endif
-
 #define CYCLE_BLOCK 256u
 
 static_assert(EMBED_SIZEOF(unsigned int) == 4u, "cycle: unsigned int must be 32 bits, a limb");
