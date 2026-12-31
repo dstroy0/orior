@@ -211,25 +211,27 @@ static int noise_pixels_rows(PlatformText *table, const char *name, const unsign
         {
             continue;
         }
-        unsigned long long formed_mark_1;
-        ok = (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), pixel / width, 1u),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), pixel % width, 1u),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), lower[NOISE_PIXEL_VOXELS], 1u),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), lower[NOISE_PIXEL_VALUES], 1u),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), lower[NOISE_PIXEL_SQUARES], 1u),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), upper[NOISE_PIXEL_VOXELS], 1u),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), upper[NOISE_PIXEL_VALUES], 1u),
-              mmgr_line_put(noise_table_line(table), "\t"),
-              mmgr_line_decimal(noise_table_line(table), upper[NOISE_PIXEL_SQUARES], 1u),
-              mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
+        VerbaLinea *const table_line = noise_table_line(table);
+        const unsigned long long formed_mark_1 = noise_table_mark(table);
+        mmgr_line_put(table_line, name);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, pixel / width, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, pixel % width, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, lower[NOISE_PIXEL_VOXELS], 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, lower[NOISE_PIXEL_VALUES], 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, lower[NOISE_PIXEL_SQUARES], 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, upper[NOISE_PIXEL_VOXELS], 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, upper[NOISE_PIXEL_VALUES], 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, upper[NOISE_PIXEL_SQUARES], 1u);
+        mmgr_line_put(table_line, "\n");
+        ok = noise_table_written_since(table, formed_mark_1) > 0;
     }
     return ok;
 }

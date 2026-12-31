@@ -237,23 +237,25 @@ static int noise_neighbors_rows(PlatformText *table, const char *name,
             {
                 continue;
             }
-            unsigned long long formed_mark_1;
-            ok = (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_put(noise_table_line(table), NOISE_RANGE_NAMES[radius]),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_NEIGHBORS_PAIRS], 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_NEIGHBORS_SQUARES], 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_NEIGHBORS_OTHER_SQUARES], 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_NEIGHBORS_RAISED], 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_NEIGHBORS_LOWERED], 1u),
-                  mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
+            VerbaLinea *const table_line = noise_table_line(table);
+            const unsigned long long formed_mark_1 = noise_table_mark(table);
+            mmgr_line_put(table_line, name);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_put(table_line, NOISE_RANGE_NAMES[radius]);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_NEIGHBORS_PAIRS], 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_NEIGHBORS_SQUARES], 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_NEIGHBORS_OTHER_SQUARES], 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_NEIGHBORS_RAISED], 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_NEIGHBORS_LOWERED], 1u);
+            mmgr_line_put(table_line, "\n");
+            ok = noise_table_written_since(table, formed_mark_1) > 0;
         }
     }
     return ok;

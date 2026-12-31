@@ -131,6 +131,15 @@ extern "C" int engine_prove_print(const EngineSetRequest *request, VerbaLinea *o
     return entry_report_write(&line, out);
 }
 
+// `source` put into `into` whole, and the bytes that the path then holds
+static int source_path_written(char *into, embed_word size, const char *source)
+{
+    VerbaLinea line = mmgr_line_over(into, size);
+    mmgr_line_put(&line, source);
+    (void)mmgr_line_finish(&line);
+    return (int)line.at;
+}
+
 extern "C" long engine_ingest_set(const EngineIngestRequest *request)
 {
     if ((request == EMBED_NULL) || (request->error == EMBED_NULL))
@@ -166,10 +175,7 @@ extern "C" long engine_ingest_set(const EngineIngestRequest *request)
         char source_path[ENTRY_PATH_CAPACITY];
         char iapx_path[ENTRY_PATH_CAPACITY];
         const int archived = entry_is_file(request->source);
-        VerbaLinea formed_line_1;
-        const int placed = archived ? ((formed_line_1 = mmgr_line_over(source_path, EMBED_SIZEOF(source_path)),
-                                        mmgr_line_put(&formed_line_1, request->source),
-                                        (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at) > 0)
+        const int placed = archived ? (source_path_written(source_path, EMBED_SIZEOF(source_path), request->source) > 0)
                                     : engine_source_find(request->source, request->samples[sample], source_path,
                                                          EMBED_SIZEOF(source_path));
         unsigned int made = 0u;

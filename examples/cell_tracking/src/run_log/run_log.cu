@@ -24,15 +24,18 @@ static const char *log_path(void)
     }
     char directory[EMBED_SIZEOF(s_log_default)];
     const int found = engine_program_directory(directory, EMBED_SIZEOF(directory));
-    VerbaLinea formed_line_1;
-    VerbaLinea formed_line_2;
-    const int written =
-        found ? (formed_line_1 = mmgr_line_over(s_log_default, EMBED_SIZEOF(s_log_default)),
-                 mmgr_line_put(&formed_line_1, directory), mmgr_line_put(&formed_line_1, "/logs/track_driver.log"),
-                 (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
-              : (formed_line_2 = mmgr_line_over(s_log_default, EMBED_SIZEOF(s_log_default)),
-                 mmgr_line_put(&formed_line_2, "logs/track_driver.log"), (void)mmgr_line_finish(&formed_line_2),
-                 (int)formed_line_2.at);
+    VerbaLinea formed_line = mmgr_line_over(s_log_default, EMBED_SIZEOF(s_log_default));
+    if (found)
+    {
+        mmgr_line_put(&formed_line, directory);
+        mmgr_line_put(&formed_line, "/logs/track_driver.log");
+    }
+    else
+    {
+        mmgr_line_put(&formed_line, "logs/track_driver.log");
+    }
+    (void)mmgr_line_finish(&formed_line);
+    const int written = (int)formed_line.at;
     return ((written > 0) && ((embed_word)written < EMBED_SIZEOF(s_log_default))) ? s_log_default
                                                                                   : "logs/track_driver.log";
 }

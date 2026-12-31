@@ -144,31 +144,35 @@ static int noise_planes_rows(PlatformText *table, const char *name, const NoiseP
     for (unsigned long long plane = 0ULL; ok && (plane < count); plane += 1ULL)
     {
         const NoisePlane *const one = &planes[plane];
-        unsigned long long formed_mark_1;
-        ok =
-            (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), plane / depth, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), plane % depth, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), members, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), one->level, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal_signed(noise_table_line(table), one->summed),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), one->squared, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), one->row_squares, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), one->column_squares, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), one->static_members, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal_signed(noise_table_line(table), one->static_summed),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), one->static_squared, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), one->static_level, 1u),
-             mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
+        VerbaLinea *const table_line = noise_table_line(table);
+        const unsigned long long formed_mark_1 = noise_table_mark(table);
+        mmgr_line_put(table_line, name);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, plane / depth, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, plane % depth, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, members, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, one->level, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal_signed(table_line, one->summed);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, one->squared, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, one->row_squares, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, one->column_squares, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, one->static_members, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal_signed(table_line, one->static_summed);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, one->static_squared, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, one->static_level, 1u);
+        mmgr_line_put(table_line, "\n");
+        ok = noise_table_written_since(table, formed_mark_1) > 0;
     }
     return ok;
 }

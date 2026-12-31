@@ -355,20 +355,25 @@ static int scan_set_write(const ScanRequest *request, const ScanContrast *contra
     // a non-negative length widens to embed_word exactly
     PlatformFile *const file =
         ((written > 0) && ((embed_word)written < EMBED_SIZEOF(path))) ? platform_file_open(path, "wb") : EMBED_NULL;
-    unsigned long long formed_mark_1;
-    int ok = (file != EMBED_NULL) &&
-             ((formed_mark_1 = platform_file_mark(file), mmgr_line_put(platform_file_line(file), "readings "),
-               mmgr_line_decimal(platform_file_line(file), contrast->readings, 1u),
-               mmgr_line_put(platform_file_line(file), "\nbits "),
-               mmgr_line_decimal(platform_file_line(file), contrast->bits, 1u),
-               mmgr_line_put(platform_file_line(file), "\nsamples "),
-               mmgr_line_decimal(platform_file_line(file), request->count, 1u),
-               mmgr_line_put(platform_file_line(file), "\n"), platform_file_written_since(file, formed_mark_1)) > 0);
+    int ok = 0;
+    if (file != EMBED_NULL)
+    {
+        const unsigned long long formed_mark_1 = platform_file_mark(file);
+        mmgr_line_put(platform_file_line(file), "readings ");
+        mmgr_line_decimal(platform_file_line(file), contrast->readings, 1u);
+        mmgr_line_put(platform_file_line(file), "\nbits ");
+        mmgr_line_decimal(platform_file_line(file), contrast->bits, 1u);
+        mmgr_line_put(platform_file_line(file), "\nsamples ");
+        mmgr_line_decimal(platform_file_line(file), request->count, 1u);
+        mmgr_line_put(platform_file_line(file), "\n");
+        ok = platform_file_written_since(file, formed_mark_1) > 0;
+    }
     for (unsigned int at = 0u; ok && (at < request->count); at += 1u)
     {
-        unsigned long long formed_mark_2;
-        ok = ((formed_mark_2 = platform_file_mark(file), mmgr_line_put(platform_file_line(file), request->samples[at]),
-               mmgr_line_put(platform_file_line(file), "\n"), platform_file_written_since(file, formed_mark_2)) > 0);
+        const unsigned long long formed_mark_2 = platform_file_mark(file);
+        mmgr_line_put(platform_file_line(file), request->samples[at]);
+        mmgr_line_put(platform_file_line(file), "\n");
+        ok = platform_file_written_since(file, formed_mark_2) > 0;
     }
     const int closed = (file != EMBED_NULL) && (platform_file_close(file) == 0);
     if ((ok == 0) || (closed == 0))

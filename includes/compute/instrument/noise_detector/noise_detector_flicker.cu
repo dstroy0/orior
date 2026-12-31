@@ -272,20 +272,23 @@ static int noise_flicker_rows(PlatformText *table, const char *name, const unsig
                 continue;
             }
             const unsigned int lowest = level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u);
-            unsigned long long formed_mark_1;
-            ok = (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), 1u << lag, 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), lowest, 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_PAIRS], 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_SQUARES], 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_NEIGHBOR_PAIRS], 1u),
-                  mmgr_line_put(noise_table_line(table), "\t"),
-                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_NEIGHBOR_SQUARES], 1u),
-                  mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
+            VerbaLinea *const table_line = noise_table_line(table);
+            const unsigned long long formed_mark_1 = noise_table_mark(table);
+            mmgr_line_put(table_line, name);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, 1u << lag, 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, lowest, 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_FLICKER_PAIRS], 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_FLICKER_SQUARES], 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_FLICKER_NEIGHBOR_PAIRS], 1u);
+            mmgr_line_put(table_line, "\t");
+            mmgr_line_decimal(table_line, cell[NOISE_FLICKER_NEIGHBOR_SQUARES], 1u);
+            mmgr_line_put(table_line, "\n");
+            ok = noise_table_written_since(table, formed_mark_1) > 0;
         }
     }
     return ok;

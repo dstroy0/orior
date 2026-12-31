@@ -135,36 +135,43 @@ static int noise_moments_rows(PlatformText *table, const char *name, const Noise
         {
             continue;
         }
-        unsigned long long formed_mark_1;
-        ok =
-            (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), NOISE_MOMENT_BLOCK, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), cell->blocks, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), cell->values, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal_signed(noise_table_line(table), cell->s1),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), cell->s1_squared, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal_signed(noise_table_line(table), cell->s1_cubed),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), cell->s1_fourth, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), cell->s2, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal_signed(noise_table_line(table), cell->s1_s2),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), cell->s1_squared_s2, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), cell->s2_squared.high, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal(noise_table_line(table), cell->s2_squared.low, 1u),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal_signed(noise_table_line(table), cell->s3),
-             mmgr_line_put(noise_table_line(table), "\t"),
-             mmgr_line_decimal_signed(noise_table_line(table), cell->s1_s3),
-             mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), cell->s4, 1u),
-             mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
+        VerbaLinea *const table_line = noise_table_line(table);
+        const unsigned long long formed_mark_1 = noise_table_mark(table);
+        mmgr_line_put(table_line, name);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, NOISE_MOMENT_BLOCK, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->blocks, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->values, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal_signed(table_line, cell->s1);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->s1_squared, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal_signed(table_line, cell->s1_cubed);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->s1_fourth, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->s2, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal_signed(table_line, cell->s1_s2);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->s1_squared_s2, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->s2_squared.high, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->s2_squared.low, 1u);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal_signed(table_line, cell->s3);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal_signed(table_line, cell->s1_s3);
+        mmgr_line_put(table_line, "\t");
+        mmgr_line_decimal(table_line, cell->s4, 1u);
+        mmgr_line_put(table_line, "\n");
+        ok = noise_table_written_since(table, formed_mark_1) > 0;
     }
     return ok;
 }

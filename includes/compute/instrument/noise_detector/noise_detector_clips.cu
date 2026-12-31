@@ -364,47 +364,53 @@ int noise_clips_rows(PlatformText *tables, const char *name, const NoiseClips *c
     unsigned int max = 0u;
     unsigned long long empty = 0ULL;
     noise_clips_range(clips, &least, &max, &empty);
-    unsigned long long formed_mark_1;
-    int ok =
-        (formed_mark_1 = noise_table_mark(&tables[NOISE_TABLE_CLIPS]),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), name),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), least, 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), max, 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), empty, 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->counts[NOISE_CLIPS_AT_ZERO], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->counts[NOISE_CLIPS_AT_TOP], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->counts[NOISE_CLIPS_CONSTANT], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->counts[NOISE_CLIPS_CONSTANT_ZERO], 1u),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\t"),
-         mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips->counts[NOISE_CLIPS_CONSTANT_TOP], 1u),
-         noise_clips_box_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), clips),
-         mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_CLIPS]), "\n"),
-         noise_table_written_since(&tables[NOISE_TABLE_CLIPS], formed_mark_1)) > 0;
+
+    PlatformText *const clips_table = &tables[NOISE_TABLE_CLIPS];
+    VerbaLinea *const clips_line = noise_table_line(clips_table);
+    const unsigned long long formed_mark_1 = noise_table_mark(clips_table);
+    mmgr_line_put(clips_line, name);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, least, 1u);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, max, 1u);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, empty, 1u);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, clips->counts[NOISE_CLIPS_AT_ZERO], 1u);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, clips->counts[NOISE_CLIPS_AT_TOP], 1u);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, clips->counts[NOISE_CLIPS_CONSTANT], 1u);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, clips->counts[NOISE_CLIPS_CONSTANT_ZERO], 1u);
+    mmgr_line_put(clips_line, "\t");
+    mmgr_line_decimal(clips_line, clips->counts[NOISE_CLIPS_CONSTANT_TOP], 1u);
+    noise_clips_box_put(clips_line, clips);
+    mmgr_line_put(clips_line, "\n");
+    int ok = noise_table_written_since(clips_table, formed_mark_1) > 0;
+
+    PlatformText *const values_table = &tables[NOISE_TABLE_VALUES];
+    VerbaLinea *const values_line = noise_table_line(values_table);
     for (unsigned int value = 0u; ok && (value < NOISE_VALUES); value += 1u)
     {
         if (clips->values[value] == 0ULL)
         {
             continue;
         }
-        unsigned long long formed_mark_2;
-        ok = (formed_mark_2 = noise_table_mark(&tables[NOISE_TABLE_VALUES]),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_VALUES]), name),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_VALUES]), "\t"),
-              mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_VALUES]), value, 1u),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_VALUES]), "\t"),
-              mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_VALUES]), clips->values[value], 1u),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_VALUES]), "\t"),
-              mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_VALUES]), clips->constant_values[value], 1u),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_VALUES]), "\n"),
-              noise_table_written_since(&tables[NOISE_TABLE_VALUES], formed_mark_2)) > 0;
+        const unsigned long long formed_mark_2 = noise_table_mark(values_table);
+        mmgr_line_put(values_line, name);
+        mmgr_line_put(values_line, "\t");
+        mmgr_line_decimal(values_line, value, 1u);
+        mmgr_line_put(values_line, "\t");
+        mmgr_line_decimal(values_line, clips->values[value], 1u);
+        mmgr_line_put(values_line, "\t");
+        mmgr_line_decimal(values_line, clips->constant_values[value], 1u);
+        mmgr_line_put(values_line, "\n");
+        ok = noise_table_written_since(values_table, formed_mark_2) > 0;
     }
+
+    PlatformText *const spikes_table = &tables[NOISE_TABLE_SPIKES];
+    VerbaLinea *const spikes_line = noise_table_line(spikes_table);
     for (unsigned int level_bin = 0u; ok && (level_bin < NOISE_LEVEL_BINS); level_bin += 1u)
     {
         const unsigned long long *const cell = &clips->spikes[level_bin * NOISE_SPIKE_SUMS];
@@ -412,27 +418,27 @@ int noise_clips_rows(PlatformText *tables, const char *name, const NoiseClips *c
         {
             continue;
         }
-        unsigned long long formed_mark_3;
-        ok = (formed_mark_3 = noise_table_mark(&tables[NOISE_TABLE_SPIKES]),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_SPIKES]), name),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_SPIKES]), "\t"),
-              mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_SPIKES]),
-                                level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u),
-              mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_SPIKES]), "\t"),
-              mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_SPIKES]), cell[NOISE_SPIKE_TRIPLES], 1u),
-              noise_table_written_since(&tables[NOISE_TABLE_SPIKES], formed_mark_3)) > 0;
+        const unsigned long long formed_mark_3 = noise_table_mark(spikes_table);
+        mmgr_line_put(spikes_line, name);
+        mmgr_line_put(spikes_line, "\t");
+        mmgr_line_decimal(spikes_line, level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u);
+        mmgr_line_put(spikes_line, "\t");
+        mmgr_line_decimal(spikes_line, cell[NOISE_SPIKE_TRIPLES], 1u);
+        ok = noise_table_written_since(spikes_table, formed_mark_3) > 0;
         for (unsigned int sum = 1u; ok && (sum < NOISE_SPIKE_SUMS); sum += 1u)
         {
-            unsigned long long formed_mark_4;
-            ok = (formed_mark_4 = noise_table_mark(&tables[NOISE_TABLE_SPIKES]),
-                  mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_SPIKES]), "\t"),
-                  mmgr_line_decimal(noise_table_line(&tables[NOISE_TABLE_SPIKES]), cell[sum], 1u),
-                  noise_table_written_since(&tables[NOISE_TABLE_SPIKES], formed_mark_4)) > 0;
+            const unsigned long long formed_mark_4 = noise_table_mark(spikes_table);
+            mmgr_line_put(spikes_line, "\t");
+            mmgr_line_decimal(spikes_line, cell[sum], 1u);
+            ok = noise_table_written_since(spikes_table, formed_mark_4) > 0;
         }
-        unsigned long long formed_mark_5;
-        ok = ok && ((formed_mark_5 = noise_table_mark(&tables[NOISE_TABLE_SPIKES]),
-                     mmgr_line_put(noise_table_line(&tables[NOISE_TABLE_SPIKES]), "\n"),
-                     noise_table_written_since(&tables[NOISE_TABLE_SPIKES], formed_mark_5)) > 0);
+        // the close of the row goes only where every cell of it went
+        if (ok)
+        {
+            const unsigned long long formed_mark_5 = noise_table_mark(spikes_table);
+            mmgr_line_put(spikes_line, "\n");
+            ok = noise_table_written_since(spikes_table, formed_mark_5) > 0;
+        }
     }
     return ok;
 }
