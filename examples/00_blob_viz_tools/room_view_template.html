@@ -2549,12 +2549,231 @@
     return best;
   }
 
+  // Aimed across the beam profile, and not all at the middle. The bundle has the width of the spray.
+  // Two rolls give an offset inside the cone that the source points.
+  function aimRay(one, s, r) {
+    var spreadA = roll(s, r, 1) * 6.2831853;
+    var spreadR = Math.sqrt(roll(s, r, 2)) * SPRAY_WIDE * 0.55;
+    rayFrom.copy(one.at);
+    rayDir.copy(one.at).multiplyScalar(-1).normalize();
+    // Two directions across the beam, taken from the axis that is least parallel to it.
+    rayNorm.set(0, 1, 0);
+    if (Math.abs(rayDir.y) > 0.9) {
+      rayNorm.set(1, 0, 0);
+    }
+    rayNext.crossVectors(rayDir, rayNorm).normalize();
+    rayNorm.crossVectors(rayDir, rayNext).normalize();
+    rayDir
+      .addScaledVector(rayNext, Math.cos(spreadA) * spreadR)
+      .addScaledVector(rayNorm, Math.sin(spreadA) * spreadR)
+      .normalize();
+  }
+
+  // The first shell that this ray meets on the way in: the outermost one that the source is not
+  // already inside. It is null where the ray meets none.
+  //
+  // bandOuter already carries SHELL. A reach is in world units, and the code must not scale it
+  // by SHELL again. A source sits between shells by default, at 19.2 against shells at 11.2,
+  // 19.1 and 32.4. A reach for the outermost shell with no condition asks for a crossing behind
+  // the ray. Either error returns a negative distance, and the whole trace comes back empty.
+  function firstShell(order) {
+    var here = rayFrom.length();
+    var hit = null;
+    for (var orderItem of order) {
+      if (orderItem.reach < here) {
+        hit = orderItem;
+        break;
+      }
+    }
+    if (!hit) {
+      return null;
+    }
+    var reach = hit.reach;
+    var along = rayFrom.dot(rayDir);
+    var under = along * along - (here * here - reach * reach);
+    if (under < 0) {
+      return null;
+    }
+    var step = -along - Math.sqrt(under);
+    if (step <= 0) {
+      return null;
+    }
+    return { hit: hit, reach: reach, step: step };
+  }
+
+  // Turned hard where it met the boundary, and lost soon after. It gets a short stub along the
+  // surface, and nothing past it.
+  function traceTurned(counts) {
+    rayNext
+      .set(rayDir.x, rayDir.y, rayDir.z)
+      .reflect(rayNorm)
+      .multiplyScalar(SHELL * 0.1)
+      .add(rayFrom);
+    counts.seg = positionPierce(counts.seg, rayFrom, rayNext, SURFACE_TINT, 0.45);
+    counts.mark = positionMark(counts.mark, rayFrom, rad[0] * 0.7, SURFACE_TINT);
+    // Turned at the surface, and lost. Most of it stays where it turned.
+    depCount = positionDeposit(depCount, rayFrom, 0.7);
+  }
+
+  // Bent by the constituents the whole way across, with no collision. The draw is a few pieces, and
+  // the bend adds up. The path curves, and does not turn once.
+  function traceLensed(s, r, reach, counts) {
+    var curl = (roll(s, r, 4) - 0.5) * 0.5;
+    var lit = 0.4;
+    for (var k = 0; k < CURVE_STEPS; k++) {
+      rayNext
+        .copy(rayFrom)
+        .addScaledVector(rayDir, (reach * 2) / CURVE_STEPS);
+      counts.seg = positionPierce(counts.seg, rayFrom, rayNext, LENSED_TINT, lit);
+      rayFrom.copy(rayNext);
+      // A small turn each piece: the lens effect of what it passes and does not touch.
+      rayDir.applyAxisAngle(rayNorm, curl / CURVE_STEPS).normalize();
+    }
+  }
+
+  // The pair whose diameter runs most nearly along the beam as it arrives, and the end of it that the
+  // beam reaches first. A bit and its antipode are one object, and a beam interacts with that pair
+  // coherently. It is null where no pair lies along the beam.
+  function pierceTarget() {
+    var pair = coherentPair(rayDir.x, rayDir.y, rayDir.z);
+    if (pair < 0) {
+      return null;
+    }
+    var ea = stickA[pair],
+      eb = stickB[pair];
+    var da =
+      (atX[ea] - rayFrom.x) * (atX[ea] - rayFrom.x) +
+      (atY[ea] - rayFrom.y) * (atY[ea] - rayFrom.y) +
+      (atZ[ea] - rayFrom.z) * (atZ[ea] - rayFrom.z);
+    var db =
+      (atX[eb] - rayFrom.x) * (atX[eb] - rayFrom.x) +
+      (atY[eb] - rayFrom.y) * (atY[eb] - rayFrom.y) +
+      (atZ[eb] - rayFrom.z) * (atZ[eb] - rayFrom.z);
+    return { ea: ea, eb: eb, pick: da <= db ? ea : eb };
+  }
+
+  // The leg away, as particles by default, and as a line when the reader asks for the axes. Both
+  // carry the same fate and the same color. A switch between them changes what is in the way, and
+  // never what the view reports.
+  function traceAway(ballistic, tint, beamLit, counts) {
+    if (showAxes) {
+      counts.seg = positionPierce(counts.seg, rayFrom, rayNext, tint, beamLit);
+      counts.mark = positionMark(counts.mark, rayNext, rad[0] * 1.5, tint);
+      return;
+    }
+    counts.mark = positionTrack(
+      counts.mark,
+      rayFrom,
+      rayNext,
+      ballistic ? 5 : 3,
+      rad[0] * (ballistic ? 0.85 : 0.6),
+      tint,
+    );
+  }
+
+  // The two fates that reach the interior object. Both scatter off the pair that `target` names.
+  function traceScatter(s, r, fate, target, counts) {
+    var ea = target.ea,
+      eb = target.eb,
+      pick = target.pick;
+    rayNext.set(atX[pick], atY[pick], atZ[pick]);
+
+    var ballistic = fate >= FATE_OFF;
+    var tint = ballistic ? BALLISTIC_TINT : OFF_TINT;
+    var beamLit = ballistic ? 0.95 : 0.5;
+
+    // The run to the scatterer is always a line. That stretch is the beam as it arrives, and not
+    // an axis of the object.
+    counts.seg = positionPierce(counts.seg, rayFrom, rayNext, tint, beamLit);
+    counts.mark = positionMark(counts.mark, rayNext, rad[0] * (ballistic ? 1.9 : 1.2), tint);
+
+    // The scatter itself deposits, and this deposit carries the interior. It sits at the own
+    // radius of the pair, and not at the boundary. The depth kernel widens it on the way out, and
+    // it arrives as a broad faint cap.
+    // A ballistic member gives up little, because it leaves with its direction intact. A member
+    // that arrives off direction gave up more.
+    depCount = positionDeposit(depCount, rayNext, ballistic ? 0.25 : 0.6);
+    rayFrom.copy(rayNext);
+
+    if (ballistic) {
+      // Untouched. It carries straight across to the other end of that diameter, and out. This is
+      // the part that arrives with its direction intact, and it is the rarest of them.
+      rayNext.set(
+        atX[pick === ea ? eb : ea],
+        atY[pick === ea ? eb : ea],
+        atZ[pick === ea ? eb : ea],
+      );
+    } else {
+      // Survived, and arrives pointed somewhere else. The turn is large by design.
+      rayNorm
+        .set(roll(s, r, 5) - 0.5, roll(s, r, 6) - 0.5, roll(s, r, 7) - 0.5)
+        .normalize();
+      rayNext
+        .copy(rayDir)
+        .applyAxisAngle(rayNorm, 0.7 + roll(s, r, 8) * 1.4)
+        .multiplyScalar(SHELL * 0.55)
+        .add(rayFrom);
+    }
+
+    traceAway(ballistic, tint, beamLit, counts);
+  }
+
+  // One member of the bundle, from its source to where it stops.
+  function traceRay(one, s, r, order, counts) {
+    aimRay(one, s, r);
+    var fate = roll(s, r, 3);
+    var met = firstShell(order);
+    if (!met) {
+      return;
+    }
+    rayNext.copy(rayFrom).addScaledVector(rayDir, met.step);
+
+    // The run in, drawn faintly for each member of the bundle.
+    counts.seg = positionPierce(counts.seg, rayFrom, rayNext, PIERCE_TINT, 0.16);
+
+    if (fate < FATE_ABSORBED) {
+      // Stopped at the surface, and this is most of the beam. All of its energy lands here.
+      // Absorption is the heaviest deposit of the five.
+      counts.mark = positionMark(counts.mark, rayNext, rad[0] * 0.5, ABSORB_TINT);
+      depCount = positionDeposit(depCount, rayNext, 1.0);
+      return;
+    }
+
+    rayFrom.copy(rayNext);
+    rayNorm.copy(rayNext).normalize();
+
+    if (fate < FATE_SURFACE) {
+      traceTurned(counts);
+      return;
+    }
+
+    // Warped on the way in. A boundary set to read finer structure is the denser medium. The
+    // sensitivity that the reader set is the index that bends this ray.
+    var sens = litOf[met.hit.index] ? litOf[met.hit.index].sens : 0.001;
+    var index = 1 + Math.min(0.45, sens * 40);
+    if (!refract(rayDir, rayNorm, 1 / index, rayNext)) {
+      counts.mark = positionMark(counts.mark, rayFrom, rad[0] * 0.6, SURFACE_TINT);
+      return;
+    }
+    rayDir.copy(rayNext);
+
+    if (fate < FATE_LENSED) {
+      traceLensed(s, r, met.reach, counts);
+      return;
+    }
+
+    var target = pierceTarget();
+    if (!target) {
+      return;
+    }
+    traceScatter(s, r, fate, target, counts);
+  }
+
   function tracePierce() {
     if (!pierceLine.visible) {
       return;
     }
-    var seg = 0;
-    var mark = 0;
+    var counts = { seg: 0, mark: 0 };
     depCount = 0;
 
     // The shells that the beam meets on the way in, outermost first. The code uses this again. The
@@ -2564,198 +2783,17 @@
       pierceOrder.push(shell);
     }
     pierceOrder.sort(byReachOut);
-    var order = pierceOrder;
 
     for (var s = 0; s < sources.length; s++) {
-      var one = sources[s];
-
       for (var r = 0; r < RAYS_PER; r++) {
-        // Aimed across the beam profile, and not all at the middle. The bundle has the width of the
-        // spray. Two rolls give an offset inside the cone that the source points.
-        var spreadA = roll(s, r, 1) * 6.2831853;
-        var spreadR = Math.sqrt(roll(s, r, 2)) * SPRAY_WIDE * 0.55;
-        rayFrom.copy(one.at);
-        rayDir.copy(one.at).multiplyScalar(-1).normalize();
-        // Two directions across the beam, taken from the axis that is least parallel to it.
-        rayNorm.set(0, 1, 0);
-        if (Math.abs(rayDir.y) > 0.9) {
-          rayNorm.set(1, 0, 0);
-        }
-        rayNext.crossVectors(rayDir, rayNorm).normalize();
-        rayNorm.crossVectors(rayDir, rayNext).normalize();
-        rayDir
-          .addScaledVector(rayNext, Math.cos(spreadA) * spreadR)
-          .addScaledVector(rayNorm, Math.sin(spreadA) * spreadR)
-          .normalize();
-
-        var fate = roll(s, r, 3);
-
-        // The first shell that this ray meets on the way in: the outermost one that the source is not
-        // already inside.
-        //
-        // bandOuter already carries SHELL. A reach is in world units, and the code must not scale it
-        // by SHELL again. A source sits between shells by default, at 19.2 against shells at 11.2,
-        // 19.1 and 32.4. A reach for the outermost shell with no condition asks for a crossing behind
-        // the ray. Either error returns a negative distance, and the whole trace comes back empty.
-        var here = rayFrom.length();
-        var hit = null;
-        for (var orderItem of order) {
-          if (orderItem.reach < here) {
-            hit = orderItem;
-            break;
-          }
-        }
-        if (!hit) {
-          continue;
-        }
-        var reach = hit.reach;
-        var along = rayFrom.dot(rayDir);
-        var under = along * along - (here * here - reach * reach);
-        if (under < 0) {
-          continue;
-        }
-        var step = -along - Math.sqrt(under);
-        if (step <= 0) {
-          continue;
-        }
-        rayNext.copy(rayFrom).addScaledVector(rayDir, step);
-
-        // The run in, drawn faintly for each member of the bundle.
-        seg = positionPierce(seg, rayFrom, rayNext, PIERCE_TINT, 0.16);
-
-        if (fate < FATE_ABSORBED) {
-          // Stopped at the surface, and this is most of the beam. All of its energy lands here.
-          // Absorption is the heaviest deposit of the five.
-          mark = positionMark(mark, rayNext, rad[0] * 0.5, ABSORB_TINT);
-          depCount = positionDeposit(depCount, rayNext, 1.0);
-          continue;
-        }
-
-        rayFrom.copy(rayNext);
-        rayNorm.copy(rayNext).normalize();
-
-        if (fate < FATE_SURFACE) {
-          // Turned hard where it met the boundary, and lost soon after. It gets a short stub along the
-          // surface, and nothing past it.
-          rayNext
-            .set(rayDir.x, rayDir.y, rayDir.z)
-            .reflect(rayNorm)
-            .multiplyScalar(SHELL * 0.1)
-            .add(rayFrom);
-          seg = positionPierce(seg, rayFrom, rayNext, SURFACE_TINT, 0.45);
-          mark = positionMark(mark, rayFrom, rad[0] * 0.7, SURFACE_TINT);
-          // Turned at the surface, and lost. Most of it stays where it turned.
-          depCount = positionDeposit(depCount, rayFrom, 0.7);
-          continue;
-        }
-
-        // Warped on the way in. A boundary set to read finer structure is the denser medium. The
-        // sensitivity that the reader set is the index that bends this ray.
-        var sens = litOf[hit.index] ? litOf[hit.index].sens : 0.001;
-        var index = 1 + Math.min(0.45, sens * 40);
-        if (!refract(rayDir, rayNorm, 1 / index, rayNext)) {
-          mark = positionMark(mark, rayFrom, rad[0] * 0.6, SURFACE_TINT);
-          continue;
-        }
-        rayDir.copy(rayNext);
-
-        if (fate < FATE_LENSED) {
-          // Bent by the constituents the whole way across, with no collision. The draw is a few
-          // pieces, and the bend adds up. The path curves, and does not turn once.
-          var curl = (roll(s, r, 4) - 0.5) * 0.5;
-          var lit = 0.4;
-          for (var k = 0; k < CURVE_STEPS; k++) {
-            rayNext
-              .copy(rayFrom)
-              .addScaledVector(rayDir, (reach * 2) / CURVE_STEPS);
-            seg = positionPierce(seg, rayFrom, rayNext, LENSED_TINT, lit);
-            rayFrom.copy(rayNext);
-            // A small turn each piece: the lens effect of what it passes and does not touch.
-            rayDir.applyAxisAngle(rayNorm, curl / CURVE_STEPS).normalize();
-          }
-          continue;
-        }
-
-        // The two fates that reach the interior object. Both scatter off the pair whose diameter runs
-        // most nearly along the beam as it arrives. A bit and its antipode are one object, and a beam
-        // interacts with that pair coherently.
-        var pair = coherentPair(rayDir.x, rayDir.y, rayDir.z);
-        if (pair < 0) {
-          continue;
-        }
-        var ea = stickA[pair],
-          eb = stickB[pair];
-        var da =
-          (atX[ea] - rayFrom.x) * (atX[ea] - rayFrom.x) +
-          (atY[ea] - rayFrom.y) * (atY[ea] - rayFrom.y) +
-          (atZ[ea] - rayFrom.z) * (atZ[ea] - rayFrom.z);
-        var db =
-          (atX[eb] - rayFrom.x) * (atX[eb] - rayFrom.x) +
-          (atY[eb] - rayFrom.y) * (atY[eb] - rayFrom.y) +
-          (atZ[eb] - rayFrom.z) * (atZ[eb] - rayFrom.z);
-        var pick = da <= db ? ea : eb;
-        rayNext.set(atX[pick], atY[pick], atZ[pick]);
-
-        var ballistic = fate >= FATE_OFF;
-        var tint = ballistic ? BALLISTIC_TINT : OFF_TINT;
-        var beamLit = ballistic ? 0.95 : 0.5;
-
-        // The run to the scatterer is always a line. That stretch is the beam as it arrives, and not
-        // an axis of the object.
-        seg = positionPierce(seg, rayFrom, rayNext, tint, beamLit);
-        mark = positionMark(mark, rayNext, rad[0] * (ballistic ? 1.9 : 1.2), tint);
-
-        // The scatter itself deposits, and this deposit carries the interior. It sits at the own
-        // radius of the pair, and not at the boundary. The depth kernel widens it on the way out, and
-        // it arrives as a broad faint cap.
-        // A ballistic member gives up little, because it leaves with its direction intact. A member
-        // that arrives off direction gave up more.
-        depCount = positionDeposit(depCount, rayNext, ballistic ? 0.25 : 0.6);
-        rayFrom.copy(rayNext);
-
-        if (ballistic) {
-          // Untouched. It carries straight across to the other end of that diameter, and out. This is
-          // the part that arrives with its direction intact, and it is the rarest of them.
-          rayNext.set(
-            atX[pick === ea ? eb : ea],
-            atY[pick === ea ? eb : ea],
-            atZ[pick === ea ? eb : ea],
-          );
-        } else {
-          // Survived, and arrives pointed somewhere else. The turn is large by design.
-          rayNorm
-            .set(roll(s, r, 5) - 0.5, roll(s, r, 6) - 0.5, roll(s, r, 7) - 0.5)
-            .normalize();
-          rayNext
-            .copy(rayDir)
-            .applyAxisAngle(rayNorm, 0.7 + roll(s, r, 8) * 1.4)
-            .multiplyScalar(SHELL * 0.55)
-            .add(rayFrom);
-        }
-
-        // The leg away, as particles by default, and as a line when the reader asks for the axes.
-        // Both carry the same fate and the same color. A switch between them changes what is in the
-        // way, and never what the view reports.
-        if (showAxes) {
-          seg = positionPierce(seg, rayFrom, rayNext, tint, beamLit);
-          mark = positionMark(mark, rayNext, rad[0] * 1.5, tint);
-        } else {
-          mark = positionTrack(
-            mark,
-            rayFrom,
-            rayNext,
-            ballistic ? 5 : 3,
-            rad[0] * (ballistic ? 0.85 : 0.6),
-            tint,
-          );
-        }
+        traceRay(sources[s], s, r, pierceOrder, counts);
       }
     }
 
-    pierceGeo.setDrawRange(0, seg * 2);
+    pierceGeo.setDrawRange(0, counts.seg * 2);
     pierceGeo.attributes.position.needsUpdate = true;
     pierceGeo.attributes.color.needsUpdate = true;
-    markMesh.count = mark;
+    markMesh.count = counts.mark;
     markMesh.instanceMatrix.needsUpdate = true;
     if (markMesh.instanceColor) {
       markMesh.instanceColor.needsUpdate = true;
