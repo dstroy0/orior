@@ -100,12 +100,7 @@ typedef struct
 
 // ---- host integers ----
 
-// the larger and the smaller of two counts
-EMBED_HOST_DEVICE static long long rank_sift_larger(long long one, long long other)
-{
-    return (one > other) ? one : other;
-}
-
+// the smaller of two counts
 EMBED_HOST_DEVICE static long long rank_sift_smaller(long long one, long long other)
 {
     return (one < other) ? one : other;
@@ -114,6 +109,7 @@ EMBED_HOST_DEVICE static long long rank_sift_smaller(long long one, long long ot
 // The limbs of the stage's masses, which the order of the bins reads
 static unsigned int s_rank_sift_limbs = RANK_MASS_LIMBS_LEAST;
 
+#if defined(__CUDACC__)
 // A range of masses from a lane's record: its least end, at least 1, and its most end. Each is two's complement in its
 // field of the bound program
 EMBED_HOST_DEVICE static void rank_sift_range_read(const unsigned int *record, unsigned int record_limbs,
@@ -125,6 +121,7 @@ EMBED_HOST_DEVICE static void rank_sift_range_read(const unsigned int *record, u
     rank_mass_of(1LL, one, limbs);
     rank_mass_larger(low, one, low, limbs);
 }
+#endif
 
 // ---- the elements ----
 
@@ -257,11 +254,6 @@ EMBED_HOST_DEVICE static int rank_sift_counts_equal(const RankSiftCounts *one, c
         equal = one->count[element] == other->count[element];
     }
     return equal;
-}
-
-static int rank_sift_same(const RankSiftCounts *one, const RankSiftCounts *other)
-{
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other, .bytes = EMBED_SIZEOF(*one)) == 0;
 }
 
 // the order of two formulas by their element sets, for memor.sort
@@ -404,6 +396,7 @@ EMBED_HOST_DEVICE static void rank_sift_others(RankSiftWalk *walk, unsigned int 
     counts->count[element] = 0u;
 }
 
+#if defined(__CUDACC__)
 // One set's formulas of mass inside [low, high], from a walk that has its mass, valence, room, limbs, answer and out.
 // The walk's count, its answer's place and its other elements start again
 EMBED_HOST_DEVICE static void rank_sift_set_walked(const RankSiftSet *set, const unsigned int *low,
@@ -427,6 +420,7 @@ EMBED_HOST_DEVICE static void rank_sift_set_walked(const RankSiftSet *set, const
     rank_mass_of(0LL, walk->room, walk->limbs);
     rank_sift_others(walk, 0u, walk->room, &counts);
 }
+#endif
 
 // ---- the pieces ----
 
@@ -518,6 +512,7 @@ EMBED_HOST_DEVICE static void rank_sift_fragment_others(RankSiftFragmentWalk *wa
     counts->count[element] = 0u;
 }
 
+#if defined(__CUDACC__)
 // the fragments of one peak's range, from no atom at all
 EMBED_HOST_DEVICE static void rank_sift_fragments_walked(RankSiftFragmentWalk *walk)
 {
@@ -525,6 +520,7 @@ EMBED_HOST_DEVICE static void rank_sift_fragments_walked(RankSiftFragmentWalk *w
     rank_mass_of(0LL, walk->room, walk->limbs);
     rank_sift_fragment_others(walk, 0u, walk->room, 0LL, 0LL, &counts);
 }
+#endif
 
 // ---- the walks and the cover on the device ----
 
@@ -542,6 +538,7 @@ typedef struct
     RankSiftValences valence;
 } RankSiftFacts;
 
+#if defined(__CUDACC__)
 // 1 where each count of the fragment is at most the parent's over the listed elements: the fragment is a piece of it
 EMBED_HOST_DEVICE static int rank_sift_piece_of(const RankSiftCounts *fragment, const RankSiftCounts *parent,
                                                 const unsigned int *element, unsigned int elements)
@@ -555,7 +552,9 @@ EMBED_HOST_DEVICE static int rank_sift_piece_of(const RankSiftCounts *fragment, 
     }
     return 1;
 }
+#endif
 
+#if defined(__CUDACC__)
 // 1 where `parent` less `fragment` is a neutral molecule: each count from 0 to 2^31, and the two valence conditions of
 // a closed shell. An even-electron ion less a neutral molecule is an even-electron ion. An empty loss is the parent
 EMBED_HOST_DEVICE static int rank_sift_loss_neutral(const RankSiftCounts *parent, const RankSiftCounts *fragment,
@@ -578,6 +577,7 @@ EMBED_HOST_DEVICE static int rank_sift_loss_neutral(const RankSiftCounts *parent
     }
     return ((least % 2ULL) == 0ULL) && ((most + 2ULL) >= (2ULL * atoms));
 }
+#endif
 
 // The formulas of each pair of a query and a set counted, one thread a pair at a time. Each pair gets its count of
 // formulas and its answer's place, ~0 where none. A query whose range is empty has none
@@ -628,6 +628,7 @@ PLATFORM_DEVICE_KERNEL(rank_sift_formula_kernel, RankSiftFormulaLaunch launch)
 }
 #endif
 
+#if defined(__CUDACC__)
 // A formula's ion: molecules times the formula plus the adduct's terms. 1 where its counts read, and then the elements
 // that it holds past carbon and hydrogen into `other`, and those with carbon and hydrogen first into `element`
 EMBED_HOST_DEVICE static int rank_sift_ion_of(const RankSiftCounts *formula, long long molecules, const long long *term,
@@ -657,6 +658,7 @@ EMBED_HOST_DEVICE static int rank_sift_ion_of(const RankSiftCounts *formula, lon
     }
     return read;
 }
+#endif
 
 // The fragments of each pair of a formula and a peak of one query, one thread a pair at a time. A formula's fragments
 // are the pieces of its ion: each count at most the ion's. The count pass puts each pair's count. The fill pass, where

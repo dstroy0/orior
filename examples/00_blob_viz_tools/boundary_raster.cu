@@ -248,6 +248,7 @@ EMBED_HOST_DEVICE static void legendre_column(int order, float x, float *out)
     }
 }
 
+#if defined(__CUDACC__)
 /**
  * @brief The field and its longitude derivative at one direction, under one gain vector.
  * @param colatitude  Colatitude in radians.
@@ -309,6 +310,7 @@ EMBED_HOST_DEVICE static float field_at(float colatitude, float longitude, const
     }
     return total;
 }
+#endif
 
 /**
  * @brief Where a ray meets the boundary sphere, as the near root, or a negative value for a miss.
@@ -354,6 +356,7 @@ EMBED_HOST_DEVICE static RasterVector ray_through(float across, float down)
     return out;
 }
 
+#if defined(__CUDACC__)
 /**
  * @brief The direction on the boundary a pixel's ray lands on, or a miss.
  * @return True on a hit, with colatitude and longitude written.
@@ -381,6 +384,7 @@ EMBED_HOST_DEVICE static bool direction_for(float across, float down, float *col
     *longitude = raster_arc_tangent(hz, hx);
     return true;
 }
+#endif
 
 /**
  * @brief One pixel: the prefiltered field, its gradient, a shaded value, and the dump rows.
