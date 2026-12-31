@@ -219,6 +219,24 @@ def theta_count(coefficient_z, target):
     return total
 
 
+def solutions_over_z(coefficient_z, after_y):
+    """How many (x, z) pairs solve 2x^2 + coefficient_z*z^2 = after_y, over every z in range.
+
+    A pair counts twice where x is not zero, once where x is zero.
+    """
+    total = 0
+    z_bound = isqrt(after_y // coefficient_z)
+    for z in range(-z_bound, z_bound + 1):
+        remainder = after_y - coefficient_z * z * z
+        if remainder < 0 or remainder % 2 != 0:
+            continue
+        half = remainder // 2
+        root = isqrt(half)
+        if root * root == half:
+            total += 2 if root != 0 else 1
+    return total
+
+
 def theta_count_boxed(coefficient_z, target):
     """The same count taken with the loops nested the other way, a second route to the same integer."""
     total = 0
@@ -227,15 +245,7 @@ def theta_count_boxed(coefficient_z, target):
         after_y = target - y * y
         if after_y < 0:
             continue
-        z_bound = isqrt(after_y // coefficient_z)
-        for z in range(-z_bound, z_bound + 1):
-            remainder = after_y - coefficient_z * z * z
-            if remainder < 0 or remainder % 2 != 0:
-                continue
-            half = remainder // 2
-            root = isqrt(half)
-            if root * root == half:
-                total += 2 if root != 0 else 1
+        total += solutions_over_z(coefficient_z, after_y)
     return total
 
 

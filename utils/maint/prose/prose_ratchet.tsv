@@ -72,7 +72,7 @@ examples/00_blob_viz_tools/grid_error.py	38
 examples/00_blob_viz_tools/hhl_nested.py	34
 examples/00_blob_viz_tools/inert_report.py	14
 examples/00_blob_viz_tools/layering.py	17
-examples/00_blob_viz_tools/magic_conserves.py	19
+examples/00_blob_viz_tools/magic_conserves.py	18
 examples/00_blob_viz_tools/make_shadow_figure.py	3
 examples/00_blob_viz_tools/manifest.py	47
 examples/00_blob_viz_tools/miner_return.py	25
@@ -81,7 +81,7 @@ examples/00_blob_viz_tools/nonce_cost.py	23
 examples/00_blob_viz_tools/nonce_hash_unit.py	14
 examples/00_blob_viz_tools/nonce_local.py	15
 examples/00_blob_viz_tools/nonce_morphic.py	12
-examples/00_blob_viz_tools/nonce_period.py	50
+examples/00_blob_viz_tools/nonce_period.py	46
 examples/00_blob_viz_tools/nonce_read.py	16
 examples/00_blob_viz_tools/nonce_ring_factor.py	12
 examples/00_blob_viz_tools/nonce_support.py	25
@@ -122,7 +122,7 @@ examples/00_blob_viz_tools/toolbox/ui/bar.js	7
 examples/00_blob_viz_tools/topology_match.py	29
 examples/00_blob_viz_tools/torus_count.py	25
 examples/00_blob_viz_tools/track_room_template.html	13
-examples/00_blob_viz_tools/unmodeled.py	48
+examples/00_blob_viz_tools/unmodeled.py	46
 examples/00_blob_viz_tools/view/blind_view.html	2
 examples/00_blob_viz_tools/view/earth_view.html	1
 examples/00_blob_viz_tools/view/scope_view.html	5
@@ -150,7 +150,7 @@ examples/0_experimental/morphology_opening_and_closing.py	10
 examples/0_experimental/ntt_double_transform_inverts.py	15
 examples/0_experimental/ntt_twiddle_certificate.py	19
 examples/0_experimental/theil_sen_robust_trend.py	19
-examples/0_experimental/zeta_zero_symmetry.py	14
+examples/0_experimental/zeta_zero_symmetry.py	13
 examples/Salishan/4_measure/gold_readings.cu	21
 examples/Salishan/4_measure/gold_readings.py	12
 examples/Salishan/4_measure/lexical_suffix_origins.cu	24

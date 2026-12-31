@@ -165,6 +165,20 @@ def self_delta(field):
     return sum(recover_signed(auto[shift]) ** 2 for shift in range(1, WIDTH))
 
 
+def standing_row(index, won, losers):
+    """One round's row: the winner's value, and where that value stands among the losers."""
+    ordered = sorted(losers)
+    at_or_below = sum(1 for other in ordered if other <= won)
+    return {
+        "round": index + 1,
+        "winner": won,
+        "percentile": 100.0 * at_or_below / len(ordered) if ordered else None,
+        "loser_min": ordered[0] if ordered else None,
+        "loser_median": ordered[len(ordered) // 2] if ordered else None,
+        "loser_max": ordered[-1] if ordered else None,
+    }
+
+
 def sweep_self(block, bits_window, rounds):
     """The winner's self-delta at each round against the window's losers: does its field carry structure."""
     recorded = int(block["nonce"]) & MASK
@@ -186,20 +200,7 @@ def sweep_self(block, bits_window, rounds):
             else:
                 losers[index].append(energy)
 
-    report = []
-    for index in rounds:
-        ordered = sorted(losers[index])
-        won = winner.get(index)
-        at_or_below = sum(1 for other in ordered if other <= won)
-        report.append({
-            "round": index + 1,
-            "winner": won,
-            "percentile": 100.0 * at_or_below / len(ordered) if ordered else None,
-            "loser_min": ordered[0] if ordered else None,
-            "loser_median": ordered[len(ordered) // 2] if ordered else None,
-            "loser_max": ordered[-1] if ordered else None,
-        })
-    return report
+    return [standing_row(index, winner.get(index), losers[index]) for index in rounds]
 
 
 def sweep(block, bits_window, rounds):

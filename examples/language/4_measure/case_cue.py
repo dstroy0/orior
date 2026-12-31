@@ -71,6 +71,26 @@ def capital_share(sentences, from_place):
     return (capitals / float(total)) if total else float("nan")
 
 
+def language_row(path, language):
+    """One language's row: the width of the channel, the readings per word, and the two profiles.
+
+    The return is None where the corpus holds under 5000 words, which is too few to measure.
+    """
+    folded = read_sentences(path, fold_case=True)
+    retained = read_sentences(path, fold_case=False)
+    if sum(len(sentence) for sentence in retained) < 5000:
+        return None
+
+    folded_profile = measure(folded)[2]
+    retained_profile = measure(retained)[2]
+    return (language, capital_share(retained, 1),
+            readings_per_word(folded, 0), readings_per_word(retained, 0),
+            readings_per_word(folded, 1), readings_per_word(retained, 1),
+            folded_profile[0] / statistics.fmean(folded_profile),
+            retained_profile[0] / statistics.fmean(retained_profile),
+            retained_profile)
+
+
 def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
@@ -78,26 +98,9 @@ def main():
     for name in sorted(os.listdir(CORPORA)):
         if not (name.startswith("ud_") and name.endswith(".conllu")):
             continue
-        language = name[3:-7]
-        path = os.path.join(CORPORA, name)
-        folded = read_sentences(path, fold_case=True)
-        retained = read_sentences(path, fold_case=False)
-        if sum(len(sentence) for sentence in retained) < 5000:
-            continue
-
-        width = capital_share(retained, 1)
-        all_folded = readings_per_word(folded, 0)
-        all_retained = readings_per_word(retained, 0)
-        mid_folded = readings_per_word(folded, 1)
-        mid_retained = readings_per_word(retained, 1)
-
-        folded_profile = measure(folded)[2]
-        retained_profile = measure(retained)[2]
-        folded_spike = folded_profile[0] / statistics.fmean(folded_profile)
-        retained_spike = retained_profile[0] / statistics.fmean(retained_profile)
-
-        rows.append((language, width, all_folded, all_retained, mid_folded, mid_retained,
-                     folded_spike, retained_spike, retained_profile))
+        row = language_row(os.path.join(CORPORA, name), name[3:-7])
+        if row is not None:
+            rows.append(row)
 
     rows.sort(key=lambda row: -row[1])
 

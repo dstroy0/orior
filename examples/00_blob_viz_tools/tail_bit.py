@@ -103,6 +103,20 @@ def reading_of(state, angles):
     return {key: complex(real, imaginary) for key, (real, imaginary) in table.items()}
 
 
+def round_reading(clean_state, dirty_state, angles):
+    """The bits that differ at one round, with the deformation scalar and the total change.
+
+    Two states that hold the same numbers give zero for each value. That zero comes from the states
+    and not from the arithmetic. The reading stays out of that case.
+    """
+    bits = hamming(clean_state, dirty_state)
+    if bits == 0:
+        return 0, 0.0, 0.0
+    scalar, _alpha, total = deform_rate.deformation_scalar(
+        reading_of(clean_state, angles), reading_of(dirty_state, angles))
+    return bits, scalar, total
+
+
 def _report():
     block = padded_block()
     flipped = with_tail_flipped(block)
@@ -126,12 +140,7 @@ def _report():
     saturated = None
     rows = []
     for at in range(len(clean)):
-        bits = hamming(clean[at], dirty[at])
-        if bits == 0:
-            scalar, total = 0.0, 0.0
-        else:
-            scalar, _alpha, total = deform_rate.deformation_scalar(
-                reading_of(clean[at], angles), reading_of(dirty[at], angles))
+        bits, scalar, total = round_reading(clean[at], dirty[at], angles)
         rows.append((at, bits, scalar, total))
         if bits > 0 and onset is None:
             onset = at

@@ -153,6 +153,25 @@ def _exclude():
     return 0
 
 
+def null_permutation_drift(harmonics, basis, occupancy, baseline, most=12):
+    """How far the reading moves, and how far the object moves, over the first `most` kernel vectors.
+
+    Each kernel vector goes onto the object. The reading must hold at `baseline`, and the object
+    must move by a large amount. The return is the largest reading change and the smallest object
+    change.
+    """
+    worst_reading = 0.0
+    smallest_move = None
+    for at in range(min(most, basis.shape[0])):
+        permutation = basis[at]
+        moved = occupancy + permutation
+        drift = float(numpy.abs(harmonics.dot(moved) - baseline).max())
+        move = float(numpy.abs(permutation).max())
+        worst_reading = max(worst_reading, drift)
+        smallest_move = move if smallest_move is None else min(smallest_move, move)
+    return worst_reading, smallest_move
+
+
 def _check():
     failed = 0
     print("")
@@ -169,15 +188,7 @@ def _check():
     occupancy = (generator.random(SOURCES) < 0.5).astype(float)
     baseline = harmonics.dot(occupancy)
 
-    worst_reading = 0.0
-    smallest_move = None
-    for at in range(min(12, basis.shape[0])):
-        permutation = basis[at]
-        moved = occupancy + permutation
-        drift = float(numpy.abs(harmonics.dot(moved) - baseline).max())
-        move = float(numpy.abs(permutation).max())
-        worst_reading = max(worst_reading, drift)
-        smallest_move = move if smallest_move is None else min(smallest_move, move)
+    worst_reading, smallest_move = null_permutation_drift(harmonics, basis, occupancy, baseline)
 
     scale = float(numpy.abs(baseline).max())
     print("  12 derived null permutations on a random object:")

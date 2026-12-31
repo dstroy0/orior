@@ -163,6 +163,36 @@ def legendre_column(top, order, x, one, four_pi):
     return out
 
 
+def add_column(total, column, step, top, cosines, sines, root_two):
+    """Add one lit position into the running sums, order by order.
+
+    Order zero carries one part. Each order above zero carries a cosine part and a sine part, and
+    the step sets the gain of each.
+    """
+    for order in range(top + 1):
+        here = column[order]
+        if order == 0:
+            for d in range(top + 1):
+                total[d * d + d] += here[d]
+            continue
+        gain_cos = cosines[step][order] * root_two
+        gain_sin = sines[step][order] * root_two
+        for d in range(order, top + 1):
+            total[d * d + d + order] += here[d] * gain_cos
+            total[d * d + d - order] += here[d] * gain_sin
+
+
+def squares_per_degree(total, top, type):
+    """The sum of the squares in each degree's block of the sums."""
+    out = []
+    for d in range(top + 1):
+        got = type(0)
+        for slot in range(d * d, (d + 1) * (d + 1)):
+            got += total[slot] * total[slot]
+        out.append(got)
+    return out
+
+
 def power_per_degree(live, top, columns, cosines, sines, type, root_two):
     """`P_l` of the lit set, summed over orders, in the caller's arithmetic.
 
@@ -174,25 +204,8 @@ def power_per_degree(live, top, columns, cosines, sines, type, root_two):
     total = [type(0)] * width
     for at in live:
         ring, step = at // WIDTH, at % WIDTH
-        column = columns[ring]
-        for order in range(top + 1):
-            here = column[order]
-            if order == 0:
-                for d in range(top + 1):
-                    total[d * d + d] += here[d]
-                continue
-            gain_cos = cosines[step][order] * root_two
-            gain_sin = sines[step][order] * root_two
-            for d in range(order, top + 1):
-                total[d * d + d + order] += here[d] * gain_cos
-                total[d * d + d - order] += here[d] * gain_sin
-    out = []
-    for d in range(top + 1):
-        got = type(0)
-        for slot in range(d * d, (d + 1) * (d + 1)):
-            got += total[slot] * total[slot]
-        out.append(got)
-    return out
+        add_column(total, columns[ring], step, top, cosines, sines, root_two)
+    return squares_per_degree(total, top, type)
 
 
 def residual_at(digits):

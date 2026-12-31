@@ -221,6 +221,20 @@ def scatter(steps, height=12):
     return lines
 
 
+def say_movement(steps):
+    """Print the mean movement of P(1) across the qubits at each step.
+
+    The movement at the first step is zero, because no step comes before it.
+    """
+    previous = None
+    for at, (name, probs) in enumerate(steps):
+        moved = 0.0
+        if previous is not None:
+            moved = sum(abs(a - b) for a, b in zip(probs, previous)) / float(len(probs))
+        previous = probs
+        print("  %6d %-34s %16.6f %16s" % (at, name, moved, ""))
+
+
 def _report(digits=DIGITS):
     import time
     period = true_period()
@@ -250,14 +264,7 @@ def _report(digits=DIGITS):
           % QUBITS)
     print("")
     print("  %6s %-34s %16s %16s" % ("step", "what happened", "mean movement", "norm departure"))
-    previous = None
-    for at, (name, probs) in enumerate(steps):
-        if previous is None:
-            moved = 0.0
-        else:
-            moved = sum(abs(a - b) for a, b in zip(probs, previous)) / float(len(probs))
-        previous = probs
-        print("  %6d %-34s %16.6f %16s" % (at, name, moved, ""))
+    say_movement(steps)
     print("")
 
     norm = state.norm_squared()

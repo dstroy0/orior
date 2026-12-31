@@ -541,6 +541,32 @@ def _reach():
     return 0
 
 
+def lift_controls(base, matrix, outside, weights):
+    """The positive control and the linearity control on the injected source.
+
+    A unit injection must lift the residual far above the floor, or the tool is blind and a null
+    result from it means nothing. Half the injection must halve the lift, or the lift does not
+    measure the injection. The return is the report lines and the count of failures.
+    """
+    lines = []
+    failed = 0
+    lifted = residual_at(1.0, matrix, outside, weights)
+    lines.append("  unit injection: residual %.3e, a factor of %.3e over the floor"
+                 % (lifted, lifted / max(base, 1e-300)))
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not lifted > 100.0 * max(base, 1e-300):  # NOSONAR
+        lines.append("    FAIL a unit unmodeled source did not lift the residual")
+        failed += 1
+
+    half = residual_at(0.5, matrix, outside, weights)
+    ratio = lifted / max(half, 1e-300)
+    lines.append("  halving the injection divides the lift by %.3f, and linearity says 2" % ratio)
+    if not 1.8 < ratio < 2.2:
+        lines.append("    FAIL the lift does not scale with the amplitude")
+        failed += 1
+    return lines, failed
+
+
 def _check():
     lines = []
     failed = 0
@@ -562,23 +588,9 @@ def _check():
         lines.append("    FAIL the model cannot fit its own object, so no lift here means anything")
         failed += 1
 
-    # The positive control. A unit injection must lift it, or the tool is blind and a null result
-    # from it would be worthless.
-    lifted = residual_at(1.0, matrix, outside, weights)
-    lines.append("  unit injection: residual %.3e, a factor of %.3e over the floor"
-                 % (lifted, lifted / max(base, 1e-300)))
-    # a NaN fails this check too, where the opposite operator would pass it
-    if not lifted > 100.0 * max(base, 1e-300):  # NOSONAR
-        lines.append("    FAIL a unit unmodeled source did not lift the residual")
-        failed += 1
-
-    # And the lift must scale with the injection, or it is not measuring the injection.
-    half = residual_at(0.5, matrix, outside, weights)
-    ratio = lifted / max(half, 1e-300)
-    lines.append("  halving the injection divides the lift by %.3f, and linearity says 2" % ratio)
-    if not 1.8 < ratio < 2.2:
-        lines.append("    FAIL the lift does not scale with the amplitude")
-        failed += 1
+    lift_lines, lift_failed = lift_controls(base, matrix, outside, weights)
+    lines.extend(lift_lines)
+    failed += lift_failed
 
     # The injected direction has to be outside the placement, or the whole test is circular.
     outside_direction = between_direction(points)

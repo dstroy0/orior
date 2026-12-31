@@ -121,15 +121,20 @@ GRADED_ON = {
 }
 
 
+def _apply_cz(state, qubits, left, right):
+    """CZ on one edge, in place: the sign turns over where both qubits hold a one."""
+    for index in range(1 << qubits):
+        if (index >> left) & 1 and (index >> right) & 1:
+            state[index] = -state[index]
+
+
 def _graph_vector(edges, qubits):
     """|G> as an explicit state vector: CZ on every edge of |+>^n."""
     state = numpy.full(1 << qubits, 1.0 / math.sqrt(1 << qubits), dtype=complex)
     for left in range(qubits):
         for right in range(left + 1, qubits):
             if edges[left][right]:
-                for index in range(1 << qubits):
-                    if (index >> left) & 1 and (index >> right) & 1:
-                        state[index] = -state[index]
+                _apply_cz(state, qubits, left, right)
     return state
 
 

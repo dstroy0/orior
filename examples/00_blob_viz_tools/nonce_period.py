@@ -102,6 +102,23 @@ def poisson_tail(observed, expected):
     return max(0.0, 1.0 - below)
 
 
+def period_test(header, modulus, period, trials, total_tests):
+    """One test of one period at one modulus: the agreement, its excess over chance, and its probability.
+
+    A three sigma normal bar has no meaning where the expected count is small. At modulus 4096 and
+    1500 trials the expected count is 0.37, and a normal bar there reports a false period off three
+    hits. This takes the tail exactly. The threshold holds over the whole family of tests, because
+    the loudest of seventy five comparisons against a per-test threshold is how a sweep makes a
+    finding out of chance.
+    """
+    chance = 1.0 / modulus
+    got = period_agreement(header, modulus, period, trials)
+    hits = int(round(got * trials))
+    expected = chance * trials
+    probability = poisson_tail(hits, expected)
+    return got, got - chance, expected, probability, probability < (0.05 / float(total_tests))
+
+
 def _report(samples=SAMPLES):
     import time
     blocks = chain_kat.load_blocks(limit=1)
@@ -137,21 +154,8 @@ def _report(samples=SAMPLES):
         for period in PERIODS:
             if period > per_modulus // 4:
                 continue
-            trials = per_modulus
-            got = period_agreement(header, modulus, period, trials)
-            excess = got - chance
-            hits = int(round(got * trials))
-            expected = chance * trials
-
-            # A THREE SIGMA NORMAL BAR IS INVALID WHEN THE EXPECTED COUNT IS SMALL, and the first
-            # version of this test used one anyway. At modulus 4096 and 1500 trials the expected
-            # count is 0.37, where a normal approximation has no meaning, and it duly reported a
-            # false period at period 6 off three observed hits. The tail is computed exactly here,
-            # and the threshold is corrected for the whole family of tests and not applied per
-            # test, because the loudest of seventy five comparisons against a per-test threshold is
-            # how a sweep manufactures findings.
-            probability = poisson_tail(hits, expected)
-            significant = probability < (0.05 / float(total_tests))
+            got, excess, expected, probability, significant = period_test(
+                header, modulus, period, per_modulus, total_tests)
             if significant:
                 found.append((modulus, period, got, chance, probability))
             worst = max(worst, excess)

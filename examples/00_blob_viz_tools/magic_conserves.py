@@ -206,6 +206,25 @@ def _distill():
     return 0
 
 
+def highest_over_free_sequences(start, depth, width=200):
+    """The largest magic that a sequence of free gates reaches from `start`, over sequences of `depth` gates.
+
+    The search holds `width` states at each depth. A free sequence must leave the magic at or below
+    the value at `start`.
+    """
+    highest = magic_of(*start)
+    frontier = [start]
+    for _step in range(depth):
+        nxt = []
+        for state in frontier:
+            for _name, gate in FREE_GATES:
+                moved = gate(*state)
+                highest = max(highest, magic_of(*moved))
+                nxt.append(moved)
+        frontier = nxt[:width]
+    return highest
+
+
 def _check():
     failed = 0
     print("")
@@ -237,16 +256,7 @@ def _check():
     # by search over sequences and not by one application.
     start = magic_state()
     before = magic_of(*start)
-    highest = before
-    frontier = [start]
-    for _depth in range(6):
-        nxt = []
-        for state in frontier:
-            for _name, gate in FREE_GATES:
-                moved = gate(*state)
-                highest = max(highest, magic_of(*moved))
-                nxt.append(moved)
-        frontier = nxt[:200]
+    highest = highest_over_free_sequences(start, 6)
     print("  no free sequence to depth 6 raised it: start %.12f, highest %.12f" % (before, highest))
     if highest > before + floor:
         print("    FAIL a free sequence manufactured magic, which breaks conservation")

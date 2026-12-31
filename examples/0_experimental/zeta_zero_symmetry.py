@@ -64,6 +64,32 @@ def on_critical_line(point):
     return point[0] == Fraction(1, 2)
 
 
+def group_closes(points):
+    """Does the four element group close on the orbit of every point.
+
+    A composition of two generators lands on one of the four elements.
+    """
+    for point in points:
+        elements = orbit(point)
+        for element in elements:
+            # sets order in part: a set that is no subset need not be a superset
+            if not orbit(element) <= elements:  # NOSONAR
+                return False
+    return True
+
+
+def point_facts(point):
+    """One point's orbit size, whether it sits on the line, and the two facts the group predicts.
+
+    The fixed set of s -> 1 - conj(s) is the critical line. A point on the line has an orbit that
+    collapses to at max the conjugate pair.
+    """
+    size = len(orbit(point))
+    on_line = on_critical_line(point)
+    fixed_holds = (reflect_conjugate(point) == point) == on_line
+    return size, on_line, fixed_holds, not (on_line and size > 2)
+
+
 def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     out.write("  the symmetry group of the zeta zeros, exact on Gaussian rationals; no zero computed\n")
@@ -77,14 +103,7 @@ def main():
     involutions = all(reflect(reflect(point)) == point and conjugate(conjugate(point)) == point
                       and reflect_conjugate(reflect_conjugate(point)) == point for point in points)
 
-    # the group closes: composing any two generators lands on one of the four elements
-    closes = True
-    for point in points:
-        elements = orbit(point)
-        for element in elements:
-            # sets order in part: a set that is no subset need not be a superset
-            if not orbit(element) <= elements:  # NOSONAR
-                closes = False
+    closes = group_closes(points)
 
     out.write("  the two maps and their composition are involutions (twice is the identity): %s\n"
               % involutions)
@@ -94,16 +113,11 @@ def main():
     fixed_set_correct = True
     collapse_correct = True
     for point in points:
-        size = len(orbit(point))
-        fixed_by_reflect_conjugate = reflect_conjugate(point) == point
-        # the fixed set of s -> 1 - conj(s) is the critical line
-        if fixed_by_reflect_conjugate != on_critical_line(point):
-            fixed_set_correct = False
-        # a point on the line has an orbit that collapses to at max the conjugate pair
-        if on_critical_line(point) and size > 2:
-            collapse_correct = False
+        size, on_line, fixed_holds, collapse_holds = point_facts(point)
+        fixed_set_correct = fixed_set_correct and fixed_holds
+        collapse_correct = collapse_correct and collapse_holds
         out.write("  %-22s %-8s %d\n"
-                  % ("%s%+si" % (point[0], point[1]), on_critical_line(point), size))
+                  % ("%s%+si" % (point[0], point[1]), on_line, size))
 
     out.write("\n  the fixed set of s -> 1-conj(s) is exactly Re(s)=1/2, the critical line: %s\n"
               % fixed_set_correct)
