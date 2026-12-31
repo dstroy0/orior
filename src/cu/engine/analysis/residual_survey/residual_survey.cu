@@ -19,6 +19,9 @@ static unsigned long long s_survey_voxels = 0ULL;
 
 static unsigned int s_survey_reached = 0u;
 
+// the frames that have a level, over which the report takes its mean
+static unsigned long long s_survey_distinct_frames = 0ULL;
+
 static unsigned long long s_survey_distinct_sum = 0ULL;
 
 static unsigned long long s_survey_distinct_least = 0xFFFFFFFFFFFFFFFFULL;
@@ -34,7 +37,7 @@ void survey_on(void)
 
 void survey_residual(const unsigned int *residual, embed_word voxels)
 {
-    if (s_survey == 0u)
+    if ((s_survey == 0u) || (voxels == 0u))
     {
         return;
     }
@@ -78,12 +81,17 @@ void survey_residual(const unsigned int *residual, embed_word voxels)
         keys[key_count] = ((unsigned long long)high << 32u) | (unsigned long long)low;
         key_count += 1u;
     }
-    radix_sort_keys(keys, key_count);
+    if (radix_sort_keys(keys, key_count) == 0)
+    {
+        platform_cell_released(keys, (unsigned int)platform_place_g_engine_owner);
+        return;
+    }
     unsigned long long distinct = (key_count != 0u) ? 1ULL : 0ULL;
     for (embed_word at = 1u; at < key_count; at += 1u)
     {
         distinct += (unsigned long long)(keys[at] != keys[at - 1u]);
     }
+    s_survey_distinct_frames += 1ULL;
     s_survey_distinct_sum += distinct;
     s_survey_distinct_least = (distinct < s_survey_distinct_least) ? distinct : s_survey_distinct_least;
     s_survey_distinct_max = (distinct > s_survey_distinct_max) ? distinct : s_survey_distinct_max;
@@ -139,11 +147,13 @@ void survey_report(void)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "    distinct levels a frame contains least ");
-        mmgr_line_decimal(output_line, s_survey_distinct_least, 1u);
+        mmgr_line_decimal(output_line, (s_survey_distinct_frames != 0ULL) ? s_survey_distinct_least : 0ULL, 1u);
         mmgr_line_put(output_line, ", max ");
         mmgr_line_decimal(output_line, s_survey_distinct_max, 1u);
         mmgr_line_put(output_line, ", mean ");
-        mmgr_line_decimal(output_line, s_survey_distinct_sum / s_survey_frames, 1u);
+        mmgr_line_decimal(
+            output_line,
+            (s_survey_distinct_frames != 0ULL) ? (s_survey_distinct_sum / s_survey_distinct_frames) : 0ULL, 1u);
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
