@@ -9,9 +9,12 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$HERE/../.." && pwd)"
+source "$TOP/utils/tools/toolchain_where.sh"
+source "$TOP/includes/build_sources.sh"
 OUT="$TOP/build/bench"
 mkdir -p "$OUT"
 
-cc -std=c11 -O2 -Wall -Wextra -o "$OUT/bench_entropy" "$HERE/bench_entropy.c" \
-    "$TOP/deps/base/includes/codecs/sha256/sha256.c" || exit 1
+cc "${FILE_DEFS_LTO_CC[@]}" -std=c11 -O2 -Wall -Wextra "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/bench_entropy" "$HERE/bench_entropy.c" \
+    "$TOP/deps/base/includes/codecs/sha256/sha256.c" "$TOP/deps/export/includes/base/arith/arith.c" \
+    "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 "$OUT/bench_entropy"

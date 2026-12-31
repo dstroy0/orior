@@ -18,6 +18,6 @@ mkdir -p "$OUT"
 
 cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra -I "$SIFT" "${EXACT_TYPES_FLAGS[@]}" -o "$OUT/bench_cycles" "$HERE/bench_cycles.c" \
     "$TOP/deps/base/includes/codecs/sha256/sha256.c" "$SIFT/orior_core.c" "$SIFT/orior_field.c" "$SIFT/orior_steer.c" \
-    "$SIFT/orior_steer_count.c" "$SIFT/orior_steer_plan.c" "$SIFT/scan.c" "${EXACT_TYPES_ARITHMETIC[@]}" \
+    "$SIFT/orior_steer_count.c" "$SIFT/orior_steer_plan.c" "$SIFT/scan.c" "$TOP/deps/export/includes/base/arith/arith.c" "${EXACT_TYPES_ARITHMETIC[@]}" \
     "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
 "$OUT/bench_cycles"
