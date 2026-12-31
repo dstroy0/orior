@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // noise_detector_halves.cu: halves
-#include "platform/platform.h"
-#include "platform/platform_device.h"
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 
 // One thread a camera pixel: its values in the planes below the middle and in those from it up, each summed over the
 // frames.
@@ -64,11 +64,12 @@ extern "C" long noise_halves_volume(const unsigned short *volume, const unsigned
     }
     const unsigned long long frames = extent[0];
     const unsigned long long depth = extent[1];
-    const unsigned long long pixels = extent[2] * extent[3];
-    const unsigned long long voxels = depth * pixels;
+    const unsigned long long voxels = noise_frame_voxels(extent);
+    // no wrap: the frame has its voxels in a word, and the pixels are fewer
+    const unsigned long long pixels = (voxels != 0ULL) ? (extent[2] * extent[3]) : 0ULL;
     // sum lo and sum hi are at max the voxel-frames times 65535, below 2^64. Sum lo hi is at max that times one
     // pixel's frames and planes times 65535, below 2^128 with it
-    const int bounded = (depth >= 2ULL) && (frames != 0ULL) && (pixels != 0ULL) && (frames <= (~0ULL / voxels)) &&
+    const int bounded = (depth >= 2ULL) && (frames != 0ULL) && (voxels != 0ULL) && (frames <= (~0ULL / voxels)) &&
                         ((frames * voxels) <= (~0ULL / 65535ULL));
     if (!NOISE_DETECTOR_CHECK(bounded, extent, error, ENGINE_ERROR_REQUEST))
     {
