@@ -2,9 +2,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # The copies of a text whose bytes are the text's own length, each one kept to the room of the place it goes to.
 #
-# A copy here is memor.cpy, and its bytes count the text with cellul.len under the pool's whole size, POOL_BYTES.
-# That count has no bound but the text's own end. Thus such a copy is sound only where the place holds the text. The
-# length counts either in the copy's bytes or in a name that the function sets to it before.
+# A copy here is memor.cpy, and its bytes count the text with cellul.len up to its terminator. The cap of that count is
+# POOL_BYTES, the pool's whole size, or PLATFORM_TEXT_TO_TERMINATOR. Such a count has no bound but the text's own end.
+# Thus such a copy is sound only where the place holds the text. The length counts either in the copy's bytes or in a
+# name that the function sets to it before.
+#
+# A call has two forms: a record as &(MemoriaCfg){...}, and the words after MemoriaCfg in EMBED_CALL. SAMPLE holds one
+# copy in each form with each cap. Each run reads it first, and ends where it does not find every one of them.
+#
+# The run reads the .c and the .cu sources. A copy in a header has no row and no check here. The
+# types come from the .c sources alone, thus each copy of a .cu source needs a row.
 #
 # clang's own reading of each file gives the type of the place and of the text. An array that goes into an array no
 # smaller passes. A literal that its place holds passes too. Every other copy needs a row of bounds_read.tsv. The row
@@ -15,11 +22,14 @@
 # text up to the copy's end, its white space left out. A check that bounds a copy comes before it. Thus a change to that
 # text asks for a new read, as a change to the names does.
 #
-# The run ends with 1 in five cases. A copy has no row, or a bounded copy changed since its read. A row matches no
-# copy, or the unread pass their ceiling. Or clang reads a file with an error. --rows prints a row for each copy that
-# has none, to fill in and add.
+# A reason rests on a buffer, a constant, a contract of a header or a check before the copy. Other repositories call the
+# functions of this one, and a reason about the callers in this tree says nothing of them. Thus a reason can name a
+# caller only where the function is static, and where it names no other file. A static function can get its arguments from
+# a public one. Its reason then names the file of the caller, and the second condition refuses it.
 #
-# The run reads the .c sources alone. A copy in a .cu source has no row and no check here.
+# The run ends with 1 in six cases. A copy has no row, or a bounded copy changed since its read. A row matches no copy,
+# or the unread pass their ceiling. A reason rests on callers that it cannot know. Or clang reads a file with an error.
+# --rows prints a row for each copy that has none, to fill in and add.
 #
 # The compile commands come from utils/maint/engine/clangd_database.py, which needs no build. clang's library comes from
 # the libclang package where pip put it. Else it comes from the newest LLVM of the system.
@@ -40,14 +50,35 @@ while (ROOT != os.path.dirname(ROOT)) and not os.path.isdir(os.path.join(ROOT, "
 TREES = ("includes", "src")
 READ = os.path.join(ROOT, "utils", "maint", "source", "bounds_read.tsv")
 DATABASE = os.path.join(ROOT, "build", "bounds", "compile_commands.json")
-# a call has its record as &(MemoriaCfg){...}, or through EMBED_CALL as the words after MemoriaCfg
 START = re.compile(r"memor\.cpy(?:\(\s*&\(MemoriaCfg\)\s*\{|\s*,\s*MemoriaCfg\s*,)")
 FIELD = re.compile(r"\.(dst|src|bytes)\s*=\s*")
 UNBOUNDED = re.compile(r"cellul\.len(?:\(\s*&\(CatenaFinitaCfg\)\s*\{|\s*,\s*CatenaFinitaCfg\s*,)[^{};]*"
                        r"\.cap\s*=\s*(?:POOL_BYTES|PLATFORM_TEXT_TO_TERMINATOR)")
-HEAD = re.compile(r"^(?:static |EMBED_INLINE )?(?:const )?[A-Za-z_][\w ]*?\**\s*\**(\w+)"
-                  r"\((?:const )?[\w ]+\*?\s*\w*\)\s*$", re.M)
+# the head of a function up to the brace of its body, on one line or on more
+HEAD = re.compile(r"^(?:static |EMBED_INLINE )*(?:const )?[A-Za-z_][\w ]*?\**\s*\**(\w+)\([^;{}]*\)\s*\{", re.M)
 CEILING = re.compile(r"^# unread ceiling: (\d+)$")
+
+# One copy in each form with each cap, its count in the copy or in a name before it. The last copy has a bound.
+SAMPLE = "\n".join((
+    "static void sample(const Args *args)",
+    "{",
+    "    memor.cpy(&(MemoriaCfg){.dst = args->one, .src = args->text,",
+    "                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = POOL_BYTES}) + 1u});",
+    "    const embed_word two = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = PLATFORM_TEXT_TO_TERMINATOR});",
+    "    memor.cpy(&(MemoriaCfg){.dst = args->two, .src = args->text, .bytes = two});",
+    "    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->three, .src = args->text,",
+    "               .bytes = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = POOL_BYTES));",
+    "    const embed_word four =",
+    "        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = PLATFORM_TEXT_TO_TERMINATOR);",
+    "    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->four, .src = args->text, .bytes = four + 1u);",
+    "    const embed_word five = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = args->text, .cap = args->room);",
+    "    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = args->five, .src = args->text, .bytes = five);",
+    "}",
+    "",
+))
+SAMPLE_FOUND = ["args->one", "args->two", "args->three", "args->four"]
+CALLER = re.compile(r"\bcall(?:er|ers|s)\b", re.I)
+SOURCE = re.compile(r"\b(\w+\.cu?)\b")
 
 
 def squash(text):
@@ -89,11 +120,18 @@ def fields(body):
 
 
 def function_of(text, offset):
-    """the name of the function whose head comes last before `offset`, and where its body starts"""
-    name, start = "", 0
+    """the name of the function whose head comes last before `offset`, where its body starts, and whether it is static"""
+    name, start, static = "", 0, False
     for match in HEAD.finditer(text, 0, offset):
-        name, start = match.group(1), match.end()
-    return name, start
+        # EMBED_INLINE is static inline
+        name, start, static = match.group(1), match.end(), match.group(0).startswith(("static ", "EMBED_INLINE "))
+    return name, start, static
+
+
+def outside(copy, reason):
+    """whether the reason of a copy rests on callers that the tree does not know"""
+    others = set(SOURCE.findall(reason)) - {os.path.basename(copy["path"])}
+    return bool(CALLER.search(reason)) and ((not copy["static"]) or bool(others))
 
 
 def unbounded(bytes_text, body):
@@ -109,33 +147,40 @@ def unbounded(bytes_text, body):
     return False
 
 
+def copies_in(path, text):
+    """each copy of one file whose bytes count a text without bound: its line, function, place, text and order in it"""
+    found = []
+    seen = {}
+    for match in START.finditer(text):
+        copy = fields(balanced(text, match.end()))
+        if not {"dst", "src", "bytes"} <= set(copy):
+            continue
+        function, start, static = function_of(text, match.start())
+        if not unbounded(copy["bytes"], text[start:match.start()]):
+            continue
+        key = (function, squash(copy["dst"]), squash(copy["src"]))
+        seen[key] = seen.get(key, 0) + 1
+        # The function's text from its head to the copy's end, its white space left out. A read of the copy rests on it,
+        # since a check that bounds the copy comes before it
+        end = text.find(";", match.end())
+        digest = hashlib.sha256(squash(text[start:end]).encode("utf-8")).hexdigest()[:16]
+        found.append({"path": path, "line": text.count("\n", 0, match.start()) + 1, "function": function,
+                      "dst": copy["dst"], "src": copy["src"], "order": seen[key], "digest": digest, "static": static})
+    return found
+
+
 def candidates():
-    """each copy whose bytes count a text without bound: its file, line, function, place, text and order in it"""
+    """each such copy of every source under TREES"""
     found = []
     for tree in TREES:
         for folder, folders, names in os.walk(os.path.join(ROOT, tree)):
             folders.sort()
             for name in sorted(names):
-                if not name.endswith(".c"):
+                if not name.endswith((".c", ".cu")):
                     continue
                 path = os.path.relpath(os.path.join(folder, name), ROOT).replace(os.sep, "/")
                 text = open(os.path.join(ROOT, path), encoding="utf-8", errors="replace").read()
-                seen = {}
-                for match in START.finditer(text):
-                    copy = fields(balanced(text, match.end()))
-                    if not {"dst", "src", "bytes"} <= set(copy):
-                        continue
-                    function, start = function_of(text, match.start())
-                    if not unbounded(copy["bytes"], text[start:match.start()]):
-                        continue
-                    key = (function, squash(copy["dst"]), squash(copy["src"]))
-                    seen[key] = seen.get(key, 0) + 1
-                    # The function's text from its head to the copy's end, its white space left out. A read of the
-                    # copy rests on it, since a check that bounds the copy comes before it
-                    end = text.find(";", match.end())
-                    digest = hashlib.sha256(squash(text[start:end]).encode("utf-8")).hexdigest()[:16]
-                    found.append({"path": path, "line": text.count("\n", 0, match.start()) + 1, "function": function,
-                                  "dst": copy["dst"], "src": copy["src"], "order": seen[key], "digest": digest})
+                found += copies_in(path, text)
     return found
 
 
@@ -187,6 +232,8 @@ def kind(cindex, cursor):
 def typed(job):
     """the types of each copy's place and text in one file, from clang's reading of it"""
     path, words, copies = job
+    if path.endswith(".cu"):
+        return copies
     cindex = library()
     unit = cindex.Index.create().parse(os.path.join(ROOT, path), args=words + ["-ferror-limit=0"])
     # a file that clang reads with an error gives types that no one can rest on, as where clang lacks its headers
@@ -200,7 +247,7 @@ def typed(job):
     done = set()
     for cursor in unit.cursor.walk_preorder():
         start = cursor.extent.start
-        if (start.file is None) or (os.path.normpath(start.file.name) != os.path.join(ROOT, path)):
+        if (start.file is None) or (os.path.normpath(start.file.name) != os.path.normpath(os.path.join(ROOT, path))):
             continue
         copy = lines.get(start.line)
         if (copy is None) or (cursor.kind != cindex.CursorKind.CALL_EXPR) or (start.line in done):
@@ -261,6 +308,11 @@ def main():
     parser.add_argument("--rows", action="store_true", help="print a row for each copy that has none")
     parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="the files read at once")
     args = parser.parse_args()
+    sampled = [copy["dst"] for copy in copies_in("the sample", SAMPLE)]
+    if sampled != SAMPLE_FOUND:
+        print("bounds_check: the check does not see every form of a copy: it found %s of %s in its sample"
+              % (sampled, SAMPLE_FOUND))
+        return 1
     found = candidates()
     flags = database()
     by_file = {}
@@ -275,7 +327,7 @@ def main():
     if errors:
         return 1
     read, ceiling = rows()
-    unlisted, changed, matched = [], [], set()
+    unlisted, changed, resting, matched = [], [], [], set()
     for copy in typed_copies:
         if fits(copy):
             continue
@@ -283,7 +335,9 @@ def main():
             unlisted.append(copy)
             continue
         matched.add(key(copy))
-        verdict, digest, _ = read[key(copy)]
+        verdict, digest, reason = read[key(copy)]
+        if (verdict == "bounded") and outside(copy, reason):
+            resting.append(copy)
         # a bounded row rests on the text before the copy, and a change to that text asks for a new read
         if (verdict == "bounded") and (digest != copy["digest"]):
             changed.append(copy)
@@ -300,13 +354,16 @@ def main():
         if args.rows:
             print("\t".join([copy["path"], copy["function"], copy["dst"], copy["src"], str(copy["order"]),
                              "bounded", copy["digest"], "WHY"]))
+    for copy in resting:
+        print("  a reason that rests on callers: %s:%d %s, %s into %s" % (copy["path"], copy["line"], copy["function"],
+                                                                         copy["src"], copy["dst"]))
     for row in stale:
         print("  stale row, no copy matches it: %s %s %s into %s" % (row[0], row[1], row[3], row[2]))
     if unread > ceiling:
         print("  the unread rows number %d, past their ceiling of %d" % (unread, ceiling))
     elif unread < ceiling:
         print("  the unread rows number %d: lower the ceiling to that" % unread)
-    return 1 if (unlisted or changed or stale or (unread > ceiling)) else 0
+    return 1 if (unlisted or changed or resting or stale or (unread > ceiling)) else 0
 
 
 if __name__ == "__main__":

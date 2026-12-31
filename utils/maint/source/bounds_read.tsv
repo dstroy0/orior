@@ -2,3 +2,8 @@
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
 # unread ceiling: 0
+src/cu/transpiler/rmc/asm_printer_program.cu	asm_printer_flat_text	&fill->characters[fill->character_count]	text	1	bounded	71a53aee6db9b97c	asm_printer_flatten counts the same texts first with this function and no lists, and takes the cell at that count and one more
+src/cu/transpiler/rmc/code_generator.cu	code_generator_schema	named	file	1	bounded	329d38829d559dfe	the cell has the bytes of the schema, the length and one more
+src/sims/cu/sim_job.cu	sim_job_submit	request	name	1	bounded	d7e9c1c9e58f49e9	the cell has the sum of the lengths of the name and of each argument, one more for each, counted in the same order
+src/sims/cu/sim_job.cu	sim_job_submit	request + at_byte	arguments[at]	1	bounded	f88245d1294ae015	the cell has the sum of the lengths of the name and of each argument, one more for each, counted in the same order
+src/sims/cu/types/integers/pi_plane/pi_plane_arith.cu	plane_name_set	extent->name	name	1	bounded	8d2522818311da5c	the check before it ends the run where the length is PLANE_NAME_BYTES or more, and the place is a char array of PLANE_NAME_BYTES
