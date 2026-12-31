@@ -5906,3 +5906,4 @@ number	source
 0x1714	utils/test/includes/unit/compute/instrument/entropy_history/test_entropy_history_device/test_entropy_history_device.cu
 0x1715	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_crosstalk/test_noise_detector_crosstalk.cu
 0x1716	utils/test/includes/unit/compute/instrument/noise_detector/test_noise_detector_crosstalk/unity_runner.cu
+0x1717	utils/test/includes/unit/compute/instrument/entropy_history/test_entropy_history_device/unity_runner.cu

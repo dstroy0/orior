@@ -8,6 +8,9 @@
 
 #include "codecs/crc/crc.h"
 
+// the most voxels whose cloud a word holds, each at the largest density in both of its windows
+#define ENTROPY_HISTORY_VOXELS_MAX (~0ULL / (ENTROPY_HISTORY_DENSITY_MAX * ENTROPY_HISTORY_DENSITY_MAX))
+
 long entropy_history_windows(const unsigned long long extent[4], EngineError *error)
 {
     if (error == EMBED_NULL)
@@ -19,16 +22,20 @@ long entropy_history_windows(const unsigned long long extent[4], EngineError *er
         return ENTROPY_HISTORY_ERROR;
     }
     const unsigned long long frames = extent[0];
-    const unsigned long long voxels = extent[1] * extent[2] * extent[3];
     if (!ENTROPY_HISTORY_CHECK(frames >= 2ULL, &extent[0], error, ENGINE_ERROR_REQUEST))
     {
         return ENTROPY_HISTORY_ERROR;
     }
     const unsigned long long windows = ((frames - 1ULL) + ENGINE_HISTORY_WINDOW - 1ULL) / ENGINE_HISTORY_WINDOW;
-    // a volume of no voxel has no transition, and the report divides by the count of them
-    const int bounded =
-        (windows <= ENGINE_HISTORY_WINDOWS_MAX) && (voxels != 0ULL) &&
-        (voxels <= (0xFFFFFFFFFFFFFFFFULL / (ENTROPY_HISTORY_DENSITY_MAX * ENTROPY_HISTORY_DENSITY_MAX)));
+    // A volume of no voxel has no transition, and the report divides by the count of them. The bound of each axis comes
+    // before its product, and thus no word overflows
+    int bounded = windows <= ENGINE_HISTORY_WINDOWS_MAX;
+    unsigned long long voxels = 1ULL;
+    for (unsigned int axis = 1u; bounded && (axis < 4u); axis += 1u)
+    {
+        bounded = (extent[axis] != 0ULL) && (extent[axis] <= (ENTROPY_HISTORY_VOXELS_MAX / voxels));
+        voxels = bounded ? (voxels * extent[axis]) : voxels;
+    }
     return ENTROPY_HISTORY_CHECK(bounded, extent, error, ENGINE_ERROR_REQUEST) ? (long)windows : ENTROPY_HISTORY_ERROR;
 }
 
