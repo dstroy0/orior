@@ -407,8 +407,9 @@ static void scaled_curves_build(ScaledStage *stage, unsigned int b, unsigned int
             (void)scaled_field(program, gamma_bits[gamma_first[n] + j]);
         }
     }
-    const unsigned int lane = scaled_lane(program, b);
-    const unsigned int big_u = scaled_step(program, ENGINE_RECORD_SUM, lane, scaled_read(program, first_field), 0u);
+    const unsigned int lane_index = scaled_lane(program, b);
+    const unsigned int big_u =
+        scaled_step(program, ENGINE_RECORD_SUM, lane_index, scaled_read(program, first_field), 0u);
     const unsigned int square = scaled_step(program, ENGINE_RECORD_PRODUCT, big_u, big_u, 0u);
     const unsigned int whole = scaled_power(program, 2u * b);
     const unsigned int past = scaled_step(program, ENGINE_RECORD_REMAINDER, square, whole, 0u);
@@ -514,10 +515,11 @@ static void scaled_log_build(ScaledStage *stage, unsigned int b, unsigned int y,
     }
     const unsigned int lambda_field = scaled_field(program, lambda_bits);
     const unsigned int odd_field = scaled_field(program, odd_bits);
-    const unsigned int lane = scaled_lane(program, b);
-    const unsigned int big_u = scaled_step(program, ENGINE_RECORD_SUM, lane, scaled_read(program, first_field), 0u);
+    const unsigned int lane_index = scaled_lane(program, b);
+    const unsigned int big_u =
+        scaled_step(program, ENGINE_RECORD_SUM, lane_index, scaled_read(program, first_field), 0u);
     const unsigned int big_d = scaled_step(program, ENGINE_RECORD_SUM, big_u, scaled_read(program, first_field), 0u);
-    const unsigned int u = scaled_step(program, ENGINE_RECORD_PRODUCT, lane, lane, 0u);
+    const unsigned int u = scaled_step(program, ENGINE_RECORD_PRODUCT, lane_index, lane_index, 0u);
     const unsigned int v = scaled_step(program, ENGINE_RECORD_PRODUCT, big_d, big_d, 0u);
     // Horner's rule from c_(L-1) down: the step that adds c_(k-1) turns the sum by l^2 and positions c_(k-1) at D^(2(L
     // - k))
@@ -539,9 +541,9 @@ static void scaled_log_build(ScaledStage *stage, unsigned int b, unsigned int y,
     const unsigned int low =
         scaled_step(program, ENGINE_RECORD_QUOTIENT,
                     scaled_step(program, ENGINE_RECORD_PRODUCT,
-                                scaled_step(program, ENGINE_RECORD_PRODUCT, lane, acc, 0u), doubled, 0u),
+                                scaled_step(program, ENGINE_RECORD_PRODUCT, lane_index, acc, 0u), doubled, 0u),
                     scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_read(program, lambda_field), power, 0u), 0u);
-    unsigned int tail = lane;
+    unsigned int tail = lane_index;
     for (unsigned int k = 0u; k < terms; k += 1u)
     {
         tail = scaled_step(program, ENGINE_RECORD_PRODUCT, tail, u, 0u);
@@ -580,8 +582,9 @@ static void scaled_theta_build(ScaledStage *stage, unsigned int b, unsigned int 
     }
     const unsigned int a_low_field = scaled_output_field(program, log, 0u);
     const unsigned int a_high_field = scaled_output_field(program, log, 1u);
-    const unsigned int lane = scaled_lane(program, b);
-    const unsigned int big_u = scaled_step(program, ENGINE_RECORD_SUM, lane, scaled_read(program, first_field), 0u);
+    const unsigned int lane_index = scaled_lane(program, b);
+    const unsigned int big_u =
+        scaled_step(program, ENGINE_RECORD_SUM, lane_index, scaled_read(program, first_field), 0u);
     const unsigned int u2 = scaled_step(program, ENGINE_RECORD_PRODUCT, big_u, big_u, 0u);
     const unsigned int u4 = scaled_step(program, ENGINE_RECORD_PRODUCT, u2, u2, 0u);
     const unsigned int sixteen = scaled_power(program, 4u * b);
@@ -688,8 +691,9 @@ static void scaled_phase_build(ScaledStage *stage, unsigned int b, unsigned int 
     const unsigned int low_field = scaled_output_field(program, theta, 0u);
     const unsigned int high_field = scaled_output_field(program, theta, fixed ? 0u : 1u);
     const unsigned int y = (unsigned int)(-theta->exponents[0]);
-    const unsigned int lane = scaled_lane_below(program, lane_bits);
-    const unsigned int point = scaled_step(program, ENGINE_RECORD_QUOTIENT, lane, scaled_constant(program, nu), 0u);
+    const unsigned int lane_index = scaled_lane_below(program, lane_bits);
+    const unsigned int point =
+        scaled_step(program, ENGINE_RECORD_QUOTIENT, lane_index, scaled_constant(program, nu), 0u);
     const unsigned int big_u =
         scaled_step(program, ENGINE_RECORD_SUM, point, scaled_read(program, pole[SCALED_POLE_FIRST]), 0u);
     const unsigned int u2 = scaled_step(program, ENGINE_RECORD_PRODUCT, big_u, big_u, 0u);
@@ -772,7 +776,7 @@ static void scaled_cos_build(ScaledStage *stage, const unsigned int *k_bits, uns
     const unsigned int lift = scaled_power(program, 16u);
     const unsigned int zero = scaled_constant(program, 0ULL);
     // the coefficient of y^j at 2^-X, its sign (-1)^j
-    auto coefficient = [&](unsigned int j) -> unsigned int {
+    auto coefficient = [&k, &lift, &program, &zero](unsigned int j) {
         const unsigned int positioned =
             scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_read(program, k + j), lift, 0u);
         return (j % 2u == 0u) ? positioned : scaled_step(program, ENGINE_RECORD_DIFFERENCE, zero, positioned, 0u);
@@ -978,9 +982,9 @@ static void scaled_turing_build(ScaledStage *stage, unsigned int lane_bits, unsi
     const unsigned int low_field = scaled_output_field(program, clock, 0u);
     const unsigned int high_field = scaled_output_field(program, clock, 1u);
     const unsigned int fourth_field = scaled_output_field(program, clock, 2u);
-    const unsigned int lane = scaled_lane_below(program, lane_bits);
-    const unsigned int below = scaled_above(program, scaled_constant(program, a), lane);
-    const unsigned int past = scaled_above(program, lane, scaled_constant(program, e - 1ULL));
+    const unsigned int lane_index = scaled_lane_below(program, lane_bits);
+    const unsigned int below = scaled_above(program, scaled_constant(program, a), lane_index);
+    const unsigned int past = scaled_above(program, lane_index, scaled_constant(program, e - 1ULL));
     const unsigned int one = scaled_constant(program, 1ULL);
     const unsigned int between = scaled_step(program, ENGINE_RECORD_DIFFERENCE,
                                              scaled_step(program, ENGINE_RECORD_DIFFERENCE, one, below, 0u), past, 0u);
@@ -1593,10 +1597,10 @@ static ScaledWide scaled_wide_at(const unsigned int *words, unsigned int offset,
 }
 
 // output `at` of lane `lane` of a stage's records
-static ScaledWide scaled_wide_out(const ScaledStage *stage, unsigned long long lane, unsigned int at)
+static ScaledWide scaled_wide_out(const ScaledStage *stage, unsigned long long lane_index, unsigned int at)
 {
     const DeviceRecordStep *const place = &stage->layout.step_table[stage->outputs[at]];
-    return scaled_wide_at(&stage->records[(embed_word)(lane * stage->layout.out_limbs)], place->out_offset,
+    return scaled_wide_at(&stage->records[(embed_word)(lane_index * stage->layout.out_limbs)], place->out_offset,
                           place->out_bits);
 }
 
@@ -1816,7 +1820,7 @@ static unsigned int scaled_root_from(ScaledProgram *program, unsigned int x, uns
     const unsigned int top = (bits + 1u) / 2u + 1u;
     unsigned int r = scaled_power(program, (bits + 1u) / 2u);
     const unsigned int two = scaled_constant(program, 2ULL);
-    const unsigned int mask = scaled_mask(program, top);
+    const unsigned int mask_bits = scaled_mask(program, top);
     const unsigned int steps = (bits - least) / 2u + scaled_bits_of(bits) + 6u;
     for (unsigned int step = 0u; step < steps; step += 1u)
     {
@@ -1829,7 +1833,7 @@ static unsigned int scaled_root_from(ScaledProgram *program, unsigned int x, uns
                         scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_above(program, r, next),
                                     scaled_step(program, ENGINE_RECORD_DIFFERENCE, r, next, 0u), 0u),
                         0u);
-        r = scaled_step(program, ENGINE_RECORD_AND, lesser, mask, 0u);
+        r = scaled_step(program, ENGINE_RECORD_AND, lesser, mask_bits, 0u);
     }
     return r;
 }
@@ -1896,9 +1900,9 @@ static void scaled_machin_build(ScaledStage *stage, unsigned long long k, unsign
 {
     ScaledProgram *const program = &stage->program;
     scaled_no_shared(stage);
-    const unsigned int lane = scaled_lane_below(program, scaled_bits_of(count) + 1u);
+    const unsigned int lane_index = scaled_lane_below(program, scaled_bits_of(count) + 1u);
     const unsigned int odd =
-        scaled_step(program, ENGINE_RECORD_SUM, scaled_step(program, ENGINE_RECORD_SUM, lane, lane, 0u),
+        scaled_step(program, ENGINE_RECORD_SUM, scaled_step(program, ENGINE_RECORD_SUM, lane_index, lane_index, 0u),
                     scaled_constant(program, 1ULL), 0u);
     const unsigned int denominator =
         scaled_step(program, ENGINE_RECORD_PRODUCT, odd,
@@ -1909,7 +1913,7 @@ static void scaled_machin_build(ScaledStage *stage, unsigned long long k, unsign
         program, ENGINE_RECORD_SUM, below,
         scaled_above(program, whole, scaled_step(program, ENGINE_RECORD_PRODUCT, below, denominator, 0u)), 0u);
     const unsigned int odd_term =
-        scaled_step(program, ENGINE_RECORD_REMAINDER, lane, scaled_constant(program, 2ULL), 0u);
+        scaled_step(program, ENGINE_RECORD_REMAINDER, lane_index, scaled_constant(program, 2ULL), 0u);
     const unsigned int both = scaled_step(program, ENGINE_RECORD_SUM, below, above, 0u);
     const unsigned int low = scaled_step(program, ENGINE_RECORD_DIFFERENCE, below,
                                          scaled_step(program, ENGINE_RECORD_PRODUCT, odd_term, both, 0u), 0u);
@@ -1917,7 +1921,7 @@ static void scaled_machin_build(ScaledStage *stage, unsigned long long k, unsign
                                           scaled_step(program, ENGINE_RECORD_PRODUCT, odd_term, both, 0u), 0u);
     scaled_output(stage, "low",
                   scaled_step(program, ENGINE_RECORD_PRODUCT, low,
-                              scaled_above(program, scaled_constant(program, count), lane), 0u),
+                              scaled_above(program, scaled_constant(program, count), lane_index), 0u),
                   -(long long)precision);
     scaled_output(stage, "high", high, -(long long)precision);
     stage->group = count + 1u;
@@ -2330,14 +2334,14 @@ static void scaled_factorial_build(ScaledStage *stage, unsigned int top)
 {
     ScaledProgram *const program = &stage->program;
     scaled_no_shared(stage);
-    const unsigned int lane = scaled_lane_below(program, scaled_bits_of(top) + 1u);
+    const unsigned int lane_index = scaled_lane_below(program, scaled_bits_of(top) + 1u);
     unsigned int acc = scaled_constant(program, 1ULL);
     for (unsigned long long i = 2ULL; i <= top; i += 1ULL)
     {
         acc = scaled_step(program, ENGINE_RECORD_PRODUCT, acc,
                           scaled_step(program, ENGINE_RECORD_SUM, scaled_constant(program, 1ULL),
                                       scaled_step(program, ENGINE_RECORD_PRODUCT,
-                                                  scaled_above(program, lane, scaled_constant(program, i - 1ULL)),
+                                                  scaled_above(program, lane_index, scaled_constant(program, i - 1ULL)),
                                                   scaled_constant(program, i - 1ULL), 0u),
                                       0u),
                           0u);
@@ -2471,16 +2475,16 @@ static void scaled_pi_power_build(ScaledStage *stage, const ScaledTable &pi, uns
     scaled_shared_table(stage, pi);
     const unsigned int span = (least > max) ? least : max;
     const unsigned int bits = scaled_bits_of(span);
-    const unsigned int lane = scaled_lane_below(program, scaled_bits_of(least + max) + 1u);
+    const unsigned int lane_index = scaled_lane_below(program, scaled_bits_of(least + max) + 1u);
     const unsigned int shift = scaled_constant(program, least);
-    const unsigned int size = scaled_step(program, ENGINE_RECORD_ABSOLUTE,
-                                          scaled_step(program, ENGINE_RECORD_DIFFERENCE, lane, shift, 0u), 0u, 0u);
+    const unsigned int size = scaled_step(
+        program, ENGINE_RECORD_ABSOLUTE, scaled_step(program, ENGINE_RECORD_DIFFERENCE, lane_index, shift, 0u), 0u, 0u);
     const unsigned int whole = scaled_power(program, precision);
     const unsigned int one = scaled_constant(program, 1ULL);
     // every power and every square computed is pi^span or less, below 2^(2 span)
     const unsigned int wide = precision + 2u * span + 8u;
     // the power below where `side` is 0 and above where it is 1, each end's chain whole before the other's begins
-    auto raise = [&](unsigned int side) -> unsigned int {
+    auto raise = [&bits, &high_field, &low_field, &program, &size, &whole, &wide](unsigned int side) {
         unsigned int out = whole;
         unsigned int base = scaled_read(program, (side == 0u) ? low_field : high_field);
         for (unsigned int bit = 0u; bit < bits; bit += 1u)
@@ -2511,7 +2515,7 @@ static void scaled_pi_power_build(ScaledStage *stage, const ScaledTable &pi, uns
     };
     const unsigned int low = raise(0u);
     const unsigned int high = raise(1u);
-    const unsigned int below = scaled_above(program, shift, lane);
+    const unsigned int below = scaled_above(program, shift, lane_index);
     const unsigned int square = scaled_power(program, 2u * precision);
     const unsigned int low_back = scaled_step(program, ENGINE_RECORD_QUOTIENT, square, high, 0u);
     const unsigned int high_back =
@@ -2634,9 +2638,10 @@ static void scaled_phi_build(ScaledStage *stage, const ScaledTable &euler, const
     const unsigned int low_field = scaled_output_field(program, pi_eighths, 0u);
     const unsigned int high_field = scaled_output_field(program, pi_eighths, 1u);
     const unsigned int row = top + 1u;
-    const unsigned int lane = scaled_lane_below(program, scaled_bits_of((unsigned long long)row * row) + 1u);
-    const unsigned int j = scaled_step(program, ENGINE_RECORD_QUOTIENT, lane, scaled_constant(program, row), 0u);
-    const unsigned int mp = scaled_step(program, ENGINE_RECORD_REMAINDER, lane, scaled_constant(program, row), 0u);
+    const unsigned int lane_index = scaled_lane_below(program, scaled_bits_of((unsigned long long)row * row) + 1u);
+    const unsigned int j = scaled_step(program, ENGINE_RECORD_QUOTIENT, lane_index, scaled_constant(program, row), 0u);
+    const unsigned int mp =
+        scaled_step(program, ENGINE_RECORD_REMAINDER, lane_index, scaled_constant(program, row), 0u);
     const unsigned int one = scaled_constant(program, 1ULL);
     const unsigned int valid = scaled_above(program, scaled_step(program, ENGINE_RECORD_SUM, j, one, 0u), mp);
     const unsigned int quarter = scaled_step(program, ENGINE_RECORD_REMAINDER, mp, scaled_constant(program, 4ULL), 0u);
@@ -2695,14 +2700,15 @@ static void scaled_gamma_build(ScaledStage *stage, const ScaledTable &d, const S
     const unsigned int f_low_field = scaled_table_field(program, phi, 0u);
     const unsigned int f_high_field = scaled_table_field(program, phi, 1u);
     const unsigned long long lanes = (unsigned long long)(top + 1u) * count * 8ULL;
-    const unsigned int lane = scaled_lane_below(program, scaled_bits_of(lanes) + 1u);
+    const unsigned int lane_index = scaled_lane_below(program, scaled_bits_of(lanes) + 1u);
     const unsigned int n =
-        scaled_step(program, ENGINE_RECORD_QUOTIENT, lane, scaled_constant(program, 8ULL * count), 0u);
+        scaled_step(program, ENGINE_RECORD_QUOTIENT, lane_index, scaled_constant(program, 8ULL * count), 0u);
     const unsigned int i =
         scaled_step(program, ENGINE_RECORD_REMAINDER,
-                    scaled_step(program, ENGINE_RECORD_QUOTIENT, lane, scaled_constant(program, 8ULL), 0u),
+                    scaled_step(program, ENGINE_RECORD_QUOTIENT, lane_index, scaled_constant(program, 8ULL), 0u),
                     scaled_constant(program, count), 0u);
-    const unsigned int k = scaled_step(program, ENGINE_RECORD_REMAINDER, lane, scaled_constant(program, 8ULL), 0u);
+    const unsigned int k =
+        scaled_step(program, ENGINE_RECORD_REMAINDER, lane_index, scaled_constant(program, 8ULL), 0u);
     const unsigned int one = scaled_constant(program, 1ULL);
     const unsigned int valid = scaled_step(
         program, ENGINE_RECORD_PRODUCT,
@@ -2881,7 +2887,7 @@ static void scaled_count_build(ScaledStage *stage, const ScaledTable &record, un
     const unsigned int sixteen = scaled_power(program, 4u * b);
     const unsigned int whole = scaled_power(program, precision);
     // B 16^b 2^W / (2 pi) above, at t = 2 pi U^4 / 16^b
-    auto trudgian = [&](unsigned int fourth) -> unsigned int {
+    auto trudgian = [&big_w, &program, &sixteen, &v, &whole](unsigned int fourth) {
         const unsigned int t =
             scaled_up(program,
                       scaled_step(program, ENGINE_RECORD_PRODUCT,
@@ -3047,8 +3053,9 @@ static void scaled_em_c_build(ScaledStage *stage, unsigned int b, unsigned int x
         (void)scaled_field(program, widths[4u + 2u * k]);
     }
     const unsigned int zero = scaled_constant(program, 0ULL);
-    const unsigned int lane = scaled_lane(program, b);
-    const unsigned int big_u = scaled_step(program, ENGINE_RECORD_SUM, lane, scaled_read(program, first_field), 0u);
+    const unsigned int lane_index = scaled_lane(program, b);
+    const unsigned int big_u =
+        scaled_step(program, ENGINE_RECORD_SUM, lane_index, scaled_read(program, first_field), 0u);
     const unsigned int u2 = scaled_step(program, ENGINE_RECORD_PRODUCT, big_u, big_u, 0u);
     const unsigned int u4 = scaled_step(program, ENGINE_RECORD_PRODUCT, u2, u2, 0u);
     const unsigned int n = scaled_read(program, n_field);
@@ -3073,7 +3080,7 @@ static void scaled_em_c_build(ScaledStage *stage, unsigned int b, unsigned int x
     // C's parts are below N / t + 3/2 in size, and P_k's below 2^65
     const unsigned int c_bits = x + SCALED_NU_BITS + 8u;
     const unsigned int p_bits = x + 70u;
-    auto den = [&](unsigned int t) -> unsigned int {
+    auto den = [&four, &program, &square](unsigned int t) {
         return scaled_step(program, ENGINE_RECORD_SUM, square,
                            scaled_step(program, ENGINE_RECORD_PRODUCT, four,
                                        scaled_step(program, ENGINE_RECORD_PRODUCT, t, t, 0u), 0u),
@@ -3103,13 +3110,13 @@ static void scaled_em_c_build(ScaledStage *stage, unsigned int b, unsigned int x
     unsigned int p_im_low = scaled_wrap(program, scaled_down(program, t_low, n), p_bits);
     unsigned int p_im_high = scaled_wrap(program, scaled_up(program, t_high, n), p_bits);
     // the least and greatest of v t over v's bracket and t's, t positive
-    auto least = [&](unsigned int v_low) -> unsigned int {
+    auto least = [&dt, &program, &t_low, &zero](unsigned int v_low) {
         return scaled_step(program, ENGINE_RECORD_SUM, scaled_step(program, ENGINE_RECORD_PRODUCT, v_low, t_low, 0u),
                            scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_above(program, zero, v_low),
                                        scaled_step(program, ENGINE_RECORD_PRODUCT, v_low, dt, 0u), 0u),
                            0u);
     };
-    auto max = [&](unsigned int v_high) -> unsigned int {
+    auto max = [&dt, &program, &t_high, &zero](unsigned int v_high) {
         return scaled_step(program, ENGINE_RECORD_DIFFERENCE,
                            scaled_step(program, ENGINE_RECORD_PRODUCT, v_high, t_high, 0u),
                            scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_above(program, zero, v_high),
@@ -3117,7 +3124,8 @@ static void scaled_em_c_build(ScaledStage *stage, unsigned int b, unsigned int x
                            0u);
     };
     const unsigned int divisor = scaled_step(program, ENGINE_RECORD_PRODUCT, n, whole, 0u);
-    auto factor = [&](unsigned long long j) {
+    auto factor = [&divisor, &half, &least, &max, &p_bits, &p_im_high, &p_im_low, &p_re_high, &p_re_low,
+                   &program](unsigned long long j) {
         const unsigned int a =
             scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_constant(program, 2ULL * j + 1ULL), half, 0u);
         const unsigned int re_low =
@@ -3148,7 +3156,8 @@ static void scaled_em_c_build(ScaledStage *stage, unsigned int b, unsigned int x
         const unsigned int turned = scaled_above(program, zero, i);
         const unsigned int over =
             scaled_step(program, ENGINE_RECORD_PRODUCT, d, scaled_read(program, d_field + 2u * k + 2u), 0u);
-        auto add = [&](unsigned int *low, unsigned int *high, unsigned int p_low, unsigned int p_high) {
+        auto add = [&c_bits, &i, &over, &program, &turned](unsigned int *low, unsigned int *high, unsigned int p_low,
+                                                           unsigned int p_high) {
             const unsigned int at_low = scaled_step(program, ENGINE_RECORD_PRODUCT, i, p_low, 0u);
             const unsigned int at_high = scaled_step(program, ENGINE_RECORD_PRODUCT, i, p_high, 0u);
             const unsigned int swap =
@@ -3215,8 +3224,8 @@ static void scaled_em_tail_build(ScaledStage *stage, unsigned int b, unsigned in
     const unsigned int x = (unsigned int)(-c_stage->exponents[0]);
     const unsigned int zero = scaled_constant(program, 0ULL);
     const unsigned int one = scaled_constant(program, 1ULL);
-    const unsigned int lane = scaled_lane(program, b);
-    const unsigned int big_u = scaled_step(program, ENGINE_RECORD_SUM, lane, scaled_read(program, field[0]), 0u);
+    const unsigned int lane_index = scaled_lane(program, b);
+    const unsigned int big_u = scaled_step(program, ENGINE_RECORD_SUM, lane_index, scaled_read(program, field[0]), 0u);
     const unsigned int u2 = scaled_step(program, ENGINE_RECORD_PRODUCT, big_u, big_u, 0u);
     const unsigned int sixteen = scaled_power(program, 4u * b);
     const unsigned int slope =
@@ -3262,7 +3271,8 @@ static void scaled_em_tail_build(ScaledStage *stage, unsigned int b, unsigned in
         lift, 0u);
     // `cos(pi q 2^-W)` for q in [p, p + c - a], below and above at 2^-(W + 16), as the phase, cos and term stages bound
     // it. The remainder of p by 2^(W + 1) lies within W + 2 bits
-    auto cosine = [&](unsigned int p, unsigned int *low_out, unsigned int *high_out) {
+    auto cosine = [&coefficient_field, &cos_x, &extra, &lift, &one, &period, &program, &square, &terms, &w, &whole,
+                   &zero](unsigned int p, unsigned int *low_out, unsigned int *high_out) {
         const unsigned int m = scaled_step(
             program, ENGINE_RECORD_ABSOLUTE,
             scaled_wrap(program, scaled_step(program, ENGINE_RECORD_REMAINDER, p, period, 0u), w + 3u), 0u, 0u);
@@ -3285,7 +3295,7 @@ static void scaled_em_tail_build(ScaledStage *stage, unsigned int b, unsigned in
         const unsigned int sign = scaled_step(program, ENGINE_RECORD_DIFFERENCE, one,
                                               scaled_step(program, ENGINE_RECORD_SUM, past_half, past_half, 0u), 0u);
         const unsigned int v = scaled_step(program, ENGINE_RECORD_PRODUCT, m2, m2, 0u);
-        auto coefficient = [&](unsigned int j) -> unsigned int {
+        auto coefficient = [&coefficient_field, &lift, &program, &zero](unsigned int j) {
             const unsigned int positioned =
                 scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_read(program, coefficient_field + j), lift, 0u);
             return (j % 2u == 0u) ? positioned : scaled_step(program, ENGINE_RECORD_DIFFERENCE, zero, positioned, 0u);
@@ -3332,20 +3342,20 @@ static void scaled_em_tail_build(ScaledStage *stage, unsigned int b, unsigned in
     cosine(a, &cos_low, &cos_high);
     cosine(scaled_step(program, ENGINE_RECORD_DIFFERENCE, a, scaled_power(program, w - 1u), 0u), &sin_low, &sin_high);
     // the least and greatest of l r over two brackets
-    auto lesser = [&](unsigned int p, unsigned int q) -> unsigned int {
+    auto lesser = [&program](unsigned int p, unsigned int q) {
         return scaled_step(program, ENGINE_RECORD_DIFFERENCE, p,
                            scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_above(program, p, q),
                                        scaled_step(program, ENGINE_RECORD_DIFFERENCE, p, q, 0u), 0u),
                            0u);
     };
-    auto greater = [&](unsigned int p, unsigned int q) -> unsigned int {
+    auto greater = [&program](unsigned int p, unsigned int q) {
         return scaled_step(program, ENGINE_RECORD_SUM, p,
                            scaled_step(program, ENGINE_RECORD_PRODUCT, scaled_above(program, q, p),
                                        scaled_step(program, ENGINE_RECORD_DIFFERENCE, q, p, 0u), 0u),
                            0u);
     };
-    auto times = [&](unsigned int l_low, unsigned int l_high, unsigned int r_low, unsigned int r_high,
-                     unsigned int *low_out, unsigned int *high_out) {
+    auto times = [&greater, &lesser, &program](unsigned int l_low, unsigned int l_high, unsigned int r_low,
+                                               unsigned int r_high, unsigned int *low_out, unsigned int *high_out) {
         const unsigned int p1 = scaled_step(program, ENGINE_RECORD_PRODUCT, l_low, r_low, 0u);
         const unsigned int p2 = scaled_step(program, ENGINE_RECORD_PRODUCT, l_low, r_high, 0u);
         const unsigned int p3 = scaled_step(program, ENGINE_RECORD_PRODUCT, l_high, r_low, 0u);
@@ -3601,7 +3611,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     int ok = 1;
     if (!em)
     {
-        (void)scaled_built(&curve_stage, [&]() {
+        (void)scaled_built(&curve_stage, [&b, &big_e, &cell, &curve_stage, &curves, &first_bits, &gamma_bits]() {
             scaled_curves_build(&curve_stage, b, (unsigned int)big_e + 16u, (unsigned int)big_e, first_bits, gamma_bits,
                                 cell.gamma_first, cell.gamma_count, curves);
         });
@@ -3626,7 +3636,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         {
             widths[2u + at] = scaled_wide_width(numbers[at]);
         }
-        (void)scaled_built(&em_c_stage, [&]() {
+        (void)scaled_built(&em_c_stage, [&b, &cell, &em_c_stage, &first_bits, &number_count, &w, &widths]() {
             scaled_em_c_build(&em_c_stage, b, w + 16u, cell.precision, first_bits, widths, 2u + number_count);
         });
         scaled_open_shared(&em_c_stage);
@@ -3647,7 +3657,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     scaled_open_stage(&log_stage, "log");
     if (ok)
     {
-        (void)scaled_built(&log_stage, [&]() {
+        (void)scaled_built(&log_stage, [&b, &c_bits, &first_bits, &log_stage, &log_terms, &theta_bits, &y]() {
             scaled_log_build(&log_stage, b, y, first_bits, c_bits, log_terms, theta_bits[9], theta_bits[10]);
         });
         scaled_open_shared(&log_stage);
@@ -3664,8 +3674,9 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     scaled_open_stage(&theta_stage, "theta");
     if (ok)
     {
-        (void)scaled_built(&theta_stage,
-                           [&]() { scaled_theta_build(&theta_stage, b, w, y, first_bits, theta_bits, &log_stage); });
+        (void)scaled_built(&theta_stage, [&b, &first_bits, &log_stage, &theta_bits, &theta_stage, &w, &y]() {
+            scaled_theta_build(&theta_stage, b, w, y, first_bits, theta_bits, &log_stage);
+        });
         theta_stage.before_stage = &log_stage;
         theta_stage.before_limbs = log_stage.layout.out_limbs;
         scaled_open_shared(&theta_stage);
@@ -3684,9 +3695,10 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
                                         scaled_wide_width(cell.tail[2]),
                                         scaled_wide_width(cell.tail[3]),
                                         scaled_wide_width(*cell.cos_bound)};
-        (void)scaled_built(&tail_stage, [&]() {
-            scaled_em_tail_build(&tail_stage, b, w, widths, k_widths, cos_terms, &em_c_stage, &theta_stage);
-        });
+        (void)scaled_built(
+            &tail_stage, [&b, &cos_terms, &em_c_stage, &k_widths, &tail_stage, &theta_stage, &w, &widths]() {
+                scaled_em_tail_build(&tail_stage, b, w, widths, k_widths, cos_terms, &em_c_stage, &theta_stage);
+            });
         tail_stage.before_stage = &em_c_stage;
         tail_stage.before_limbs = em_c_stage.layout.out_limbs;
         tail_stage.also_stage = &theta_stage;
@@ -3719,7 +3731,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     scaled_open_stage(&phase_stage, "phase");
     if (ok)
     {
-        (void)scaled_built(&phase_stage, [&]() {
+        (void)scaled_built(&phase_stage, [&b, &em, &heads, &lane_bits, &phase_stage, &pole_widths, &theta_stage, &w]() {
             scaled_phase_build(&phase_stage, b, w, heads, lane_bits, pole_widths, &theta_stage, em);
         });
         phase_stage.before_stage = &theta_stage;
@@ -3732,7 +3744,9 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     scaled_open_stage(&cos_stage, "cos");
     if (ok)
     {
-        (void)scaled_built(&cos_stage, [&]() { scaled_cos_build(&cos_stage, k_widths, cos_terms, w, &phase_stage); });
+        (void)scaled_built(&cos_stage, [&cos_stage, &cos_terms, &k_widths, &phase_stage, &w]() {
+            scaled_cos_build(&cos_stage, k_widths, cos_terms, w, &phase_stage);
+        });
         cos_stage.before_stage = &phase_stage;
         cos_stage.before_limbs = phase_stage.layout.out_limbs;
         scaled_open_shared(&cos_stage);
@@ -3752,7 +3766,9 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         {
             continue;
         }
-        (void)scaled_built(stage, [&]() { scaled_term_build(stage, side, w, pole_widths, &cos_stage); });
+        (void)scaled_built(stage, [&cos_stage, &pole_widths, &side, &stage, &w]() {
+            scaled_term_build(stage, side, w, pole_widths, &cos_stage);
+        });
         stage->before_stage = &cos_stage;
         stage->before_limbs = cos_stage.layout.out_limbs;
         ok = scaled_position(job, stage, error);
@@ -3798,7 +3814,7 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         {
             continue;
         }
-        (void)scaled_built(stage, [&]() {
+        (void)scaled_built(stage, [&bound_to, &common_shift, &least_to, &remainder, &side, &stage, &verdict_bits]() {
             scaled_tolerance_build(stage, side, verdict_bits, remainder, least_to - common_shift,
                                    bound_to - common_shift);
         });
@@ -3821,7 +3837,8 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         {
             continue;
         }
-        (void)scaled_built(stage, [&]() {
+        (void)scaled_built(stage, [&common_shift, &lowest, &side, &stage, &sum_bits, &sum_exponent, &sum_limbs,
+                                   &tolerance_stages, &verdict_stages]() {
             scaled_verdict_build(stage, side, sum_bits, 32u * sum_limbs, sum_exponent - lowest, common_shift,
                                  &tolerance_stages[side], &verdict_stages[0]);
         });
@@ -3838,7 +3855,8 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     const unsigned long long steps_between = lanes - 1ULL;
     if (ok)
     {
-        (void)scaled_built(&change_stage, [&]() { scaled_change_build(&change_stage, &verdict_stage); });
+        (void)scaled_built(&change_stage,
+                           [&change_stage, &verdict_stage]() { scaled_change_build(&change_stage, &verdict_stage); });
         change_stage.before_stage = &verdict_stage;
         change_stage.before_limbs = verdict_stage.layout.out_limbs;
         change_stage.also_stage = &verdict_stage;
@@ -3846,10 +3864,10 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         scaled_open_shared(&change_stage);
         ok = scaled_position(job, &change_stage, error);
         scaled_index_taken(&change_stage, 3ULL * steps_between);
-        for (unsigned long long lane = 0ULL; lane < steps_between; lane += 1ULL)
+        for (unsigned long long lane_index = 0ULL; lane_index < steps_between; lane_index += 1ULL)
         {
-            change_stage.index[(embed_word)(3ULL * lane + 1ULL)] = (unsigned int)lane;
-            change_stage.index[(embed_word)(3ULL * lane + 2ULL)] = (unsigned int)(lane + 1ULL);
+            change_stage.index[(embed_word)(3ULL * lane_index + 1ULL)] = (unsigned int)lane_index;
+            change_stage.index[(embed_word)(3ULL * lane_index + 2ULL)] = (unsigned int)(lane_index + 1ULL);
         }
         change_stage.group = steps_between;
         {
@@ -3862,7 +3880,9 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     scaled_open_stage(&clock_stage, "clock");
     if (ok && !em)
     {
-        (void)scaled_built(&clock_stage, [&]() { scaled_clock_build(&clock_stage, b, w, first_bits, &theta_stage); });
+        (void)scaled_built(&clock_stage, [&b, &clock_stage, &first_bits, &theta_stage, &w]() {
+            scaled_clock_build(&clock_stage, b, w, first_bits, &theta_stage);
+        });
         clock_stage.before_stage = &theta_stage;
         clock_stage.before_limbs = theta_stage.layout.out_limbs;
         clock_stage.also_stage = &theta_stage;
@@ -3877,10 +3897,11 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     scaled_open_stage(&turing_stage, "turing");
     if (ok && !em)
     {
-        (void)scaled_built(&turing_stage, [&]() {
-            scaled_turing_build(&turing_stage, scaled_bits_of(steps_between) + 1u, window_low, window_high,
-                                &change_stage, &clock_stage);
-        });
+        (void)scaled_built(&turing_stage,
+                           [&change_stage, &clock_stage, &steps_between, &turing_stage, &window_high, &window_low]() {
+                               scaled_turing_build(&turing_stage, scaled_bits_of(steps_between) + 1u, window_low,
+                                                   window_high, &change_stage, &clock_stage);
+                           });
         turing_stage.before_stage = &clock_stage;
         turing_stage.before_limbs = clock_stage.layout.out_limbs;
         turing_stage.also_stage = &clock_stage;
@@ -3889,9 +3910,9 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         scaled_index_taken(&turing_stage, change_stage.index_count);
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = turing_stage.index, .src = change_stage.index,
                    .bytes = change_stage.index_count * EMBED_SIZEOF(unsigned int));
-        for (unsigned long long lane = 0ULL; lane < steps_between; lane += 1ULL)
+        for (unsigned long long lane_index = 0ULL; lane_index < steps_between; lane_index += 1ULL)
         {
-            turing_stage.index[(embed_word)(3ULL * lane)] = (unsigned int)lane;
+            turing_stage.index[(embed_word)(3ULL * lane_index)] = (unsigned int)lane_index;
         }
         turing_stage.group = steps_between;
         {
@@ -3925,15 +3946,15 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         {
             scaled_index_taken(&term_stages[side], 2ULL * pairs);
         }
-        for (unsigned long long lane = 0ULL; lane < pairs; lane += 1ULL)
+        for (unsigned long long lane_index = 0ULL; lane_index < pairs; lane_index += 1ULL)
         {
-            phase_stage.index[(embed_word)(3ULL * lane)] = (unsigned int)(lane % heads);
-            phase_stage.index[(embed_word)(3ULL * lane + 1ULL)] = (unsigned int)(start + lane / heads);
-            phase_stage.index[(embed_word)(3ULL * lane + 2ULL)] = (unsigned int)(start + lane / heads);
+            phase_stage.index[(embed_word)(3ULL * lane_index)] = (unsigned int)(lane_index % heads);
+            phase_stage.index[(embed_word)(3ULL * lane_index + 1ULL)] = (unsigned int)(start + lane_index / heads);
+            phase_stage.index[(embed_word)(3ULL * lane_index + 2ULL)] = (unsigned int)(start + lane_index / heads);
             for (unsigned int side = 0u; side < 2u; side += 1u)
             {
-                term_stages[side].index[(embed_word)(2ULL * lane)] = (unsigned int)(lane % heads);
-                term_stages[side].index[(embed_word)(2ULL * lane + 1ULL)] = (unsigned int)lane;
+                term_stages[side].index[(embed_word)(2ULL * lane_index)] = (unsigned int)(lane_index % heads);
+                term_stages[side].index[(embed_word)(2ULL * lane_index + 1ULL)] = (unsigned int)lane_index;
             }
         }
         ok = scaled_sweep(job, &phase_stage, pairs, pairs_checked, error);
@@ -3992,7 +4013,9 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
         row[11] = *cell.pi_high;
         row[12] = *cell.two_high;
         ScaledTable record = scaled_table(row, 1ULL, 13u, EMBED_NULL, 1);
-        (void)scaled_built(&count_stage, [&]() { scaled_count_build(&count_stage, record, b, w, cell.precision); });
+        (void)scaled_built(&count_stage, [&b, &cell, &count_stage, &record, &w]() {
+            scaled_count_build(&count_stage, record, b, w, cell.precision);
+        });
         scaled_table_released(&record);
         ok = scaled_run(job, &count_stage, 1ULL, error);
     }
@@ -4010,13 +4033,13 @@ static int scaled_cell(SimResults *job, const ScaledCell &cell, ScaledCount *cou
     long long last_sign = 0;
     long long at_a = 0;
     long long at_e = 0;
-    for (unsigned long long lane = 0ULL; ok && (lane < lanes); lane += 1ULL)
+    for (unsigned long long lane_index = 0ULL; ok && (lane_index < lanes); lane_index += 1ULL)
     {
-        const long long sign = scaled_wide_word(scaled_wide_out(&verdict_stage, lane, 0u));
+        const long long sign = scaled_wide_word(scaled_wide_out(&verdict_stage, lane_index, 0u));
         decided += (sign != 0) ? 1ULL : 0ULL;
-        first_sign = (lane == 0ULL) ? sign : first_sign;
-        at_a = (lane == window_low) ? sign : at_a;
-        at_e = (lane == window_high) ? sign : at_e;
+        first_sign = (lane_index == 0ULL) ? sign : first_sign;
+        at_a = (lane_index == window_low) ? sign : at_a;
+        at_e = (lane_index == window_high) ? sign : at_e;
         last_sign = sign;
     }
     const long long changes = ok ? scaled_wide_word(scaled_wide_sum(&change_stage, 0u, 0ULL)) : 0;
@@ -4170,7 +4193,9 @@ static int scaled_pi(SimResults *job, unsigned int precision, ScaledWide *low, S
     ScaledWide row[4];
     for (unsigned int at = 0u; ok && (at < 2u); at += 1u)
     {
-        (void)scaled_built(&arctan[at], [&]() { scaled_machin_build(&arctan[at], ks[at], precision, counts[at]); });
+        (void)scaled_built(&arctan[at], [&arctan, &at, &counts, &ks, &precision]() {
+            scaled_machin_build(&arctan[at], ks[at], precision, counts[at]);
+        });
         ok = scaled_run(job, &arctan[at], counts[at] + 1u, error);
         if (ok)
         {
@@ -4181,7 +4206,7 @@ static int scaled_pi(SimResults *job, unsigned int precision, ScaledWide *low, S
     if (ok)
     {
         ScaledTable sums = scaled_table(row, 1ULL, 4u, EMBED_NULL, 1);
-        (void)scaled_built(&pi, [&]() { scaled_pi_build(&pi, sums, precision); });
+        (void)scaled_built(&pi, [&pi, &precision, &sums]() { scaled_pi_build(&pi, sums, precision); });
         scaled_table_released(&sums);
         ok = scaled_run(job, &pi, 1ULL, error);
     }
@@ -4205,7 +4230,7 @@ static int scaled_lambda_row(SimResults *job, unsigned int terms, ScaledWide *ro
 {
     ScaledStage stage;
     scaled_open_stage(&stage, "lambda");
-    (void)scaled_built(&stage, [&]() { scaled_lambda_build(&stage, terms); });
+    (void)scaled_built(&stage, [&stage, &terms]() { scaled_lambda_build(&stage, terms); });
     const int ok = scaled_run(job, &stage, 1ULL, error);
     for (unsigned int k = 0u; ok && (k <= terms); k += 1u)
     {
@@ -4264,7 +4289,7 @@ static int scaled_bernoulli(SimResults *job, unsigned int terms, ScaledWide *out
     scaled_open_stage(&binomials, "em_binomials");
     scaled_open_stage(&sum, "bernoulli");
     scaled_open_stage(&divide, "bernoulli_divide");
-    (void)scaled_built(&factorials, [&]() { scaled_factorial_build(&factorials, top); });
+    (void)scaled_built(&factorials, [&factorials, &top]() { scaled_factorial_build(&factorials, top); });
     int ok = scaled_run(job, &factorials, top + 1u, error);
     if (ok)
     {
@@ -4272,7 +4297,8 @@ static int scaled_bernoulli(SimResults *job, unsigned int terms, ScaledWide *out
         binomials.before_limbs = factorials.layout.out_limbs;
         binomials.also_stage = &factorials;
         binomials.also_limbs = factorials.layout.out_limbs;
-        (void)scaled_built(&binomials, [&]() { scaled_binomial_build(&binomials, &factorials, top); });
+        (void)scaled_built(&binomials,
+                           [&binomials, &factorials, &top]() { scaled_binomial_build(&binomials, &factorials, top); });
         scaled_shared_copied(&binomials, factorials.records, factorials.record_count);
         // three words a lane, one lane to each C(a, b) with b <= a <= top
         scaled_index_taken(&binomials, 3ULL * scaled_triangle(top + 1u, 0u));
@@ -4297,7 +4323,8 @@ static int scaled_bernoulli(SimResults *job, unsigned int terms, ScaledWide *out
     {
         rows[0] = scaled_wide_out(&factorials, top, 0u);
         row_count = 1u;
-        (void)scaled_built(&sum, [&]() { scaled_euler_build(&sum, &binomials, value_bits); });
+        (void)scaled_built(&sum,
+                           [&binomials, &sum, &value_bits]() { scaled_euler_build(&sum, &binomials, value_bits); });
         scaled_shared_copied(&sum, binomials.records, binomials.record_count);
     }
     ScaledTable table = scaled_table_none();
@@ -4324,7 +4351,7 @@ static int scaled_bernoulli(SimResults *job, unsigned int terms, ScaledWide *out
             ok = scaled_fixed(job, pair, pair_bits, 2u, "each I_m's sum fits its table");
             if (ok && (divide.layout.steps == 0u))
             {
-                (void)scaled_built(&divide, [&]() { scaled_divide_build(&divide, pair); });
+                (void)scaled_built(&divide, [&divide, &pair]() { scaled_divide_build(&divide, pair); });
             }
             scaled_shared_copied(&divide, pair.words, pair.word_count);
             scaled_table_released(&pair);
@@ -4394,7 +4421,8 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
         ok = scaled_pi(job, precision, &pi_low, &pi_high, error);
         if (ok)
         {
-            (void)scaled_built(&factorials, [&]() { scaled_factorial_build(&factorials, factorial_top); });
+            (void)scaled_built(&factorials,
+                               [&factorial_top, &factorials]() { scaled_factorial_build(&factorials, factorial_top); });
             ok = scaled_run(job, &factorials, factorial_top + 1u, error);
         }
         if (ok)
@@ -4403,7 +4431,9 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
             binomials.before_limbs = factorials.layout.out_limbs;
             binomials.also_stage = &factorials;
             binomials.also_limbs = factorials.layout.out_limbs;
-            (void)scaled_built(&binomials, [&]() { scaled_binomial_build(&binomials, &factorials, factorial_top); });
+            (void)scaled_built(&binomials, [&binomials, &factorial_top, &factorials]() {
+                scaled_binomial_build(&binomials, &factorials, factorial_top);
+            });
             scaled_shared_copied(&binomials, factorials.records, factorials.record_count);
             // three words a lane, one lane to each C(a, b) with b <= a <= factorial_top
             scaled_index_taken(&binomials, 3ULL * scaled_triangle(factorial_top + 1u, 0u));
@@ -4429,7 +4459,8 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
         ScaledTable e_table = scaled_table_none();
         if (ok)
         {
-            (void)scaled_built(&euler, [&]() { scaled_euler_build(&euler, &binomials, value_bits); });
+            (void)scaled_built(
+                &euler, [&binomials, &euler, &value_bits]() { scaled_euler_build(&euler, &binomials, value_bits); });
             scaled_shared_copied(&euler, binomials.records, binomials.record_count);
             euler.before_table = &e_table;
             euler.before_limbs = (value_bits + 31u) / 32u;
@@ -4463,8 +4494,9 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
         ScaledTable lambda_table = scaled_table_none();
         if (ok && (lambda_top > 0u))
         {
-            (void)scaled_built(&lambda_term,
-                               [&]() { scaled_lambda_term_build(&lambda_term, value_bits, lambda_bits, lambda_top); });
+            (void)scaled_built(&lambda_term, [&lambda_bits, &lambda_term, &lambda_top, &value_bits]() {
+                scaled_lambda_term_build(&lambda_term, value_bits, lambda_bits, lambda_top);
+            });
             scaled_shared_copied(&lambda_term, e_only.words, e_only.word_count);
             lambda_term.before_table = &lambda_table;
             lambda_term.before_limbs = (lambda_bits + 31u) / 32u;
@@ -4491,7 +4523,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                 ok = scaled_fixed(job, pair, pair_bits, 2u, "each lambda's sum fits its table");
                 if (ok && (divide.layout.steps == 0u))
                 {
-                    (void)scaled_built(&divide, [&]() { scaled_divide_build(&divide, pair); });
+                    (void)scaled_built(&divide, [&divide, &pair]() { scaled_divide_build(&divide, pair); });
                 }
                 scaled_shared_copied(&divide, pair.words, pair.word_count);
                 scaled_table_released(&pair);
@@ -4548,8 +4580,9 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                  scaled_fixed(job, constants, d_constant_bits, 5u, "each row's constants fit their table");
             if (ok && (d_stage.layout.steps == 0u))
             {
-                (void)scaled_built(&d_stage,
-                                   [&]() { scaled_d_build(&d_stage, constants, d_bits, 3u * top / 4u + 1u); });
+                (void)scaled_built(&d_stage, [&constants, &d_bits, &d_stage, &top]() {
+                    scaled_d_build(&d_stage, constants, d_bits, 3u * top / 4u + 1u);
+                });
                 d_stage.before_table = &d_row_table;
                 d_stage.before_limbs = d_row_table.limbs;
                 d_stage.also_table = &d_row_table;
@@ -4577,21 +4610,23 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
         {
             const ScaledWide pi_values[2] = {pi_low, pi_high};
             ScaledTable pi = scaled_table(pi_values, 1ULL, 2u, EMBED_NULL, 1);
-            (void)scaled_built(&powers, [&]() { scaled_pi_power_build(&powers, pi, precision, 2u * top, 2u * jmax); });
+            (void)scaled_built(&powers, [&jmax, &pi, &powers, &precision, &top]() {
+                scaled_pi_power_build(&powers, pi, precision, 2u * top, 2u * jmax);
+            });
             scaled_table_released(&pi);
             ok = scaled_run(job, &powers, 2u * top + 2u * jmax + 1u, error);
         }
         ScaledTable eighth_table = scaled_table_none();
         if (ok)
         {
-            (void)scaled_built(&eighth, [&]() { scaled_eighth_build(&eighth, precision); });
+            (void)scaled_built(&eighth, [&eighth, &precision]() { scaled_eighth_build(&eighth, precision); });
             ok = scaled_run(job, &eighth, 4ULL, error);
             int roots_valid = ok;
             ScaledWide ends[4];
-            for (unsigned long long lane = 0ULL; ok && (lane < 4ULL); lane += 1ULL)
+            for (unsigned long long lane_index = 0ULL; ok && (lane_index < 4ULL); lane_index += 1ULL)
             {
-                roots_valid = roots_valid && (scaled_wide_word(scaled_wide_out(&eighth, lane, 1u)) == 1);
-                ends[lane] = scaled_wide_out(&eighth, lane, 0u);
+                roots_valid = roots_valid && (scaled_wide_word(scaled_wide_out(&eighth, lane_index, 1u)) == 1);
+                ends[lane_index] = scaled_wide_out(&eighth, lane_index, 0u);
             }
             sim_check(job, roots_valid, "the roots of sin(pi / 8) and cos(pi / 8) satisfy their definitions");
             ok = ok && roots_valid;
@@ -4605,16 +4640,16 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
         {
             pi_eighths.before_table = &eighth_table;
             pi_eighths.before_limbs = eighth_table.limbs;
-            (void)scaled_built(&pi_eighths, [&]() {
+            (void)scaled_built(&pi_eighths, [&eighth_table, &eighths, &jmax, &pi_eighths, &powers, &precision]() {
                 scaled_pi_eighth_build(&pi_eighths, &powers, eighth_table, precision, scaled_bits_of(eighths) + 1u,
                                        2u * jmax);
             });
             scaled_shared_copied(&pi_eighths, powers.records, powers.record_count);
             scaled_index_taken(&pi_eighths, 2ULL * eighths);
-            for (unsigned int lane = 0u; lane < eighths; lane += 1u)
+            for (unsigned int lane_index = 0u; lane_index < eighths; lane_index += 1u)
             {
-                pi_eighths.index[2u * lane] = lane / 2u + 2u * top;
-                pi_eighths.index[2u * lane + 1u] = 0u;
+                pi_eighths.index[2u * lane_index] = lane_index / 2u + 2u * top;
+                pi_eighths.index[2u * lane_index + 1u] = 0u;
             }
             ok = scaled_run(job, &pi_eighths, eighths, error);
         }
@@ -4635,8 +4670,9 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
             phi.before_limbs = factorials.layout.out_limbs;
             phi.also_stage = &pi_eighths;
             phi.also_limbs = pi_eighths.layout.out_limbs;
-            (void)scaled_built(&phi,
-                               [&]() { scaled_phi_build(&phi, phi_rows, &factorials, &pi_eighths, jmax, precision); });
+            (void)scaled_built(&phi, [&factorials, &jmax, &phi, &phi_rows, &pi_eighths, &precision]() {
+                scaled_phi_build(&phi, phi_rows, &factorials, &pi_eighths, jmax, precision);
+            });
             scaled_table_released(&phi_rows);
             scaled_index_taken(&phi, 3ULL * row * row);
             unsigned long long filled = 0ULL;
@@ -4689,9 +4725,10 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
             gamma.before_limbs = binomials.layout.out_limbs;
             gamma.also_table = &phi_table;
             gamma.also_limbs = phi_table.limbs;
-            (void)scaled_built(&gamma, [&]() {
-                scaled_gamma_build(&gamma, gamma_rows, &binomials, phi_table, top, count, precision, big_e);
-            });
+            (void)scaled_built(
+                &gamma, [&big_e, &binomials, &count, &gamma, &gamma_rows, &phi_table, &precision, &top]() {
+                    scaled_gamma_build(&gamma, gamma_rows, &binomials, phi_table, top, count, precision, big_e);
+                });
             scaled_table_released(&gamma_rows);
             scaled_index_taken(&gamma, 3ULL * (top + 1u) * count * 8ULL);
             unsigned long long filled = 0ULL;
@@ -4724,7 +4761,8 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                 ends[2ULL * at + 1ULL] = scaled_wide_sum(&gamma, 1u, at);
             }
             ScaledTable spread_rows = scaled_table(ends, (top + 1ULL) * count, 2u, EMBED_NULL, 1);
-            (void)scaled_built(&spread, [&]() { scaled_spread_build(&spread, spread_rows, count); });
+            (void)scaled_built(&spread,
+                               [&count, &spread, &spread_rows]() { scaled_spread_build(&spread, spread_rows, count); });
             scaled_table_released(&spread_rows);
             ok = scaled_run(job, &spread, (unsigned long long)(top + 1u) * count, error);
         }
@@ -4854,8 +4892,9 @@ static int scaled_constants(SimResults *job, ScaledConstants *k, EngineError *er
         ScaledTable value = scaled_table(third, 1ULL, 3u, EMBED_NULL, 1);
         two.before_table = &constants;
         two.before_limbs = constants.limbs;
-        (void)scaled_built(
-            &two, [&]() { scaled_ln_build(&two, k->precision, value, constants, k->log_terms, k->precision); });
+        (void)scaled_built(&two, [&constants, &k, &two, &value]() {
+            scaled_ln_build(&two, k->precision, value, constants, k->log_terms, k->precision);
+        });
         scaled_table_released(&value);
         ok = scaled_run(job, &two, 1ULL, error);
         two.before_table = EMBED_NULL;
@@ -4875,7 +4914,8 @@ static int scaled_constants(SimResults *job, ScaledConstants *k, EngineError *er
     const unsigned int cos_top = k->w / 4u + 8u;
     if (ok)
     {
-        (void)scaled_built(&cosine, [&]() { scaled_cosine_build(&cosine, pi, k->w, k->precision, cos_top); });
+        (void)scaled_built(
+            &cosine, [&cos_top, &cosine, &k, &pi]() { scaled_cosine_build(&cosine, pi, k->w, k->precision, cos_top); });
         ok = scaled_run(job, &cosine, 1ULL, error);
     }
     unsigned int terms = 0u;
@@ -4895,7 +4935,8 @@ static int scaled_constants(SimResults *job, ScaledConstants *k, EngineError *er
         {
             k->k_low[j] = scaled_wide_out(&cosine, 0ULL, 4u * j);
         }
-        (void)scaled_built(&theta, [&]() { scaled_theta_constants_build(&theta, pi, k->w, k->precision); });
+        (void)scaled_built(&theta,
+                           [&k, &pi, &theta]() { scaled_theta_constants_build(&theta, pi, k->w, k->precision); });
         ok = scaled_run(job, &theta, 1ULL, error);
     }
     scaled_table_released(&pi);
@@ -4977,7 +5018,9 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
         const ScaledWide record_values[3] = {k.pi_low, k.pi_high, nu_wide};
         const unsigned int record_floors[3] = {0u, 0u, SCALED_NU_BITS + 1u};
         ScaledTable record = scaled_table(record_values, 1ULL, 3u, record_floors, 1);
-        (void)scaled_built(&em_n, [&]() { scaled_em_n_build(&em_n, record, precision, w, SCALED_EM_TERMS); });
+        (void)scaled_built(&em_n, [&em_n, &precision, &record, &w]() {
+            scaled_em_n_build(&em_n, record, precision, w, SCALED_EM_TERMS);
+        });
         scaled_table_released(&record);
         ok = scaled_run(job, &em_n, 1ULL, error);
         const int rooted = ok && (scaled_wide_word(scaled_wide_out(&em_n, 0ULL, 2u)) == 1);
@@ -4988,7 +5031,7 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
         ok = ok && fits;
     }
     // each pole n to `count`: a, c and m for ln n, and n^(-1/2) below and above
-    (void)scaled_built(&poles, [&]() { scaled_poles_build(&poles, w, count); });
+    (void)scaled_built(&poles, [&count, &poles, &w]() { scaled_poles_build(&poles, w, count); });
     ok = ok && scaled_run(job, &poles, count, error);
     int roots_valid = ok;
     // a, c and m of each pole, a row each, in a cell of the temporary tier that the table copies
@@ -5007,7 +5050,9 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
         ScaledTable values = scaled_table(rows, count, 3u, EMBED_NULL, 1);
         logs.before_table = &k.logs;
         logs.before_limbs = k.logs.limbs;
-        (void)scaled_built(&logs, [&]() { scaled_ln_build(&logs, precision, values, k.logs, k.log_terms, w); });
+        (void)scaled_built(&logs, [&k, &logs, &precision, &values, &w]() {
+            scaled_ln_build(&logs, precision, values, k.logs, k.log_terms, w);
+        });
         scaled_table_released(&values);
         ok = scaled_run(job, &logs, count, error);
     }
@@ -5018,7 +5063,8 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
                                            nu_wide, scaled_wide_small((long long)rate)};
         const unsigned int rate_floors[4] = {0u, 0u, SCALED_NU_BITS + 1u, 64u};
         ScaledTable record = scaled_table(rate_values, 1ULL, 4u, rate_floors, 1);
-        (void)scaled_built(&lattice, [&]() { scaled_rate_build(&lattice, record, precision); });
+        (void)scaled_built(&lattice,
+                           [&lattice, &precision, &record]() { scaled_rate_build(&lattice, record, precision); });
         scaled_table_released(&record);
         ok = scaled_run(job, &lattice, 1ULL, error);
     }
@@ -5029,7 +5075,7 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
     {
         const unsigned int nu_floor = SCALED_NU_BITS + 1u;
         ScaledTable record = scaled_table(&nu_wide, 1ULL, 1u, &nu_floor, 1);
-        (void)scaled_built(&setup, [&]() { scaled_setup_build(&setup, record, b); });
+        (void)scaled_built(&setup, [&b, &record, &setup]() { scaled_setup_build(&setup, record, b); });
         scaled_table_released(&record);
         ok = scaled_run(job, &setup, 1ULL, error);
         const int rooted = ok && (scaled_wide_word(scaled_wide_out(&setup, 0ULL, 5u)) == 1);
@@ -5051,8 +5097,9 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
         ScaledTable value = scaled_table(value_values, 1ULL, 3u, EMBED_NULL, 1);
         small_log.before_table = &constants;
         small_log.before_limbs = constants.limbs;
-        (void)scaled_built(&small_log,
-                           [&]() { scaled_ln_build(&small_log, precision, value, constants, small_terms, w); });
+        (void)scaled_built(&small_log, [&constants, &precision, &small_log, &small_terms, &value, &w]() {
+            scaled_ln_build(&small_log, precision, value, constants, small_terms, w);
+        });
         scaled_table_released(&value);
         ok = scaled_run(job, &small_log, 1ULL, error);
         small_log.before_table = EMBED_NULL;
@@ -5065,7 +5112,8 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
                                            scaled_wide_out(&small_log, 0ULL, 0u),
                                            scaled_wide_out(&small_log, 0ULL, 1u)};
         ScaledTable record = scaled_table(half_values, 1ULL, 4u, EMBED_NULL, 1);
-        (void)scaled_built(&half, [&]() { scaled_half_build(&half, record, precision, w); });
+        (void)scaled_built(&half,
+                           [&half, &precision, &record, &w]() { scaled_half_build(&half, record, precision, w); });
         scaled_table_released(&record);
         ok = scaled_run(job, &half, 1ULL, error);
     }
@@ -5171,7 +5219,7 @@ static int scaled_inputs(SimResults *job, const ScaledConstants &k, unsigned lon
         ScaledTable record = scaled_table(record_values, 1ULL, columns, floors, 1);
         scaled_released(record_values);
         scaled_released(floors);
-        (void)scaled_built(&bound, [&]() {
+        (void)scaled_built(&bound, [&bound, &k, &precision, &record, &w]() {
             scaled_bound_build(&bound, record, k.spread_count - 1u, w, precision, k.big_e, SCALED_GABCKE_D);
         });
         scaled_table_released(&record);
@@ -5316,7 +5364,8 @@ int program_main(int count, char **arguments)
     }
     embed_word cell_count = 0u;
     unsigned long long refined = 0ULL;
-    auto run_cell = [&](unsigned long long nu, unsigned int from) -> unsigned int {
+    auto run_cell = [&cell_count, &cells, &constants, &error, &first_cell, &job, &ok, &rate, &refined,
+                     &rounds](unsigned long long nu, unsigned int from) {
         ScaledCount got = {};
         int closes = 0;
         unsigned int round = from;
@@ -5342,12 +5391,12 @@ int program_main(int count, char **arguments)
     }
     // the changes across seam `at`, and whether they number N's rise: from cell 1, the changes from t = 2 pi to the
     // first cell Turing's method is valid
-    auto across_of = [&](embed_word at) -> long long {
+    auto across_of = [&cells](embed_word at) {
         const ScaledCount &got = cells[at];
         const ScaledCount &ahead = cells[at + 1u];
         return got.after + ((got.last_sign * ahead.first_sign < 0) ? 1 : 0) + ahead.before;
     };
-    auto meets_at = [&](embed_word at, long long before) -> int {
+    auto meets_at = [&across_of, &cells](embed_word at, long long before) -> int {
         const ScaledCount &got = cells[at];
         const ScaledCount &ahead = cells[at + 1u];
         if (ahead.em)

@@ -843,8 +843,11 @@ static unsigned int score_marginal_leaves(const ScoreChoices *choices, const uns
             {
                 return 0u;
             }
-            local_leaf[leaves] = fresh ? other : local_leaf[leaves];
-            leaves += fresh ? 1u : 0u;
+            if (fresh)
+            {
+                local_leaf[leaves] = other;
+                leaves += 1u;
+            }
         }
     }
     return leaves;
