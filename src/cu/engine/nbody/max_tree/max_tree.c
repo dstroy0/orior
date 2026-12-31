@@ -3,8 +3,8 @@
 // max_tree.c: the tree built
 #include "max_tree.h"
 #include "base/exact_types/integers/exact_integer.h"
-#include "platform/platform.h"
 #include "max_tree_internal.h"
+#include "platform/platform.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -110,8 +110,8 @@ static long max_tree_grow(const unsigned int *residual, unsigned int depth, unsi
         return MAX_TREE_ERROR;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = tree, .bytes = EMBED_SIZEOF(*tree), .val = 0);
-    const embed_word voxels = (embed_word)depth * height * width;
-    if (voxels > 0xFFFFFFFEu)
+    const embed_word voxels = (embed_word)max_tree_voxels(depth, height, width);
+    if (voxels == 0u)
     {
         return MAX_TREE_ERROR;
     }

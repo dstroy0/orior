@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_device.cu: the bodies of a residual on the device, their roots, peaks and census, and the grade of the codes
-#include "compute/tessera/tessera_job.h"
-#include "platform/platform.h"
-#include "platform/platform_device.h"
 #include "../../engine_config.h"
+#include "compute/tessera/tessera_job.h"
 #include "max_tree.h"
 #include "max_tree_device_internal.h"
+#include "platform/platform.h"
+#include "platform/platform_device.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -75,7 +75,7 @@ extern "C" long max_tree_objects(const MaxTreeObjectsRequest *request)
     const unsigned int depth = request->depth;
     const unsigned int height = request->height;
     const unsigned int width = request->width;
-    const embed_word voxels = (embed_word)depth * height * width;
+    const embed_word voxels = (embed_word)max_tree_voxels(depth, height, width);
     const unsigned int limb_count = (request->limbs != 0u) ? request->limbs : ENGINE_RESIDUAL_LIMBS;
     const int whole = (limb_count == ENGINE_RESIDUAL_LIMBS) ? 1 : 0;
     const int valid =

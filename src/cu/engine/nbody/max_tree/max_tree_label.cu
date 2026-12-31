@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // max_tree_label.cu: labeling
+#include "max_tree_device_internal.h"
 #include "platform/platform.h"
 #include "platform/platform_device.h"
-#include "max_tree_device_internal.h"
 
 PLATFORM_DEVICE_KERNEL(max_tree_ranges_kernel, const unsigned int *residual, unsigned int voxels, unsigned int level,
                        unsigned char *ranges)
@@ -162,13 +162,18 @@ extern "C" long max_tree_bind(const MaxTreeBindRequest *request)
         return MAX_TREE_ERROR;
     }
     EngineError *const error = request->error;
-    const embed_word voxels = (embed_word)request->depth * request->height * request->width;
-    const int valid =
+    const embed_word voxels = (embed_word)max_tree_voxels(request->depth, request->height, request->width);
+    int valid =
         MAX_TREE_CHECK(request->residual != EMBED_NULL, &request->residual, error, ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK(request->bound != EMBED_NULL, &request->bound, error, ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((request->level_count == 0u) || (request->levels != EMBED_NULL), &request->levels, error,
                        ENGINE_ERROR_REQUEST) &&
         MAX_TREE_CHECK((voxels != 0u) && ((voxels * 3u) < 0xFFFFFFFFULL), &request->depth, error, ENGINE_ERROR_REQUEST);
+    // a level is a voxel of the lattice, and the kernel of the ranges reads its lane
+    for (unsigned int taken = 0u; (valid != 0) && (taken < request->level_count); taken += 1u)
+    {
+        valid = MAX_TREE_CHECK(request->levels[taken] < voxels, &request->levels[taken], error, ENGINE_ERROR_REQUEST);
+    }
     if (valid == 0)
     {
         return MAX_TREE_ERROR;

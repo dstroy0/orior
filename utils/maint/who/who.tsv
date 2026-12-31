@@ -5976,3 +5976,10 @@ number	source
 0x175a	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_select/unity_runner.cu
 0x175b	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_slide/test_max_tree_device_slide.cu
 0x175c	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_device_slide/unity_runner.cu
+0x175d	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_contract/test_max_tree_contract.cu
+0x175e	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_contract/unity_runner.cu
+0x175f	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_label/test_max_tree_label.cu
+0x1760	utils/test/src/cu/unit/engine/nbody/max_tree/test_max_tree_label/unity_runner.cu
+0x1761	utils/test/src/cu/unit/host_kernel/host_kernel.h
+0x1762	utils/test/src/cu/unit/host_kernel/host_kernel_begun.h
+0x1763	utils/test/src/cu/unit/host_kernel/host_kernel_ended.h

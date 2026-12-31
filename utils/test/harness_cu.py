@@ -241,6 +241,8 @@ def cmd_cu_test(a):
     run = os.path.join(BUILD, "run")
     os.makedirs(run, exist_ok=True)
     env = harness_unity.suite_env()
+    # A suite tests host code. The driver shows it no device, and a call that has no stand-in then fails and launches nothing
+    env["CUDA_VISIBLE_DEVICES"] = "-1"
     suffix = harness_unity.host_target()[1]
     tests = 0
     failures = 0

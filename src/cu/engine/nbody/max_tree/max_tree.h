@@ -18,6 +18,15 @@ extern "C"
 
 #define MAX_TREE_KEY_LIMBS (ENGINE_RESIDUAL_LIMBS + 1u)
 
+    // The voxels of a lattice, or 0 where an extent is 0 or where the count passes the last name of a voxel. The bound
+    // comes before the product, which can pass a word of 64 bits
+    static inline unsigned long long max_tree_voxels(unsigned int depth, unsigned int height, unsigned int width)
+    {
+        const unsigned long long plane = (unsigned long long)height * width;
+        const unsigned long long most = MAX_TREE_ABSENT - 1u;
+        return ((plane != 0ULL) && (depth != 0u) && (plane <= (most / depth))) ? (plane * depth) : 0ULL;
+    }
+
     typedef struct
     {
         unsigned int voxels;
