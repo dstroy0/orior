@@ -139,15 +139,26 @@ embed_word orior_volume_cell_for(const OriorVolumeConfig *config, embed_word ali
         embed_word x = 0u;
         embed_word y = 0u;
         embed_word z = 0u;
-        for (embed_word bit = 0u; bit < (EMBED_SIZEOF(embed_word) * 8u) / 3u; bit += 1u)
+        // each axis takes a bit in its turn, and an axis with no bit left takes none
+        embed_word left = at;
+        for (embed_word bit = 1u; (bit < width) || (bit < height) || (bit < depth); bit <<= 1u)
         {
-            x |= ((at >> ((3u * bit) + 0u)) & 1u) << bit;
-            y |= ((at >> ((3u * bit) + 1u)) & 1u) << bit;
-            z |= ((at >> ((3u * bit) + 2u)) & 1u) << bit;
+            if (bit < width)
+            {
+                x |= (left & 1u) * bit;
+                left >>= 1u;
+            }
+            if (bit < height)
+            {
+                y |= (left & 1u) * bit;
+                left >>= 1u;
+            }
+            if (bit < depth)
+            {
+                z |= (left & 1u) * bit;
+                left >>= 1u;
+            }
         }
-        x %= width;
-        y %= height;
-        z %= depth;
         return (z * sheet) + (y * width) + x;
     }
     case ORIOR_VOLUME_HELIX: {

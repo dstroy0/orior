@@ -180,7 +180,7 @@ __device__ static int device_is_power_of_two(unsigned long long value)
  * @note Returns `cells` where the layout errors on the configuration, which is MORTON on extents that
  *       are not all powers of two and any unknown layout. The host returns the block size in the
  *       same cases and the caller reads it as "not placed". Every supported layout wraps the
- *       alignment with `% cells` first. It is a bijection on the block and never errors.
+ *       alignment with `% cells` first. Each is a bijection on the block and never errors.
  */
 #if defined(__CUDACC__)
 __device__ static unsigned long long device_volume_cell(const DeviceVolumeConfig *config, unsigned long long alignment,
@@ -222,15 +222,26 @@ __device__ static unsigned long long device_volume_cell(const DeviceVolumeConfig
         unsigned long long x = 0u;
         unsigned long long y = 0u;
         unsigned long long z = 0u;
-        for (unsigned long long bit = 0u; bit < (EMBED_SIZEOF(unsigned long long) * 8u) / 3u; bit += 1u)
+        // each axis takes a bit in its turn, and an axis with no bit left takes none
+        unsigned long long left = at;
+        for (unsigned long long bit = 1ULL; (bit < width) || (bit < height) || (bit < depth); bit <<= 1u)
         {
-            x |= ((at >> ((3u * bit) + 0u)) & 1u) << bit;
-            y |= ((at >> ((3u * bit) + 1u)) & 1u) << bit;
-            z |= ((at >> ((3u * bit) + 2u)) & 1u) << bit;
+            if (bit < width)
+            {
+                x |= (left & 1u) * bit;
+                left >>= 1u;
+            }
+            if (bit < height)
+            {
+                y |= (left & 1u) * bit;
+                left >>= 1u;
+            }
+            if (bit < depth)
+            {
+                z |= (left & 1u) * bit;
+                left >>= 1u;
+            }
         }
-        x %= width;
-        y %= height;
-        z %= depth;
         return (z * sheet) + (y * width) + x;
     }
     if (config->layout == ORIOR_VOLUME_HELIX)
