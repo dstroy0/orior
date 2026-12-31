@@ -42,6 +42,9 @@ if [ "$(uname -s)" = Linux ]; then
     SUPPORT="$TOP/deps/export/utils/test/support"
     SUITE_FLAGS+=(-I "$SUPPORT" -DUNITY_INCLUDE_CONFIG_H)
     UNITY_CALLS=("$SUPPORT/suite_jump.c")
+else
+    # each case leaves its line before the next one starts, so that a crash keeps the report up to it
+    SUITE_FLAGS+=(-DUNITY_USE_FLUSH_STDOUT)
 fi
 EXACT_TYPES_EXTRA=("${SUITE_FLAGS[@]}" -DUNITY_NORETURN=_Noreturn)
 exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" "$UNITY/unity.c" "${UNITY_CALLS[@]+"${UNITY_CALLS[@]}"}" \
