@@ -92,7 +92,8 @@ extern "C" long entropy_history_project(const EntropyHistoryProjectRequest *requ
     void *cell[4] = {EMBED_NULL, EMBED_NULL, EMBED_NULL, EMBED_NULL};
     const unsigned long long cell_bytes[4] = {frames * voxels * EMBED_SIZEOF(unsigned short), history_bytes,
                                               EMBED_SIZEOF(unsigned long long), cloud_bytes};
-    *broken = 1ULL;
+    // a device that refuses finds no broken voxel. The error of the call names the refusal
+    *broken = 0ULL;
     int taken = 1;
     for (unsigned int one = 0u; taken && (one < 4u); one += 1u)
     {

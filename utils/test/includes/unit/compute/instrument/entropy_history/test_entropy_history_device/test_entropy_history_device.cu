@@ -210,12 +210,16 @@ void test_a_device_with_no_room_fails_the_projection(void)
 {
     s_room = 2u;
     projection_fails(ENGINE_ERROR_RESOURCE, 2u);
+    // no voxel broke its parity: the device refused
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_broken);
 }
 
 void test_a_crossing_that_the_device_refuses_fails_the_projection(void)
 {
     s_crosses_out = 0;
     projection_fails(ENGINE_ERROR_RESOURCE, ENTROPY_UNIT_CELLS);
+    // no voxel broke its parity: the device refused
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_broken);
 }
 
 void test_a_wait_that_the_device_refuses_fails_the_projection(void)
@@ -224,6 +228,8 @@ void test_a_wait_that_the_device_refuses_fails_the_projection(void)
     TEST_ASSERT_EQUAL_INT64(ENTROPY_HISTORY_ERROR, entropy_history_project(&s_request, &s_broken));
     TEST_ASSERT_EQUAL_UINT(ENTROPY_UNIT_CELLS, s_given_count);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_history.windows);
+    // no voxel broke its parity: the device refused
+    TEST_ASSERT_EQUAL_UINT64(0ULL, s_broken);
 }
 
 void test_a_voxel_that_breaks_its_parity_fails_the_projection(void)

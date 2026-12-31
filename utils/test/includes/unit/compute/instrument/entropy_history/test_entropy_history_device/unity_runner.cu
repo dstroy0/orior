@@ -130,10 +130,10 @@ extern "C" int program_main(int argc, char** argv)
   run_test(test_the_history_and_the_cloud_are_the_count_of_the_host, "test_the_history_and_the_cloud_are_the_count_of_the_host", 189);
   run_test(test_the_four_cells_go_back_last_first, "test_the_four_cells_go_back_last_first", 202);
   run_test(test_a_device_with_no_room_fails_the_projection, "test_a_device_with_no_room_fails_the_projection", 209);
-  run_test(test_a_crossing_that_the_device_refuses_fails_the_projection, "test_a_crossing_that_the_device_refuses_fails_the_projection", 215);
-  run_test(test_a_wait_that_the_device_refuses_fails_the_projection, "test_a_wait_that_the_device_refuses_fails_the_projection", 221);
-  run_test(test_a_voxel_that_breaks_its_parity_fails_the_projection, "test_a_voxel_that_breaks_its_parity_fails_the_projection", 229);
-  run_test(test_a_request_that_lacks_a_part_takes_no_cell, "test_a_request_that_lacks_a_part_takes_no_cell", 236);
+  run_test(test_a_crossing_that_the_device_refuses_fails_the_projection, "test_a_crossing_that_the_device_refuses_fails_the_projection", 217);
+  run_test(test_a_wait_that_the_device_refuses_fails_the_projection, "test_a_wait_that_the_device_refuses_fails_the_projection", 225);
+  run_test(test_a_voxel_that_breaks_its_parity_fails_the_projection, "test_a_voxel_that_breaks_its_parity_fails_the_projection", 235);
+  run_test(test_a_request_that_lacks_a_part_takes_no_cell, "test_a_request_that_lacks_a_part_takes_no_cell", 242);
 
   return UNITY_END();
 }
