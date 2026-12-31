@@ -139,6 +139,7 @@ EMBED_HOST_DEVICE static inline float raster_cosine(float angle)
 #endif
 }
 
+#if defined(__CUDACC__)
 EMBED_HOST_DEVICE static inline float raster_tangent(float angle)
 {
 #if defined(__CUDA_ARCH__)
@@ -147,6 +148,7 @@ EMBED_HOST_DEVICE static inline float raster_tangent(float angle)
     return arith_sin_f32(angle) / arith_cos_f32(angle);
 #endif
 }
+#endif
 
 EMBED_HOST_DEVICE static inline float raster_arc_cosine(float cosine)
 {
@@ -157,6 +159,7 @@ EMBED_HOST_DEVICE static inline float raster_arc_cosine(float cosine)
 #endif
 }
 
+#if defined(__CUDACC__)
 EMBED_HOST_DEVICE static inline float raster_arc_tangent(float down, float across)
 {
 #if defined(__CUDA_ARCH__)
@@ -166,6 +169,7 @@ EMBED_HOST_DEVICE static inline float raster_arc_tangent(float down, float acros
     return (float)arith_atan2((double)down, (double)across);
 #endif
 }
+#endif
 
 EMBED_HOST_DEVICE static inline float raster_exponential(float power)
 {
@@ -310,7 +314,6 @@ EMBED_HOST_DEVICE static float field_at(float colatitude, float longitude, const
     }
     return total;
 }
-#endif
 
 /**
  * @brief Where a ray meets the boundary sphere, as the near root, or a negative value for a miss.
@@ -356,7 +359,6 @@ EMBED_HOST_DEVICE static RasterVector ray_through(float across, float down)
     return out;
 }
 
-#if defined(__CUDACC__)
 /**
  * @brief The direction on the boundary a pixel's ray lands on, or a miss.
  * @return True on a hit, with colatitude and longitude written.
