@@ -112,16 +112,16 @@ extern "C" int program_main(int argc, char** argv)
   }
 #endif
   UnityBegin("utils/test/src/cu/unit/engine/nbody/grow/test_grow/test_grow.cu");
-  run_test(test_a_call_with_no_error_record_is_refused, "test_a_call_with_no_error_record_is_refused", 70);
-  run_test(test_a_call_with_no_leaves_is_a_request_error, "test_a_call_with_no_leaves_is_a_request_error", 76);
-  run_test(test_bodies_missing_with_a_count_is_a_request_error, "test_bodies_missing_with_a_count_is_a_request_error", 83);
-  run_test(test_no_bodies_and_a_count_of_zero_give_empty_leaves, "test_no_bodies_and_a_count_of_zero_give_empty_leaves", 90);
-  run_test(test_each_body_becomes_a_leaf_with_its_columns, "test_each_body_becomes_a_leaf_with_its_columns", 99);
-  run_test(test_the_voxels_of_each_leaf_stand_together_in_voxel_order, "test_the_voxels_of_each_leaf_stand_together_in_voxel_order", 121);
-  run_test(test_each_leaf_starts_where_the_leaf_before_it_ends, "test_each_leaf_starts_where_the_leaf_before_it_ends", 128);
-  run_test(test_a_voxel_whose_label_is_no_peak_joins_no_leaf, "test_a_voxel_whose_label_is_no_peak_joins_no_leaf", 136);
-  run_test(test_the_map_from_peak_to_leaf_is_empty_again_after_the_call, "test_the_map_from_peak_to_leaf_is_empty_again_after_the_call", 143);
-  run_test(test_an_empty_volume_gives_every_leaf_a_start_of_zero, "test_an_empty_volume_gives_every_leaf_a_start_of_zero", 152);
+  run_test(test_a_call_with_no_error_record_is_refused, "test_a_call_with_no_error_record_is_refused", 71);
+  run_test(test_a_call_with_no_leaves_is_a_request_error, "test_a_call_with_no_leaves_is_a_request_error", 77);
+  run_test(test_bodies_missing_with_a_count_is_a_request_error, "test_bodies_missing_with_a_count_is_a_request_error", 84);
+  run_test(test_no_bodies_and_a_count_of_zero_give_empty_leaves, "test_no_bodies_and_a_count_of_zero_give_empty_leaves", 91);
+  run_test(test_each_body_becomes_a_leaf_with_its_columns, "test_each_body_becomes_a_leaf_with_its_columns", 100);
+  run_test(test_the_voxels_of_each_leaf_stand_together_in_voxel_order, "test_the_voxels_of_each_leaf_stand_together_in_voxel_order", 122);
+  run_test(test_each_leaf_starts_where_the_leaf_before_it_ends, "test_each_leaf_starts_where_the_leaf_before_it_ends", 129);
+  run_test(test_a_voxel_whose_label_is_no_peak_joins_no_leaf, "test_a_voxel_whose_label_is_no_peak_joins_no_leaf", 137);
+  run_test(test_the_map_from_peak_to_leaf_is_empty_again_after_the_call, "test_the_map_from_peak_to_leaf_is_empty_again_after_the_call", 144);
+  run_test(test_an_empty_volume_gives_every_leaf_a_start_of_zero, "test_an_empty_volume_gives_every_leaf_a_start_of_zero", 153);
 
   return UNITY_END();
 }

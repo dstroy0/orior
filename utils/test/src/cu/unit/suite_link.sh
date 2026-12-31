@@ -41,5 +41,13 @@ exact_types_compile "$TOP/deps/export/includes/platform/platform_process.c" "$UN
     "${PLATFORM_LINUX_PROGRAM[@]+"${PLATFORM_LINUX_PROGRAM[@]}"}" || exit 1
 PROCESS=("${EXACT_TYPES_OBJECTS[@]}")
 EXACT_TYPES_PROGRAM_FLAGS=("${WORDS[@]}" "${SUITE_FLAGS[@]}")
+# A suite tests host code and launches no kernel. The device link of the whole engine takes minutes and has no reader
+# here. The device objects thus leave the table, and the link below then writes no cubin. A test of a kernel is a
+# script of its own, as marginal_paths_test.sh is
+SUITE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${EXACT_TYPES_PROGRAM_FLAGS[@]}"
+             "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+exact_types_split_built SUITE_WORDS "$SUITE" "$RUNNER" || exit 1
+SUITE_OBJECTS=("${SHARED_OBJECTS[@]}")
+EXACT_TYPES_SPLIT_DEVICE_OF=()
 rm -f "$PROGRAM"
-exact_types_split_link "$PROGRAM" "$SUITE" "$RUNNER" "${OBJECTS[@]}" "${PROCESS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
+exact_types_split_link "$PROGRAM" "${SUITE_OBJECTS[@]}" "${OBJECTS[@]}" "${PROCESS[@]}" "${EXACT_TYPES_LIBRARIES[@]}" || exit 1
