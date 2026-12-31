@@ -8,10 +8,12 @@
 | `core/sha256_core.c`          | the compression function, the eight-lane AVX2 arm and the anchor            |
 | `core/anchor_sift.c`          | the search arms of the anchor sift and their dispatcher                     |
 | `format/json_value.h`         | the JSON reader for stratum                                                 |
-| `device/device_cuda_miner.cu`        | the device arm, v1                                                          |
-| `device/v2/v2_cuda_miner.cu`     | the device arm, v2, with a choice of scan arm                               |
-| `host/host_btc_miner.cpp`          | the stratum client, v1                                                      |
-| `host/v2/v2_btc_miner.cpp`       | the stratum client, v2, with `version-rolling` (BIP310, BIP320)             |
+| `device/cuda_miner_scan.cu`   | the scan arms of the device, and the choice between them                    |
+| `device/cuda_miner_survey.cu` | the survey of the digest bits, and the keyhole scan                         |
+| `device/cuda_miner_context.cu` | the device buffers of a miner, and the report of the device                 |
+| `host/host_btc_miner.cpp`     | the stratum client, v1, with one scan arm                                   |
+| `host/v2/v2_btc_miner.cpp`    | the stratum client, v2, with a choice of scan arm and `version-rolling`     |
+| `host/miner_*.cpp`            | the sources that both clients share, over the context of `miner_internal.h` |
 | `host/harness.cpp`            | a multi-core CPU harness that mines a real header with no pool              |
 | `test/kat_validation.cpp`     | known-answer tests against the NIST digests and two real blocks             |
 | `test/anchor_sift_check.c`    | agreement of the three anchor sift arms, and the rule of the dispatcher     |

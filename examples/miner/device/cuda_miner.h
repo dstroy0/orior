@@ -69,6 +69,14 @@ void cuda_miner_destroy(CudaMinerContext *context);
 unsigned long long cuda_miner_anchor_survivors(const CudaMinerContext *context);
 
 /**
+ * @brief A scan arm: evaluates a nonce range on the device, with the arguments and the answer of cuda_miner_scan.
+ * @note Every arm finds the same winners. Thus a driver can call them through one pointer, and a disagreement
+ *       between two of them is a defect.
+ */
+typedef int (*CudaScanArm)(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                           embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
+
+/**
  * @brief Scans a nonce range on the device.
  *
  * @param[in]  context      Device buffers [BORROWS].
@@ -120,6 +128,22 @@ int cuda_miner_scan_salted(CudaMinerContext *context, const CudaScanParameters *
  */
 int cuda_miner_scan_raw(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
                         embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
+
+/**
+ * @brief Scans with every probe unconditional: all 64 rounds, then one branch on the anchor and the threshold together.
+ * @note On sm_86 it measures 0.93 times cuda_miner_scan, and cuda_miner_choose does not choose it.
+ */
+int cuda_miner_scan_free(CudaMinerContext *context, const CudaScanParameters *parameters, embed_u32 nonce_base,
+                         embed_u32 nonce_count, embed_u32 *found_nonces, embed_u32 *found_count);
+
+/**
+ * @brief The scan arm for these parameters: cuda_miner_scan where the anchor is sound, else cuda_miner_scan_raw. The
+ *        choice affects speed, and never the winners.
+ */
+CudaScanArm cuda_miner_choose(const CudaScanParameters *parameters);
+
+/** @brief The name of a scan arm, for a report. */
+const char *cuda_miner_arm_name(CudaScanArm arm);
 
 /** @brief What a device survey accumulates. No early exit, every nonce counted. */
 struct CudaSurvey

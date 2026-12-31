@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 /**
  * @file bench_cuda.cpp
- * @brief Checks the device arm against the same published blocks as the CPU arms, then times it.
+ * @brief Checks the device arms against the same published blocks as the CPU arm, then times them.
  * @author dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
  *
- * @note A device arm that is fast and wrong is worth less than no device arm. Thus correctness runs
- *       first, and a failure here stops the benchmark, and does not only annotate it.
+ * @note The device has three sound arms. The raw arm hashes every nonce in full, the pure search. The
+ *       anchor arm reaches the identical condition to win through the round-61 early-out. The free arm
+ *       runs every probe unconditionally, and branches one time on the combined result.
+ * @note The bench checks every arm against the recorded nonces and the CPU arm before it reports a
+ *       rate. A device arm that is fast and wrong is worth less than no device arm.
  */
 
 #include "platform/platform.h"
@@ -45,9 +48,13 @@ const embed_u32 GENESIS_EXPECTED_NONCE = 0x7c2bac1du;
 /**
  * @brief One way to search a range. The bench checks it against the record, and then times it.
  *
- * @note Each arm adds one gain to the arm before it. Thus a difference in rate between neighbors is
- *       that gain alone. From raw to shared front, the gain is the rounds that move to the host.
- *       From shared front to shared front with anchor, the gain is the anchor.
+ * @note Each of the first three arms adds one gain to the arm before it. Thus a difference in rate
+ *       between neighbors is that gain alone. From raw to shared front, the gain is the rounds and
+ *       schedule words that no nonce reaches, which move to the host. From shared front to shared
+ *       front with anchor, the gain is the round-61 early-out.
+ * @note The raw arm hashes each nonce in full. The anchored arm carries the shared front, and the
+ *       anchor too where anchor_is_sound stays on. The free arm carries the shared front and runs every
+ *       probe. Its neighbor is the anchored arm, and their ratio is the cost of no early-out.
  */
 struct BenchArm
 {
@@ -58,11 +65,12 @@ struct BenchArm
     int anchor;                          /**< Zero forces the anchor off. Nonzero leaves it as the target allows. */
 };
 
-/** @brief The arms, in the order in which each adds one gain to the last. */
+/** @brief The arms, in the order in which each adds one gain to the last, then the free arm. */
 const BenchArm BENCH_ARMS[] = {
     {"raw", cuda_miner_scan_raw, 0},
     {"shared front", cuda_miner_scan, 0},
     {"shared front + anchor", cuda_miner_scan, 1},
+    {"free, all probes", cuda_miner_scan_free, 1},
 };
 
 /** @brief How many arms BENCH_ARMS holds. */
@@ -160,10 +168,11 @@ void parameters_from_header(CudaScanParameters *parameters, const embed_u8 *head
 /**
  * @brief Requires the device to recover a nonce the chain recorded.
  *
- * @param[in] context       Device buffers [BORROWS].
- * @param[in] header_hex    The published header.
- * @param[in] expected      The nonce on the record.
- * @param[in] description   What to call it.
+ * @param[in] context     Device buffers [BORROWS].
+ * @param[in] arm         The arm to hold to the record [BORROWS].
+ * @param[in] header_hex  The published header.
+ * @param[in] expected    The nonce on the record.
+ * @param[in] description What to call it.
  */
 void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, const char *header_hex, embed_u32 expected,
                              const char *description)
@@ -235,9 +244,10 @@ void test_device_finds_nonce(CudaMinerContext *context, const BenchArm &arm, con
 }
 
 /**
- * @brief Requires the device and the CPU to agree nonce for nonce over a range with no winner.
+ * @brief Requires the device and the CPU to agree nonce for nonce over a range with many winners.
  *
  * @param[in] context Device buffers [BORROWS].
+ * @param[in] arm     The arm to hold to the CPU arm [BORROWS].
  */
 void test_device_agrees_with_cpu(CudaMinerContext *context, const BenchArm &arm)
 {
@@ -512,7 +522,7 @@ int program_main(int argc, char **argv)
     mmgr_line_put(platform_line_out(), "\n[3] Measured rates, ");
     mmgr_line_decimal_signed(platform_line_out(), (embed_i64)(int)(BENCH_ROUNDS));
     mmgr_line_put(platform_line_out(), " interleaved rounds, block 125552's header\n");
-    double medians[EMBED_SIZEOF(BENCH_ARMS) / EMBED_SIZEOF(BENCH_ARMS[0])];
+    double medians[BENCH_ARM_COUNT];
     if (measure_arm_rates(context, medians) == 0)
     {
         mmgr_line_put(platform_line_out(), "  a timed launch failed, so no rate is reported\n");

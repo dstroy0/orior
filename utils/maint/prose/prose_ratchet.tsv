@@ -306,10 +306,7 @@ examples/language/6_oracle/control_values.py	17
 examples/language/6_oracle/gloss_harvest.py	9
 examples/language/6_oracle/language_families.py	7
 examples/miner/build_miner.ps1	1
-examples/miner/build_miner.sh	1
 examples/miner/format/json_value.h	2
-examples/miner/host/host_btc_miner.cpp	11
-examples/miner/host/v2/v2_btc_miner.cpp	10
 examples/molecules/1_represent/assembly_from_atomic_properties.py	8
 examples/molecules/1_represent/build_legal_molecules.py	19
 examples/molecules/6_oracle/legal_against_a_wide_set.py	10

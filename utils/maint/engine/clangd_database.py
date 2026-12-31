@@ -98,7 +98,7 @@ def resolved(including, text):
 
 
 # A folder with this name under an example holds one version of its program. The script examples/miner/build_miner.sh
-# builds v1 from device and host, and v2 from device/v2 and host/v2.
+# builds v1 and v2 from the same sources, and the program of v2 alone is in host/v2.
 VERSION_FOLDER = re.compile(r"^v[0-9]+$")
 
 
