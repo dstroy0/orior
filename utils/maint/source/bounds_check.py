@@ -57,6 +57,9 @@ UNBOUNDED = re.compile(r"cellul\.len(?:\(\s*&\(CatenaFinitaCfg\)\s*\{|\s*,\s*Cat
 # the head of a function up to the brace of its body, on one line or on more
 HEAD = re.compile(r"^(?:static |EMBED_INLINE )*(?:const )?[A-Za-z_][\w ]*?\**\s*\**(\w+)\([^;{}]*\)\s*\{", re.M)
 CEILING = re.compile(r"^# unread ceiling: (\d+)$")
+# a body that is one return alone. A function of that shape gives a name to the count that it holds. A copy that takes
+# its bytes from a call of it counts the text the same way.
+RETURNS = re.compile(r"\A\s*return\s+(.*?);\s*\Z", re.S)
 
 # One copy in each form with each cap, its count in the copy or in a name before it. The last copy has a bound.
 SAMPLE = "\n".join((
@@ -134,16 +137,37 @@ def outside(copy, reason):
     return bool(CALLER.search(reason)) and ((not copy["static"]) or bool(others))
 
 
-def unbounded(bytes_text, body):
-    """whether the bytes count a text under the pool's whole size, in the copy or through a name that the body sets"""
-    if UNBOUNDED.search(bytes_text):
-        return True
-    for name in set(re.findall(r"[A-Za-z_]\w*", bytes_text)):
-        # a name set as a variable, not a field of a record that a call takes, `.name =` or `->name =`
-        for match in re.finditer(r"(?<![\w.>])" + re.escape(name) + r"\s*=(?!=)", body):
-            setting = body[match.end():body.find(";", match.end())]
-            if UNBOUNDED.search(setting):
-                return True
+def len_wrappers(text):
+    """the names of the file's own functions that give back the length of a text with no bound"""
+    names = set()
+    for match in HEAD.finditer(text):
+        body = RETURNS.match(balanced(text, match.end()))
+        if body and UNBOUNDED.search(body.group(1)):
+            names.add(match.group(1))
+    return names
+
+
+def calls(text, wrappers):
+    """whether `text` calls one of the functions that `wrappers` names"""
+    return any(re.search(r"(?<![\w.>])" + re.escape(name) + r"\s*\(", text) for name in wrappers)
+
+
+def unbounded(bytes_text, body, wrappers):
+    """whether the bytes count a text under the pool's whole size, in the copy or through the names that the body sets
+
+    A name takes its value from another name, which takes it from a third. The walk below follows that chain to its
+    end, since a count with no bound is the same count however many names carry it."""
+    seen = set()
+    pending = [bytes_text]
+    while pending:
+        text = pending.pop()
+        if UNBOUNDED.search(text) or calls(text, wrappers):
+            return True
+        for name in set(re.findall(r"[A-Za-z_]\w*", text)) - seen:
+            seen.add(name)
+            # a name set as a variable, not a field of a record that a call takes, `.name =` or `->name =`
+            for match in re.finditer(r"(?<![\w.>])" + re.escape(name) + r"\s*=(?!=)", body):
+                pending.append(body[match.end():body.find(";", match.end())])
     return False
 
 
@@ -151,12 +175,13 @@ def copies_in(path, text):
     """each copy of one file whose bytes count a text without bound: its line, function, place, text and order in it"""
     found = []
     seen = {}
+    wrappers = len_wrappers(text)
     for match in START.finditer(text):
         copy = fields(balanced(text, match.end()))
         if not {"dst", "src", "bytes"} <= set(copy):
             continue
         function, start, static = function_of(text, match.start())
-        if not unbounded(copy["bytes"], text[start:match.start()]):
+        if not unbounded(copy["bytes"], text[start:match.start()], wrappers):
             continue
         key = (function, squash(copy["dst"]), squash(copy["src"]))
         seen[key] = seen.get(key, 0) + 1
